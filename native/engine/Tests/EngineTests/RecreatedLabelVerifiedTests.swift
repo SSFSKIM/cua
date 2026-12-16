@@ -151,6 +151,15 @@ private enum Scene: String, CaseIterable {
   case text
   /// An AXStaticText in its recorded editable region, re-created by typing: #298's edited-in-place exemption.
   case edited
+  /// `over` with the group re-created too, the replacement button inside it: #431 refuses the group's match (the wrapper
+  /// is its twin), so main refuses `nodeGone` whatever #305 makes of the button, and that refusal is kept.
+  case overRecreated
+  /// An inert image over a button (#433's layer), the image re-created in place and hit: main keeps it through the button
+  /// beneath, on its own handle and in place.
+  case layerKept
+  /// The same, the button beneath moved away since: main refuses it for the button (`frameMoved`, the inert layer's
+  /// sentence), and that refusal is kept.
+  case layerMoved
 }
 
 /// One scene built with the original control's labels, recorded, then the control replaced in place with `now`'s
@@ -176,6 +185,7 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
     page.add(bar)
   }
   let textScene = scene == .text || scene == .edited
+  let layer = scene == .layerKept || scene == .layerMoved
   let holder: El
   if scene == .edited {
     holder = El("AXTextArea", controlFrame.insetBy(dx: -10, dy: -10))
@@ -185,22 +195,34 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
     holder = bar
   }
   if textScene { bar.add(holder) }
+  // #433's scenes: the button beneath, recorded and surviving, and the layer's wrapper, the image's holder.
+  var beneath: El?
+  var layerHolder: El?
+  if layer {
+    let button = El("AXButton", controlFrame, title: .open, actions: ["AXPress"])
+    bar.add(button)
+    beneath = button
+    let wrap = El("AXGroup", controlFrame)
+    bar.add(wrap)
+    layerHolder = wrap
+  }
   func control(_ slots: [StalePointLabelPart: Slot]) -> El {
-    let el = El(textScene ? "AXStaticText" : "AXButton", controlFrame, actions: textScene ? [] : ["AXPress"])
+    let el = El(textScene ? "AXStaticText" : layer ? "AXImage" : "AXButton", controlFrame, actions: textScene || layer ? [] : ["AXPress"])
     for (part, slot) in slots { el.slots[part] = slot }
     if scene == .edited { el.editableAncestor = holder }
     return el
   }
   let original = control(then)
   if scene == .edited { original.texts[.value] = "Hello" }
-  holder.add(original)
+  (layerHolder ?? holder).add(original)
   var group: El?
-  if scene == .over || scene == .press {
+  var wrapper: El?
+  if scene == .over || scene == .press || scene == .overRecreated {
     let wrap = El("AXGroup", controlFrame.insetBy(dx: -10, dy: -10))
     let badge = El("AXGroup", controlFrame)
     wrap.add(badge)
     bar.add(wrap)
-    group = badge
+    (group, wrapper) = (badge, wrap)
   }
   let record = Record(window)
   if scene == .nativeShifted {
@@ -210,13 +232,26 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
   let replacement = control(now)
   if scene == .nativeShifted { replacement.frame = controlFrame.offsetBy(dx: shift.dx, dy: shift.dy) }
   if let editedNow { replacement.texts[.value] = editedNow }
-  holder.add(replacement)
+  var groupNow: El?
+  if scene == .overRecreated, let group, let wrapper {
+    group.destroy()
+    let badge = El("AXGroup", controlFrame)
+    wrapper.add(badge)
+    badge.add(replacement)
+    groupNow = badge
+  } else {
+    (layerHolder ?? holder).add(replacement)
+  }
+  if scene == .layerMoved { beneath?.frame = controlFrame.offsetBy(dx: 200, dy: 0) }
   let posted = CGPoint(x: point.x + shift.dx, y: point.y + shift.dy)
   let hit = scene == .press ? group : replacement
   let verdict = record.verdict(at: posted, shift: shift, hit: hit)
-  let press = stalePointPressVerdict(replacement, verdict, reads: reads)
+  // What the element route presses: the replacement, or the control beneath the layer.
+  let press = stalePointPressVerdict(beneath ?? replacement, verdict, reads: reads)
   var names: [ObjectIdentifier: String] = [ObjectIdentifier(original): "A", ObjectIdentifier(replacement): "B"]
   if let group { names[ObjectIdentifier(group)] = "G" }
+  if let groupNow { names[ObjectIdentifier(groupNow)] = "H" }
+  if let beneath { names[ObjectIdentifier(beneath)] = "U" }
   return Replay(verdict: verdict, press: press, names: names, recorded: record.nodes.first { $0.element === original }!, replacement: replacement)
 }
 
@@ -255,7 +290,7 @@ private func labelClass(_ node: ScreenshotNode<El>, _ now: El, edited: Bool) -> 
 private func cases(_ scene: Scene) -> [(key: String, then: [StalePointLabelPart: Slot], now: [StalePointLabelPart: Slot], edited: String?)] {
   var out: [(String, [StalePointLabelPart: Slot], [StalePointLabelPart: Slot], String?)] = []
   switch scene {
-  case .direct, .nativeShifted, .over, .press:
+  case .direct, .nativeShifted, .over, .press, .overRecreated, .layerKept, .layerMoved:
     for t in Slot.both { for d in Slot.both { for t2 in Slot.both { for d2 in Slot.both {
       out.append(("\(t)\(d)>\(t2)\(d2)", [.title: t, .description: d], [.title: t2, .description: d2], nil))
     } } } }
@@ -395,8 +430,12 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
         let head = line(r)
         lines.append(head)
         guard record == nil, let was = main[scene]?[index] else { continue }
-        // The meta's `labelUnverified` names exactly the lines the veto changed.
-        XCTAssertEqual(r.verdict.labelUnverified || r.press.labelUnverified, head != was, "\(scene) \(c.key)")
+        // The meta's `labelUnverified` names exactly the lines the veto changed: the verdict's (its first eight fields)
+        // and the press gate's (the last three), each on its own. Read from the wire, so main's source runs this too.
+        func flagged(_ v: StalePointVerdict<El>) -> Bool { StalePointRecord(v, ms: 0).wire["labelUnverified"] as? Bool == true }
+        let (mainParts, headParts) = (was.split(separator: ","), head.split(separator: ","))
+        XCTAssertEqual(flagged(r.verdict), Array(headParts[0...7]) != Array(mainParts[0...7]), "the verdict: \(scene) \(c.key)")
+        XCTAssertEqual(flagged(r.press), Array(headParts[8...]) != Array(mainParts[8...]), "the press gate: \(scene) \(c.key)")
         if head == was { continue }
         let what = "\(scene) \(c.key): main \(was), head \(head)"
         let cls = labelClass(r.recorded, r.replacement, edited: scene == .edited && c.edited != nil)
@@ -432,6 +471,44 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
     XCTAssertEqual(flips, expectedFlips, "the lines that turned into refusals, by scene and class")
   }
 
+  /// A refusal main makes keeps its reason: the veto falls only on main's final keep, after #305's, #330's, #431's, #433's
+  /// and #442's rules have judged it as main's (the review of d9239c4e).
+  func testARefusalMainMakesKeepsItsReason() {
+    func flagged(_ v: StalePointVerdict<El>) -> Bool { StalePointRecord(v, ms: 0).wire["labelUnverified"] as? Bool == true }
+    // #431 refuses the re-created group's match (its wrapper a twin); #305 would take the nameless button inside it.
+    let group = replay(.overRecreated, then: [:], now: [:])
+    XCTAssertEqual(group.verdict.reason, .nodeGone)
+    XCTAssertNil(group.verdict.current)
+    XCTAssertFalse(flagged(group.verdict))
+    // #433: the button beneath a re-created nameless layer moved away refuses as main, for the button, in its sentence.
+    let moved = replay(.layerMoved, then: [:], now: [:])
+    XCTAssertEqual(moved.verdict.reason, .frameMoved)
+    XCTAssertTrue(moved.verdict.underlyingRefused)
+    XCTAssertFalse(flagged(moved.verdict))
+    // With the button in place main kept through the layer, a match no label verified: the veto's, the button reported.
+    let kept = replay(.layerKept, then: [:], now: [:])
+    XCTAssertEqual(kept.verdict.reason, .nodeGone)
+    XCTAssertTrue(flagged(kept.verdict))
+    XCTAssertEqual(kept.verdict.underlyingIdentity, .handle)
+    XCTAssertTrue(kept.press.refused)
+  }
+
+  /// Each label part is read once (the review of d9239c4e): a text typed over in its editable region whose live title
+  /// fails on the first read and reads absent on a second is unknown, never vouched for by its region on a re-read.
+  func testEachLabelPartIsReadOnce() {
+    let r = replay(.edited, then: [:], now: [:], editedNow: "Hello world")
+    XCTAssertTrue(recreatedLabelVerified(r.recorded, r.replacement, reads), "typed over in its region, no label anywhere")
+    var titleReads = 0
+    var changing = reads
+    changing.strictLabel = { el, part in
+      guard el === r.replacement, part == .title else { return read(el, part, strict: true) }
+      titleReads += 1
+      return titleReads == 1 ? stalePointStrictLabelRead(nil, .cannotComplete) : stalePointStrictLabelRead(nil, .noValue)
+    }
+    XCTAssertFalse(recreatedLabelVerified(r.recorded, r.replacement, changing))
+    XCTAssertEqual(titleReads, 1)
+  }
+
   /// #709 (out of #521's scope): #433's control beneath an inert layer is still matched by main's lenient rule, so a
   /// re-created control beneath with an unverified label keeps the point as on main.
   func testTheControlBeneathAnInertLayerIsStillMains() {
@@ -453,6 +530,8 @@ private let expectedFlips: [String: Int] = [
   "press none": 25, "press oneSided": 432, "press unknown": 1688,
   "text none": 5, "text oneSided": 1128, "text unknown": 2809,
   "edited oneSided": 40, "edited unknown": 100,
+  // `overRecreated` and `layerMoved`: none, every one of main's lines a refusal it keeps.
+  "layerKept none": 25, "layerKept oneSided": 432, "layerKept unknown": 1688,
 ]
 
 private func write(_ scenes: [Scene: [String]], to url: URL) throws {
@@ -470,9 +549,10 @@ private func write(_ scenes: [Scene: [String]], to url: URL) throws {
   }
   let header = [
     "# RecreatedLabelVerifiedTests.testOnlyUnverifiedReCreatedKeepsTurnIntoRefusals: main's own line for every case, written by",
-    "# the test with CUA_RECORD_RECREATED_LABEL_MAIN=<this file> on main's engine source (1dbcf4eee, before #521). A line:",
-    "# reason, kept/refused, identity, node, current, recordedHitBy, control beneath, its identity, then the press gate's",
-    "# reason, kept/refused and recordedHitBy; elements A (the original), B (the replacement), G (the surviving group).",
+    "# the test with CUA_RECORD_RECREATED_LABEL_MAIN=<this file> on main's engine source (1dbcf4eee's StalePoint.swift and",
+    "# StalePointTests.swift in place, before #521). A line: reason, kept/refused, identity, node, current, recordedHitBy,",
+    "# control beneath, its identity, then the press gate's reason, kept/refused and recordedHitBy; elements A (the",
+    "# original), B (the replacement), G (the surviving group), H (the group re-created), U (the button beneath the layer).",
     "# O <id> <line>; S <scene> <cases> <id>*<run>,... in the test's case order.",
   ]
   let text = (header + outcomes.enumerated().map { "O \($0.offset) \($0.element)" } + body).joined(separator: "\n") + "\n"

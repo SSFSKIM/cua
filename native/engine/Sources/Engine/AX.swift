@@ -138,6 +138,24 @@ func frame(of element: AXUIElement) -> CGRect? {
   return CGRect(origin: origin, size: extent)
 }
 
+/// `read` of `element` with what `left` answers (ms) as its messaging timeout, the usual one put back after; nil, nothing
+/// sent, once less than `windowFollowReadFloorMs` is left. Unlike `boundedMessagingTimeout` there is no 50 ms floor: the
+/// reads it bounds share one short budget (#701's window follow, `windowFollowBudgetMs`).
+func boundedRead<T>(_ element: AXUIElement, _ left: () -> Double, _ read: (AXUIElement) -> T?) -> T? {
+  let ms = left()
+  guard ms >= windowFollowReadFloorMs else { return nil }
+  AXUIElementSetMessagingTimeout(element, Float(ms / 1000))
+  defer { AXUIElementSetMessagingTimeout(element, elementMessagingTimeout) }
+  return read(element)
+}
+
+/// A window's frame, its position and its size each a `boundedRead` within what `left` answers.
+func frame(of element: AXUIElement, within left: () -> Double) -> CGRect? {
+  guard let origin = boundedRead(element, left, { point(attribute($0, kAXPositionAttribute)) }),
+        let extent = boundedRead(element, left, { size(attribute($0, kAXSizeAttribute)) }) else { return nil }
+  return CGRect(origin: origin, size: extent)
+}
+
 func rectWire(_ rect: CGRect?) -> Any {
   guard let rect else { return NSNull() }
   return ["x": Double(rect.origin.x), "y": Double(rect.origin.y), "width": Double(rect.size.width), "height": Double(rect.size.height)]

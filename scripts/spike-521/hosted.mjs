@@ -24,14 +24,16 @@ const REPS = Number(process.env.SPIKE521_REPS ?? 5);
 /// Each variant: the role, the window's own buttons kept or removed, the surviving group over the point, A's and B's title.
 /// `expect` is what main is predicted to do from the source read (StalePoint.swift on 1dbcf4ee).
 export const VARIANTS = {
-  'num-checkbox-direct': {role: 'checkbox', over: false, bare: false, a: 'num', b: 'none', path: '#296', expect: 'replacement pressed'},
-  'num-checkbox-over': {role: 'checkbox', over: true, bare: false, a: 'num', b: 'none', path: '#305', expect: 'replacement pressed'},
-  'num-button-bare-direct': {role: 'button', over: false, bare: true, a: 'num', b: 'none', path: '#296', expect: 'replacement pressed'},
-  'num-button-bare-over': {role: 'button', over: true, bare: true, a: 'num', b: 'none', path: '#305', expect: 'replacement pressed'},
-  'num-button-standard-direct': {role: 'button', over: false, bare: false, a: 'num', b: 'none', path: '#296', expect: 'refused (the window buttons are twins)'},
-  'onesided-checkbox-direct': {role: 'checkbox', over: false, bare: false, a: 'text:Archive', b: 'none', path: '#296', expect: 'replacement pressed'},
-  'differ-checkbox-direct': {role: 'checkbox', over: false, bare: false, a: 'text:Archive', b: 'text:Delete', path: '#296', expect: 'refused nodeGone'},
-  'same-checkbox-over': {role: 'checkbox', over: true, bare: false, a: 'text:Archive', b: 'text:Archive', path: '#305', expect: 'kept (label verified)'},
+  // Run 2: the literal shape (a CFNumber AXTitle, through a legacy-protocol element), the bare window's label classes, and
+  // a standard window's verified re-creation (run 1 refused every checkbox variant there, verified included).
+  'legacy-num-button-bare-direct': {impl: 'legacy', role: 'button', over: false, bare: true, a: 'num', b: 'none', path: '#296', expect: 'replacement pressed'},
+  'legacy-num-button-bare-over': {impl: 'legacy', role: 'button', over: true, bare: true, a: 'num', b: 'none', path: '#305', expect: 'replacement pressed'},
+  'num-checkbox-bare-direct': {role: 'checkbox', over: false, bare: true, a: 'num', b: 'none', path: '#296', expect: 'replacement pressed'},
+  'onesided-button-bare-direct': {role: 'button', over: false, bare: true, a: 'text:Archive', b: 'none', path: '#296', expect: 'replacement pressed'},
+  'onesided-button-bare-over': {role: 'button', over: true, bare: true, a: 'text:Archive', b: 'none', path: '#305', expect: 'replacement pressed'},
+  'same-button-bare-direct': {role: 'button', over: false, bare: true, a: 'text:Archive', b: 'text:Archive', path: '#296', expect: 'kept (label verified)'},
+  'differ-button-bare-direct': {role: 'button', over: false, bare: true, a: 'text:Archive', b: 'text:Delete', path: '#296', expect: 'refused nodeGone'},
+  'same-checkbox-standard-direct': {role: 'checkbox', over: false, bare: false, a: 'text:Archive', b: 'text:Archive', path: '#296', expect: 'kept? (run 1: refused)'},
 };
 
 const readLines = file => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
@@ -82,7 +84,7 @@ async function run({out}) {
 
     for (const [name, v] of Object.entries(VARIANTS)) {
       const log = join(scratch, `fixture-${name}.jsonl`);
-      execFileSync('/usr/bin/open', ['-n', '-g', '-a', appPath, '--args', '--log', log, '--role', v.role, '--over', v.over ? 'yes' : 'no',
+      execFileSync('/usr/bin/open', ['-n', '-g', '-a', appPath, '--args', '--log', log, '--impl', v.impl ?? 'view', '--role', v.role, '--over', v.over ? 'yes' : 'no',
         '--bare', v.bare ? 'yes' : 'no', '--a-title', v.a, '--b-title', v.b, '--x', '420', '--y', '320'], {stdio: 'ignore', timeout: 15_000});
       const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${name} fixture did not start`);
       fixturePid = ready.pid;
@@ -104,8 +106,9 @@ async function run({out}) {
           if (!win || !image) throw new Error('no observation frame or screenshot');
           if (rep === 1) {
             const nodes = Array.isArray(shot.nodes) ? shot.nodes : [];
-            row.observed = {nodeCount: nodes.length, atPoint: nodes.filter(n => holds(n.frame, point)).map(compact),
-              sameRole: nodes.filter(n => n.role === (v.role === 'checkbox' ? 'AXCheckBox' : 'AXButton')).map(compact)};
+            row.observed = {nodeCount: nodes.length, all: nodes.map(n => ({...compact(n), children: n.children ?? n.childCount ?? undefined}))};
+            const {nodes: _n, screenshot: _s, ...rest} = shot;
+            row.observedRest = JSON.stringify(rest).slice(0, 2500);
           }
           const swapsBefore = readLines(log).filter(r => r.event === 'swapped').length;
           process.kill(fixturePid, 'SIGUSR1');
@@ -140,6 +143,7 @@ async function run({out}) {
         if (row.axBefore) console.log(`spike521: ${name} ax before ${JSON.stringify(row.axBefore)}`);
         if (row.axAfter) console.log(`spike521: ${name} ax after ${JSON.stringify(row.axAfter)}`);
         if (row.observed) console.log(`spike521: ${name} observed ${JSON.stringify(row.observed)}`);
+        if (row.observedRest) console.log(`spike521: ${name} observation ${row.observedRest}`);
       }
       const tally = {};
       for (const r of rows) tally[r.verdict] = (tally[r.verdict] ?? 0) + 1;

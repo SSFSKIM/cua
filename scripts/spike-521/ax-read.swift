@@ -36,5 +36,14 @@ let batchTypes = (multi as? [AnyObject])?.map { value -> String in
   let type = CFGetTypeID(value)
   return type == CFStringGetTypeID() ? "CFString" : type == CFNumberGetTypeID() ? "CFNumber" : (CFCopyTypeIDDescription(type) as String?) ?? "?"
 } ?? []
-emit(["trusted": true, "role": slot(kAXRoleAttribute)["text"] ?? NSNull(), "title": slot(kAXTitleAttribute), "description": slot(kAXDescriptionAttribute),
+var frame: [String: Double] = [:]
+var position: CFTypeRef?, extent: CFTypeRef?
+if AXUIElementCopyAttributeValue(hit, kAXPositionAttribute as CFString, &position) == .success,
+   AXUIElementCopyAttributeValue(hit, kAXSizeAttribute as CFString, &extent) == .success {
+  var p = CGPoint.zero, s = CGSize.zero
+  AXValueGetValue(position as! AXValue, .cgPoint, &p)
+  AXValueGetValue(extent as! AXValue, .cgSize, &s)
+  frame = ["x": Double(p.x), "y": Double(p.y), "width": Double(s.width), "height": Double(s.height)]
+}
+emit(["trusted": true, "role": slot(kAXRoleAttribute)["text"] ?? NSNull(), "title": slot(kAXTitleAttribute), "description": slot(kAXDescriptionAttribute), "frame": frame,
       "batchStatus": Int(batch.rawValue), "batchTypes": batchTypes])

@@ -8,6 +8,8 @@
 //   --over yes    a deeper accessibility group (wrap > badge, at A's frame) lies over the control and survives every swap,
 //                 transparent to the mouse: the record's deepest node at the point is the badge, the hit the control (#305)
 //   --bare yes    the window's own buttons removed (close, minimize, zoom), so a button target has no same-role peer
+//   --impl legacy the control a legacy-protocol element (`LegacyControl`), whose `num` title AppKit serves as a CFNumber;
+//                 the default, an NSView on the NSAccessibility getters, serves `num` as no title (run 49881077648)
 //   SIGUSR2       reset: the current control removed, a fresh A created          -> {"event":"reset","seq":n,"target":{...}}
 //   SIGUSR1       swap: A removed (and released), B created at its frame          -> {"event":"swapped","seq":n}
 import AppKit
@@ -77,6 +79,65 @@ final class Control: NSView {
   }
 }
 
+/// `--impl legacy`: the control as an accessibility element of the legacy informal protocol only (an NSObject, no
+/// NSAccessibility getters of its own), so AppKit serves its AXTitle slot as the object it returns: a CFNumber for `num`.
+/// Its host view draws it and takes its clicks; the host is ignored by Accessibility and hands its element out as its
+/// only child and as its hit-test answer.
+final class LegacyControl: NSObject {
+  let id: String
+  let slot: String
+  weak var host: NSView?
+  init(id: String, slot: String) { (self.id, self.slot) = (id, slot) }
+  deinit { log(["event": "released", "id": id, "legacy": true]) }
+  override func accessibilityAttributeNames() -> [NSAccessibility.Attribute] {
+    [.role, .roleDescription, .title, .description, .parent, .children, .window, .topLevelUIElement, .position, .size, .enabled, .focused]
+  }
+  override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+    guard let host, let window = host.window else { return nil }
+    switch attribute {
+    case .role: return role.rawValue
+    case .roleDescription: return role.description(with: nil)
+    case .title: return slot == "num" ? NSNumber(value: 42) : slot.hasPrefix("text:") ? String(slot.dropFirst(5)) : nil
+    case .description: return nil
+    case .parent: return NSAccessibility.unignoredAncestor(of: host)
+    case .children: return [] as [Any]
+    case .window, .topLevelUIElement: return NSAccessibility.unignoredAncestor(of: window)
+    case .position: return NSValue(point: window.convertToScreen(host.convert(host.bounds, to: nil)).origin)
+    case .size: return NSValue(size: host.bounds.size)
+    case .enabled: return true
+    case .focused: return false
+    default: return nil
+    }
+  }
+  override func accessibilityIsAttributeSettable(_ attribute: NSAccessibility.Attribute) -> Bool { false }
+  override func accessibilityIsIgnored() -> Bool { false }
+  override func accessibilityActionNames() -> [NSAccessibility.Action] { [.press] }
+  override func accessibilityActionDescription(_ action: NSAccessibility.Action) -> String? { "press" }
+  override func accessibilityPerformAction(_ action: NSAccessibility.Action) { log(["event": "press", "id": id]) }
+  override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+  override var accessibilityFocusedUIElement: Any? { self }
+}
+
+final class LegacyHost: NSView {
+  let element: LegacyControl
+  init(_ element: LegacyControl, frame: NSRect) {
+    self.element = element
+    super.init(frame: frame)
+    element.host = self
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with event: NSEvent) { log(["event": "click", "kind": "down", "id": element.id]) }
+  override func mouseUp(with event: NSEvent) { log(["event": "click", "kind": "up", "id": element.id]) }
+  override func draw(_ dirtyRect: NSRect) {
+    (element.id == "A" ? NSColor.systemTeal : NSColor.systemOrange).setFill()
+    bounds.fill()
+  }
+  override func isAccessibilityElement() -> Bool { false }
+  override func accessibilityChildren() -> [Any]? { [element] }
+  override func accessibilityHitTest(_ point: NSPoint) -> Any? { element }
+}
+
 /// A plain accessibility group, transparent to the mouse (`pointer-events: none`).
 final class Group: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -108,9 +169,13 @@ if over {
   content.addSubview(outer)
   wrap = outer
 }
-var current: Control?
+let legacy = options["impl"] == "legacy"
+var current: NSView?
 var seq = 0
-func place(_ control: Control) {
+func make(_ id: String, _ slot: String) -> NSView {
+  legacy ? LegacyHost(LegacyControl(id: id, slot: slot), frame: controlFrame) : Control(id: id, slot: slot, frame: controlFrame)
+}
+func place(_ control: NSView) {
   if let wrap { content.addSubview(control, positioned: .below, relativeTo: wrap) } else { content.addSubview(control) }
   current = control
 }
@@ -118,14 +183,14 @@ func targetFrame() -> [String: Double] { topLeft(window.convertToScreen(content.
 func reset() {
   current?.removeFromSuperview()
   current = nil
-  place(Control(id: "A", slot: options["a-title"] ?? "num", frame: controlFrame))
+  place(make("A", options["a-title"] ?? "num"))
   seq += 1
   log(["event": "reset", "seq": seq, "target": targetFrame()])
 }
 func swap() {
   current?.removeFromSuperview()
   current = nil
-  place(Control(id: "B", slot: options["b-title"] ?? "none", frame: controlFrame))
+  place(make("B", options["b-title"] ?? "none"))
   log(["event": "swapped", "seq": seq])
 }
 signal(SIGUSR1, SIG_IGN)
@@ -140,7 +205,7 @@ resetSource.resume()
 reset()
 window.orderFrontRegardless()
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-  log(["event": "ready", "pid": Int(getpid()), "role": role.rawValue, "over": over, "bare": bare, "frame": topLeft(window.frame),
+  log(["event": "ready", "pid": Int(getpid()), "role": role.rawValue, "over": over, "bare": bare, "legacy": legacy, "frame": topLeft(window.frame),
        "target": targetFrame(), "windowNumber": window.windowNumber])
 }
 app.run()

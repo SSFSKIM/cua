@@ -39,11 +39,12 @@ const lines=[`# #431's keep cells, main ${status?.refs?.main?.slice(0,12)??'?'} 
   ...v.why.map(w=>`- ${w}`),'',
   `- ${status?.version??'?'}; presentation ${status?.presentation??'?'}${status?.foregroundFallback?` (fallback ${status.foregroundFallback})`:''}; macOS ${status?.os??'?'}, image ${status?.image??'?'}`,
   `- rows ${status?.completed??0}/${status?.planned??0}; invalid ${fmt(status?.invalid)}`,'',
-  '| Unit | main (valid/rows: verdicts) | head (valid/rows: verdicts) | head guard reasons |','|---|---|---|---|'];
+  '| Unit | main (valid/rows: verdicts) | head (valid/rows: verdicts) | head guard reasons | identity main / head |','|---|---|---|---|---|'];
 for(const u of UNITS){
   const m=summary[`main|${unitKey(u)}`],f=summary[`fix|${unitKey(u)}`];
   if(!m&&!f)continue;
-  lines.push(`| ${unitKey(u)} | ${m?`${m.valid}/${m.rows}: ${fmt(m.verdicts)}`:'–'} | ${f?`${f.valid}/${f.rows}: ${fmt(f.verdicts)}`:'–'} | ${f?fmt(f.reason):'–'} |`);
+  // The identity says which path kept the row: `recreated` is #296's re-created match, the one #521 changes.
+  lines.push(`| ${unitKey(u)} | ${m?`${m.valid}/${m.rows}: ${fmt(m.verdicts)}`:'–'} | ${f?`${f.valid}/${f.rows}: ${fmt(f.verdicts)}`:'–'} | ${f?fmt(f.reason):'–'} | ${m?fmt(m.identity):'–'} / ${f?fmt(f.identity):'–'} |`);
 }
 const ms=status?.gates?.guardMs;
 if(ms)lines.push('',`stalePoint.ms p50 / p95 / max: main ${ms.main?`${ms.main.p50} / ${ms.main.p95} / ${ms.main.max}`:'–'}; head ${ms.fix?`${ms.fix.p50} / ${ms.fix.p95} / ${ms.fix.max}`:'–'}`);

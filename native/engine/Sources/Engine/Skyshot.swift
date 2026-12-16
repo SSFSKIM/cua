@@ -198,6 +198,13 @@ extension Engine {
     let markdownEnabled = args["valueMarkdown"] as? Bool ?? true
     let interactionFlags = args["focusableSelectable"] as? Bool ?? true
     let webAreaWaitEnabled = args["webAreaWait"] as? Bool ?? true
+    // Spike #357 (branch only): `spike357Reuse` "main" (the default: main's adoption), "off" (never adopt the settle's
+    // tree) or "reread" (adopt it, less what it read of every text-entry element and of the focused element);
+    // `spike357Diag {roles, prefixes}` reads afresh, after the walk, the value of every element read whose role is one of
+    // `roles` or whose read string value starts with one of `prefixes`, and answers the timestamps of the reads.
+    let spikeReuse = args["spike357Reuse"] as? String ?? "main"
+    guard ["main", "off", "reread"].contains(spikeReuse) else { throw EngineError.invalidArguments("spike357Reuse must be main, off or reread") }
+    let spikeDiag = args["spike357Diag"] as? [String: Any]
 
     var app = try timings.time("resolve") { try resolveApp(args) }
     let target = try timings.time("prepare") {
@@ -366,11 +373,25 @@ extension Engine {
     }
     // The settle's reads stand for the tree only when nothing changed it since (adoptsSettledTree).
     let source: ElementSource
+    var spikeInvalidated: Int?
+    var spikeAdoptable: ElementSource?
     if let settled, let reused = settled.source, let busyWindow = settled.window, !(readyAt.map { settlesFrom < $0 } ?? false),
        adoptsSettledTree(sameWindow: window.map { CFEqual(busyWindow, $0) } ?? false, enablementsBefore: enablementsBefore, enablementsAfter: enablementsAfter,
                          waited: waited, loadedWebArea: settled.loadedWebArea) {
+      spikeAdoptable = reused
+    }
+    let spikeWouldReuse = spikeAdoptable != nil
+    if let reused = spikeAdoptable, spikeReuse != "off" {
       source = reused
       timings.set("settleTreeReused", true)
+      if spikeReuse == "reread" {
+        let rereadStart = monotonicMilliseconds()
+        let focusedKey = elementAttribute(application, kAXFocusedUIElementAttribute).map { ElementKey(element: prepare($0)) }
+        spikeInvalidated = reused.spike357Invalidate { element, data in
+          typeReadbackTextRoles.contains(data.role) || focusedKey == ElementKey(element: element)
+        }
+        timings.add("spike357Reread", monotonicMilliseconds() - rereadStart)
+      }
     } else {
       source = ElementSource()
       if settled != nil { timings.set("settleTreeReused", false) }
@@ -383,7 +404,26 @@ extension Engine {
                         interactionFlags: interactionFlags, chromium: chromium, visibleFrame: menuRoot == nil ? windowFrame : nil,
                         recordsScreenshot: pendingCapture != nil, clipRereadPoll: clipRereadPoll)
     walk.revision.recordedAt = monotonicClock()
+    let spikeWalkStartedAt = spike357Now()
     timings.time("walk") { walk.run(window: menuRoot ?? window, menuBar: menuBarElement, menuItems: menuItems) }
+    let spikeWalkEndedAt = spike357Now()
+    var spikeFresh: [[String: Any]] = []
+    var spikeFreshMs = 0.0
+    if let spikeDiag {
+      let roles = Set(spikeDiag["roles"] as? [String] ?? [])
+      let prefixes = spikeDiag["prefixes"] as? [String] ?? []
+      let freshStart = monotonicMilliseconds()
+      let asString: (CFTypeRef?) -> String? = { value in value.flatMap { CFGetTypeID($0) == CFStringGetTypeID() ? ($0 as! String) : nil } }
+      for (element, data) in source.spike357Entries() {
+        let cached = asString(data.value)
+        guard roles.contains(data.role) || (cached.map { text in prefixes.contains { text.hasPrefix($0) } } ?? false) else { continue }
+        let fresh = copyAttribute(element, kAXValueAttribute)
+        spikeFresh.append(["role": data.role, "description": data.description ?? NSNull(), "title": data.title ?? NSNull(),
+                           "cached": cached ?? NSNull(), "fresh": asString(fresh.value) ?? NSNull(), "freshError": Int(fresh.error.rawValue),
+                           "at": spike357Now()])
+      }
+      spikeFreshMs = monotonicMilliseconds() - freshStart
+    }
     walk.revision.menuRoot = menuRoot
     timings.merge(source.costs)
     timings.set("nodes", walk.nodes.count + walk.menuBar.count)
@@ -485,6 +525,14 @@ extension Engine {
       "timings": timings.wire,
     ]
     if let settleMarker { skyshot["settle"] = settleMarker }
+    if spikeDiag != nil || spikeReuse != "main" {
+      skyshot["spike357"] = [
+        "arm": spikeReuse, "wouldReuse": spikeWouldReuse, "invalidated": spikeInvalidated ?? NSNull(),
+        "settleStartedAt": settled?.spike357StartedAt ?? NSNull(), "busyWalkStartedAt": settled?.spike357WalkStartedAt ?? NSNull(),
+        "busyWalkEndedAt": settled?.spike357WalkEndedAt ?? NSNull(), "walkStartedAt": spikeWalkStartedAt, "walkEndedAt": spikeWalkEndedAt,
+        "fresh": spikeFresh, "freshMs": spikeFreshMs, "answeredAt": spike357Now(),
+      ] as [String: Any]
+    }
     if let omitted = plan.screenshotOmitted { skyshot["screenshotOmitted"] = omitted }
     // The connection's after-action repairs (#200), as input results carry them: an observation after the last action
     // reports that action's too.

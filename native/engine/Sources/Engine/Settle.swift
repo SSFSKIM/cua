@@ -119,7 +119,14 @@ struct Settled {
   var source: ElementSource?
   var window: AXUIElement?
   var loadedWebArea = false
+  /// Spike #357 (branch only): wall-clock ms of the settle's start and of its last busy walk's start and end.
+  var spike357StartedAt: Double?
+  var spike357WalkStartedAt: Double?
+  var spike357WalkEndedAt: Double?
 }
+
+/// Spike #357 (branch only): wall-clock milliseconds, the clock the fixture page's Date.now() reads.
+func spike357Now() -> Double { Date().timeIntervalSince1970 * 1000 }
 
 extension Engine {
   /// Waits for `application` to settle, sampling every `sampleMs` (`settleSampleMs`); `deadline` (monotonic ms) is the
@@ -130,6 +137,8 @@ extension Engine {
     let setupMs = monotonicMilliseconds() - setupStart
     var titles: [ElementKey: String] = [:]
     var last: (source: ElementSource, window: AXUIElement, loadedWebArea: Bool)?
+    var spikeWalk: (Double, Double)?
+    let spikeStartedAt = spike357Now()
     let started = monotonicMilliseconds()
     let deadline = min(started + settleCapMs, requestDeadline)
     var report = runSettle(
@@ -160,7 +169,9 @@ extension Engine {
         }
         // Each busy walk reads afresh; the last one's reads are what the observation reuses.
         let source = ElementSource()
+        let spikeWalkStart = spike357Now()
         let reading = costs.time("settleBusyWalk") { busyWalk(window, source: source, visibleFrame: frame(of: window), deadline: deadline) }
+        spikeWalk = (spikeWalkStart, spike357Now())
         costs.merge(source.costs)
         source.costs.reset()
         last = (source, window, reading.loadedWebArea)
@@ -171,8 +182,9 @@ extension Engine {
     let teardownStart = monotonicMilliseconds()
     observer?.invalidate()
     report.observerMs = setupMs + monotonicMilliseconds() - teardownStart
-    guard !report.capped, !report.timedOut, let last else { return Settled(report: report) }
-    return Settled(report: report, source: last.source, window: last.window, loadedWebArea: last.loadedWebArea)
+    guard !report.capped, !report.timedOut, let last else { return Settled(report: report, spike357StartedAt: spikeStartedAt) }
+    return Settled(report: report, source: last.source, window: last.window, loadedWebArea: last.loadedWebArea,
+                   spike357StartedAt: spikeStartedAt, spike357WalkStartedAt: spikeWalk?.0, spike357WalkEndedAt: spikeWalk?.1)
   }
 }
 

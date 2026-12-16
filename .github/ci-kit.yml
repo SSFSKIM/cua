@@ -786,3 +786,73 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
+  # Spike #357 (branch spike/357-stale-observe only, never merged): does an observation taken right after an action show
+  # a field value the document no longer holds (scripts/spike-357/measure.mjs)? This checkout's engine with the spike's
+  # reuse switch (main, off, reread) and timestamps; one app per gate, behind a cover or in front. Each gate exits
+  # nonzero so ci-kit uploads its evidence. Dispatch only: `ci-gate --gates spike357-smoke-cft` and the like.
+  - name: spike357-smoke-safari
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh scripts/spike-357/gate.sh safari behind,front 1 20
+    artifacts: ["spike357-out/**"]
+  - name: spike357-smoke-cft
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh scripts/spike-357/gate.sh cft behind,front 1 20
+    artifacts: ["spike357-out/**"]
+  - name: spike357-smoke-firefox
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh scripts/spike-357/gate.sh firefox behind,front 1 20
+    artifacts: ["spike357-out/**"]
+  - name: spike357-smoke-textedit
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh scripts/spike-357/gate.sh textedit behind,front 1 20
+    artifacts: ["spike357-out/**"]
+  - name: spike357-safari-behind
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh safari behind 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-safari-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh safari front 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-cft-behind
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh cft behind 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-cft-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh cft front 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-firefox-behind
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh firefox behind 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-firefox-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh firefox front 20 85
+    artifacts: ["spike357-out/**"]
+  - name: spike357-textedit
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/spike-357/gate.sh textedit behind,front 20 85
+    artifacts: ["spike357-out/**"]

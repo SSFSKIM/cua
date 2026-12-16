@@ -364,7 +364,10 @@ extension Engine {
       defer { listedMs += monotonicMilliseconds() - started }
       return onScreenWindowListRead()
     }, capture: {
-      try timings.time("screenshotCapture") { try captureImage(SCContentFilter(desktopIndependentWindow: target), configuration) }
+      // Spike #357 (branch only): when the capture was asked for and answered, wall-clock ms.
+      timings.set("spike357CaptureStartedAt", spike357Now())
+      defer { timings.set("spike357CaptureEndedAt", spike357Now()) }
+      return try timings.time("screenshotCapture") { try captureImage(SCContentFilter(desktopIndependentWindow: target), configuration) }
     }, refresh: {
       // A cached window that no longer captures: list the shareable content again and retry once.
       lookup = try shareableWindows.window(number, timings: &timings, refresh: true)

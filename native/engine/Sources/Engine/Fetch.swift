@@ -307,6 +307,21 @@ class ElementSource: @unchecked Sendable {
     return read
   }
 
+  /// Spike #357 (branch only): every element this source has read, with what it read.
+  final func spike357Entries() -> [(AXUIElement, ElementData)] { dataCache.map { ($0.key.element, $0.value) } }
+
+  /// Spike #357 (branch only): forgets what this source read of each element `drop` names, so the next read of it is
+  /// made afresh. Answers how many it forgot.
+  @discardableResult final func spike357Invalidate(_ drop: (AXUIElement, ElementData) -> Bool) -> Int {
+    let keys = dataCache.filter { drop($0.key.element, $0.value) }.map(\.key)
+    for key in keys {
+      dataCache[key] = nil
+      visibleCache[key] = nil
+      frameCache[key] = nil
+    }
+    return keys.count
+  }
+
   /// The attributes a read requests: `observedAttributes`, without AXValue when the source does not read values.
   final var requestedAttributes: [String] { readsValue ? observedAttributes : observedAttributes.filter { $0 != kAXValueAttribute } }
 

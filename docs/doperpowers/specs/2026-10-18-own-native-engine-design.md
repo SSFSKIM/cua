@@ -10992,16 +10992,18 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - Hosted proof: gate `full-read-index` (dispatch only, `scripts/native-matrix/full-read-index-hosted.mjs`): the
     run's engine built and approved in a disposable home, Calculator in front (macOS 26.7.3, engine 0.4.16), this
     checkout's facade, service and client against main's at 1dbcf4ee as the control, their rounds interleaved on one
-    engine, a new connection per round. PASS in runs 49885896410 (2da2cd97), 49888233981 (629388f0) and 49889177867
-    (7bc7e235). In each, the fix's 8 rounds pressed Seven by the index kept from a first getApp, after 1 + 2 = and a
+    engine, a new connection per round. PASS in runs 49885896410 (2da2cd97), 49888233981 (629388f0), 49889177867
+    (7bc7e235) and 49890734910 (d3c8e95b). In each, the fix's 8 rounds pressed Seven by the index kept from a first getApp, after 1 + 2 = and a
     second getApp (`button Description: 7, ID: Seven`, the display then 7), and refused that index with the display
     unchanged after the engine connection's release and after a restart carrying the floors; the control's 8 rounds
     pressed `button Percent` (index 9, one element off, as #205 saw) and answered ok. A first getApp read the same,
     byte for byte, on both stacks.
-  - Cost, the same cell, per lane: full reads at rest (80 each) 63.7 / 97.1 ms p50 / p95 against main's 60.7 / 109.2
-    (run 49888233981) and 64.5 / 102.0 against 67.0 / 101.6 (run 49889177867); full reads after clicks, with the
-    engine's settle (16 each), 420 / 492 against 402 / 541 and 415 / 457 against 420 / 455: no difference beyond the
-    runs' spread. Size: Calculator's full read prints the same 1,628 characters on both lanes, its elements staying;
+  - Cost, the same cell, per lane, p50 / p95: full reads at rest (80 each) 63.7 / 97.1 ms against main's 60.7 / 109.2
+    (run 49888233981), 64.5 / 102.0 against 67.0 / 101.6 (49889177867) and 75.3 / 117.6 against 68.8 / 110.4
+    (49890734910); full reads after clicks, with the engine's settle (16 each), 420 / 492 against 402 / 541, 415 / 457
+    against 420 / 455 and 416 / 492 against 412 / 477. At rest the fix's p50 ran from 2.5 ms below main's to 6.5 ms
+    above (−4% to +9%), the engine's own time alike: matching against the kept lineage's last revision may cost a few
+    milliseconds on Calculator's 39 elements, within the runs' spread (main's own p50 moved from 61 to 69 ms). Size: Calculator's full read prints the same 1,628 characters on both lanes, its elements staying;
     where elements come and go, a new one takes an index above every one issued, as across a diff, so a full read's
     indexes run higher than main's renumbered ones. Each lineage change moves an app's indexes up by those issued so
     far on the connection (Calculator: 39 at each `end_task`), about one digit per tenfold: Calculator's first costs 10

@@ -10813,7 +10813,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   candidates or its `refused` flag, so no other candidate is ever taken in its place; #431's `recreatedRefused`, its
   twin search and `recreatedLabelsAgree` are main's. #298's edited-in-place exemption is kept: a text re-created in its
   recorded editable region (`editedInPlace`) with no title or description on either side is vouched for by its region,
-  its value set aside; each label part is read once.** Engine 0.4.17, plugin 0.33.23. `StalePoint.swift`
+  its value set aside; each label part is read once.** Engine 0.4.17, plugin 0.33.24. `StalePoint.swift`
   (`recreatedLabelCheck`, `recreatedLabelVerified`, `labelVetoed`, `RecordedHitMatch`, `StalePointVerdict.labelVeto`,
   `labelUnverified`).
   - What it fixes: main's label rule (`stalePointLabelsAgree`) lets a label only refuse, so a replacement it could not

@@ -1,0 +1,480 @@
+import CoreGraphics
+import Foundation
+import XCTest
+@testable import Engine
+
+// #521 (the coordinator's ruling 1ea561bc:1701): #296's re-created match and #305's re-created identity take a
+// replacement only when its label verified it (`recreatedLabelVerified`), as a veto on main's own pick. Main took any
+// replacement of the node's role, in place, that the record did not refuse (#431) and whose label did not differ: an
+// unknown label, a name on one side only (a text button replaced by an icon button named by aria-label), or none on
+// either side was pressed and answered ok. Here: the ticket's repro on both paths; every label shape on both paths; and
+// a per-line differential against main's own verdicts (1dbcf4ee), frozen in Fixtures/recreated-label-main.txt, in which
+// every line that changed is main's re-created keep turned into a refusal of main's own node, in a class whose label
+// never verified. The trees are synthetic; every label enters through the record's real decoder (`decodedLabels`).
+
+/// One label slot, as the app answers it.
+private enum Slot: CaseIterable, CustomStringConvertible {
+  case absent, empty, open, delete, failed, null, nonText
+  /// Recorded only: a value the observation withheld (#405, #501).
+  case withheld
+
+  static let both: [Slot] = [.absent, .empty, .open, .delete, .failed, .null, .nonText]
+  static let few: [Slot] = [.absent, .open, .failed]
+
+  var text: String? {
+    switch self {
+    case .empty: return ""
+    case .open: return "Open"
+    case .delete: return "Delete"
+    default: return nil
+    }
+  }
+  var description: String {
+    switch self {
+    case .absent: return "-"
+    case .empty: return "e"
+    case .open: return "O"
+    case .delete: return "D"
+    case .failed: return "f"
+    case .null: return "n"
+    case .nonText: return "#"
+    case .withheld: return "w"
+    }
+  }
+}
+
+/// A fake accessibility element: what it reads now (`frame` nil once destroyed).
+private final class El {
+  let role: String
+  var slots: [StalePointLabelPart: Slot] = [:]
+  /// The text of a part whose slot is a text, past `Slot.text` (an edited text's value).
+  var texts: [StalePointLabelPart: String] = [:]
+  var frame: CGRect?
+  var actions: [String] = []
+  weak var editableAncestor: El?
+  weak var parent: El?
+  var children: [El] = []
+
+  init(_ role: String, _ frame: CGRect?, title: Slot = .absent, description: Slot = .absent, value: Slot = .absent, actions: [String] = []) {
+    self.role = role
+    self.frame = frame
+    self.actions = actions
+    slots = [.title: title, .description: description, .value: value]
+  }
+
+  func add(_ child: El) {
+    child.parent = self
+    children.append(child)
+  }
+
+  func text(_ part: StalePointLabelPart) -> String? { texts[part] ?? slots[part]?.text }
+
+  func destroy() {
+    frame = nil
+    parent?.children.removeAll { $0 === self }
+    parent = nil
+  }
+}
+
+/// The live seam as `StalePointReads.live` answers: `title`/`description`/`value` read a failed, null or non-text slot as
+/// none (`liveLabel`); `label` is main's single read; `strictLabel` the strict one.
+private var reads: StalePointReads<El> { StalePointReads<El>(
+  role: { $0.frame == nil ? nil : $0.role }, frame: { $0.frame }, parent: { $0.parent }, children: { $0.frame == nil ? nil : $0.children },
+  title: { $0.text(.title) }, description: { $0.text(.description) }, value: { $0.text(.value) },
+  editableAncestor: { $0.editableAncestor }, actions: { $0.frame == nil ? nil : $0.actions },
+  label: { el, part in read(el, part, strict: false) }, same: { $0 === $1 }, gone: { $0.frame == nil },
+  strictLabel: { el, part in read(el, part, strict: true) }) }
+
+private func read(_ el: El, _ part: StalePointLabelPart, strict: Bool) -> StalePointLabelRead {
+  let answer: (CFTypeRef?, AXError)
+  switch el.slots[part] ?? .absent {
+  case .failed: answer = (nil, .cannotComplete)
+  case .null: answer = (kCFNull, .success)
+  case .nonText: answer = (nonTextLabelSlot, .success)
+  case .absent, .withheld: answer = el.texts[part].map { ($0 as CFString, AXError.success) } ?? (nil, .noValue)
+  default: answer = (el.text(part)! as CFString, .success)
+  }
+  return strict ? stalePointStrictLabelRead(answer.0, answer.1) : stalePointLabelRead(answer.0, answer.1)
+}
+
+/// The record an observation with a screenshot makes of `root`'s tree, each label decoded as the walk decodes it; a
+/// withheld value recorded unread, as #501 records one.
+private struct Record {
+  let nodes: [ScreenshotNode<El>]
+  let frameless: [ScreenshotNode<El>]
+  let members: (El) -> Bool?
+
+  init(_ root: El) {
+    var out: [ScreenshotNodeRead<El>] = []
+    var next = 0
+    func walk(_ el: El, parent: Int?, depth: Int) {
+      let number = next
+      next += 1
+      func parts(_ slot: Slot) -> Set<StalePointLabelPart> { Set(el.slots.filter { $0.value == slot }.map(\.key)) }
+      let labels = decodedLabels(role: el.role, title: el.text(.title), description: el.text(.description), value: el.text(.value),
+                                 null: parts(.null), failed: parts(.failed), nonText: parts(.nonText))
+      let withheld = el.role == "AXStaticText" && el.slots[.value] == .withheld ? Set([StalePointLabelPart.value]) : []
+      out.append(ScreenshotNodeRead(element: el, number: number, parent: parent, depth: depth, role: el.role, title: labels.title,
+                                    description: labels.description, frame: el.frame, actions: el.actions, childCount: el.children.count,
+                                    children: el.children, value: withheld.isEmpty ? screenshotLabelValue(role: el.role, labels.value) : nil,
+                                    labelsUnread: labels.unread.union(withheld), labelsNull: labels.null, labelsNonText: labels.nonText,
+                                    valueOpen: withheld.isEmpty && labels.valueOpen))
+      for child in el.children { walk(child, parent: number, depth: depth + 1) }
+    }
+    walk(root, parent: nil, depth: 0)
+    let record = screenshotRecord(out) { AnyHashable(ObjectIdentifier($0)) }
+    (nodes, frameless) = (record.nodes, record.frameless)
+    let complete = screenshotChildrenRecorded(out) { ObjectIdentifier($0) }
+    members = { complete[ObjectIdentifier($0)] }
+  }
+
+  func verdict(at point: CGPoint, shift: CGVector = .zero, hit: El?) -> StalePointVerdict<El> {
+    stalePointVerdict(at: point, windowShift: shift, nodes: nodes, frameless: frameless, recorded: members, hit: hit, reads: reads)
+  }
+}
+
+private let controlFrame = CGRect(x: 100, y: 100, width: 40, height: 30)
+private let point = CGPoint(x: 120, y: 115)
+
+/// The scenes: where the control lies, what lies over it, what the hit is, and what the route presses.
+private enum Scene: String, CaseIterable {
+  /// #296's direct path in a page: the deepest node at the point is the button; the hit its replacement.
+  case direct
+  /// The same in a native window (no web area), the window moved by 30 pt since the screenshot.
+  case nativeShifted
+  /// #305: a deeper group survives over the point (the deepest node), the hit the replacement; the press gate on it.
+  case over
+  /// The press gate alone: the hit the surviving group itself (kept), the route pressing the replacement. #433's check of
+  /// the control beneath runs too and is main's (#709).
+  case press
+  /// An AXStaticText in its link, re-created: the value path.
+  case text
+  /// An AXStaticText in its recorded editable region, re-created by typing: #298's edited-in-place exemption.
+  case edited
+}
+
+/// One scene built with the original control's labels, recorded, then the control replaced in place with `now`'s
+/// labels. -> the verdict, the press gate's verdict on what the route presses, and the elements a line names.
+private struct Replay {
+  let verdict: StalePointVerdict<El>
+  let press: StalePointVerdict<El>
+  let names: [ObjectIdentifier: String]
+  /// The recorded control, for the label's class.
+  let recorded: ScreenshotNode<El>
+  let replacement: El
+}
+
+private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [StalePointLabelPart: Slot], editedNow: String? = nil) -> Replay {
+  let window = El("AXWindow", CGRect(x: 0, y: 0, width: 600, height: 400))
+  let shift = scene == .nativeShifted ? CGVector(dx: 30, dy: 0) : .zero
+  let bar = El("AXGroup", CGRect(x: 0, y: 80, width: 600, height: 100))
+  if scene == .nativeShifted {
+    window.add(bar)
+  } else {
+    let page = El("AXWebArea", CGRect(x: 0, y: 50, width: 600, height: 350))
+    window.add(page)
+    page.add(bar)
+  }
+  let textScene = scene == .text || scene == .edited
+  let holder: El
+  if scene == .edited {
+    holder = El("AXTextArea", controlFrame.insetBy(dx: -10, dy: -10))
+  } else if scene == .text {
+    holder = El("AXLink", controlFrame.insetBy(dx: -10, dy: -10), actions: ["AXPress"])
+  } else {
+    holder = bar
+  }
+  if textScene { bar.add(holder) }
+  func control(_ slots: [StalePointLabelPart: Slot]) -> El {
+    let el = El(textScene ? "AXStaticText" : "AXButton", controlFrame, actions: textScene ? [] : ["AXPress"])
+    for (part, slot) in slots { el.slots[part] = slot }
+    if scene == .edited { el.editableAncestor = holder }
+    return el
+  }
+  let original = control(then)
+  if scene == .edited { original.texts[.value] = "Hello" }
+  holder.add(original)
+  var group: El?
+  if scene == .over || scene == .press {
+    let wrap = El("AXGroup", controlFrame.insetBy(dx: -10, dy: -10))
+    let badge = El("AXGroup", controlFrame)
+    wrap.add(badge)
+    bar.add(wrap)
+    group = badge
+  }
+  let record = Record(window)
+  if scene == .nativeShifted {
+    for el in [window, bar, original] { el.frame = el.frame?.offsetBy(dx: shift.dx, dy: shift.dy) }
+  }
+  original.destroy()
+  let replacement = control(now)
+  if scene == .nativeShifted { replacement.frame = controlFrame.offsetBy(dx: shift.dx, dy: shift.dy) }
+  if let editedNow { replacement.texts[.value] = editedNow }
+  holder.add(replacement)
+  let posted = CGPoint(x: point.x + shift.dx, y: point.y + shift.dy)
+  let hit = scene == .press ? group : replacement
+  let verdict = record.verdict(at: posted, shift: shift, hit: hit)
+  let press = stalePointPressVerdict(replacement, verdict, reads: reads)
+  var names: [ObjectIdentifier: String] = [ObjectIdentifier(original): "A", ObjectIdentifier(replacement): "B"]
+  if let group { names[ObjectIdentifier(group)] = "G" }
+  return Replay(verdict: verdict, press: press, names: names, recorded: record.nodes.first { $0.element === original }!, replacement: replacement)
+}
+
+/// A line: what the verdict and the press gate answered, the elements named, as main's lines were written.
+private func line(_ r: Replay) -> String {
+  func name(_ el: El?) -> String { el.map { r.names[ObjectIdentifier($0)] ?? "?" } ?? "-" }
+  let v = r.verdict, p = r.press
+  return [v.reason.rawValue, v.refused ? "R" : "K", v.identity?.rawValue ?? "-", name(v.node?.element), name(v.current),
+          v.recordedHitBy?.rawValue ?? "-", name(v.underlying?.element), v.underlyingIdentity?.rawValue ?? "-",
+          p.reason.rawValue, p.refused ? "R" : "K", p.recordedHitBy?.rawValue ?? "-"].joined(separator: ",")
+}
+
+/// How the label compares under 1146's three-valued reads, the first part either side carries deciding; written here
+/// independently of the engine's `recreatedLabelCheck`. #298's edited-in-place exemption: a text in its recorded editable
+/// region is judged without its value, and no title or description on either side verifies.
+private enum Class: String, CaseIterable { case verified, differ, unknown, oneSided, none }
+
+private func labelClass(_ node: ScreenshotNode<El>, _ now: El, edited: Bool) -> Class {
+  let parts: [StalePointLabelPart] = node.role == "AXStaticText" && !edited ? [.title, .description, .value] : [.title, .description]
+  for part in parts {
+    let then = node.strictLabel(part), live = reads.readStrictLabel(now, part)
+    if then == .null, live == .null { continue }
+    guard case let .text(a) = then, case let .text(b) = live else { return .unknown }
+    let (x, y) = (a.flatMap { $0.isEmpty ? nil : $0 }, b.flatMap { $0.isEmpty ? nil : $0 })
+    if let x, let y {
+      let same = part == .value ? stalePointLabelWords(x) == stalePointLabelWords(y) : x == y
+      return same ? .verified : .differ
+    }
+    if x == nil, y == nil { continue }
+    return .oneSided
+  }
+  return edited ? .verified : .none
+}
+
+/// Every case of a scene, in a fixed order: its name, its labels then and now, and the edited text's value now.
+private func cases(_ scene: Scene) -> [(key: String, then: [StalePointLabelPart: Slot], now: [StalePointLabelPart: Slot], edited: String?)] {
+  var out: [(String, [StalePointLabelPart: Slot], [StalePointLabelPart: Slot], String?)] = []
+  switch scene {
+  case .direct, .nativeShifted, .over, .press:
+    for t in Slot.both { for d in Slot.both { for t2 in Slot.both { for d2 in Slot.both {
+      out.append(("\(t)\(d)>\(t2)\(d2)", [.title: t, .description: d], [.title: t2, .description: d2], nil))
+    } } } }
+  case .text:
+    for t in Slot.few { for d in Slot.few { for t2 in Slot.few { for d2 in Slot.few {
+      for v in Slot.both + [.withheld] { for v2 in Slot.both {
+        out.append(("\(t)\(d)\(v)>\(t2)\(d2)\(v2)", [.title: t, .description: d, .value: v], [.title: t2, .description: d2, .value: v2], nil))
+      } }
+    } } } }
+  case .edited:
+    for t in Slot.few { for d in Slot.few { for t2 in Slot.few { for d2 in Slot.few {
+      for typed in ["Hello", "Hello world"] {
+        out.append(("\(t)\(d)>\(t2)\(d2)/\(typed)", [.title: t, .description: d, .value: .absent], [.title: t2, .description: d2, .value: .absent], typed))
+      }
+    } } } }
+  }
+  return out
+}
+
+/// The frozen lines: `O <id> <line>` gives each distinct line an id; `S <scene> <count> <id>*<run>,...` the scene's lines
+/// in `cases` order, run-length coded.
+private func mainLines(file: StaticString = #filePath) throws -> [Scene: [String]] {
+  let url = URL(fileURLWithPath: "\(file)").deletingLastPathComponent().appendingPathComponent("Fixtures/recreated-label-main.txt")
+  let text = try String(contentsOf: url, encoding: .utf8)
+  var outcomes: [Int: String] = [:]
+  var scenes: [Scene: [String]] = [:]
+  for raw in text.split(separator: "\n") where !raw.hasPrefix("#") {
+    let fields = raw.split(separator: " ", maxSplits: 3).map(String.init)
+    if fields[0] == "O" { outcomes[Int(fields[1])!] = fields[2] }
+    if fields[0] == "S", let scene = Scene(rawValue: fields[1]) {
+      var lines: [String] = []
+      for chunk in fields[3].split(separator: ",") {
+        let pair = chunk.split(separator: "*")
+        lines += Array(repeating: outcomes[Int(pair[0])!]!, count: Int(pair[1])!)
+      }
+      XCTAssertEqual(lines.count, Int(fields[2]), scene.rawValue)
+      scenes[scene] = lines
+    }
+  }
+  return scenes
+}
+
+final class RecreatedLabelVerifiedTests: XCTestCase {
+  /// The ticket's repro, #305's path: a deeper group survives at the point, a unique button is re-created in place, its
+  /// recorded title non-text (a CFNumber), no description, its live title absent. Main kept it as `recordedHit` and the
+  /// press gate accepted it; now the verdict refuses `interactiveHit` and the press gate `pressedOther`, the guard's own
+  /// sentence asking for a new screenshot.
+  func testTheTicketsReproRefusesOnTheRecordedHitPath() {
+    let r = replay(.over, then: [.title: .nonText], now: [:])
+    XCTAssertEqual(r.recorded.label(.title), .text(nil), "the record reads the numeric title as main did")
+    XCTAssertEqual(r.recorded.strictLabel(.title), .nonText)
+    XCTAssertEqual(r.verdict.reason, .interactiveHit)
+    XCTAssertTrue(r.verdict.refused)
+    XCTAssertTrue(r.verdict.node?.element === nil || r.verdict.node?.role == "AXGroup", "the node is main's, the group")
+    XCTAssertTrue(r.press.refused)
+    let outcome = stalePointOutcome(r.verdict, ms: 0, reads: reads)
+    XCTAssertEqual(outcome.refusal?.errorName, "screenChangedSinceScreenshot")
+    XCTAssertEqual(outcome.refusal?.message,
+                   "The screen changed since the screenshot: the AXGroup it showed at this point is no longer what it reaches; AXButton is there now. Nothing was sent. Call getScreenshot for a new screenshot, then give the coordinates in its pixels.")
+    XCTAssertEqual(outcome.record.wire["labelUnverified"] as? Bool, true)
+    XCTAssertEqual(outcome.record.wire["reason"] as? String, "interactiveHit")
+    XCTAssertEqual(StalePointRecord(r.press, ms: 0).wire["labelUnverified"] as? Bool, true)
+  }
+
+  /// #296's direct path: the button itself is the node at the point. Main took the replacement as the node re-created;
+  /// now `nodeGone`, nothing named as found.
+  func testTheTicketsReproRefusesOnTheDirectPath() {
+    let r = replay(.direct, then: [.title: .nonText], now: [:])
+    XCTAssertEqual(r.verdict.reason, .nodeGone)
+    XCTAssertNil(r.verdict.current)
+    XCTAssertNil(r.verdict.identity)
+    XCTAssertTrue(r.press.refused)
+    let outcome = stalePointOutcome(r.verdict, ms: 0, reads: reads)
+    XCTAssertEqual(outcome.refusal?.errorName, "screenChangedSinceScreenshot")
+    XCTAssertEqual(outcome.refusal?.message,
+                   "The screen changed since the screenshot: the AXButton it showed at this point is gone; AXButton is there now. Nothing was sent. Call getScreenshot for a new screenshot, then give the coordinates in its pixels.")
+    XCTAssertEqual(outcome.record.wire as NSDictionary, ["verdict": "refused", "reason": "nodeGone", "recordedRole": "AXButton", "hitRole": "AXButton",
+                                                         "labelUnverified": true, "ms": 0, "webAreaReads": 2] as NSDictionary)
+  }
+
+  /// The live web cell's shape (run 49881926930): a text button "Open" (AXTitle) replaced by an icon button named
+  /// "Delete" by aria-label (AXDescription). Main agreed at the title, one side lacking it, and pressed "Delete".
+  func testANameMovedToTheDescriptionIsNotVerified() {
+    let r = replay(.direct, then: [.title: .open], now: [.description: .delete])
+    XCTAssertEqual(r.verdict.reason, .nodeGone)
+    XCTAssertEqual(stalePointOutcome(r.verdict, ms: 0, reads: reads).refusal?.message,
+                   "The screen changed since the screenshot: the AXButton \"Open\" it showed at this point is gone; AXButton \"Delete\" is there now. Nothing was sent. Call getScreenshot for a new screenshot, then give the coordinates in its pixels.")
+  }
+
+  /// Genuine re-creations whose label verifies keep as on main: the same title, the same description, a text's value by
+  /// its words, and a text typed over in its editable region (#298's exemption).
+  func testAVerifiedReCreationKeeps() {
+    for scene in [Scene.direct, .nativeShifted, .over] {
+      let r = replay(scene, then: [.title: .open], now: [.title: .open])
+      XCTAssertFalse(r.verdict.refused, "\(scene)")
+      XCTAssertNil(StalePointRecord(r.verdict, ms: 0).wire["labelUnverified"], "\(scene)")
+      XCTAssertFalse(r.press.refused, "\(scene)")
+      XCTAssertFalse(replay(scene, then: [.description: .delete], now: [.description: .delete]).verdict.refused, "\(scene)")
+    }
+    let like = replay(.text, then: [.value: .absent], now: [.value: .absent], editedNow: nil)
+    XCTAssertTrue(like.verdict.refused, "a text with no label anywhere is `none`")
+    let edited = replay(.edited, then: [:], now: [:], editedNow: "Hello world")
+    XCTAssertFalse(edited.verdict.refused, "typed over in its region: \(edited.verdict.reason)")
+    XCTAssertEqual(edited.verdict.identity, .recreated)
+  }
+
+  /// Every label shape on both paths (title and description, each absent, empty, "Open", "Delete", failed, null or
+  /// non-text, then and now): a re-created match keeps exactly where the label verified it.
+  func testEveryLabelShapeKeepsOnlyWhereItVerified() {
+    for scene in [Scene.direct, .over] {
+      var kept: [Class: Int] = [:], total: [Class: Int] = [:]
+      for c in cases(scene) {
+        let r = replay(scene, then: c.then, now: c.now)
+        let cls = labelClass(r.recorded, r.replacement, edited: false)
+        total[cls, default: 0] += 1
+        if !r.verdict.refused, !r.press.refused { kept[cls, default: 0] += 1 }
+        XCTAssertEqual(!r.verdict.refused && !r.press.refused, cls == .verified, "\(scene) \(c.key): \(cls) \(r.verdict.reason)")
+      }
+      XCTAssertEqual(kept, [.verified: total[.verified]!], "\(scene)")
+      print("RECREATED521 \(scene) classes: \(total.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
+      XCTAssertEqual(total, expectedClasses, "\(scene): the shapes by class")
+    }
+  }
+
+  /// The differential (the ruling's proof): every scene's every case against main's own line (1dbcf4ee, frozen). A line
+  /// may differ only as main's keep through a re-created match turned into a refusal of main's own node, with nothing
+  /// found or pressed in its place, in a case whose label never verified. No verified case changes.
+  func testOnlyUnverifiedReCreatedKeepsTurnIntoRefusals() throws {
+    let record = ProcessInfo.processInfo.environment["CUA_RECORD_RECREATED_LABEL_MAIN"]
+    var scenes: [Scene: [String]] = [:]
+    var flips: [String: Int] = [:]
+    let main = record == nil ? try mainLines() : [:]
+    for scene in Scene.allCases {
+      var lines: [String] = []
+      for (index, c) in cases(scene).enumerated() {
+        let r = replay(scene, then: c.then, now: c.now, editedNow: c.edited)
+        let head = line(r)
+        lines.append(head)
+        guard record == nil, let was = main[scene]?[index] else { continue }
+        // The meta's `labelUnverified` names exactly the lines the veto changed.
+        XCTAssertEqual(r.verdict.labelUnverified || r.press.labelUnverified, head != was, "\(scene) \(c.key)")
+        if head == was { continue }
+        let what = "\(scene) \(c.key): main \(was), head \(head)"
+        let cls = labelClass(r.recorded, r.replacement, edited: scene == .edited && c.edited != nil)
+        XCTAssertNotEqual(cls, .verified, what)
+        XCTAssertNotEqual(cls, .differ, what)
+        flips["\(scene) \(cls)", default: 0] += 1
+        let m = was.split(separator: ",").map(String.init), h = head.split(separator: ",").map(String.init)
+        // main: kept, by a re-created match (its identity re-created, or a recordedHit, or the press gate's recordedHit).
+        XCTAssertEqual(m[1], "K", what)
+        XCTAssertTrue(m[2] == "recreated" || m[0] == "recordedHit" || m[8] == "recordedHit", what)
+        // head: refused, main's node, nothing found or pressed in the re-created one's place, #433's beneath main's.
+        XCTAssertEqual(h[9], "R", what)
+        XCTAssertEqual(h[3], m[3], "the same node: \(what)")
+        XCTAssertEqual(Array(h[6...7]), Array(m[6...7]), "the control beneath is main's: \(what)")
+        if m[2] == "recreated" {
+          XCTAssertEqual(Array(h[0...2]), ["nodeGone", "R", "-"], what)
+          XCTAssertEqual(h[4], "-", what)
+        } else if m[0] == "recordedHit" {
+          XCTAssertEqual(Array(h[0...2]), ["interactiveHit", "R", m[2]], what)
+          XCTAssertEqual(h[4], m[4], what)
+        } else {
+          XCTAssertEqual(Array(h[0...7]), Array(m[0...7]), "the verdict is main's; only the press gate refuses: \(what)")
+          XCTAssertEqual(h[8], "pressedOther", what)
+        }
+      }
+      scenes[scene] = lines
+    }
+    if let record {
+      try write(scenes, to: URL(fileURLWithPath: record))
+      return
+    }
+    print("RECREATED521 flips: \(flips.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
+    XCTAssertEqual(flips, expectedFlips, "the lines that turned into refusals, by scene and class")
+  }
+
+  /// #709 (out of #521's scope): #433's control beneath an inert layer is still matched by main's lenient rule, so a
+  /// re-created control beneath with an unverified label keeps the point as on main.
+  func testTheControlBeneathAnInertLayerIsStillMains() {
+    let r = replay(.press, then: [.title: .nonText], now: [:])
+    XCTAssertFalse(r.verdict.refused)
+    XCTAssertEqual(r.verdict.underlyingIdentity, .recreated)
+    XCTAssertTrue(r.press.refused, "the press gate on the replacement refuses (#305's branch)")
+  }
+}
+
+/// The shapes of `testEveryLabelShapeKeepsOnlyWhereItVerified`'s cases, by class.
+private let expectedClasses: [Class: Int] = [.verified: 108, .differ: 108, .unknown: 1728, .oneSided: 432, .none: 25]
+
+/// The flips the differential expects, by scene and class.
+private let expectedFlips: [String: Int] = [
+  "direct none": 25, "direct oneSided": 432, "direct unknown": 1688,
+  "nativeShifted none": 25, "nativeShifted oneSided": 432, "nativeShifted unknown": 1688,
+  "over none": 25, "over oneSided": 432, "over unknown": 1688,
+  "press none": 25, "press oneSided": 432, "press unknown": 1688,
+  "text none": 5, "text oneSided": 1128, "text unknown": 2809,
+  "edited oneSided": 40, "edited unknown": 100,
+]
+
+private func write(_ scenes: [Scene: [String]], to url: URL) throws {
+  var ids: [String: Int] = [:]
+  var outcomes: [String] = []
+  var body: [String] = []
+  for scene in Scene.allCases {
+    guard let lines = scenes[scene] else { continue }
+    var runs: [(Int, Int)] = []
+    for line in lines {
+      let id = ids[line] ?? { let id = outcomes.count; ids[line] = id; outcomes.append(line); return id }()
+      if let last = runs.last, last.0 == id { runs[runs.count - 1].1 += 1 } else { runs.append((id, 1)) }
+    }
+    body.append("S \(scene.rawValue) \(lines.count) \(runs.map { "\($0.0)*\($0.1)" }.joined(separator: ","))")
+  }
+  let header = [
+    "# RecreatedLabelVerifiedTests.testOnlyUnverifiedReCreatedKeepsTurnIntoRefusals: main's own line for every case, written by",
+    "# the test with CUA_RECORD_RECREATED_LABEL_MAIN=<this file> on main's engine source (1dbcf4eee, before #521). A line:",
+    "# reason, kept/refused, identity, node, current, recordedHitBy, control beneath, its identity, then the press gate's",
+    "# reason, kept/refused and recordedHitBy; elements A (the original), B (the replacement), G (the surviving group).",
+    "# O <id> <line>; S <scene> <cases> <id>*<run>,... in the test's case order.",
+  ]
+  let text = (header + outcomes.enumerated().map { "O \($0.offset) \($0.element)" } + body).joined(separator: "\n") + "\n"
+  try text.write(to: url, atomically: true, encoding: .utf8)
+}

@@ -74,7 +74,17 @@ function lineTool(path, args = []) {
   return {ask: q => new Promise(ok => { waiters.push(ok); child.stdin.write(JSON.stringify(q) + '\n'); }), kill: () => child.kill('SIGTERM')};
 }
 const side = lineTool(opt.side), pix = lineTool(opt.pix);
-async function front(pid, activate = true) { const r = await side.ask({op: 'front', pid, activate}); if (!r.ok) throw new Error('foreground ' + JSON.stringify(r)); return r; }
+// Foreground by activation, retried, then by System Events (a Firefox launched from its binary has refused the first
+// activation on the hosted runner: run 49847338138's firefox-front).
+async function front(pid, activate = true) {
+  let r;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    r = await side.ask({op: 'front', pid, activate});
+    if (r.ok) return r;
+    if (attempt === 1) osa(`tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`);
+  }
+  throw new Error('foreground ' + JSON.stringify(r));
+}
 
 // The AX timeline of the app (./axwatch.swift).
 const axlog = [];

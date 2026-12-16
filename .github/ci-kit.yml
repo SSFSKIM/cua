@@ -720,6 +720,36 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/views-hosted.mjs --out views-out
     artifacts: ["views-out/**"]
+  # #708: an element index the model kept from one full read names the same element after the next full read, or is
+  # refused, never another (scripts/native-matrix/full-read-index-hosted.mjs): the run's own engine built and approved in
+  # a disposable home, Calculator in front, read through cua's facade and service on the engine's own client, a new
+  # connection per round. Two lanes take turns: this checkout's facade, service and client, and the control, the same
+  # files of main before the fix (CONTROL_COMMIT, from the history), which numbers a full read from 0 again. getApp and
+  # the Seven key's index kept, 1 + 2 = clicked, getApp again, a click by the kept index: the fix presses Seven (the
+  # display reads 7) or refuses with nothing pressed, and refuses it after the engine connection is released (end_task);
+  # the control has to press another element and answer ok at least once. A first getApp reads byte for byte the same
+  # on both lanes; each lane's full reads are timed (p50, p95) and sized. Dispatch only: `ci-gate <sha> --gates
+  # full-read-index`.
+  - name: full-read-index
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "full-read-index: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-fr.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/full-read-index-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/full-read-index-hosted.mjs --out full-read-index-out
+    artifacts: ["full-read-index-out/**"]
   # #420: text a Latin layout cannot key, typed into background Chromium-family apps one press per UTF-16 unit, live
   # (scripts/native-matrix/nonbmp-keys-hosted.mjs, ./nonbmp-keys-gate.sh): this checkout's engine and main's built and
   # approved in disposable homes, one after the other. A loopback page's plain input, password field, contenteditable,

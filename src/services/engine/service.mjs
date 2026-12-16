@@ -8,8 +8,9 @@
 //
 // get_app_state takes cua's two view options beside the vendor's disableDiff (#658): `root` (an element index) and
 // `depth` (levels below it or the window), which ./observations.mjs `read` renders over the observation's own
-// numbering, with no disableDiff sent; and its answer carries `outline` when a plain observation's text is past
-// OUTLINE_CAP (./view.mjs): what the facade shows the model in its place, while `text` stays the whole.
+// numbering; and its answer carries `outline` when a plain observation's text is past OUTLINE_CAP (./view.mjs): what the
+// facade shows the model in its place, while `text` stays the whole. disableDiff asks the service for the whole tree in
+// place of the diff and is never sent to the engine (#708), so a full read keeps the lineage and its indexes.
 //
 // by forwarding to cua's engine (./client.mjs) at the bundle CUA_ENGINE_APP names. Every method but list_apps runs under
 // the policy (./policy.mjs): the app resolved, refused when forbidden, approved by an elicitation on every call (the
@@ -35,6 +36,9 @@
 //   not, and neither relaunches on the failure itself.
 // - Index translation: an element_index becomes `element`, the token the app's latest observation numbered so, and every
 //   execute carries the lineage of that observation (coordinates and keys too), which the engine checks.
+// - Index floors (#708, ./index-floors.mjs): an app's numbering starts no lower than the request metadata's
+//   `cua/indexFloors` for it, and every observation shown reports each app's next index there in the result meta, which
+//   the MCP connection keeps across a runtime's idle stop or a replaced worker, so no service reissues an index.
 // - Result meta, per call (response meta merges by key across an execution's calls, so each call resets its keys and
 //   one that does not set a key leaves no earlier call's value standing as its own): codex/toolSurface (the policy's);
 //   cua/nativeEngine {engine, version, build} on every result; cua/engineMs, the client's time around the socket round
@@ -122,6 +126,7 @@
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {createEngineClient} from './client.mjs';
+import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
@@ -329,19 +334,27 @@ export function createService({nodeRepl, client = null}) {
   }
 
   async function getAppState(given, input, target, outputDirectory) {
-    // A view (#658: `root` or `depth`) never sends disableDiff, which would start a new lineage and renumber from 0: it
-    // prints its full scope on the observation's own numbering, so disableDiff has nothing left to do there.
+    // disableDiff is the service's (#708): it prints the whole tree in place of the diff, and never reaches the engine,
+    // where it would end the app's lineage and with it every index the model holds, so an index kept from getApp keeps
+    // its element across the next getApp. The engine re-reads the whole window on every observation, so a full read
+    // on the kept lineage is as fresh as one on a new lineage. A view (#658: `root` or `depth`) prints its full scope
+    // on the observation's own numbering, so disableDiff has nothing to do there.
     const {root, depth, view} = viewOptions(input);
     // A root the latest observation already refuses is refused before the engine observes anything (#658).
     if (root !== undefined) observations.checkRoot(target.appPath, root);
-    const args = {app: target.appPath, includeScreenshot: true, outputDirectory, ...(!view && input.disableDiff !== undefined ? {disableDiff: input.disableDiff} : {})};
+    const args = {app: target.appPath, includeScreenshot: true, outputDirectory};
     const skyshot = await call('get_app_state', args);
     const seen = skyshot.app ?? {};
     if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null) || (seen.pid ?? null) !== (target.pid ?? null)) {
       forget(given, identities.get(given));
       if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null)) throw new IdentityChanged();
     }
-    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth} : {disableDiff: input.disableDiff === true});
+    // The connection's floor for the app (#708): a service that started over (the runtime's idle stop, a replaced
+    // worker) numbers on from what the connection's earlier one issued; and the floors go back for the next one.
+    const floor = floorOf(nodeRepl?.requestMeta, target.appPath);
+    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
+    // The request's floors with this service's raised over them: a report never drops an app an earlier service numbered.
+    setMeta({[INDEX_FLOORS_META]: Object.fromEntries(raiseFloors(raiseFloors(new Map(), nodeRepl?.requestMeta?.[INDEX_FLOORS_META]), observations.floors()))});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
     if (skyshot.screenshotOmitted) setMeta({'cua/screenshotOmitted': skyshot.screenshotOmitted});
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});

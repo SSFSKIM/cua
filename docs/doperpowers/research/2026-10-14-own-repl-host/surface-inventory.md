@@ -1326,3 +1326,17 @@ levels, and a tree past 30,000 characters is shown as an outline;", and "or a tr
 it. `linux-engine.md` ends with a paragraph of its own:
 
 > To read less of a busy window, `getAXState({root: <ID>, depth: <n>})` shows a view: `root` the element with that ID and what it holds, `depth` the levels shown below it or the window. A view leaves out unnamed containers, which count for no level, ends a line cut at the depth with `(+k)` for the k elements under it, and cuts every line but the root's at 300 characters; its IDs are the tree's own. A `root` the window no longer holds answers `Unknown element ID <n> for this window; observe it again with getAXState() for its current IDs.`, and nothing is shown. When a window's state would be longer than 30,000 characters, it is shown as an outline in its place, the view to the deepest depth that fits about 12,000 characters, with a line beginning `[outline:` that says how to read the rest; `getAXState()` still returns the whole state, so code can search it. `cua.getApp({ windowId }, options)` takes the same `root` and `depth`, and `{emit: false}` to show nothing.
+
+### Table 3 amendment (2026-12-16, #708)
+
+#708 (the own native engine spec's Decision Log, the #708 entry) keeps an element's ID across a full read where the
+engine keeps the element, and never gives an ID to another element, on cua's macOS engine (the vendor-engine rollback runs the vendor's facade and documents
+and gets neither). `macos/accessibility-tree` now ends, after #658's sentences:
+
+> An element ID from an earlier read, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), names the same element or fails with `The element ID is no longer valid…` with nothing sent; it is never given to another element. It can fail while its element is still shown (after the app relaunches, the task ends with `end_task` or the runtime restarts, and sometimes after the element moved or a cut tree left it out), so after that refusal observe again for the current IDs. On a device reached through `devices_use` this holds within one task: after `end_task` there, observe again before using an earlier ID.
+
+and its pointer in `agent-cursor.md` adds, before "read when": "an earlier element ID, from a full read too, names the
+same element or is refused, never another, and may be refused while its element is still shown, so observe again then;".
+The guarantee is the same element or a refusal, not that an element still shown keeps its ID: the engine retires some
+reordered siblings whose handles stay, and the service retires IDs a cut tree leaves out (the medium review of
+1dbcf4ee..407c9070). On a remote device the floors do not outlive a task (tech-debt-tracker).

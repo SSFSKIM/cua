@@ -196,7 +196,7 @@ export function proofCoverage({only}) {
 }
 // The scenes a plan brings up.
 export const scenesOf = plan => SCENE_ORDER.filter(id => plan.frontmost.some(t => SCENE_OF[t] === id)
-  || plan.background.some(p => SCENE_OF[p.driven] === id || p.user === id) || plan.launch.some(l => l.scene === id || l.user === id)
+  || plan.background.some(p => SCENE_OF[p.driven] === id || p.user === id) || plan.launch.some(l => (l.scene === id && id !== 'textedit') || l.user === id)
   || (plan.concurrent ?? []).some(d => d === id || CONCURRENT_USE.user === id) || (plan.sheet && [CONCURRENT_USE_SHEET.driven, CONCURRENT_USE_SHEET.user].includes(id))
   || ((plan.intervention?.some(k => k !== 'firesPaste') || plan.keyRoute) && id === 'textedit') || (plan.intervention?.includes('firesPaste') && id === 'chrome') || unicodeRowsOf(plan.unicode ?? {fields: [], conditions: []}).some(r => r.field === id || r.user === id
     // The Korean source is read only after its target is refocused through another scene (./unicode-run.mjs koreanIn).
@@ -1018,7 +1018,8 @@ async function launchRowOf(ctx, {scene, user}) {
   await ctx.checkpoint();
   const key = `row:${ctx.rows.length}`;
   const row = {section: 'launch', id: `${scene}/background/launch@${user}`, engine: ctx.engine, sample: ctx.n, ok: false, scene, user, regime: 'background', method: 'getApp', case: 'launch'};
-  const app = ctx.records[scene]?.app;
+  // TextEdit's launch needs no scene up: it is launched by its own path, from a state the run never touched.
+  const app = ctx.records[scene]?.app ?? SCENES[scene].app;
   const front = activateUser(ctx, user);
   const skipped = notActivated(ctx, user, [SCENES[scene].bundleId, SCENES[user].bundleId]);
   if (skipped) return push(ctx, {...row, frontKey: skipped});

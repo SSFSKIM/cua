@@ -39,7 +39,10 @@ func topLeft(_ r: NSRect) -> [String: Double] {
 
 let role: NSAccessibility.Role = options["role"] == "checkbox" ? .checkBox : .button
 let over = options["over"] == "yes"
-let bare = options["bare"] == "yes"
+/// The window's own buttons removed: `yes` all three, `zoom` the full-screen (zoom) button only, `closemin` close and minimize.
+let bareKinds: [NSWindow.ButtonType] = options["bare"] == "yes" ? [.closeButton, .miniaturizeButton, .zoomButton]
+  : options["bare"] == "zoom" ? [.zoomButton] : options["bare"] == "closemin" ? [.closeButton, .miniaturizeButton] : []
+let bare = !bareKinds.isEmpty
 
 /// One control: drawn, clickable on the first click in a background window, its AX title the slot it was given.
 final class Control: NSView {
@@ -157,9 +160,7 @@ window.isReleasedWhenClosed = false
 window.hidesOnDeactivate = false
 let content = NSView(frame: NSRect(origin: .zero, size: size))
 window.contentView = content
-if bare {
-  for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(kind)?.removeFromSuperview() }
-}
+for kind in bareKinds { window.standardWindowButton(kind)?.removeFromSuperview() }
 let controlFrame = NSRect(x: 160, y: 100, width: 100, height: 40)
 var wrap: Group?
 if over {
@@ -188,9 +189,12 @@ func reset() {
   log(["event": "reset", "seq": seq, "target": targetFrame()])
 }
 func swap() {
+  // B is made before A is released, so B never takes A's freed address (run 49884641856: a legacy element's handle is
+  // its address, and B made after A's release answered as A's own handle).
+  let next = make("B", options["b-title"] ?? "none")
   current?.removeFromSuperview()
   current = nil
-  place(make("B", options["b-title"] ?? "none"))
+  place(next)
   log(["event": "swapped", "seq": seq])
 }
 signal(SIGUSR1, SIG_IGN)

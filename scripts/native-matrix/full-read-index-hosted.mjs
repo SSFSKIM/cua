@@ -119,7 +119,9 @@ export function judgeRound(round) {
   const same = addressed !== null && isKey(addressed, 'seven');
   const refused = round.answer?.ok === false && REFUSALS.has(round.answer.errorName) && typeof round.third === 'string' && !displayChanged(round.second, round.third);
   const landed = round.answer?.ok === true && showsSeven(round.second, round.third);
-  const refusedIn = step => step?.answer?.ok === false && REFUSALS.has(step.answer.errorName) && typeof step.text === 'string' && lineAt(step.text, round.seven) === null;
+  // A refusal after the release or the restart: the kept index printed for nothing, refused, and the display unchanged.
+  const refusedIn = step => step?.answer?.ok === false && REFUSALS.has(step.answer.errorName) && typeof step.text === 'string'
+    && lineAt(step.text, round.seven) === null && typeof step.after === 'string' && !displayChanged(step.text, step.after);
   const releasedRefused = refusedIn(round.afterRelease) && refusedIn(round.afterRestart);
   const problems = [];
   if (round.seven == null) problems.push('no Seven key in the fresh bind');
@@ -328,7 +330,8 @@ export async function main(argv = process.argv.slice(2)) {
             addressed: round.seven == null ? null : lineAt(renewed.text, round.seven)};
           const floors = meta['cua/indexFloors'] ?? null;
           round.afterRelease.answer = round.seven == null ? null : await answerOf(() => again.click(round.seven), meta);
-          await sleep(500);
+          await sleep(700);
+          round.afterRelease.after = (await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}), {record: false})).text;
           // The runtime restarted after idling: a new service on a new engine connection, its request carrying the
           // floors the MCP connection kept (main's service reports none and reads none), the app bound again, and the
           // kept index clicked once more.
@@ -338,7 +341,8 @@ export async function main(argv = process.argv.slice(2)) {
             const rebound = await timed(lane, () => cua.getApp(CALCULATOR), {record: false});
             round.afterRestart = {text: rebound.text, floors, firstIndex: elementLines(rebound.text)[0]?.index ?? null,
               answer: round.seven == null ? null : await answerOf(() => rebound.value.click(round.seven), meta)};
-            await sleep(500);
+            await sleep(700);
+            round.afterRestart.after = (await timed(lane, () => rebound.value.getAXState({disableDiffing: true, emit: false}), {record: false})).text;
           } finally { await restartClient.release(); restartClient.close(); }
         } catch (error) {
           round.problem = String(error?.message ?? error).slice(0, 400);

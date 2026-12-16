@@ -240,6 +240,10 @@ test('#708: the floors: every observation reports each app\'s next index; a serv
   const {state, app: rebound} = await again.getApp('TextEdit');
   assert.equal(state.text, 'Window: "Untitled", App: TextEdit.\n3 standard window Untitled, Secondary Actions: Raise\n\t4 button OK\n\t5 button Cancel\n');
   assert.deepEqual(again.meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 6});
+  // A report keeps the request's floors for apps this service has not numbered, so merging it drops none of them.
+  again.nodeRepl.requestMeta = {...again.nodeRepl.requestMeta, 'cua/indexFloors': {[APPS.TextEdit.appPath]: 3, [APPS.Chrome.appPath]: 9}};
+  await again.call(() => rebound.getAXState({emit: false}));
+  assert.deepEqual(again.meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 6, [APPS.Chrome.appPath]: 9});
   await assert.rejects(again.call(() => rebound.click(1)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`}, 'an index of the earlier service is refused');
   assert.equal(again.engine.executes().filter(p => p.method === 'click').length, 0, 'nothing sent');
   // Finder has no floor in that request: its first numbering starts at 0, as on a new connection.

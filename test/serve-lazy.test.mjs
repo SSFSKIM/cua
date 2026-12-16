@@ -894,10 +894,16 @@ test('the index floors a result reports are kept per app, never lowered, offered
 
   const js3 = h.client.call('js', {code: 'after the restart'});
   await until('launch 2', () => h.runtimes.length === 2);
-  const call3 = await h.runtimes[1].nextCall('js');
+  const second = h.runtimes[1];
+  const call3 = await second.nextCall('js');
   assert.deepEqual(call3.params._meta[INDEX_FLOORS_META], {[A]: 40, [B]: 7}, 'the restarted runtime\'s service numbers on from them');
-  h.runtimes[1].text(call3, 'state');
-  await js3.response;
+  // A call queued behind another carries what that one reported: the floors are kept before the next call goes out.
+  const js4 = h.client.call('js', {code: 'queued'});
+  second.reply(call3, {content: [{type: 'text', text: 'state'}], isError: false, _meta: {[INDEX_FLOORS_META]: {[A]: 52}}});
+  const call4 = await jsCall(second, 'queued');
+  assert.deepEqual(call4.params._meta[INDEX_FLOORS_META], {[A]: 52, [B]: 7});
+  second.text(call4, 'ok');
+  await Promise.all([js3.response, js4.response]);
 });
 
 test('a call that races the idle stop, during its completion or its teardown, waits and runs on a fresh runtime; the dying one is never heard from', async t => {

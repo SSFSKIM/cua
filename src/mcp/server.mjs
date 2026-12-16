@@ -308,19 +308,19 @@ export function createServer({
       sent = {generation, withheld: deliveredBefore(generation)};
       const withheld = sent.withheld ? {[DELIVERED_DOCUMENTS_META]: sent.withheld} : {};
       const floors = indexFloors.size ? {[INDEX_FLOORS_META]: Object.fromEntries(indexFloors)} : {};
+      // The reply's floors are kept before the lifecycle settles it, since settling dispatches the next queued call.
       return upstreamRequest('tools/call', {
         ...msg.params,
         _meta: {...turnMeta(taskId, callId, msg.params._meta), ...withheld, ...floors},
-      }, {clientKey: key});
+      }, {clientKey: key}).then(reply => { raiseFloors(indexFloors, reply?.result?._meta?.[INDEX_FLOORS_META]); return reply; });
     });
     queuedWork.set(key, ticket);
     counted(ticket.promise).then(({taskId, reply}) => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: floors, ...meta} = result._meta ?? {};
+      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, ...meta} = result._meta ?? {};
       if (result._meta) result._meta = meta;
-      raiseFloors(indexFloors, floors);
       if (result.isError !== true && documents && typeof documents === 'object') {
         for (const [name, digest] of Object.entries(documents)) {
           // The same text again keeps its first delivery's runtime, so a runtime that rewrote it on request still withholds it.

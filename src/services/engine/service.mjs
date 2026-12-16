@@ -126,7 +126,7 @@
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {createEngineClient} from './client.mjs';
-import {INDEX_FLOORS_META, floorOf} from './index-floors.mjs';
+import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
@@ -353,7 +353,8 @@ export function createService({nodeRepl, client = null}) {
     // worker) numbers on from what the connection's earlier one issued; and the floors go back for the next one.
     const floor = floorOf(nodeRepl?.requestMeta, target.appPath);
     const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
-    setMeta({[INDEX_FLOORS_META]: observations.floors()});
+    // The request's floors with this service's raised over them: a report never drops an app an earlier service numbered.
+    setMeta({[INDEX_FLOORS_META]: Object.fromEntries(raiseFloors(raiseFloors(new Map(), nodeRepl?.requestMeta?.[INDEX_FLOORS_META]), observations.floors()))});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
     if (skyshot.screenshotOmitted) setMeta({'cua/screenshotOmitted': skyshot.screenshotOmitted});
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});

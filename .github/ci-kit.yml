@@ -786,3 +786,28 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
+  # Spike #521 (branch spike/521-unverified-replacement, not for merge): the stale-point guard on an AppKit fixture whose
+  # control is re-created in place between the observation and the click (scripts/spike-521/hosted.mjs): this checkout's
+  # engine built and approved in a disposable home, the fixture behind TextEdit in shared mode, eight variants of the
+  # control's role, its title then and now (a CFNumber AXTitle, none, a text), the window's own buttons and a surviving
+  # group over the point. Dispatch only: `ci-gate <sha> --gates spike-521`.
+  - name: spike-521
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "spike-521: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-s5.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/spike-521-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/spike-521/hosted.mjs --out spike-521-out
+    artifacts: ["spike-521-out/**"]

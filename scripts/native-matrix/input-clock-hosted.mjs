@@ -414,7 +414,15 @@ export const STEAL_TYPING_AFTER_MS = 100;
 // the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
 const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
 const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}]);
-/// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
+/// Rows a verdict needs answered past the cap, and in the watch, for the no-switch and the stop cells, pooled (#701).
+export const WATCH_PHASE_MIN_ROWS = 6;
+/// #701: a key, move or scroll lands past the cap only in a row whose delivery guard RAISE_GUARD keeps repairing to its
+/// end (the rest settle before the input and hand it to the watch), and how many do varies by runner: 15, 14 and 5 of the
+/// 56 no-switch rows (runs 49554176870, 49528292341, 49581434939; main 10, 10 and 2). So the last of the cap cells runs
+/// more rows, cycling the three cap cells' inputs on the same fixture and each counted under its own cell, until the
+/// rows answered past the cap reach `until` (`pastCapAnswered`, pooled as the verdict pools them) or `upTo` more have run.
+export const PAST_CAP_EXTRA = Object.freeze({cells: Object.freeze(['cap-key', 'cap-move', 'cap-scroll']), until: WATCH_PHASE_MIN_ROWS + 2, upTo: 60});
+
 /// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
 /// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
 /// cycled by row, whose first event the system marks with its null event), or another process's post timed by the side
@@ -437,7 +445,8 @@ export const WATCH_CELLS = Object.freeze({
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, noSwitch: true, reps: 8},
   'cap-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 16},
   'cap-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12},
-  'cap-scroll': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'scroll', at: 'person', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12},
+  'cap-scroll': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'scroll', at: 'person', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12,
+    extend: PAST_CAP_EXTRA},
   'cap-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 150}, phase: 'cap', reps: 16},
   'cap-chord': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'chord', afterMs: 150}, phase: 'cap', reps: 16},
   // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
@@ -496,6 +505,66 @@ export function watchReactivation(line) {
   try { message = JSON.parse(line).eventMessage ?? line; } catch {}
   const m = /after-action watch re-activated the person's app \(posted (\d+)\)/.exec(message ?? '');
   return m ? Number(m[1]) : null;
+}
+
+/// #701: the engine's debug lines for its window follow (Activation.swift `GuardedWindow`), from ndjson (`timestamp`, read
+/// as Unix ms) or plain text: -> {t, kind: read|raise|withheld|keyDuringRaise, ...} | null. A read line carries the
+/// person's app's windows read before the raise (`windowsMs`, `windows`: a count, unread, unsent or none) and its front
+/// window (`frontMs`, `front`: kept, moved, unread or unsent) and the budget; a raise line the windows read after it
+/// (`afterMs`, `after`) and what it did of a window opened meanwhile (`opened`: raised, stopped or none). A time is null
+/// for a read not sent.
+export function followLine(line) {
+  let message = line, t = null;
+  try {
+    const entry = JSON.parse(line);
+    message = entry.eventMessage ?? line;
+    if (entry.timestamp) t = Date.parse(String(entry.timestamp).replace(' ', 'T').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  } catch {}
+  const ms = v => (v === '-' ? null : Number(v));
+  let m = /window follow: windows=(\S+)\/(\S+) front=(\S+)\/(\S+) budget=(\d+)/.exec(message ?? '');
+  if (m) return {t, kind: 'read', windowsMs: ms(m[1]), windows: m[2], frontMs: ms(m[3]), front: m[4], budget: Number(m[5])};
+  m = /window follow raise: after=(\S+)\/(\S+) opened=(\S+)/.exec(message ?? '');
+  if (m) return {t, kind: 'raise', afterMs: ms(m[1]), after: m[2], opened: m[3]};
+  if (/window follow: withheld/.test(message ?? '')) return {t, kind: 'withheld'};
+  if (/window follow: a key during a raise without a follow/.test(message ?? '')) return {t, kind: 'keyDuringRaise'};
+  return null;
+}
+
+/// #701: the window follow's lines summarized: how many follows, each read's time (ms: n, p50, p90, max), how many were
+/// cut off or failed, the raises withheld for a key that came before them, and the keys that came during a raise made
+/// without a follow (the case no read can catch).
+export function summarizeFollows(entries) {
+  const stats = values => {
+    const v = values.filter(x => Number.isFinite(x)).sort((a, b) => a - b);
+    const at = q => (v.length ? Math.round(v[Math.min(v.length - 1, Math.floor(q * v.length))] * 100) / 100 : null);
+    return {n: v.length, p50: at(0.5), p90: at(0.9), max: v.length ? Math.round(v.at(-1) * 100) / 100 : null};
+  };
+  const reads = entries.filter(e => e.kind === 'read'), raises = entries.filter(e => e.kind === 'raise');
+  const count = (list, key, value) => list.filter(e => e[key] === value).length;
+  return {follows: reads.length, budget: reads[0]?.budget ?? null,
+    windowsMs: stats(reads.map(e => e.windowsMs)), frontMs: stats(reads.map(e => e.frontMs)), afterMs: stats(raises.map(e => e.afterMs)),
+    beforeMs: stats(reads.map(e => (e.windowsMs ?? 0) + (e.frontMs ?? 0))),
+    windowsUnread: count(reads, 'windows', 'unread') + count(reads, 'windows', 'unsent'),
+    frontUnread: count(reads, 'front', 'unread'), frontUnsent: count(reads, 'front', 'unsent'), moved: count(reads, 'front', 'moved'),
+    afterUnread: count(raises, 'after', 'unread') + count(raises, 'after', 'unsent'), openedRaised: count(raises, 'opened', 'raised'),
+    withheld: entries.filter(e => e.kind === 'withheld').length, keyDuringRaise: entries.filter(e => e.kind === 'keyDuringRaise').length};
+}
+
+/// #701: the follow lines of one row's action: from its events (`delivery.postedAt`, Unix ms) to the end of its
+/// after-action watch's window, rows being seconds apart.
+export function followsOfRow(entries, row) {
+  const posted = row.answer?.delivery?.postedAt;
+  if (!posted) return [];
+  return entries.filter(e => e.t != null && e.t >= posted - 5 && e.t <= posted + (row.answer.delivery.guardMs ?? 0) + DELIVERY_REPAIR_WINDOW_MS + 200);
+}
+
+/// The follow summary as one line of a verdict.
+export function followNote(f) {
+  const t = s => (s.n ? `${s.p50} / ${s.p90} / ${s.max} ms (${s.n})` : 'none');
+  return `window follow (#701, budget ${f.budget ?? '?'} ms): ${f.follows} follows; their app's windows read in ${t(f.windowsMs)}, its front window in ${t(f.frontMs)}, `
+    + `both in ${t(f.beforeMs)}, the windows after a raise in ${t(f.afterMs)} (p50 / p90 / max); windows unread ${f.windowsUnread}, front unread ${f.frontUnread}, `
+    + `front not sent ${f.frontUnsent}, moved ${f.moved}, after unread ${f.afterUnread}, opened raised ${f.openedRaised}; withheld for a key ${f.withheld}, `
+    + `a key during a raise without a follow ${f.keyDuringRaise}`;
 }
 
 /// Why a row carries no watch decision (null when it does): the engine's answer carries no record of the watch (a
@@ -647,8 +716,13 @@ export function summarizeWatches(rows, ends = [], reactivations = []) {
 }
 
 /// The branch's verdict, main's cells beside it. -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
-/// Rows a verdict needs answered past the cap, and in the watch, for the no-switch and the stop cells, pooled (#701).
-export const WATCH_PHASE_MIN_ROWS = 6;
+
+/// #701: the no-switch rows answered past the cap (a repair after the input there, or a stop on it), pooled as
+/// `judgeWatches` pools them; what `PAST_CAP_EXTRA` runs rows to.
+export function pastCapAnswered(rows) {
+  const cells = summarizeWatches(rows);
+  return Object.keys(WATCH_CELLS).filter(n => WATCH_CELLS[n].noSwitch).reduce((n, name) => n + (cells[name]?.answeredIn?.cap ?? 0), 0);
+}
 
 export function judgeWatches(main, branch) {
   const fails = [], unsure = [], notes = [];
@@ -782,8 +856,20 @@ async function watches({out, label, only, timingOnly}) {
       await sampler?.stop();
       sampler = orderSampler(watcher, [st.person, fixture.pid]);
       await sleep(300);
-      for (let rep = 0; rep <= cell.reps; rep++) {  // rep 0 warms up and is not counted
-        const row = {cell: name, rep, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {})};
+      const extend = cell.extend;
+      if (extend?.cells.some(n => WATCH_CELLS[n].fixture !== cell.fixture || WATCH_CELLS[n].action !== cell.action)) {
+        throw new Error(`${name}: an extension runs only cells on its own fixture and action`);
+      }
+      for (let rep = 0; ; rep++) {  // rep 0 warms up and is not counted
+        // #701 (`PAST_CAP_EXTRA`): past its reps, a cell with an extension runs its cells' rows in turn until enough rows
+        // were answered where it aims.
+        let rowName = name;
+        if (rep > cell.reps) {
+          if (!extend || rep - cell.reps > extend.upTo || pastCapAnswered(report.rows) >= extend.until) break;
+          rowName = extend.cells[(rep - cell.reps - 1) % extend.cells.length];
+        }
+        const rowCell = WATCH_CELLS[rowName];
+        const row = {cell: rowName, rep, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {}), ...(rep > cell.reps ? {extra: true} : {})};
         try {
           if (st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
           if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
@@ -798,13 +884,13 @@ async function watches({out, label, only, timingOnly}) {
           // connection's re-query flag (Intervention.swift), so a row after the person's input to the driven app is not
           // refused (every other guard-switch and popup-key row was, run 49314566721). It posts nothing, so the null
           // event's rate limit has lapsed by the request all the same.
-          await sleep(Math.max(0, (cell.quietMs ?? QUIET_MS) - QUIET_MS));
+          await sleep(Math.max(0, (rowCell.quietMs ?? QUIET_MS) - QUIET_MS));
           const shot = await st.observe('shared', app);
-          const point = imagePoint(shot, centre(cell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
-          const otherShot = cell.other ? await st.observe('other', TEXTEDIT_APP) : null;
+          const point = imagePoint(shot, centre(rowCell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
+          const otherShot = rowCell.other ? await st.observe('other', TEXTEDIT_APP) : null;
           await sleep(QUIET_MS);
           const logFrom = st.fixtureLog().length;
-          const p = cell.person;
+          const p = rowCell.person;
           let personAt = null;
           if (p) {
             const at = p.at === 'fixture' ? {x: fixture.ready.frame.x + fixture.ready.frame.width - 40, y: fixture.ready.frame.y + 70}
@@ -814,16 +900,16 @@ async function watches({out, label, only, timingOnly}) {
           const startedAt = Date.now();
           const marked = (await tool.ask({op: 'mark'})).at;
           if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0,
-            ...(p.holdMs != null ? {holdMs: p.holdMs} : {}), strict: Boolean(cell.steal)});
+            ...(p.holdMs != null ? {holdMs: p.holdMs} : {}), strict: Boolean(rowCell.steal)});
           const cycled = list => list[rep % list.length];
-          if (cell.post) {
-            row.postAfterMs = cycled(cell.post.afterMs);
+          if (rowCell.post) {
+            row.postAfterMs = cycled(rowCell.post.afterMs);
             await tool.ask({op: 'post', kind: 'pid', pid: st.person, afterMs: row.postAfterMs});
-            await sleep(cell.post.leadMs ?? 0);
+            await sleep(rowCell.post.leadMs ?? 0);
           }
           // Another session's request during this one's watches, on a connection of its own.
-          const otherAfter = cell.other ? cycled(cell.other.afterMs) : 0;
-          const other = cell.other ? sleep(otherAfter).then(async () => {
+          const otherAfter = rowCell.other ? cycled(rowCell.other.afterMs) : 0;
+          const other = rowCell.other ? sleep(otherAfter).then(async () => {
             const sent = Date.now() - startedAt;
             const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot.lineage);
             return {sent, ok: !r.error, errorName: r.error?.errorName ?? null};
@@ -835,7 +921,7 @@ async function watches({out, label, only, timingOnly}) {
           row.ms = answeredAt - startedAt;
           row.answer = answerOf(result, error);
           if (other) row.other = await other;
-          if (cell.steal) {
+          if (rowCell.steal) {
             // #701: the after-action watch run out before the row ends (its re-activations are read from the engine's log,
             // by the delivery's postedAt: `watchReactivation`).
             await sleep(Math.max(0, answeredAt + DELIVERY_REPAIR_WINDOW_MS + 200 - Date.now()));
@@ -860,8 +946,8 @@ async function watches({out, label, only, timingOnly}) {
           // TextEdit was in front again after its last time there, and the person's keys the app took.
           // #701 (the high review of 7f53f16f7): when the app called to activate itself, from the row's start, which the
           // person's keys must have gone through for the row to count (`stealTypingVoid`).
-          if (cell.steal) row.stealCalls = seen.filter(r => r.event === 'activateCall').map(r => r.t - startedAt);
-          if (cell.steal) row.steal = stealOf(sampler.lines, {from: startedAt, to: Date.now(), fixture: fixture.pid, person: st.person,
+          if (rowCell.steal) row.stealCalls = seen.filter(r => r.event === 'activateCall').map(r => r.t - startedAt);
+          if (rowCell.steal) row.steal = stealOf(sampler.lines, {from: startedAt, to: Date.now(), fixture: fixture.pid, person: st.person,
             calls: seen.filter(r => r.event === 'activateCall').length, keys: seen.filter(r => r.event === 'key').length,
             becameFront: seen.some(r => r.event === 'active' && r.state === 'stolen'),
             engineRestored: Boolean(row.answer?.delivery?.frontmostRestored) || /frontmost app was restored/.test(row.answer?.message ?? ''),
@@ -870,7 +956,7 @@ async function watches({out, label, only, timingOnly}) {
             const posts = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt);
             row.posted = posts.map(x => Math.round(x.at - startedAt));
             // #701: each of the person's keys in a steal row, as it began and once it went (`stealTypingVoid`).
-            if (cell.steal) row.keyPosts = posts.filter(x => x.kind === 'key').map(x => ({at: r1(x.at - startedAt), end: r1(x.end - startedAt)}));
+            if (rowCell.steal) row.keyPosts = posts.filter(x => x.kind === 'key').map(x => ({at: r1(x.at - startedAt), end: r1(x.end - startedAt)}));
             // #701: the repairs the order sampler saw after the person's input (TextEdit's window back over the fixture's),
             // and where the input landed: inside the hold, past its cap with the delivery guard still running, or after
             // it (the watch), with the repairs made in each phase after it.
@@ -886,7 +972,7 @@ async function watches({out, label, only, timingOnly}) {
               }
             }
           }
-          const why = voidReason(row, cell);
+          const why = voidReason(row, rowCell);
           if (why) row.void = why;
           if (!sampler.alive()) throw new Error('the order sampler exited');
         } catch (error) {
@@ -916,6 +1002,7 @@ function judgeAll({out, logFile}) {
   const logLines = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n'); } catch { return []; } })();
   const ends = logLines.map(watchEnd).filter(Boolean);
   const reactivations = logLines.map(watchReactivation).filter(t => t != null);
+  const follows = summarizeFollows(logLines.map(followLine).filter(Boolean));
   const main = read('watches-main'), branch = read('watches-branch');
   const problems = [['main', main], ['branch', branch]].filter(([, r]) => !r || r.result !== 'PASS').map(([l, r]) => `${l}: ${r?.result ?? 'no report'}${r?.problem ? ` (${r.problem.split('\n')[0]})` : ''}`);
   const mainCells = main ? summarizeWatches(main.rows) : {}, branchCells = branch ? summarizeWatches(branch.rows, ends, reactivations) : {};
@@ -925,7 +1012,9 @@ function judgeAll({out, logFile}) {
   const lines = [`# input-clock (#695) watches: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
     `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
     `- the branch's after-action watch ends read from the engine's log: ${ends.length}`,
-    `- timing turns (#192, click p50 ms): ${turns.map(t => `${t.turn} ${t.p50}`).join(', ')}`, '',
+    `- timing turns (#192, click p50 ms): ${turns.map(t => `${t.turn} ${t.p50}`).join(', ')}`,
+    `- rows past the cap cells' reps (#701, \`PAST_CAP_EXTRA\`): main ${main?.rows?.filter(r => r.extra).length ?? '?'}, branch ${branch?.rows?.filter(r => r.extra).length ?? '?'}`,
+    `- the branch's ${followNote(follows)}`, '',
     '| cell | engine | rows | void/errors | person acted | guard personInput | watch ends | left above | restored (complete) | restore stopped | activated | switch kept | repaired after the input | input phases (answered there) | stolen / put back / left / key rows (keys) | click p50 / p90 |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const name of Object.keys(WATCH_CELLS)) {
@@ -936,7 +1025,7 @@ function judgeAll({out, logFile}) {
     }
   }
   const text = `${lines.join('\n')}\n`;
-  fs.writeFileSync(join(out, 'verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, turns}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, turns, follows}, null, 2)}\n`);
   fs.writeFileSync(join(out, 'verdict.md'), text);
   process.stdout.write(text);
   return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];
@@ -1556,7 +1645,10 @@ async function inhold({out, label, only}) {
 /// main's and the branch's in-hold passes judged, the branch's watch ends read from the engine's log.
 function judgeInholdAll({out, logFile}) {
   const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
-  const ends = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n').map(watchEnd).filter(Boolean); } catch { return []; } })();
+  const logLines = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n'); } catch { return []; } })();
+  const ends = logLines.map(watchEnd).filter(Boolean);
+  const followEntries = logLines.map(followLine).filter(Boolean);
+  const follows = summarizeFollows(followEntries);
   const main = read('inhold-main'), branch = read('inhold-branch');
   const problems = [['main', main], ['branch', branch]].filter(([, r]) => !r || r.result !== 'PASS').map(([l, r]) => `${l}: ${r?.result ?? 'no report'}${r?.problem ? ` (${r.problem.split('\n')[0]})` : ''}`);
   const mainCells = main ? summarizeInhold(main.rows) : {}, branchCells = branch ? summarizeInhold(branch.rows, ends) : {};
@@ -1566,7 +1658,8 @@ function judgeInholdAll({out, logFile}) {
     : judgeInhold(mainCells, branchCells, {main: mainTab, branch: branchTab}, {main: mainReturn, branch: branchReturn});
   const lines = [`# input-clock (#697) in-hold: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
     `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
-    `- the branch's after-action watch ends read from the engine's log: ${ends.length}`, '',
+    `- the branch's after-action watch ends read from the engine's log: ${ends.length}`,
+    `- the branch's ${followNote(follows)}`, '',
     'Offsets: the person\'s click (or key) from the click\'s events (ms, min / median / max); release: the hold\'s release from the events; first repair: the guard\'s first repair inside the hold, from the events.', '',
     '| cell | offset | engine | rows | void/errors | kept | undone | never took | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair | repaired after the input |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
@@ -1599,10 +1692,23 @@ function judgeInholdAll({out, logFile}) {
   for (const [l, cells] of [['main', mainReturn], ['branch', branchReturn]]) {
     for (const [name, c] of Object.entries(cells)) lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.notFront} | ${c.newNotOnTop} | ${c.newUnderTarget} | ${c.oldOverNew} | ${c.inHold} | ${c.tested} |`);
   }
+  // #701: each of the branch's Return rows with its follows (`followsOfRow`), the reads' times and what they found.
+  const returnRows = (branch?.rows ?? []).filter(r => INHOLD_CELLS[r.cell]?.person === 'return' && !r.error);
+  if (returnRows.length) {
+    lines.push('', 'Return rows\' window follows (branch): Return from the events, the first repair inside the hold, the follows in the row (their reads before the raise, ms, max), their front window unread / not sent, the windows after a raise unread, a window opened during a raise raised, raises withheld for a key, keys during a raise without a follow.', '',
+      '| rep | offset | Return | first repair | kept | void | follows | before max | front unread / not sent | after unread | opened raised | withheld | key during raise |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const row of returnRows) {
+      const f = summarizeFollows(followsOfRow(followEntries, row));
+      const r = row.returned ?? {};
+      const kept = Boolean(r.front && r.newOnTop && r.newOverTarget && !r.oldOverNew);
+      lines.push(`| ${row.rep} | ${row.offset} | ${row.offsetMs ?? '-'} | ${row.answer?.delivery?.restoreLatencyMs ?? '-'} | ${kept} | ${row.void ? 'void' : ''} | ${f.follows} | ${f.beforeMs.max ?? '-'} | ${f.frontUnread} / ${f.frontUnsent} | ${f.afterUnread} | ${f.openedRaised} | ${f.withheld} | ${f.keyDuringRaise} |`);
+    }
+  }
   const voids = [['main', {...mainCells, ...mainTab}], ['branch', {...branchCells, ...branchTab}]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)
     .filter(([, c]) => Object.keys(c.voids).length).map(([k, c]) => `- void, ${l} ${n} @${k}: ${JSON.stringify(c.voids)}`)));
   const text = `${[...lines, '', ...voids].join('\n')}\n`;
-  fs.writeFileSync(join(out, 'inhold-verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, mainTab, branchTab}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'inhold-verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, mainTab, branchTab, follows}, null, 2)}\n`);
   fs.writeFileSync(join(out, 'inhold-verdict.md'), text);
   process.stdout.write(text);
   return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];

@@ -117,13 +117,13 @@ let deliveryGuardMinimumMs: Double = 60
 /// hold that began 42 ms before it, and 21 ms after a guard that had settled at 14 ms).
 let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
-/// The window follow's Accessibility reads on the person's app (#701, `GuardedWindow`) share one budget a repair (the
-/// high review of 7f53f16f7): they run on the click's path and under the after-action watch's lock, and a busy or hung
-/// app would hold each for its own 1 s messaging timeout. Each read is given what is left as its timeout, none is sent
-/// once it is spent, and that repair raises the window kept, as without a follow. A responsive app answers each in about
-/// a millisecond; 50 ms leaves an app handling the person's Return (opening a window) time to answer, which the follow is
-/// for, and is the shortest timeout the engine's other bounded reads take (`messagingTimeoutFloorMs`).
-let windowFollowBudgetMs: Double = 50
+/// The window follow's Accessibility reads on the person's app (#701, `GuardedWindow`) are bounded (the high review of
+/// 7f53f16f7): they run on the click's path and under the after-action watch's lock, and a busy or hung app would hold
+/// each for its own 1 s messaging timeout. A repair's reads before its raise share this budget, and its reads after the
+/// raise another as long; each read is given what is left as its timeout, and none is sent once it is spent. A read cut
+/// off raises nothing that sample (never the window kept: their app may be busy opening the window of their Return,
+/// which that one must not be raised over), and the next sample reads again.
+let windowFollowBudgetMs: Double = 250
 /// The least of that budget a read is sent with: below it nothing is sent (a messaging timeout of 0 would set the
 /// system's default instead).
 let windowFollowReadFloorMs: Double = 1
@@ -620,14 +620,15 @@ fileprivate struct GuardedUser {
 /// opened inside the screen-update hold has before the on-screen list shows it; the menu's held activation, by the window
 /// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
 /// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
-/// on a sample whose front window could not be read inside its budget: never a window that may no longer be their front.
-/// It is followed only once the person has pressed a key since the kept window was first read (`typed`,
-/// `PersonInput.typed` from then, whichever guard or watch reads it): nothing else of theirs that stops no repair opens a
-/// window of their app, and each follow's Accessibility calls on their app slow the guard's samples (with them on every
-/// repair sample, the hosted `guard` cell's delivery guard missed its hold's cap, answering at about 750 ms instead of 80,
-/// in 26 of 48 rows against main's 11 of 48: runs 49461597413 to 49540878504). Without such a key the window kept is
-/// raised as it is, and nothing of their app is read. Nor is anything read once the person's input that stops the repair
-/// has come (`stopped`): the caller ends on it.
+/// on a sample whose front window could not be read: never a window that may no longer be their front. It is followed
+/// only once the person has pressed a key since the kept window was first read (`typed`, `PersonInput.typed` from then,
+/// whichever guard or watch reads it): nothing else of theirs that stops no repair opens a window of their app, and each
+/// follow's Accessibility calls on their app slow the guard's samples (with them on every repair sample, the hosted
+/// `guard` cell's delivery guard missed its hold's cap, answering at about 750 ms instead of 80, in 26 of 48 rows against
+/// main's 11 of 48: runs 49461597413 to 49540878504). Without such a key the window kept is raised as it is, and nothing
+/// of their app is read; a key that came between that repair's reading of their keys and its raise withholds the raise
+/// to the next sample, which follows. Nor is anything read once the person's input that stops the repair has come
+/// (`stopped`): the caller ends on it.
 ///
 /// The read of their front window and its raise are two messages to their app, and their Return may be handled between
 /// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
@@ -636,24 +637,29 @@ fileprivate struct GuardedUser {
 /// that was not, one they work in (`opened`), was opened in between, under the one just raised or over it, and is raised
 /// back on top and kept, unless the repair is no longer live by then (`restore`'s `live`: the person's input that stops a
 /// repair, or the caller's repair window closed). Only that repair's own read before can show such a window (the high
-/// review of 7f53f16f7): one there before it was not opened by a Return handled during the raise. A key whose window
-/// opens during a raise made without a follow (no key yet when that repair read) is not caught: no read of their app
-/// preceded that raise (logged). The menu's held activation reads none: its restore re-activates their app, which keeps
-/// its own windows' order.
+/// review of 7f53f16f7): one there before it was not opened by a Return handled during the raise. A key handled during a
+/// raise made without a follow (no key yet when that repair read its keys, nor just before the raise) is not caught: no
+/// read of their app preceded that raise (logged). The menu's held activation reads none: its restore re-activates their
+/// app, which keeps its own windows' order.
 ///
-/// The follow's reads of one repair share `windowFollowBudgetMs` (the high review of 7f53f16f7): each is given what is
-/// left as its messaging timeout, none is sent once it is spent, and then the repair raises the window kept, as without
-/// a follow.
+/// The follow's reads are bounded (`windowFollowBudgetMs`, the high review of 7f53f16f7): those of one repair before its
+/// raise share one budget and those after it another, each read given what is left as its messaging timeout and none sent
+/// once it is spent. A front read cut off or failed raises nothing that sample: with their app busy (opening the window
+/// of their Return), raising the window kept would put it over that window (run 49581434939, whose repairs raised the
+/// window kept once a 50 ms budget was spent: the old window over the new one in 4 of 17 Return rows).
+///
+/// Each follow's reads, their times and what they found, are logged at debug level (category `watch`, read by the
+/// input-clock gates: `followLine` in scripts/native-matrix/input-clock-hosted.mjs).
 fileprivate final class GuardedWindow: @unchecked Sendable {
   typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
-  /// A follow's read, given what is left of its repair's budget (ms).
+  /// A follow's read, given what is left of its budget (ms).
   typealias Read<T> = (_ left: () -> Double) -> T?
-  /// What `restore` raises after the last `targetAbove` that answered true; when that repair read their front window,
-  /// their app's windows it read just before (`before`, nil when unread) and its budget's end (`deadline`).
+  /// What `restore` raises after the last `targetAbove` that answered true; when that repair followed (read their front
+  /// window), their app's windows it read just before (`before`, nil when unread).
   private struct Ready {
     let window: Window
+    var followed = false
     var before: Set<ElementKey>? = nil
-    var deadline = -Double.infinity
   }
   private let lock = NSLock()
   private var kept: Window
@@ -676,10 +682,14 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
     self.now = now
   }
 
-  /// `read` sent with what is left before `deadline`; nil, nothing sent, once less than `windowFollowReadFloorMs` is left.
-  private func sent<T>(before deadline: Double, _ read: (() -> Double) -> T?) -> T? {
+  /// `read` sent with what is left before `deadline`, and how long it took (ms, nil when not sent); nil, nothing sent,
+  /// once less than `windowFollowReadFloorMs` is left.
+  private func sent<T>(before deadline: Double, _ read: (() -> Double) -> T?) -> (value: T?, ms: Double?) {
     let left = { deadline - self.now() }
-    return left() >= windowFollowReadFloorMs ? read(left) : nil
+    guard left() >= windowFollowReadFloorMs else { return (nil, nil) }
+    let started = now()
+    let value = read(left)
+    return (value, now() - started)
   }
 
   /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window
@@ -694,41 +704,80 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
       }
       if stopped() { return true }
       let deadline = now() + windowFollowBudgetMs
-      let before = windows.flatMap { sent(before: deadline, $0) }.map { Set($0.map(ElementKey.init)) }
-      guard let now = sent(before: deadline, front) else {
-        // Their front window unread. With the budget spent (their app busy or hung), the window kept is raised, as
-        // without a follow; inside it, nothing this sample.
-        if deadline - self.now() < windowFollowReadFloorMs { ready = Ready(window: kept) }
+      let listed = windows.map { sent(before: deadline, $0) }
+      let before = listed?.value.map { Set($0.map(ElementKey.init)) }
+      let read = sent(before: deadline, front)
+      guard let now = read.value else {
+        // Their front window unread (failed, or the budget spent: their app busy or hung): nothing raised this sample.
+        logFollow(listed, before?.count, read.ms, read.ms == nil ? "unsent" : "unread")
         return true
       }
       let moved = now.id != kept.id
+      logFollow(listed, before?.count, read.ms, moved ? "moved" : "kept")
       kept = now
       if moved, !isInFront(target, now.id) { return false }
-      ready = Ready(window: now, before: before, deadline: deadline)
+      ready = Ready(window: now, followed: true, before: before)
       return true
     }
   }
 
   /// The kept window brought back on top, as the last `targetAbove` found it, and a window their app opened between that
   /// repair's read and this raise raised over it and kept, each raise made only while `live` answers true just before
-  /// it (the person's input that stops a repair, the caller's repair window); false when nothing was raised.
+  /// it (the person's input that stops a repair, the caller's repair window); false when nothing was raised (then the
+  /// caller samples again). A raise made without a follow is withheld when a key of theirs has come since that repair
+  /// read their keys: the next sample follows.
   @discardableResult
   func restore(while live: () -> Bool) -> Bool {
     lock.withLock {
       guard let ready, live() else { return false }
+      if !ready.followed {
+        if typed() {
+          followLog.debug("window follow: withheld (a key since the repair read)")
+          return false
+        }
+        ready.window.restore()
+        if typed() { followLog.debug("window follow: a key during a raise without a follow") }
+        return true
+      }
       ready.window.restore()
       guard let before = ready.before, let raised = ready.window.element.map(ElementKey.init), before.contains(raised),
-            let windows, let after = sent(before: ready.deadline, windows) else { return true }
+            let windows else { return true }
+      let deadline = now() + windowFollowBudgetMs
+      let listed = sent(before: deadline, windows)
+      guard let after = listed.value else {
+        logAfter(listed.ms, listed.ms == nil ? "unsent" : "unread", "none")
+        return true
+      }
+      var outcome = "none"
       for element in after where ElementKey(element: element) != raised && !before.contains(ElementKey(element: element)) {
-        guard let opened = sent(before: ready.deadline, { self.opened(element, $0) }) else { continue }
+        guard let opened = sent(before: deadline, { self.opened(element, $0) }).value else { continue }
         if live() {
           opened.restore()
           kept = opened
+          outcome = "raised"
+        } else {
+          outcome = "stopped"
         }
         break
       }
+      logAfter(listed.ms, String(after.count), outcome)
       return true
     }
+  }
+
+  /// One follow's reads before its raise: their app's windows (time, count or unread/unsent) and its front window (time,
+  /// kept/moved/unread/unsent), in the form the input-clock gates parse.
+  private func logFollow(_ listed: (value: [AXUIElement]?, ms: Double?)?, _ count: Int?, _ frontMs: Double?, _ found: String) {
+    let windowsMs = listed?.ms.map { String(format: "%.2f", $0) } ?? "-"
+    let windowsFound = listed == nil ? "none" : count.map(String.init) ?? (listed?.ms == nil ? "unsent" : "unread")
+    let frontText = frontMs.map { String(format: "%.2f", $0) } ?? "-"
+    followLog.debug("window follow: windows=\(windowsMs, privacy: .public)/\(windowsFound, privacy: .public) front=\(frontText, privacy: .public)/\(found, privacy: .public) budget=\(windowFollowBudgetMs, format: .fixed(precision: 0))")
+  }
+
+  /// A follow's read after its raise (time, count or unread/unsent) and what it raised of a window opened meanwhile.
+  private func logAfter(_ ms: Double?, _ found: String, _ outcome: String) {
+    let text = ms.map { String(format: "%.2f", $0) } ?? "-"
+    followLog.debug("window follow raise: after=\(text, privacy: .public)/\(found, privacy: .public) opened=\(outcome, privacy: .public)")
   }
 }
 
@@ -1507,6 +1556,8 @@ final class AfterActionWatch: @unchecked Sendable {
 
 private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 private let afterActionLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "watch")
+/// #701's window follow (`GuardedWindow`): its reads and raises, read by the input-clock gates beside the watch ends.
+private let followLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "watch")
 
 /// A connection's after-action watches (#200): the one live watch (a connection runs one request at a time, and each
 /// action's watch replaces the last), and the repairs they made, which every later input result's meta and observation

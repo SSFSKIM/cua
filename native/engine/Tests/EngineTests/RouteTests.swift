@@ -1182,6 +1182,29 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(late.raisedWindows, [42])
     XCTAssertEqual(late.userWindowListReads, 0)
 
+    // Their Return pressed between a repair's reading of their keys (none yet) and its raise, and handled before it: the
+    // raise is withheld, and the next sample follows their app's front window, the new one, never covering it.
+    for (label, above, raised) in [("the target between the two", [42], [CGWindowID]()), ("the target above both", [42, 43], [43])]
+          as [(String, Set<CGWindowID>, [CGWindowID])] {
+      let withheld = GuardSeam(frontmost: user)
+      withheld.personInputAt = 15
+      withheld.personInputMakesNoSwitch = true
+      withheld.targetAboveWindows = []
+      withheld.userWindowList = [42]
+      withheld.onFrontmostRead = { if withheld.clock == 20 { withheld.targetAboveWindows = above } }
+      withheld.onKeyPressRead = {
+        guard withheld.clock >= 20, withheld.keyPressedAt == nil else { return }
+        withheld.keyPressedAt = withheld.clock
+        withheld.keyWindowAfterFirstRead = 43
+        withheld.userWindowList = [43, 42]
+      }
+      var typedBetween = self.meta()
+      try click(withheld, meta: &typedBetween)
+      XCTAssertEqual(withheld.keyPressedAt, 20, label)
+      XCTAssertEqual(withheld.raisedWindows, raised, label)
+      XCTAssertFalse(try XCTUnwrap(typedBetween.delivery, label).raiseLeft, label)
+    }
+
     // Their Return opening a window in front and their app another behind it, both between the read of its windows and of
     // its front window: the new front one is raised, the one behind never over it (review of e09e5795d).
     let two = GuardSeam(frontmost: user)
@@ -1198,33 +1221,58 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(two.raisedWindows, [43])
   }
 
-  /// #701's window follow on a busy or hung app (the high review of 7f53f16f7): its reads of one repair share
-  /// `windowFollowBudgetMs`, each given what is left as its timeout, none sent once it is spent; a repair whose front read
-  /// it cut off raises the window kept, as without a follow; and nothing is read once the person's input that stops the
-  /// repair has come.
-  func testTheWindowFollowsReadsShareOneBudgetARepairAndStopOnTheInputThatStopsIt() throws {
-    // A hung app: the windows read waits out the whole budget, the front read is never sent, and the window kept is raised
-    // as before #701, one budget after the sample began.
+  /// #701's window follow on a busy or hung app (the high review of 7f53f16f7): its reads before a repair's raise share
+  /// `windowFollowBudgetMs`, and its reads after it another, each given what is left as its timeout, none sent once it is
+  /// spent; a repair whose front read is cut off raises nothing (never the window kept, which may lie under a window their
+  /// app is busy opening: run 49581434939), and nothing is read once the person's input that stops the repair has come.
+  func testTheWindowFollowsReadsAreBoundedAndAReadCutOffRaisesNothing() throws {
+    // A hung app: every sample's windows read waits out the whole budget, the front read is never sent, nothing is raised,
+    // and the delivery guard ends with its repair window, the raise reported left.
     let hung = GuardSeam(frontmost: user)
     hung.personInputAt = 15
     hung.personInputMakesNoSwitch = true
     hung.keyPressedAt = 15
     hung.targetAboveWindows = []
     hung.userWindowList = [42]
-    hung.followReadCost = 1_000
+    hung.followReadCost = 10_000
     hung.onFrontmostRead = { if hung.clock == 20 { hung.targetAboveWindows = [42] } }
     var meta = meta()
     try click(hung, meta: &meta)
     var delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertEqual(hung.followReadsGiven, [windowFollowBudgetMs], "one read, given the whole budget")
+    XCTAssertGreaterThan(hung.followReadsGiven.count, 1)
+    XCTAssertEqual(Set(hung.followReadsGiven), [windowFollowBudgetMs], "each sample's one read, given the whole budget")
     XCTAssertEqual(hung.userWindowReads, 1, "the front read never sent")
-    XCTAssertEqual(hung.raisedWindows, [42], "the window kept raised")
-    XCTAssertEqual(hung.raisedAt, [20 + windowFollowBudgetMs])
-    XCTAssertEqual(delivery.restores, 1)
-    XCTAssertFalse(delivery.raiseLeft)
+    XCTAssertEqual(hung.raisedWindows, [], "the window kept never raised over what their app may have opened")
+    XCTAssertEqual(delivery.restores, 0)
+    XCTAssertTrue(delivery.raiseLeft)
+    XCTAssertLessThanOrEqual(delivery.guardMs, deliveryRepairWindowMs + windowFollowBudgetMs + deliveryGuardSampleMs)
 
-    // A slow app inside the budget: their Return's window is followed and raised; the read after the raise gets what is
-    // left of the same budget and times out unanswered, so nothing more is raised.
+    // Their app busy past the budget (opening the window of their Return): the first repair's reads are cut off and raise
+    // nothing; the next, once it answers, follows the new window, which is raised when the target's is above it and kept
+    // otherwise. The old window is never raised.
+    for (label, above, raised) in [("the target between the two", [42], [CGWindowID]()), ("the target above both", [42, 43], [43])]
+          as [(String, Set<CGWindowID>, [CGWindowID])] {
+      let busy = GuardSeam(frontmost: user)
+      busy.personInputAt = 15
+      busy.personInputMakesNoSwitch = true
+      busy.keyPressedAt = 15
+      busy.targetAboveWindows = []
+      busy.userWindowList = [42]
+      let busyUntil = 20 + windowFollowBudgetMs + 30
+      busy.onFrontmostRead = {
+        if busy.clock == 20 { busy.targetAboveWindows = above; busy.keyWindowAfterFirstRead = 43; busy.userWindowList = [43, 42] }
+        busy.followReadCost = busy.clock < busyUntil ? busyUntil - busy.clock : 1
+      }
+      meta = self.meta()
+      try click(busy, meta: &meta)
+      delivery = try XCTUnwrap(meta.delivery, label)
+      XCTAssertEqual(busy.followReadsGiven.first, windowFollowBudgetMs, label)
+      XCTAssertEqual(busy.raisedWindows, raised, label)
+      XCTAssertFalse(delivery.raiseLeft, label)
+    }
+
+    // A slow app inside the budget: their Return's window is followed and raised; the read after the raise has a budget of
+    // its own.
     let slow = GuardSeam(frontmost: user)
     slow.personInputAt = 15
     slow.personInputMakesNoSwitch = true
@@ -1235,7 +1283,7 @@ final class ClickDeliveryTests: XCTestCase {
     slow.onFrontmostRead = { if slow.clock == 20 { slow.keyWindowAfterFirstRead = 43; slow.targetAboveWindows = [42, 43]; slow.userWindowList = [43, 42] } }
     meta = self.meta()
     try click(slow, meta: &meta)
-    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs - 40])
+    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs])
     XCTAssertEqual(slow.raisedWindows, [43])
     XCTAssertEqual(slow.raisedAt, [60])
 
@@ -2730,6 +2778,8 @@ final class GuardSeam {
   /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
   /// window between a guard's read of its front window and the raise).
   var onRaise: ((CGWindowID) -> Void)?
+  /// Run after each reading of the person's last key press (#701: a key landing between a repair's reading and its raise).
+  var onKeyPressRead: (() -> Void)?
   /// How long each of the window follow's reads takes their app on the fake clock (#701's high review: a busy or hung
   /// app); a read given less than that (its budget's time left, as its messaging timeout) times out then, unanswered.
   var followReadCost: Double = 0
@@ -2806,7 +2856,11 @@ final class GuardSeam {
     }
     system.secondsSincePress = { self.secondsSincePress }
     system.cursorLocation = { self.cursorLocation }
-    system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
+    system.secondsSinceKeyPress = {
+      let seconds = self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000
+      self.onKeyPressRead?()
+      return seconds
+    }
     system.secondsSinceButtonPress = { self.buttonPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.holdScreenUpdates = { stamp in
       self.holds += 1

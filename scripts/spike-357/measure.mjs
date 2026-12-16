@@ -150,7 +150,8 @@ async function launchBrowser(url) {
 // Observations and actions.
 const keep = n => ({role: n.role, description: n.description ?? null, title: n.title ?? null, value: n.value ?? null, valueMarkdown: n.valueMarkdown ?? null, frame: n.frame ?? null, token: n.token, focused: n.flags?.focused ?? null});
 // The value a model reads for a node: a text area's Markdown rendering when the engine fetched one (render.mjs `element`).
-const modelValue = n => (n ? (n.role === 'AXTextArea' && typeof n.valueMarkdown === 'string' ? n.valueMarkdown : n.value) : undefined);
+// Markdown's code and emphasis marks are stripped, so the text compares with the document's.
+const modelValue = n => (n ? (n.role === 'AXTextArea' && typeof n.valueMarkdown === 'string' ? n.valueMarkdown.replace(/[`*_]/g, '') : n.value) : undefined);
 function targetNodes(nodes, cell) {
   if (cell.field === 'out') return nodes.filter(n => n.role === 'AXStaticText' && typeof n.value === 'string' && n.value.startsWith(COUNTER_PREFIX));
   if (NATIVE) return nodes.filter(n => n.role === 'AXTextArea');
@@ -179,7 +180,7 @@ function actionArgs(cell, pre) {
   if (cell.action === 'type-long') return ['type_text', {text: LONG}];
   if (cell.action === 'key-backspace') return ['press_key', {key: 'BackSpace'}];
   if (cell.action === 'key-cmd-backspace') return ['press_key', {key: 'cmd+BackSpace'}];
-  if (cell.action === 'click') return ['click', {element: pre.button}, pre.lineage];
+  if (cell.action.startsWith('click')) return ['click', {element: pre.button}, pre.lineage];
   throw new Error('unknown action');
 }
 const actMeta = r => { const m = r.result?.meta ?? r.error?.data?.meta ?? r.error?.meta ?? null; return m && {inputRoute: m.inputRoute ?? null, typeReadback: m.typeReadback ?? null, entered: m.entered ?? null, startedAt: m.startedAt ?? null, endedAt: m.endedAt ?? null, keyEffect: m.keyEffect ?? null, note: m.note ?? null, focusSettle: m.focusSettle ?? null}; };
@@ -203,9 +204,11 @@ async function compare(a, b, rect, crops) {
 
 const cellsAll = NATIVE
   ? ['type-short', 'type-long', 'key-backspace', 'key-cmd-backspace'].map(action => ({action, field: 'document'}))
-  : [...['input', 'textarea', 'editable'].flatMap(field => ['type-short', 'type-long', 'key-backspace', 'key-cmd-backspace'].map(action => ({action, field}))), {action: 'click', field: 'out'}];
+  : [...['input', 'textarea', 'editable'].flatMap(field => ['type-short', 'type-long', 'key-backspace', 'key-cmd-backspace'].map(action => ({action, field}))),
+    {action: 'click', field: 'out', delay: 0}, {action: 'click-delay300', field: 'out', delay: 300}, {action: 'click-delay600', field: 'out', delay: 600}];
 const CELLS = opt.cells ? cellsAll.filter(c => opt.cells.split(',').includes(`${c.action}/${c.field}`)) : cellsAll;
-const expectedFinal = cell => cell.action === 'type-short' ? SEED + SHORT : cell.action === 'type-long' ? SEED + LONG : cell.action === 'key-backspace' ? SEED.slice(0, -1) : cell.action === 'key-cmd-backspace' ? '' : null;
+const expectedFinal = cell => cell.action === 'type-short' ? SEED + SHORT : cell.action === 'type-long' ? SEED + LONG : cell.action === 'key-backspace' ? SEED.slice(0, -1)
+  : cell.action === 'key-cmd-backspace' ? '' : cell.action.startsWith('click') ? `${COUNTER_PREFIX}1: birch` : null;
 
 let rows = 0;
 async function setup(cell, placement) {
@@ -222,7 +225,7 @@ async function setup(cell, placement) {
   await front(pid);
   const title = await side.ask({op: 'window-title', pid});
   if (!title.windowTitle?.includes('probe357:' + transport.owner?.pageId)) throw new FixtureError('the bound page is not the front window ' + JSON.stringify(title));
-  const reset = await command({op: 'reset', seed: SEED, focus: cell.field === 'out' ? 'btn' : cell.field});
+  const reset = await command({op: 'reset', seed: SEED, focus: cell.field === 'out' ? 'btn' : cell.field, clickDelay: cell.delay ?? 0});
   if (placement === 'behind') await front(coverPid);
   await sleep(300);
   const check = await command({op: 'read'});
@@ -271,9 +274,12 @@ async function trial(cell, placement, arm, rep) {
     // Judgments (the offline table recomputes them from the row).
     const docAtReturn = valueAt(timeline, obs.tRet), docAtCall = valueAt(timeline, obs.tCall);
     const tree = modelValue(obs.targets[0]);
+    // The tree's reads began at the settle's last busy walk when it was reused, else at the observation's walk.
+    const readStart = obs.timings?.settleTreeReused ? obs.spike357?.busyWalkStartedAt : obs.spike357?.walkStartedAt;
     row.judge = {
-      tree: tree ?? null, treeTargets: obs.targets.length, docAtCall: docAtCall ?? null, docAtReturn: docAtReturn ?? null,
-      docChangesDuringObservation: changesIn(timeline, obs.tCall, obs.tRet).length, docChangesAfterObservation: changesIn(timeline, obs.tRet, ref.tRet).length,
+      tree: tree ?? null, treeTargets: obs.targets.length, docAtCall: docAtCall ?? null, docAtReturn: docAtReturn ?? null, readStart: readStart ?? null,
+      docChangesDuringObservation: changesIn(timeline, obs.tCall, obs.tRet).length, docChangesDuringRead: readStart ? changesIn(timeline, readStart, obs.tRet).length : null,
+      docChangesAfterObservation: changesIn(timeline, obs.tRet, ref.tRet).length,
       treeMatchesDoc: norm(tree) === norm(docAtReturn), refMatchesDoc: norm(modelValue(ref.targets[0])) === norm(valueAt(timeline, ref.tRet)),
       finalMatchesExpected: row.expected === null ? null : norm(valueAt(timeline, ref.tRet)) === norm(row.expected), reused: obs.timings?.settleTreeReused ?? null,
     };
@@ -297,7 +303,7 @@ async function trial(cell, placement, arm, rep) {
     for (const s of shots) if (s?.screenshot?.path) fs.rmSync(s.screenshot.path, {force: true});
     fs.appendFileSync(join(OUT, 'rows.jsonl'), JSON.stringify(row) + '\n');
     rows++;
-    console.log('357', id, row.valid ? `tree=${row.judge.treeMatchesDoc ? 'ok' : 'STALE'} reused=${row.judge.reused} pix=${row.pix.obsRef?.diff ?? '-'} pre=${row.pix.preRef?.diff ?? '-'} null=${row.pix.refRef2?.diff ?? '-'} act=${row.act?.error?.name ?? 'ok'}` : 'INVALID ' + row.problem.split('\n')[0]);
+    console.log('357', id, row.valid ? `tree=${row.judge.treeMatchesDoc ? 'ok' : row.judge.docChangesDuringRead ? 'RACED' : 'STALE'} reused=${row.judge.reused} pix=${row.pix.obsRef?.diff ?? '-'} pre=${row.pix.preRef?.diff ?? '-'} null=${row.pix.refRef2?.diff ?? '-'} act=${row.act?.error?.name ?? 'ok'}` : 'INVALID ' + row.problem.split('\n')[0]);
   }
   return row;
 }

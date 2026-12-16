@@ -22,9 +22,21 @@ func el(_ v: CFTypeRef?) -> AXUIElement? {
 }
 func app(_ pid: pid_t) -> AXUIElement { let a = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(a, 0.5); return a }
 func frontmost() -> Any { NSWorkspace.shared.frontmostApplication?.processIdentifier as Any? ?? NSNull() }
-func textArea(_ pid: pid_t) -> AXUIElement? {
-  guard let f = el(attr(app(pid), kAXFocusedUIElementAttribute)), attr(f, kAXRoleAttribute) as? String == "AXTextArea" else { return nil }
-  return f
+func textArea(_ pid: pid_t, focusing: Bool = false) -> AXUIElement? {
+  if let f = el(attr(app(pid), kAXFocusedUIElementAttribute)), attr(f, kAXRoleAttribute) as? String == "AXTextArea" { return f }
+  guard focusing, let window = el(attr(app(pid), kAXFocusedWindowAttribute)) else { return nil }
+  // The document's text area, found under the focused window and focused (TextEdit's first activation can leave no
+  // focused element).
+  var queue = [window], i = 0
+  while i < queue.count && i < 500 {
+    let e = queue[i]; i += 1
+    if attr(e, kAXRoleAttribute) as? String == "AXTextArea" {
+      _ = AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+      return e
+    }
+    queue += (attr(e, kAXChildrenAttribute) as? [AnyObject] ?? []).compactMap { el($0 as CFTypeRef) }
+  }
+  return nil
 }
 func range(_ e: AXUIElement) -> [Int]? {
   guard let v = attr(e, kAXSelectedTextRangeAttribute), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
@@ -46,7 +58,7 @@ while let line = readLine() {
     case "window-title":
       if let w = el(attr(app(pid), kAXFocusedWindowAttribute)), let title = attr(w, kAXTitleAttribute) as? String { answer["windowTitle"] = title } else { answer["error"] = "no focused AX window title" }
     case "te-reset":
-      guard let f = textArea(pid) else { answer["error"] = "no focused AXTextArea"; break }
+      guard let f = textArea(pid, focusing: true) else { answer["error"] = "no focused AXTextArea"; break }
       let text = q["text"] as! String
       answer["setValue"] = AXUIElementSetAttributeValue(f, kAXValueAttribute as CFString, text as CFString).rawValue
       var r = CFRange(location: (text as NSString).length, length: 0)

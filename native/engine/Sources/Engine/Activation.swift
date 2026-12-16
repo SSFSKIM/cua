@@ -117,9 +117,29 @@ let deliveryGuardMinimumMs: Double = 60
 /// hold that began 42 ms before it, and 21 ms after a guard that had settled at 14 ms).
 let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
+/// The window follow's Accessibility reads on the person's app (#701, `GuardedWindow`) are bounded (the high review of
+/// 7f53f16f7): they run on the click's path and under the after-action watch's lock, and a busy or hung app would hold
+/// each for its own 1 s messaging timeout. A repair's reads before its raise share this budget, and its reads after the
+/// raise another as long; each read is given what is left as its timeout, and none is sent once it is spent. A read cut
+/// off raises nothing that sample (never the window kept: their app may be busy opening the window of their Return,
+/// which that one must not be raised over), and the next sample reads again. Measured on the hosted runners with a 250 ms
+/// budget (run 49794917230, 949 follows): an app answers a repair's reads before its raise in 0.8 to 0.9 ms at the
+/// median (TextEdit while the person types: 1.7 ms at the 90th percentile, 38 ms at most); an app handling the person's
+/// Return (opening a window) in up to 54.5 ms, and its windows after a raise in up to 45 ms. A 50 ms budget would have
+/// cut a follow in 5 of those 18 Return rows (run 49581434939's, whose repairs then raised the window kept, left the old
+/// window over the new one in 4 of 17). This is about twice the slowest. Under it (run 49811143211, 626 follows) the
+/// slowest reads before a raise took 83 ms (a Return row whose front read was repeated), and one windows read after a
+/// raise, of TextEdit with no window opening, was cut at 100 ms.
+let windowFollowBudgetMs: Double = 100
+/// How many times a follow reads their app's front window before its raise, until their app's windows read just after
+/// it are those read just before it (`GuardedWindow.targetAbove`); past it, nothing is raised that sample.
+let windowFollowFrontReads = 3
+/// The least of that budget a read is sent with: below it nothing is sent (a messaging timeout of 0 would set the
+/// system's default instead).
+let windowFollowReadFloorMs: Double = 1
 /// The input types that count as the person's hands on the machine, for every watch that stands down once the person
-/// acts (`PersonInput`; #683's menu press watch first, and since #695 route 3's delivery guard, the after-action watch and
-/// #458/#463's pop-up signals): every type a person's devices produce. A key or mouse button going down or up, a modifier
+/// acts (`PersonInput.acted`: #683's menu press watch first, and since #695 #458/#463's pop-up signals; route 3's guards
+/// and watches read those that can make a switch, `personSwitchTypes`, since #701): every type a person's devices produce. A key or mouse button going down or up, a modifier
 /// changing (a Command released ends a Command-Tab), a scroll wheel, a mouse move or drag (a move away and back leaves
 /// the cursor where it was), a media or power key (system-defined, 14), a tablet's point and proximity (23, 24), and the
 /// trackpad's gestures and Mission Control's swipes (AppKit's rotate 18, begin and end gesture 19 and 20, gesture 29,
@@ -138,15 +158,16 @@ let personInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMou
 func secondsSinceLatestPersonInput(_ read: (CGEventType) -> Double) -> Double {
   personInputTypes.map(read).min() ?? .infinity
 }
-/// The key presses that type into the person's own app (#697, the owner's ruling of 2026-12-14): no other app's window
-/// moves on them, so inside the hold route 3's delivery guard still puts its own click's raise back behind the person's
-/// window when these are all the person gave since the events. A switch made from the keyboard still counts: ⌘-Tab and
-/// ⌘` bring a modifier (`flagsChanged`), and any switch to the target brings it to the front, which the guard answers
-/// on any of the person's input.
-let personTypingTypes: [CGEventType] = [.keyDown, .keyUp]
-/// The seconds since the latest of `personInputTypes` other than `personTypingTypes`, each read by `read`.
-func secondsSinceLatestPersonInputBesidesTyping(_ read: (CGEventType) -> Double) -> Double {
-  personInputTypes.filter { !personTypingTypes.contains($0) }.map(read).min() ?? .infinity
+/// The person's input that can make a switch of theirs, and so stops every repair and re-activation route 3's guards and
+/// watches make (#701, the coordinator's ruling 1696): a mouse button going down or up, a drag, a modifier changing
+/// (⌘-Tab, ⌘`, ⌘-Space, fn), a tablet's point and proximity, a system-defined key (14: Mission Control, Launchpad, the
+/// media and function row), the trackpad's gestures and Mission Control's swipes. Never a key down or up, a move or a
+/// scroll: none of them switches an app or reorders a window, so the target's steal or raise is still put back while
+/// the person types, moves the pointer or scrolls, and a self-activating app does not keep the front and their keys.
+let personSwitchTypes: [CGEventType] = personInputTypes.filter { ![.keyDown, .keyUp, .mouseMoved, .scrollWheel].contains($0) }
+/// The seconds since the latest of `personSwitchTypes`, each read by `read`.
+func secondsSinceLatestPersonSwitchInput(_ read: (CGEventType) -> Double) -> Double {
+  personSwitchTypes.map(read).min() ?? .infinity
 }
 /// How far the cursor must be from where it was when a watch began for the watch to count the person's move as theirs
 /// (points): a real move goes further, an event that moves nothing does not.
@@ -185,13 +206,21 @@ struct PersonInput: Equatable {
     acted(secondsSinceInput: system.secondsSincePersonInput(), now: system.now(), cursorNow: system.cursorLocation)
   }
 
-  /// `acted` on `system`'s readings without the typing keys (`personTypingTypes`, #697): the person's input that may
-  /// have reordered windows, a move of the cursor included.
-  func actedBesidesTyping(_ system: ActivationSystem) -> PersonAct? {
-    acted(secondsSinceInput: system.secondsSincePersonInputBesidesTyping(), now: system.now(),
-          cursorNow: system.cursorLocation)
+  /// Whether the person gave input that can make a switch since `at` (`personSwitchTypes`, on `system`'s reading): the one
+  /// rule of every repair and re-activation route 3's guards and watches make (#701, ruling 1696), so a switch the person
+  /// made is never undone, and their typing, moves and scrolls never leave a steal or a raise in place. The cursor is not
+  /// read: a move makes no switch. #683's menu press watch and the pop-up's signals read `acted`, any input at all.
+  func stops(_ system: ActivationSystem) -> Bool {
+    acted(secondsSinceInput: system.secondsSincePersonSwitchInput(), now: system.now(), cursorNow: { nil }) != nil
+  }
+
+  /// Whether the person pressed a key since `at` (#701): what alone, among input that stops no repair, may open a window
+  /// of their own app (their Return), so what a guard reads before following their app's front window (`GuardedWindow`).
+  func typed(_ system: ActivationSystem) -> Bool {
+    acted(secondsSinceInput: system.secondsSinceKeyPress(), now: system.now(), cursorNow: { nil }) != nil
   }
 }
+
 /// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
 /// GitHub's hosted runners, and a slower app or machine shows its window later still; the watch costs the press
 /// nothing, and the person's own input ends it.
@@ -254,15 +283,37 @@ struct ActivationSystem {
     DesktopGate.allows("SLSDisableUpdate") ? ScreenUpdateReleases.shared.hold { SkyLight.hold(stamping: stamp) } : {}
   }
   var reactivate: (pid_t) -> Bool = { DesktopGate.allows("NSRunningApplication.activate") && (NSRunningApplication(processIdentifier: $0)?.activate(options: []) ?? false) }
-  /// The user's focused window and its window number, the one the target's window must stay behind.
+  /// The user's focused window and its window number, the one the target's window must stay behind (its frame read only
+  /// when the SPI gives no number).
   var userWindow: (pid_t) -> (element: AXUIElement, id: CGWindowID)? = { user in
     guard let window = elementAttribute(prepare(AXUIElementCreateApplication(user)), kAXFocusedWindowAttribute),
-          let id = windowNumber(of: window, pid: user, frame: frame(of: window)) else { return nil }
+          let id = windowNumber(of: window, pid: user, readFrame: { frame(of: window) }) else { return nil }
     return (window, id)
   }
   /// The user's front window by its number alone, from the window list (no Accessibility call on the user's app): the
   /// menu's held activation, whose restore is by activation only.
   var userWindowNumber: (pid_t) -> CGWindowID? = frontWindowNumber
+  /// #701's window follow (`GuardedWindow`), each read bounded by what the second argument answers of its repair's
+  /// budget (ms, `windowFollowBudgetMs`; `boundedRead`): the user's focused window as `userWindow` reads it; their app's
+  /// windows, front to back (nil when unread); and a window's number when it is one the person works in (a standard
+  /// window or a dialog), by the SPI alone (nil for a panel, a pop-up or a window it cannot number).
+  var followedWindow: (pid_t, () -> Double) -> (element: AXUIElement, id: CGWindowID)? = { user, left in
+    guard let window = boundedRead(AXUIElementCreateApplication(user), left, { elementAttribute($0, kAXFocusedWindowAttribute) }),
+          let id = boundedRead(window, left, { windowNumber(of: $0, pid: user, readFrame: { frame(of: window, within: left) }) })
+    else { return nil }
+    return (window, id)
+  }
+  var userWindows: (pid_t, () -> Double) -> [AXUIElement]? = { user, left in
+    boundedRead(AXUIElementCreateApplication(user), left) { application in
+      let (value, error) = copyAttribute(application, kAXWindowsAttribute)
+      return error == .success ? elementList(value).map(prepare) : nil
+    }
+  }
+  var workingWindowNumber: (AXUIElement, () -> Double) -> CGWindowID? = { window, left in
+    guard let subrole = boundedRead(window, left, { stringAttribute($0, kAXSubroleAttribute) }),
+          subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole else { return nil }
+    return boundedRead(window, left, axWindowNumber)
+  }
   /// Whether the target's window is in front of the user's within its layer; the third argument is the target window's
   /// layer as read before the activation (`windowLayer`), nil when it was not read (`windowIsInFront`, #654).
   var isInFront: (CGWindowID, CGWindowID, Int?) -> Bool = { windowIsInFront($0, of: $1, layerBefore: $2) }
@@ -297,10 +348,10 @@ struct ActivationSystem {
   var secondsSincePersonInput: () -> Double = {
     secondsSinceLatestPersonInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
   }
-  /// The same without the typing keys (`personTypingTypes`, #697): what the delivery guard reads before it raises the
-  /// person's window back inside its hold.
-  var secondsSincePersonInputBesidesTyping: () -> Double = {
-    secondsSinceLatestPersonInputBesidesTyping { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+  /// The same for the input that can make a switch (`personSwitchTypes`): what route 3's guards and watches read before
+  /// every repair and re-activation (`PersonInput.stops`, #701).
+  var secondsSincePersonSwitchInput: () -> Double = {
+    secondsSinceLatestPersonSwitchInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
   }
   /// Where the cursor is now (global, top-left origin); nil when no event can be made: every watch compares it with the
   /// cursor as it began (`PersonInput`, `personMoveTolerance`).
@@ -529,9 +580,9 @@ struct DeliveryGuardOutcome: Equatable {
   var repairedAfterRelease = false
   /// From the action's events to the first repair after the release; nil when none.
   var repairAfterReleaseLatencyMs: Double?
-  /// The guard stopped repairing because the person gave input since the action's events (`PersonInput`), inside the
-  /// hold or after its release (#697: inside it too, where typing alone stops no raise), and left the order as it found
-  /// it.
+  /// The guard stopped repairing because the person gave input that can make a switch since the action's events, or its
+  /// activation's guard when it ran it (`PersonInput.stops`, #701), inside the hold or after its release (#697), and left
+  /// the order as it found it.
   var personInput = false
   /// What the guard's samples saw of the target's window ordered above the user's (#321), whatever the hold.
   var transientRaise = TransientRaise()
@@ -565,11 +616,230 @@ struct TransientRaise: Equatable {
   }
 }
 
-/// The user a guard keeps in front: the frontmost app, and its window the target's must stay behind with how that
-/// window is brought back on top.
+/// The user a guard keeps in front: the frontmost app, and its window the target's must stay behind (`GuardedWindow`).
 fileprivate struct GuardedUser {
   let pid: pid_t
-  let window: (id: CGWindowID, restore: () -> Void)?
+  let window: GuardedWindow?
+}
+
+/// The person's window a guard keeps the target's behind, and how it is brought back on top, followed to their app's
+/// front window (#701, ruling 1696): their typing no longer stops a repair, and a key of theirs may open a window of
+/// their own app (a Return), which the window the guard first read must never be raised over (its AXRaise makes it their
+/// app's front window again: run 49461597413, every row). So once the target's window reads above the kept one, their
+/// app's front window is read again (`front`: its focused window by Accessibility, numbered by the SPI, which a window
+/// opened inside the screen-update hold has before the on-screen list shows it; the menu's held activation, by the window
+/// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
+/// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
+/// on a sample whose front window could not be read: never a window that may no longer be their front. It is followed
+/// only once the person has pressed a key since the kept window was first read (`typed`, `PersonInput.typed` from then,
+/// whichever guard or watch reads it): nothing else of theirs that stops no repair opens a window of their app, and each
+/// follow's Accessibility calls on their app slow the guard's samples (with them on every repair sample, the hosted
+/// `guard` cell's delivery guard missed its hold's cap, answering at about 750 ms instead of 80, in 26 of 48 rows against
+/// main's 11 of 48: runs 49461597413 to 49540878504). Without such a key the window kept is raised as it is, and nothing
+/// of their app is read; a key that came between that repair's reading of their keys and its raise withholds the raise
+/// to the next sample, which follows. Nor is anything read once the person's input that stops the repair has come
+/// (`stopped`): the caller ends on it.
+///
+/// The read of their front window and its raise are two messages to their app, and their Return may be handled between
+/// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
+/// window). So on a repair that follows, their app's windows are read just before the front read and again after the
+/// raise (`windows`, by Accessibility, compared by element): when the window raised was there before, a window there now
+/// that was not, one they work in (`opened`), was opened in between, under the one just raised or over it, and is raised
+/// back on top and kept, unless the repair is no longer live by then (`restore`'s `live`: the person's input that stops a
+/// repair, or the caller's repair window closed). Only that repair's own read before can show such a window (the high
+/// review of 7f53f16f7): one there before it was not opened by a Return handled during the raise. Their app may also
+/// answer the front read itself halfway through handling their Return, with the old window still focused, so its windows
+/// are read again just after the front read, which is read again while they changed across it (`windowFollowFrontReads`):
+/// the raise is of a front window read while their app's windows stood still. A key handled during a
+/// raise made without a follow (no key yet when that repair read its keys, nor just before the raise) is not caught: no
+/// read of their app preceded that raise (logged). The menu's held activation reads none: its restore re-activates their
+/// app, which keeps its own windows' order.
+///
+/// The follow's reads are bounded (`windowFollowBudgetMs`, the high review of 7f53f16f7): those of one repair before its
+/// raise share one budget and those after it another, each read given what is left as its messaging timeout and none sent
+/// once it is spent. A front read cut off or failed raises nothing that sample: with their app busy (opening the window
+/// of their Return), raising the window kept would put it over that window (run 49581434939, whose repairs raised the
+/// window kept once a 50 ms budget was spent: the old window over the new one in 4 of 17 Return rows).
+///
+/// Each follow's reads, their times and what they found, are logged at debug level (category `watch`, read by the
+/// input-clock gates: `followLine` in scripts/native-matrix/input-clock-hosted.mjs).
+/// What one follow's reads before its raise took (`GuardedWindow`'s debug line): the windows reads' and front reads' times
+/// summed (ms, nil when none was sent), how many front reads, and how the last windows read ended.
+private struct FollowReading {
+  var windowsMs: Double?
+  var frontMs: Double?
+  var fronts = 0
+  var listed = false
+  var lastWindows = "unsent"
+
+  mutating func windows(_ read: (value: [AXUIElement]?, ms: Double?)?) {
+    guard let read else { return }
+    listed = true
+    if let ms = read.ms { windowsMs = (windowsMs ?? 0) + ms }
+    lastWindows = read.ms == nil ? "unsent" : read.value == nil ? "unread" : String(read.value?.count ?? 0)
+  }
+
+  mutating func front(_ ms: Double?) {
+    guard let ms else { return }
+    fronts += 1
+    frontMs = (frontMs ?? 0) + ms
+  }
+}
+
+fileprivate final class GuardedWindow: @unchecked Sendable {
+  typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
+  /// A follow's read, given what is left of its budget (ms).
+  typealias Read<T> = (_ left: () -> Double) -> T?
+  /// What `restore` raises after the last `targetAbove` that answered true; when that repair followed (read their front
+  /// window), their app's windows it read just before (`before`, nil when unread).
+  private struct Ready {
+    let window: Window
+    var followed = false
+    var before: Set<ElementKey>? = nil
+  }
+  private let lock = NSLock()
+  private var kept: Window
+  /// Nil when nothing can be raised safely.
+  private var ready: Ready?
+  private let front: Read<Window>
+  private let windows: Read<[AXUIElement]>?
+  private let opened: (AXUIElement, () -> Double) -> Window?
+  private let typed: () -> Bool
+  private let now: () -> Double
+
+  init(_ kept: Window, front: @escaping Read<Window>, windows: Read<[AXUIElement]>? = nil,
+       opened: @escaping (AXUIElement, () -> Double) -> Window? = { _, _ in nil }, typed: @escaping () -> Bool,
+       now: @escaping () -> Double) {
+    self.kept = kept
+    self.front = front
+    self.windows = windows
+    self.opened = opened
+    self.typed = typed
+    self.now = now
+  }
+
+  /// `read` sent with what is left before `deadline`, and how long it took (ms, nil when not sent); nil, nothing sent,
+  /// once less than `windowFollowReadFloorMs` is left.
+  private func sent<T>(before deadline: Double, _ read: (() -> Double) -> T?) -> (value: T?, ms: Double?) {
+    let left = { deadline - self.now() }
+    guard left() >= windowFollowReadFloorMs else { return (nil, nil) }
+    let started = now()
+    let value = read(left)
+    return (value, now() - started)
+  }
+
+  /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window
+  /// once they have typed, unless `stopped` answers true first (then nothing is read and nothing will be raised).
+  func targetAbove(_ target: CGWindowID, unless stopped: () -> Bool, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
+    lock.withLock {
+      ready = nil
+      guard isInFront(target, kept.id) else { return false }
+      guard typed() else {
+        ready = Ready(window: kept)
+        return true
+      }
+      if stopped() { return true }
+      let deadline = now() + windowFollowBudgetMs
+      let keys = { (list: [AXUIElement]) in Set(list.map(ElementKey.init)) }
+      var reading = FollowReading()
+      let listed = windows.map { sent(before: deadline, $0) }
+      reading.windows(listed)
+      var before = listed?.value.map(keys)
+      var found: Window?
+      // Their front window, read until their app's windows read just after it are those read just before it (at most
+      // `windowFollowFrontReads` times): an app handling their Return may answer the front read halfway, before the
+      // window it opens takes focus, and the old window raised then lands over the new one (run 49794917230: 1 of 18
+      // Return rows, the front read taking 24 ms and the new window listed only after it). With their windows unread
+      // before it, the front read is taken as it is.
+      while reading.fronts < windowFollowFrontReads {
+        let read = sent(before: deadline, front)
+        reading.front(read.ms)
+        guard let window = read.value else {
+          // Unread (failed, or the budget spent: their app busy or hung): nothing raised this sample.
+          logFollow(reading, before?.count, read.ms == nil ? "unsent" : "unread")
+          return true
+        }
+        guard let windows, before != nil else { found = window; break }
+        let again = sent(before: deadline, windows)
+        reading.windows(again)
+        guard let after = again.value.map(keys) else {
+          logFollow(reading, nil, "unchecked")  // read, but their windows after it unread: nothing raised this sample
+          return true
+        }
+        if after == before { found = window; break }
+        before = after
+      }
+      guard let now = found else {
+        logFollow(reading, before?.count, "unsettled")  // their app's windows changing across every front read
+        return true
+      }
+      let moved = now.id != kept.id
+      logFollow(reading, before?.count, moved ? "moved" : "kept")
+      kept = now
+      if moved, !isInFront(target, now.id) { return false }
+      ready = Ready(window: now, followed: true, before: before)
+      return true
+    }
+  }
+
+  /// The kept window brought back on top, as the last `targetAbove` found it, and a window their app opened between that
+  /// repair's read and this raise raised over it and kept, each raise made only while `live` answers true just before
+  /// it (the person's input that stops a repair, the caller's repair window); false when nothing was raised (then the
+  /// caller samples again). A raise made without a follow is withheld when a key of theirs has come since that repair
+  /// read their keys: the next sample follows.
+  @discardableResult
+  func restore(while live: () -> Bool) -> Bool {
+    lock.withLock {
+      guard let ready, live() else { return false }
+      if !ready.followed {
+        if typed() {
+          followLog.debug("window follow: withheld (a key since the repair read)")
+          return false
+        }
+        ready.window.restore()
+        if typed() { followLog.debug("window follow: a key during a raise without a follow") }
+        return true
+      }
+      ready.window.restore()
+      guard let before = ready.before, let raised = ready.window.element.map(ElementKey.init), before.contains(raised),
+            let windows else { return true }
+      let deadline = now() + windowFollowBudgetMs
+      let listed = sent(before: deadline, windows)
+      guard let after = listed.value else {
+        logAfter(listed.ms, listed.ms == nil ? "unsent" : "unread", "none")
+        return true
+      }
+      var outcome = "none"
+      for element in after where ElementKey(element: element) != raised && !before.contains(ElementKey(element: element)) {
+        guard let opened = sent(before: deadline, { self.opened(element, $0) }).value else { continue }
+        if live() {
+          opened.restore()
+          kept = opened
+          outcome = "raised"
+        } else {
+          outcome = "stopped"
+        }
+        break
+      }
+      logAfter(listed.ms, String(after.count), outcome)
+      return true
+    }
+  }
+
+  /// One follow's reads before its raise, in the form the input-clock gates parse: their app's windows (every such read's
+  /// time, summed, and the count last read, or unread/unsent/none) and its front window (every front read's time, summed,
+  /// and kept/moved/unread/unsent/unsettled/unchecked), how many front reads it took, and the budget.
+  private func logFollow(_ reading: FollowReading, _ count: Int?, _ found: String) {
+    let ms = { (value: Double?) in value.map { String(format: "%.2f", $0) } ?? "-" }
+    let windowsFound = !reading.listed ? "none" : count.map(String.init) ?? reading.lastWindows
+    followLog.debug("window follow: windows=\(ms(reading.windowsMs), privacy: .public)/\(windowsFound, privacy: .public) front=\(ms(reading.frontMs), privacy: .public)/\(found, privacy: .public) budget=\(windowFollowBudgetMs, format: .fixed(precision: 0)) fronts=\(reading.fronts)")
+  }
+
+  /// A follow's read after its raise (time, count or unread/unsent) and what it raised of a window opened meanwhile.
+  private func logAfter(_ ms: Double?, _ found: String, _ outcome: String) {
+    let text = ms.map { String(format: "%.2f", $0) } ?? "-"
+    followLog.debug("window follow raise: after=\(text, privacy: .public)/\(found, privacy: .public) opened=\(outcome, privacy: .public)")
+  }
 }
 
 /// A screen-update hold kept open for a delivery guard: its release (once, by the guard or the cap's timer), when it
@@ -579,6 +849,10 @@ private struct OpenHold {
   let startedAt: Double
   let user: GuardedUser
   let stamp: ReenableStamp
+  /// The person's input from the activation's guard on (#701), which the delivery guard and the after-action watch read
+  /// for the action that ran it, so a switch made while the activation was guarded counts wherever its front lands; nil
+  /// for a hold the delivery guard opens itself (from the events, as before).
+  var person: PersonInput? = nil
   /// Held until the order reads back (#321), to `activationPointHoldCapMs` after the events and never past
   /// `activationPointHoldCeilingMs` from its start (#324); else to `activationHoldCapMs`.
   var untilOrderReadsBack = false
@@ -721,6 +995,11 @@ final class FakeActivation {
   /// `deliveryRepairWindowMs` after the refusal or until the next request cancels it. Not after a refused re-activation
   /// (the watch ends on one), nor on the other refusals: a third app's front is the user's, and the guard's timeout has
   /// just raised the user's window back. Nil (a dedicated-mode pointer): the one re-activation alone, as before.
+  /// #701: not after the person's input that can make a switch, read from the moment the guard read the user's front
+  /// (`PersonInput.stops`, ruling 1696): the target's front may be their own switch, so it is left, nothing watches, and
+  /// the refusal says so; their typing, moves and scrolls make none, and the refusal restores and watches through them.
+  /// On the same input the guard raises the user's window back no more: its wait ends with the order as it is, and the
+  /// delivery guard that follows reads that input too.
   func activate(refusalWatch watches: AfterActionWatches? = nil) throws {
     guard !system.believesItHasFocus(pid) else {
       epoch = realEpoch?()
@@ -733,6 +1012,10 @@ final class FakeActivation {
       return
     }
     let system = system
+    // #701: the person's input from the moment the guard read whom it keeps in front (`PersonInput`), which the refusal
+    // reads before it makes their app frontmost again, and the delivery guard and after-action watch of the action that
+    // holds this activation through its events (`OpenHold.person`).
+    let person = PersonInput(system)
     let guarded = guardedUser(user)
     let userWindow = guarded.window
     layerBefore = windowID.flatMap(system.windowLayer)
@@ -751,12 +1034,20 @@ final class FakeActivation {
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
     let needed = holdsThroughDelivery ? activationGuardStableSamplesBeforeDelivery : activationGuardStableSamples
     var stable = 0
+    let expired = { activationFailed("the app's window did not stay behind the frontmost window within 1 s") }
     while stable < needed {
       system.sleep(activationGuardSampleMs)
-      let elapsed = system.now() - started
+      // An expired guard takes no further sample (#701's high review), its sleep included.
+      if system.now() - started >= activationGuardTimeoutMs { throw expired() }
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
+          // #701: after the person's input that can make a switch the target's front may be their own (a click into its
+          // window, ⌘-Tab, a swipe), so their app is not made frontmost again and nothing watches; the click is refused
+          // all the same, nothing of it posted.
+          if person.stops(system) {
+            throw activationFailed("the app came to the front after the person's own input, and was left in front")
+          }
           let restored = system.reactivate(user)
           if restored, let watches {
             let refusedAt = PersonInput(system)
@@ -769,20 +1060,26 @@ final class FakeActivation {
         }
         throw activationFailed("another app came to the front")
       }
-      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { system.isInFront(windowID, userWindow.id, layerBefore) }) {
+      if let windowID, let userWindow, signposted("route3.guard.windowOrder", {
+        userWindow.targetAbove(windowID, unless: { person.stops(system) }) { system.isInFront($0, $1, layerBefore) }
+      }) {
+        // #701 (ruling 1696): the person's own switch since the guard began (a click into another window of theirs) is
+        // not undone by raising the window it read back; the wait ends with the order as it is.
+        if person.stops(system) { break }
         stable = 0
-        userWindow.restore()
+        userWindow.restore(while: { !person.stops(system) })
       } else {
         stable += 1
       }
-      if stable < needed && elapsed >= activationGuardTimeoutMs {
-        throw activationFailed("the app's window did not stay behind the frontmost window within 1 s")
-      }
+      // Its time read after the sample's reads and repair (#701's high review: a follow's reads may take a sample past
+      // the timeout, and an expired guard takes no further sample).
+      if stable < needed && system.now() - started >= activationGuardTimeoutMs { throw expired() }
     }
     if holdsThroughDelivery {
       keepsHold = true
       openHoldLock.withLock {
-        openHold = OpenHold(release: release, startedAt: holdStarted, user: guarded, stamp: stamp, untilOrderReadsBack: untilOrderReadsBack)
+        openHold = OpenHold(release: release, startedAt: holdStarted, user: guarded, stamp: stamp, person: person,
+                            untilOrderReadsBack: untilOrderReadsBack)
       }
     }
   }
@@ -790,10 +1087,24 @@ final class FakeActivation {
   /// The user's app and its window the target's must stay behind, read as the guard reads them.
   private func guardedUser(_ user: pid_t) -> GuardedUser {
     let system = system
+    // #701: the person's keys from before the window is read, whichever guard or watch later reads them.
+    let readFrom = PersonInput(at: system.now(), cursor: nil)
+    let typed = { readFrom.typed(system) }
     if restoresByActivationOnly {
-      return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in (id, { _ = system.reactivate(user) }) })
+      let restore = { _ = system.reactivate(user) }
+      return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in
+        GuardedWindow((id, nil, restore), front: { _ in system.userWindowNumber(user).map { ($0, nil, restore) } }, typed: typed,
+                      now: system.now)
+      })
     }
-    return GuardedUser(pid: user, window: system.userWindow(user).map { found in (found.id, { system.raise(found.element) }) })
+    let raise = { (found: (element: AXUIElement, id: CGWindowID)) -> GuardedWindow.Window in
+      (found.id, found.element, { system.raise(found.element) })
+    }
+    return GuardedUser(pid: user, window: system.userWindow(user).map { found in
+      GuardedWindow(raise(found), front: { system.followedWindow(user, $0).map(raise) }, windows: { system.userWindows(user, $0) },
+                    opened: { element, left in system.workingWindowNumber(element, left).map { raise((element, $0)) } },
+                    typed: typed, now: system.now)
+    })
   }
 
   /// The hold this activation's guard left open for its delivery (`holdsThroughDelivery`), taken once.
@@ -820,12 +1131,12 @@ final class FakeActivation {
   /// (`holdsThroughDelivery`), else one of the guard's own inside a held or shared activation: one hold an action.
   /// Past the hold's cap it repairs on inside the repair window, reported apart (`repairedAfterRelease`), and ends there
   /// leaving the order as it is (`capped`, `raiseLeft`); a third app in front is the user's and is left alone. No repair
-  /// that could undo a switch of the person's is made once they have given input since the events (`PersonInput`), inside
-  /// the hold as well as past its cap (#697: a switch the person made in the hold's first 100 to 300 ms was undone): the
-  /// user's app is never made frontmost again after any of their input, and their window is never raised back past the
-  /// cap after any of it, nor inside the hold after any but typing (`personTypingTypes`, the owner's ruling: their keys
-  /// into their own app reorder no window, and the raise the hold hides stays hidden while they type). The guard ends
-  /// there, leaves the order as it is (`personInput`, `raiseLeft`) and releases the hold. Once it returns, the
+  /// that could undo a switch of the person's is made once they have given input that can make one since the events
+  /// (since the activation's guard began, when this action ran it), inside the hold as well as past its cap (#697: a
+  /// switch the person made in the hold's first 100 to 300 ms was undone): neither their app made frontmost again nor
+  /// their window raised back (`PersonInput.stops`, #701, ruling 1696); their typing, moves and scrolls make no switch
+  /// and stop neither. The guard ends there, leaves the order as it is (`personInput`, `raiseLeft`) and releases the
+  /// hold. Once it returns, the
   /// after-action watch (`AfterActionWatch`) runs on to the repair window's end under the same rules, on `watches` (the
   /// connection's), so a raise after the guard settled is repaired too, as a flash a later result reports; the action
   /// does not wait for it. Nil, with `post` run alone, when no fake activation stands (for a pointer, only when no other
@@ -891,10 +1202,11 @@ final class FakeActivation {
     var outcome = DeliveryGuardOutcome()
     post()
     let posted = system.now()
-    // #695: the person's input from the events on (`PersonInput`: their hands on the machine, or the cursor moved from
-    // where it is now), read by the guard before every repair, inside the hold as well (#697), and by the after-action
-    // watch it hands over to.
-    let person = PersonInput(at: posted, cursor: system.cursorLocation())
+    // #695: the person's input from the events on (`PersonInput`; #701: what can make a switch, `stops`), read by the
+    // guard before every repair, inside the hold as well (#697), and by the after-action watch it hands over to. #701: from the activation's guard on when this action ran it, as its refusal reads it, so
+    // a switch the person made while it was guarded counts after the events too: its front lands tens of ms after their
+    // input (a click's 60 to 270 ms on the hosted runners, #697's and #701's runs).
+    let person = hold.person ?? PersonInput(at: posted, cursor: system.cursorLocation())
     // #324: a hold kept until the order reads back is capped from its events, by a timer of its own beside the ceiling's.
     let capMs = hold.capMs(eventsAt: posted)
     if hold.untilOrderReadsBack {
@@ -906,12 +1218,10 @@ final class FakeActivation {
     // sleep, the reads, a restore). Past it a repair shows on the display, so it is made only inside the repair window
     // after the events, and reported apart (`repairedAfterRelease`). Inside the hold or past it, no repair is made that
     // could undo the person's own switch since the events (#697): a click into the app or into another of their windows,
-    // a ⌘-Tab. A re-activation waits on none of their input, and so does a raise past the cap; a raise inside the hold
-    // waits on none but typing, which reorders no window (the owner's ruling). The guard ends on it. Read only when
-    // there is something to repair, so a guard with nothing to repair reads nothing more.
+    // a ⌘-Tab. A re-activation and a raise alike wait on their input that can make a switch, and on nothing else
+    // (`PersonInput.stops`, #701, ruling 1696). The guard ends on it. Read only when there is something to repair, so a
+    // guard with nothing to repair reads nothing more.
     let capPassed = { system.now() - hold.startedAt >= capMs }
-    let personActed = { person.acted(system) != nil }
-    let personActedBesidesTyping = { person.actedBesidesTyping(system) != nil }
     var stable = 0
     // What the last sample saw, after every repair made before it: the report rests on it, not on a call's own answer
     // (a re-activation the system accepts may leave the target in front).
@@ -939,7 +1249,9 @@ final class FakeActivation {
         if reactivationPending { outcome.frontmostRestored = true }
         reactivationPending = false
         if let targetWindow, let window = hold.user.window {
-          targetAbove = signposted("route3.delivery.windowOrder") { system.isInFront(targetWindow, window.id, targetLayerBefore) }
+          targetAbove = signposted("route3.delivery.windowOrder") {
+            window.targetAbove(targetWindow, unless: { person.stops(system) }) { system.isInFront($0, $1, targetLayerBefore) }
+          }
           let at = system.now()
           if targetAbove {
             if raiseSeen == nil { raiseSeen = at }
@@ -956,12 +1268,7 @@ final class FakeActivation {
         outcome.capped = outcome.capped || stable < deliveryGuardStableSamples
         if system.now() - posted >= deliveryRepairWindowMs { break }
       }
-      // A raise inside the hold waits on none of the person's input but typing; a re-activation, a menu's held
-      // activation's restore (a re-activation too, `restoresByActivationOnly`) and anything past the cap wait on none of
-      // it. The cap read again after the reading: its timer may have released the hold while it was taken.
-      let stands = { (targetFront || released || self.restoresByActivationOnly) ? personActed()
-        : personActedBesidesTyping() || (capPassed() && personActed()) }
-      if targetFront || targetAbove, stands() {
+      if targetFront || targetAbove, person.stops(system) {
         outcome.personInput = true
         break
       }
@@ -980,9 +1287,13 @@ final class FakeActivation {
         guard accepted else { refused = true; break }  // refused: the target stays in front, reported
         reactivationPending = true
       } else if targetAbove, let window = hold.user.window {
-        window.restore()
-        if !released { outcome.restores += 1 }
-        repairedAt(round(system.now() - posted))
+        // Nothing raised (their front window unread, or not yet resolved; the repair window closed past the cap): sampled
+        // again, the raise not counted. Each raise is made only while the repair is live just before it (#701's high
+        // review: the follow's reads, and the read after a raise, take time).
+        if window.restore(while: { !person.stops(system) && !(capPassed() && system.now() - posted >= deliveryRepairWindowMs) }) {
+          if !released { outcome.restores += 1 }
+          repairedAt(round(system.now() - posted))
+        }
         stable = 0
       } else {
         stable += 1
@@ -1167,9 +1478,10 @@ final class RepairWindow: @unchecked Sendable {
 /// `posted` is the refusal's time, and the repairs' key), a sample every
 /// `activationGuardSampleMs` on `schedule`'s thread, under the guard's rules: the target's window above the user's is
 /// answered with the user's window raised back, the target's process (or the bound app's) in front with the user's app
-/// made frontmost again; it ends at the window's end, at the person's first input since the events (`person`: their
-/// hands on the machine or a move of the cursor, #695), when a third app is in front (theirs), when a re-activation is
-/// refused, or when cancelled. A sample runs under the
+/// made frontmost again; it ends at the window's end, at the person's input since the events that stops the repair it
+/// would make (`person`: their input that can make a switch, #701's `PersonInput.stops`; a menu press's watch, #683, any
+/// of their input or a move of the cursor, #695's `acted`), when a third app is in front (theirs), when a re-activation
+/// is refused, or when cancelled. A sample runs under the
 /// watch's lock, which `cancel` takes: once `cancel` returns no repair starts. Each repair is a flash (no hold is open),
 /// recorded on the connection (`AfterActionWatches.record`), which the watch holds weakly: the connection holds its live
 /// watch, until the watch ends or is cancelled, and never the other way round. A refused re-activation is no repair.
@@ -1240,10 +1552,8 @@ final class AfterActionWatch: @unchecked Sendable {
   /// One sample and its repair; false when the watch ends.
   private func sample() -> Bool {
     let system = system
-    let now = system.now()
     endReason = "window"
-    guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < (afterMenuPress ? menuPressRepairWindowMs : deliveryRepairWindowMs))
-    else { return false }
+    guard inWindow(system.now()) else { return false }
     let front = signposted("route3.afterAction.frontmost") { system.frontmost() }
     let targetFront: Bool
     if front != user.pid {
@@ -1251,12 +1561,16 @@ final class AfterActionWatch: @unchecked Sendable {
       if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
-    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
+    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", {
+      userWindow.targetAbove(window, unless: stops) { system.isInFront($0, $1, layerBefore) }
+    }) {
       targetFront = false
     } else {
       return true
     }
-    switch person.acted(system) {  // the person acted: their input since, or their move
+    // The person acted: a menu press's watch stands down on any of their input or their move (#683, kept by ruling 1696),
+    // every other on their input that can make a switch (#701, `PersonInput.stops`).
+    switch afterMenuPress ? person.acted(system) : person.stops(system) ? .input : nil {
     case .moved?:
       endReason = "personMoved"
       return false
@@ -1264,7 +1578,8 @@ final class AfterActionWatch: @unchecked Sendable {
       endReason = "personActed"
       if afterMenuPress ? watchLog.isEnabled(type: .debug) : afterActionLog.isEnabled(type: .debug) {  // which kinds, for the gates
         let since = system.now() - person.at
-        let kinds = personInputTypes.filter { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) * 1000 < since }
+        let kinds = (afterMenuPress ? personInputTypes : personSwitchTypes)
+          .filter { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) * 1000 < since }
         endReason = "personActed \(kinds.map { String($0.rawValue) }.joined(separator: ","))"
       }
       return false
@@ -1278,16 +1593,33 @@ final class AfterActionWatch: @unchecked Sendable {
         return afterMenuPress
       }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
+      // #701: which repairs were re-activations, for the hosted gates (`input-clock-watches`' steal cells), keyed as the end.
+      if !afterMenuPress { afterActionLog.debug("after-action watch re-activated the person's app (posted \(self.postedAt))") }
       return true
     }
-    user.window?.restore()
-    sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window")
+    // Each raise made only inside the watch's window just before it (#701's high review: a sample begun inside it may
+    // spend its follow's reads past its end).
+    if user.window?.restore(while: { !stops() && inWindow(system.now()) }) == true {
+      sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window")
+    }
     return true
+  }
+
+  /// Whether the person's input since the watch began stops its repair: any of theirs for a menu press's watch, else what
+  /// can make a switch (`PersonInput.stops`).
+  private func stops() -> Bool { afterMenuPress ? person.acted(system) != nil : person.stops(system) }
+
+  /// Whether `now` lies inside the watch's repair window: the action's (`RepairWindow`, the paste's), else its own from
+  /// `posted`.
+  private func inWindow(_ now: Double) -> Bool {
+    repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < (afterMenuPress ? menuPressRepairWindowMs : deliveryRepairWindowMs))
   }
 }
 
 private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 private let afterActionLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "watch")
+/// #701's window follow (`GuardedWindow`): its reads and raises, read by the input-clock gates beside the watch ends.
+private let followLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "watch")
 
 /// A connection's after-action watches (#200): the one live watch (a connection runs one request at a time, and each
 /// action's watch replaces the last), and the repairs they made, which every later input result's meta and observation

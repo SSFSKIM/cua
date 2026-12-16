@@ -10,15 +10,18 @@
 //
 //   {"op":"events","from":<unix ms>,"to":<unix ms>}  the movements with an event time inside [from, to]
 //   {"op":"stats"}                                    the sampler's samples and its read cost per sample (ms)
-//   {"op":"post","kind":"key|click|move|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n,"strict":b}  the
+//   {"op":"post","kind":"key|chord|click|move|scroll|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n,"key":n,"keyCode":n,"strict":b}  the
 //       person's input stood in for (`strict`, #697: by a strict timer, on time; else `asyncAfter`, which came 60 to 100 ms
 //       late on the hosted runner):
 //       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
-//       "x" down and up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor moved 40 pt
-//       right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
+//       "x" down and up, or the virtual key `keyCode` (#701: 36, Return); a scroll (#701): one wheel line's worth of pixels
+//       at x,y; a chord (#701): Command down, the virtual key `key` (50, the grave accent: ⌘`) down and up with
+//       Command's flag, Command up, `holdMs` apart (20, 30, 30 by default); a click: a left down and up at x,y, which moves the cursor there; a move: the cursor
+//       moved 40 pt right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
 //       application-defined event posted to `pid` as `make postToPid` does, which brings the HID state's null event as
 //       another session's request does, at a time the tool keeps
-//   {"op":"posted"}                                   the posts made so far, each with its Unix ms
+//   {"op":"posted"}                                   the posts made so far, each with its Unix ms (`at`, as it began; `end`, once
+//       its last event went)
 //   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse|postToPid","pid":n}  the object
 //       made and dropped, nothing posted (`postToPid`: an application-defined event, which no app acts on, posted to `pid`
 //       as the engine posts route 3's events): which of the engine's own calls brings the HID state's null event
@@ -28,6 +31,8 @@
 //   {"op":"window","pid":n}                           the pid's largest on-screen layer-0 window's bounds and number
 //   {"op":"windows","pid":n}                          every on-screen layer-0 window of the pid, front to back: number, bounds
 //   {"op":"place","pid":n,"frame":[x,y,w,h]}          the pid's focused window moved and sized through accessibility
+//   {"op":"activate","pid":n}                         the pid's app activated (NSRunningApplication, as the engine re-activates
+//       the person's app): #701's rows make the fixture the app ⌘-Tab goes back to, then bring TextEdit back over it
 //   {"op":"raise","pid":n,"at":{x,y}?}                the pid's focused window (or its window whose frame holds `at`) raised
 //       through accessibility (AXRaise, which posts no event): the person's window put back over the fixture's before a
 //       row, or the first of the person's two windows put back over the second (#697)
@@ -130,7 +135,9 @@ func strictly(after ms: Double, _ work: @escaping () -> Void) {
   timer.resume()
 }
 func post(_ q: [String: Any]) -> [String: Any] {
-  guard let kind = q["kind"] as? String, ["key", "click", "move", "pid"].contains(kind) else { return ["error": "args"] }
+  guard let kind = q["kind"] as? String, ["key", "chord", "click", "move", "scroll", "pid"].contains(kind) else { return ["error": "args"] }
+  let keyCode = CGKeyCode((q["keyCode"] as? NSNumber)?.intValue ?? 7)  // kVK_ANSI_X
+  let chordKey = CGKeyCode((q["key"] as? NSNumber)?.intValue ?? 50)  // kVK_ANSI_Grave
   let target = (q["pid"] as? NSNumber)?.int32Value
   if kind == "pid" && target == nil { return ["error": "args"] }
   let after = (q["afterMs"] as? NSNumber)?.doubleValue ?? 0
@@ -148,9 +155,30 @@ func post(_ q: [String: Any]) -> [String: Any] {
     switch kind {
     case "key":
       for down in [true, false] {
-        CGEvent(keyboardEventSource: source, virtualKey: 7, keyDown: down)?.post(tap: .cghidEventTap)  // kVK_ANSI_X
+        CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down)?.post(tap: .cghidEventTap)
         usleep(UInt32((hold ?? 30) * 1000))
       }
+    case "chord":
+      // Command's own flagsChanged, the key with Command's flag, Command released: ⌘` as a keyboard makes it.
+      let command = CGEvent(keyboardEventSource: source, virtualKey: 55, keyDown: true)  // kVK_Command
+      command?.type = .flagsChanged
+      command?.flags = .maskCommand
+      command?.post(tap: .cghidEventTap)
+      usleep(UInt32((hold ?? 20) * 1000))
+      for down in [true, false] {
+        let key = CGEvent(keyboardEventSource: source, virtualKey: chordKey, keyDown: down)
+        key?.flags = .maskCommand
+        key?.post(tap: .cghidEventTap)
+        usleep(UInt32((hold ?? 30) * 1000))
+      }
+      let release = CGEvent(keyboardEventSource: source, virtualKey: 55, keyDown: false)
+      release?.type = .flagsChanged
+      release?.flags = []
+      release?.post(tap: .cghidEventTap)
+    case "scroll":
+      let wheel = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: -12, wheel2: 0, wheel3: 0)
+      wheel?.location = CGPoint(x: x, y: y)
+      wheel?.post(tap: .cghidEventTap)
     case "click":
       let point = CGPoint(x: x, y: y)
       for type in [CGEventType.leftMouseDown, .leftMouseUp] {
@@ -166,7 +194,9 @@ func post(_ q: [String: Any]) -> [String: Any] {
         usleep(20_000)
       }
     }
-    postLock.withLock { posts.append(["kind": kind, "at": r1(at)]) }
+    // `end`: once its last event went (#701: a ⌘-Tab judged before the click's events must be over by then).
+    let end = Date().timeIntervalSince1970 * 1000
+    postLock.withLock { posts.append(["kind": kind, "at": r1(at), "end": r1(end)]) }
   }
   }
   return ["scheduled": kind, "afterMs": after, "count": count]
@@ -263,6 +293,11 @@ func raise(_ q: [String: Any]) -> [String: Any] {
   return ["raised": raised, "main": AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue).rawValue]
 }
 
+func activate(_ q: [String: Any]) -> [String: Any] {
+  guard let pid = (q["pid"] as? NSNumber)?.int32Value, let app = NSRunningApplication(processIdentifier: pid) else { return ["error": "args"] }
+  return ["activated": app.activate(options: [])]
+}
+
 func place(_ q: [String: Any]) -> [String: Any] {
   guard let pid = (q["pid"] as? NSNumber)?.int32Value, let f = q["frame"] as? [Double], f.count == 4 else { return ["error": "args"] }
   guard let window = focusedWindow(pid) else { return ["error": "no focused window"] }
@@ -286,6 +321,7 @@ while let line = readLine() {
   case "windows": emit(windowsOf(q))
   case "place": emit(place(q))
   case "raise": emit(raise(q))
+  case "activate": emit(activate(q))
   default: emit(["error": "unknown op"])
   }
 }

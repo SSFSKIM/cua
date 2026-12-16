@@ -480,22 +480,75 @@ final class ActivationGuardTests: XCTestCase {
     XCTAssertEqual(seam.reactivated.count, 2, "nothing after the window")
   }
 
-  /// #695: the refusal's watch reads the person's input from the refusal on (`PersonInput`): the cursor moved since ends
-  /// it with nothing put back; the cursor where it was at the refusal, or input before it, leaves it repairing.
+  /// #695: the refusal's watch reads the person's input from the refusal on (`PersonInput`). #701 (ruling 1696): what can
+  /// make a switch: their click since ends it with nothing put back; their move since, or a click before it, leaves it
+  /// repairing.
   func testTheRefusalsWatchReadsThePersonFromTheRefusalOn() throws {
-    for (label, movedAfter, ends) in [("moved since the refusal", true, true), ("moved before it", false, false)] {
+    for (label, after, ends) in [("a click since the refusal", "click", true), ("moved since the refusal", "move", false),
+                                 ("a click before it", "", false)] {
       let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
       seam.cursorLocation = CGPoint(x: 500, y: 400)
-      if !movedAfter { seam.onFrontmostRead = { seam.cursorLocation = CGPoint(x: 560, y: 400) } }  // from the guard's first read on
-      seam.secondsSincePersonInput = 0.5  // a key half a second before: before the refusal
+      seam.secondsSincePersonInput = 0.5  // half a second before: before the refusal
       let watches = AfterActionWatches()
       XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches))
       XCTAssertTrue(watches.watching, label)
-      if movedAfter { seam.cursorLocation = CGPoint(x: 540, y: 400) }
+      if after == "click" { seam.personInputAt = seam.clock + 1 }
+      if after == "move" { seam.cursorLocation = CGPoint(x: 540, y: 400) }
       seam.frontmost = target
       seam.advance(15)
       XCTAssertEqual(seam.reactivated, ends ? [user] : [user, user], label)
       XCTAssertEqual(watches.watching, !ends, label)
+    }
+  }
+
+  /// #701 (ruling 1696): the person's input that can make a switch since the guard began (their click into another
+  /// window of theirs) leaves the target's window above the one the guard read: it is not raised back, and the guard's
+  /// wait ends there with the order as it is. Their typing, or input before the guard began, does not: the window is
+  /// raised back as before.
+  func testTheGuardRaisesNoWindowBackAfterThePersonsSwitch() throws {
+    for (label, scene, stands) in [("a click since the guard began", { (seam: GuardSeam) in seam.personInputAt = 2 }, true),
+                                   ("typing since it began", { seam in seam.personInputAt = 2; seam.personInputMakesNoSwitch = true }, false),
+                                   ("a click before it began", { seam in seam.secondsSincePersonInput = 0.5 }, false)] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = true
+      scene(seam)
+      XCTAssertNoThrow(try activation(seam).activate(), label)
+      XCTAssertEqual(seam.raises, stands ? 0 : 1, label)
+      XCTAssertEqual(seam.targetAbove, stands, label)
+      XCTAssertEqual(seam.reactivated, [], label)
+    }
+  }
+
+  /// #701: the person's input that can make a switch since the guard read the user's front (a click, a ⌘-Tab, a swipe)
+  /// makes the target's front theirs, so the refusal re-activates nothing and starts no watch, and says so. Ruling 1696:
+  /// their typing, a move or a scroll make no switch, so a self-activating app's steal while they type is put back and
+  /// watched as before, as is one with input before the guard began, or none.
+  func testThePersonsInputSinceTheGuardBeganLeavesTheTargetInFrontWithNoWatch() throws {
+    let cases: [(String, (GuardSeam) -> Void, Bool)] = [
+      ("a click since the guard began", { $0.personInputAt = 2 }, true),
+      ("typing since the guard began", { $0.personInputAt = 2; $0.personInputMakesNoSwitch = true }, false),
+      ("a move since the guard began", { seam in
+        seam.cursorLocation = CGPoint(x: 500, y: 400)
+        var reads = 0  // the focus check's read and the guard's own of the user's front come first
+        seam.onFrontmostRead = { reads += 1; if reads > 2 { seam.cursorLocation = CGPoint(x: 540, y: 400) } }
+      }, false),
+      ("input before the guard began", { $0.secondsSincePersonInput = 0.5 }, false),
+      ("no input", { _ in }, false),
+    ]
+    for (label, scene, stands) in cases {
+      let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+      scene(seam)
+      let watches = AfterActionWatches()
+      XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches), label) { error in
+        XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed", label)
+        let message = (error as? EngineError)?.message ?? ""
+        XCTAssertEqual(message.contains("after the person's own input, and was left in front"), stands, label)
+        XCTAssertEqual(message.contains("the frontmost app was restored"), !stands, label)
+      }
+      XCTAssertEqual(seam.reactivated, stands ? [] : [user], label)
+      XCTAssertEqual(watches.watching, !stands, label)
+      XCTAssertEqual(seam.releases, 1, label)
+      XCTAssertEqual(seam.posts.map(\.kind).filter { $0 == .mouse(.leftMouseDown) }.count, 1, "\(label): the activation's click alone, nothing of the action's")
     }
   }
 
@@ -579,6 +632,25 @@ final class ActivationGuardTests: XCTestCase {
     XCTAssertLessThan(seam.clock, 1_000 + 2 * seam.step)
     XCTAssertEqual(seam.releases, 1)
     XCTAssertEqual(seam.releasedAt, 100)
+  }
+
+  /// #701's high review: a sample whose follow reads (the person typing, their app slow) carry it past the guard's 1 s is
+  /// its last; no sample begins after the timeout.
+  func testAGuardWhoseReadsRunPastItsTimeoutTakesNoFurtherSample() {
+    let seam = GuardSeam(frontmost: user)
+    seam.personInputAt = 5
+    seam.personInputMakesNoSwitch = true
+    seam.keyPressedAt = 5
+    seam.userWindowList = [42]
+    seam.followReadCost = 20
+    var began: [Double] = []
+    seam.onFrontmostRead = { began.append(seam.clock); seam.targetAboveWindows = [42] }  // raised over again every sample
+    XCTAssertThrowsError(try activation(seam).activate()) { error in
+      XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed")
+    }
+    XCTAssertGreaterThan(seam.raisedWindows.count, 1)
+    XCTAssertLessThan(began.last ?? .infinity, activationGuardTimeoutMs, "every sample began inside the guard's time")
+    XCTAssertGreaterThanOrEqual(seam.clock, activationGuardTimeoutMs)
   }
 
   func testTheScreenUpdateHoldIsReleasedWellBeforeASlowGuardEnds() throws {
@@ -832,27 +904,27 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(seam.repairsOutsideHold, 0)
   }
 
-  /// #695: the person's move since the click (the cursor more than `personMoveTolerance` from where it was as the
-  /// events went) stops the repairs after the release as their input does; a smaller move, a move before the events,
-  /// and an event of none of the person's kinds (the system's null event at the engine's own request) do not.
-  func testTheCursorMovedSinceTheClickStopsTheRepairsAndNothingElseDoes() throws {
+  /// #701 (ruling 1696): the person's move since the click (the cursor gone from where it was as the events went), their
+  /// scroll, and an event of none of the person's kinds (the system's null event at the engine's own request) make no
+  /// switch, so the repairs after the release go on through them, as with no input (#695 stopped on the move).
+  func testNoMoveScrollOrNullEventStopsTheRepairsAfterTheRelease() throws {
     let at = CGPoint(x: 500, y: 400)
-    let cases: [(String, (GuardSeam) -> Void, Bool)] = [
-      ("moved since the events", { seam in seam.onFrontmostRead = { if seam.clock >= 100 { seam.cursorLocation = CGPoint(x: 520, y: 400) } } }, true),
-      ("moved under the tolerance", { seam in seam.onFrontmostRead = { if seam.clock >= 100 { seam.cursorLocation = CGPoint(x: 502, y: 402) } } }, false),
-      ("moved before the events", { seam in seam.onFrontmostRead = { if seam.clock < 40 { seam.cursorLocation = CGPoint(x: 560, y: 400) } } }, false),
-      ("the null event", { seam in seam.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 0 ? 0.005 : 1_000 } }, false),
+    let cases: [(String, (GuardSeam) -> Void)] = [
+      ("moved since the events", { seam in seam.onFrontmostRead = { if seam.clock >= 100 { seam.cursorLocation = CGPoint(x: 520, y: 400) } } }),
+      ("moved before the events", { seam in seam.onFrontmostRead = { if seam.clock < 40 { seam.cursorLocation = CGPoint(x: 560, y: 400) } } }),
+      ("a scroll since the events", { seam in seam.personInputAt = 100; seam.personInputMakesNoSwitch = true }),
+      ("the null event", { seam in seam.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 0 ? 0.005 : 1_000 } }),
     ]
-    for (label, scene, stops) in cases {
+    for (label, scene) in cases {
       let seam = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
       seam.cursorLocation = at
       scene(seam)
       var meta = meta()
       try click(seam, meta: &meta)
       let delivery = try XCTUnwrap(meta.delivery)
-      XCTAssertEqual(delivery.personInput, stops, label)
-      XCTAssertEqual(delivery.repairedAfterRelease, !stops, label)
-      XCTAssertEqual(seam.repairsOutsideHold > 0, !stops, label)
+      XCTAssertFalse(delivery.personInput, label)
+      XCTAssertTrue(delivery.repairedAfterRelease, label)
+      XCTAssertGreaterThan(seam.repairsOutsideHold, 0, label)
     }
   }
 
@@ -913,8 +985,9 @@ final class ClickDeliveryTests: XCTestCase {
 
   /// #697: the person's click into another of their own windows inside the hold, with the target's window still above
   /// the one the guard keeps: that window is not raised back over the person's choice. A repair made before their input
-  /// stands; none is made after it; and input before the click's events never stops the hold's repair.
-  func testNoRepairInsideTheHoldAfterThePersonsInputAndInputBeforeTheEventsStopsNothing() throws {
+  /// stands; none is made after it; and input before the activation's guard began never stops the hold's repair. #701:
+  /// input after the guard began and before the click's events stops it as input after the events does.
+  func testNoRepairInsideTheHoldAfterThePersonsInputAndInputBeforeTheGuardStopsNothing() throws {
     // The click's own raise at its mouse down (events at 10), repaired at 20; the person's click at 45; the target's
     // window above the user's again at 50.
     let after = GuardSeam(frontmost: user)
@@ -930,10 +1003,11 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertTrue(delivery.raiseLeft)
     XCTAssertEqual(after.releasedAt, 50)
 
-    // The person's key 5 ms before the events: the click's raise is repaired inside the hold as on main.
+    // The person's click half a second before the activation's guard began: the click's raise is repaired inside the
+    // hold as on main.
     let before = GuardSeam(frontmost: user)
     before.targetAbove = false
-    before.personInputAt = 5
+    before.secondsSincePersonInput = 0.5
     before.onMouseDown = { if before.clock > 0 { before.targetAbove = true } }
     meta = self.meta()
     try click(before, meta: &meta)
@@ -942,17 +1016,391 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertFalse(delivery.personInput)
     XCTAssertFalse(delivery.raiseLeft)
     XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
+
+    // Their click at 5, after the activation's guard began at 0 and before the events at 10: theirs, as after the events.
+    let during = GuardSeam(frontmost: user)
+    during.targetAbove = false
+    during.personInputAt = 5
+    during.onMouseDown = { if during.clock > 0 { during.targetAbove = true } }
+    meta = self.meta()
+    try click(during, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(during.raises, 0)
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertTrue(delivery.raiseLeft)
+  }
+
+  /// #701 (ruling 1696's Return row): the person's key opens a window of their own app inside the hold (their Return, which
+  /// stops no repair): the guard keeps that window on top from then on, read as their app's focused window, and never
+  /// raises the one it first read over it, whether the target's window lies between the two or above both (then the new
+  /// one is raised), or their Return is handled between the guard's read of their front window and its raise. With their
+  /// app's focused window unchanged, the one the guard read is raised back as ever; with it unread, nothing is raised and
+  /// the raise is reported left.
+  func testAWindowThePersonsAppOpensIsKeptOnTopAndNeverCoveredByTheOneTheGuardRead() throws {
+    for (label, focused, above, raised) in [("between the new window and the old", 43, [42], [CGWindowID]()),
+                                            ("above both", 43, [42, 43], [43]),
+                                            ("no new window", 42, [42], [42])] as [(String, CGWindowID, [CGWindowID], [CGWindowID])] {
+      let seam = GuardSeam(frontmost: user)
+      seam.personInputAt = 15
+      seam.personInputMakesNoSwitch = true
+      seam.keyPressedAt = 15  // their Return
+      seam.targetAboveWindows = []
+      seam.onFrontmostRead = { if seam.clock == 20 { seam.keyWindowAfterFirstRead = focused; seam.targetAboveWindows = Set(above) } }
+      var meta = meta()
+      try click(seam, meta: &meta)
+      let delivery = try XCTUnwrap(meta.delivery)
+      XCTAssertEqual(seam.raisedWindows, raised, label)
+      XCTAssertFalse(delivery.personInput, label)
+      XCTAssertFalse(delivery.raiseLeft, label)
+      XCTAssertEqual(seam.frontmost, user, label)
+    }
+
+    // Their Return handled between the guard's read of their front window (the old one) and its raise: the window it
+    // opened, under the old one once that is raised, is raised back over it and kept; the old one is never raised again.
+    let between = GuardSeam(frontmost: user)
+    between.personInputAt = 15
+    between.personInputMakesNoSwitch = true
+    between.keyPressedAt = 15  // their Return
+    between.targetAboveWindows = []
+    between.userWindowList = [42]
+    between.onFrontmostRead = {
+      if between.clock == 20 { between.targetAboveWindows = [42] }
+      if between.clock == 60 { between.targetAboveWindows = [43] }
+    }
+    between.onRaise = { id in
+      if id == 42, between.userWindowList == [42] { between.userWindowList = [43, 42] }
+      between.keyWindowAfterFirstRead = id  // its AXRaise makes the window raised their app's front one
+    }
+    var opened = meta()
+    try click(between, meta: &opened)
+    between.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(between.raisedWindows, [42, 43, 43], "the old window raised once, then the new one over it, and kept")
+    XCTAssertFalse(try XCTUnwrap(opened.delivery).raiseLeft)
+
+    // The same, with their click between the raise and the window read after it: the window opened is not raised over
+    // what they chose (review of d08abe233).
+    let clicked = GuardSeam(frontmost: user)
+    clicked.personInputAt = 15
+    clicked.personInputMakesNoSwitch = true
+    clicked.keyPressedAt = 15  // their Return
+    clicked.targetAboveWindows = []
+    clicked.userWindowList = [42]
+    clicked.onFrontmostRead = { if clicked.clock == 20 { clicked.targetAboveWindows = [42] } }
+    clicked.onRaise = { id in
+      if id == 42, clicked.userWindowList == [42] { clicked.userWindowList = [43, 42]; clicked.personInputMakesNoSwitch = false }
+    }
+    var stopped = meta()
+    try click(clicked, meta: &stopped)
+    XCTAssertEqual(clicked.userWindowList, [43, 42], "the window opened at the raise")
+    XCTAssertEqual(clicked.raisedWindows, [42], "their click since: the window opened is left where it is")
+
+    // A window their app opened behind between two samples, not in a raise's read and raise: never raised over the one
+    // it keeps focused (review of d08abe233).
+    let behind = GuardSeam(frontmost: user)
+    behind.personInputAt = 15
+    behind.personInputMakesNoSwitch = true
+    behind.keyPressedAt = 15  // their Return
+    behind.targetAboveWindows = []
+    behind.userWindowList = [42]
+    behind.onFrontmostRead = {
+      if behind.clock == 20 { behind.targetAboveWindows = [42] }
+      if behind.clock == 40 { behind.userWindowList = [42, 43] }
+      if behind.clock == 60 { behind.targetAboveWindows = [42] }
+    }
+    var later = meta()
+    try click(behind, meta: &later)
+    behind.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(behind.userWindowList, [42, 43], "the window opened between the samples")
+    XCTAssertEqual(behind.raisedWindows, [42, 42], "only the focused window raised, each time")
+
+    // The same, with their first key arriving during the second raise (the high review of 7f53f16f7): no repair read
+    // their app's windows (no key when each read), and the window opened between the samples is never taken for one
+    // opened during that raise on what an earlier repair saw.
+    let behindTyped = GuardSeam(frontmost: user)
+    behindTyped.personInputAt = 15
+    behindTyped.personInputMakesNoSwitch = true  // a move: no key yet
+    behindTyped.targetAboveWindows = []
+    behindTyped.userWindowList = [42]
+    behindTyped.onFrontmostRead = {
+      if behindTyped.clock == 20 { behindTyped.targetAboveWindows = [42] }
+      if behindTyped.clock == 40 { behindTyped.userWindowList = [42, 43] }
+      if behindTyped.clock == 60 { behindTyped.targetAboveWindows = [42] }
+    }
+    behindTyped.onRaise = { _ in
+      if behindTyped.raisedWindows.count == 2 { behindTyped.keyPressedAt = behindTyped.clock }  // their first key
+    }
+    var laterTyped = meta()
+    try click(behindTyped, meta: &laterTyped)
+    behindTyped.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(behindTyped.keyPressedAt, 60, "their first key during the second raise")
+    XCTAssertEqual(behindTyped.raisedWindows, [42, 42], "the window behind never raised over the one kept")
+    XCTAssertEqual(behindTyped.userWindowListReads, 0)
+
+    let unread = GuardSeam(frontmost: user)
+    unread.personInputAt = 15
+    unread.personInputMakesNoSwitch = true
+    unread.keyPressedAt = 15  // their Return
+    unread.targetAboveWindows = []
+    unread.onFrontmostRead = { if unread.clock == 20 { unread.keyWindowAfterFirstRead = nil; unread.targetAboveWindows = [42] } }
+    var meta = meta()
+    try click(unread, meta: &meta)
+    let delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(unread.raisedWindows, [], "their front window unread: the old one is not raised over what may be their front now")
+    XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
+    XCTAssertTrue(delivery.raiseLeft)
+
+    // No key of theirs since the guard began (a move, or nothing): nothing of their app is read again (the high review of
+    // 7f53f16f7), and the window first read is raised back, as before #701.
+    let still = GuardSeam(frontmost: user)
+    still.personInputAt = 15
+    still.personInputMakesNoSwitch = true  // a move
+    still.targetAboveWindows = []
+    still.userWindowList = [42]
+    still.onFrontmostRead = { if still.clock == 20 { still.keyWindowAfterFirstRead = 43; still.targetAboveWindows = [42] } }
+    var moved = self.meta()
+    try click(still, meta: &moved)
+    XCTAssertEqual(still.raisedWindows, [42])
+    XCTAssertEqual(still.userWindowReads, 1, "the window read once, at the guard's start")
+    XCTAssertEqual(still.userWindowListReads, 0)
+    XCTAssertEqual(still.followReadsGiven, [])
+
+    // Their Return pressed and handled during a raise made without a follow (no key when that repair read): nothing of
+    // their app was read before that raise, so the window it opened is left under the one raised (logged: the cost of no
+    // follow without a key, the high review of 7f53f16f7; review of e09e5795d had it raised from an earlier repair's read).
+    let late = GuardSeam(frontmost: user)
+    late.personInputAt = 15
+    late.personInputMakesNoSwitch = true
+    late.targetAboveWindows = []
+    late.userWindowList = [42]
+    late.onFrontmostRead = { if late.clock == 20 { late.targetAboveWindows = [42] } }
+    late.onRaise = { id in
+      if id == 42, late.userWindowList == [42] { late.keyPressedAt = late.clock; late.userWindowList = [43, 42] }
+    }
+    var typedLate = self.meta()
+    try click(late, meta: &typedLate)
+    XCTAssertEqual(late.userWindowList, [43, 42], "the window opened at the raise")
+    XCTAssertEqual(late.raisedWindows, [42])
+    XCTAssertEqual(late.userWindowListReads, 0)
+
+    // Their Return pressed between a repair's reading of their keys (none yet) and its raise, and handled before it: the
+    // raise is withheld, and the next sample follows their app's front window, the new one, never covering it.
+    for (label, above, raised) in [("the target between the two", [42], [CGWindowID]()), ("the target above both", [42, 43], [43])]
+          as [(String, Set<CGWindowID>, [CGWindowID])] {
+      let withheld = GuardSeam(frontmost: user)
+      withheld.personInputAt = 15
+      withheld.personInputMakesNoSwitch = true
+      withheld.targetAboveWindows = []
+      withheld.userWindowList = [42]
+      withheld.onFrontmostRead = { if withheld.clock == 20 { withheld.targetAboveWindows = above } }
+      withheld.onKeyPressRead = {
+        guard withheld.clock >= 20, withheld.keyPressedAt == nil else { return }
+        withheld.keyPressedAt = withheld.clock
+        withheld.keyWindowAfterFirstRead = 43
+        withheld.userWindowList = [43, 42]
+      }
+      var typedBetween = self.meta()
+      try click(withheld, meta: &typedBetween)
+      XCTAssertEqual(withheld.keyPressedAt, 20, label)
+      XCTAssertEqual(withheld.raisedWindows, raised, label)
+      XCTAssertFalse(try XCTUnwrap(typedBetween.delivery, label).raiseLeft, label)
+    }
+
+    // Their app answering the front read halfway through handling their Return (the old window, still focused), the window
+    // it opens listed only after that read: the front window is read again before any raise, and the new one raised; the
+    // old one is never raised over it (run 49794917230: 1 of 18 Return rows, its corrective raise coming 16 ms after).
+    let halfway = GuardSeam(frontmost: user)
+    halfway.personInputAt = 15
+    halfway.personInputMakesNoSwitch = true
+    halfway.keyPressedAt = 15  // their Return
+    halfway.targetAboveWindows = []
+    halfway.userWindowList = [42]
+    halfway.keyWindowAfterFirstRead = 42
+    halfway.onFrontmostRead = { if halfway.clock == 20 { halfway.targetAboveWindows = [42, 43] } }
+    halfway.onUserWindowRead = {
+      if halfway.userWindowReads == 2 { halfway.userWindowList = [43, 42] }  // opened while the old one is answered
+      if halfway.userWindowReads == 3 { halfway.keyWindowAfterFirstRead = 43 }
+    }
+    var answered = self.meta()
+    try click(halfway, meta: &answered)
+    XCTAssertEqual(halfway.userWindowReads, 3, "the guard's own read, then the front read twice")
+    XCTAssertEqual(halfway.raisedWindows, [43], "the new window raised, the old one never")
+
+    // Their Return opening a window in front and their app another behind it, both between the read of its windows and of
+    // its front window: the new front one is raised, the one behind never over it (review of e09e5795d).
+    let two = GuardSeam(frontmost: user)
+    two.personInputAt = 15
+    two.personInputMakesNoSwitch = true
+    two.keyPressedAt = 15
+    two.targetAboveWindows = []
+    two.userWindowList = [42]
+    two.onFrontmostRead = { if two.clock == 20 { two.keyWindowAfterFirstRead = 43; two.targetAboveWindows = [42, 43] } }
+    two.onUserWindowRead = { if two.clock >= 20, two.userWindowList == [42] { two.userWindowList = [43, 44, 42] } }
+    var both = self.meta()
+    try click(two, meta: &both)
+    XCTAssertEqual(two.userWindowList, [43, 44, 42])
+    XCTAssertEqual(two.raisedWindows, [43])
+  }
+
+  /// #701's window follow on a busy or hung app (the high review of 7f53f16f7): its reads before a repair's raise share
+  /// `windowFollowBudgetMs`, and its reads after it another, each given what is left as its timeout, none sent once it is
+  /// spent; a repair whose front read is cut off raises nothing (never the window kept, which may lie under a window their
+  /// app is busy opening: run 49581434939), and nothing is read once the person's input that stops the repair has come.
+  func testTheWindowFollowsReadsAreBoundedAndAReadCutOffRaisesNothing() throws {
+    // A hung app: every sample's windows read waits out the whole budget, the front read is never sent, nothing is raised,
+    // and the delivery guard ends with its repair window, the raise reported left.
+    let hung = GuardSeam(frontmost: user)
+    hung.personInputAt = 15
+    hung.personInputMakesNoSwitch = true
+    hung.keyPressedAt = 15
+    hung.targetAboveWindows = []
+    hung.userWindowList = [42]
+    hung.followReadCost = 10_000
+    hung.onFrontmostRead = { if hung.clock == 20 { hung.targetAboveWindows = [42] } }
+    var meta = meta()
+    try click(hung, meta: &meta)
+    var delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertGreaterThan(hung.followReadsGiven.count, 1)
+    XCTAssertEqual(Set(hung.followReadsGiven), [windowFollowBudgetMs], "each sample's one read, given the whole budget")
+    XCTAssertEqual(hung.userWindowReads, 1, "the front read never sent")
+    XCTAssertEqual(hung.raisedWindows, [], "the window kept never raised over what their app may have opened")
+    XCTAssertEqual(delivery.restores, 0)
+    XCTAssertTrue(delivery.raiseLeft)
+    XCTAssertLessThanOrEqual(delivery.guardMs, deliveryRepairWindowMs + windowFollowBudgetMs + deliveryGuardSampleMs)
+
+    // Their app busy past the budget (opening the window of their Return): the first repair's reads are cut off and raise
+    // nothing; the next, once it answers, follows the new window, which is raised when the target's is above it and kept
+    // otherwise. The old window is never raised.
+    for (label, above, raised) in [("the target between the two", [42], [CGWindowID]()), ("the target above both", [42, 43], [43])]
+          as [(String, Set<CGWindowID>, [CGWindowID])] {
+      let busy = GuardSeam(frontmost: user)
+      busy.personInputAt = 15
+      busy.personInputMakesNoSwitch = true
+      busy.keyPressedAt = 15
+      busy.targetAboveWindows = []
+      busy.userWindowList = [42]
+      let busyUntil = 20 + windowFollowBudgetMs + 30
+      busy.onFrontmostRead = {
+        if busy.clock == 20 { busy.targetAboveWindows = above; busy.keyWindowAfterFirstRead = 43; busy.userWindowList = [43, 42] }
+        busy.followReadCost = busy.clock < busyUntil ? busyUntil - busy.clock : 1
+      }
+      meta = self.meta()
+      try click(busy, meta: &meta)
+      delivery = try XCTUnwrap(meta.delivery, label)
+      XCTAssertEqual(busy.followReadsGiven.first, windowFollowBudgetMs, label)
+      XCTAssertEqual(busy.raisedWindows, raised, label)
+      XCTAssertFalse(delivery.raiseLeft, label)
+    }
+
+    // A slow app inside the budget: their Return's window is followed and raised, their app's windows read before and after
+    // the front read (the same: it was not answered halfway); the read after the raise has a budget of its own.
+    let slow = GuardSeam(frontmost: user)
+    slow.personInputAt = 15
+    slow.personInputMakesNoSwitch = true
+    slow.keyPressedAt = 15
+    slow.targetAboveWindows = []
+    slow.userWindowList = [42]
+    slow.followReadCost = 20
+    slow.onFrontmostRead = { if slow.clock == 20 { slow.keyWindowAfterFirstRead = 43; slow.targetAboveWindows = [42, 43]; slow.userWindowList = [43, 42] } }
+    meta = self.meta()
+    try click(slow, meta: &meta)
+    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs - 40, windowFollowBudgetMs])
+    XCTAssertEqual(slow.raisedWindows, [43])
+    XCTAssertEqual(slow.raisedAt, [80])
+
+    // Their click after their key, before the repair: nothing of their app read, nothing raised, the guard ends on it.
+    let clicked = GuardSeam(frontmost: user)
+    clicked.personInputAt = 18
+    clicked.keyPressedAt = 15
+    clicked.targetAboveWindows = []
+    clicked.userWindowList = [42]
+    clicked.onFrontmostRead = { if clicked.clock == 20 { clicked.targetAboveWindows = [42] } }
+    meta = self.meta()
+    try click(clicked, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(clicked.followReadsGiven, [])
+    XCTAssertEqual(clicked.userWindowReads, 1)
+    XCTAssertEqual(clicked.raisedWindows, [])
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertTrue(delivery.raiseLeft)
+  }
+
+  /// The after-action watch makes no raise once its window has closed, however late in it the sample began (the high
+  /// review of 7f53f16f7): the follow's reads may carry a sample begun inside the window past its end, so its raise, and
+  /// the raise of a window their app opened during it, are each made only inside the window just before them.
+  func testTheWatchRaisesNothingPastItsWindowWhateverItsReadsTook() throws {
+    for (label, readsPast, raised) in [("the reads before the raise past the window", true, [CGWindowID]()),
+                                       ("the read after the raise past the window", false, [42])] as [(String, Bool, [CGWindowID])] {
+      let seam = GuardSeam(frontmost: user)
+      seam.personInputAt = 15
+      seam.personInputMakesNoSwitch = true
+      seam.keyPressedAt = 15
+      seam.targetAboveWindows = []
+      seam.userWindowList = [42]
+      let connection = ConnectionState(id: 7, fd: -1)
+      let delivery = try XCTUnwrap(click(seam, on: connection).delivery)
+      let posted = Double(delivery.postedAt - GuardSeam.unixEpoch)
+      var armedAt: Double?
+      seam.onFrontmostRead = {
+        guard armedAt == nil, seam.clock >= posted + deliveryRepairWindowMs - 20 else { return }
+        armedAt = seam.clock
+        seam.targetAboveWindows = [42]
+        // The two reads before the raise end just past the window's end, or take nothing.
+        if readsPast { seam.followReadCost = (posted + deliveryRepairWindowMs - seam.clock) / 2 + 1 }
+      }
+      seam.onRaise = { id in
+        guard id == 42 else { return }
+        seam.userWindowList = [43, 42]  // their Return's window, opened during the raise
+        seam.followReadCost = posted + deliveryRepairWindowMs - seam.clock  // the read after it ends at the window's end
+      }
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertNotNil(armedAt, label)
+      XCTAssertLessThan(try XCTUnwrap(armedAt, label), posted + deliveryRepairWindowMs, label)
+      XCTAssertEqual(seam.raisedWindows, raised, label)
+      XCTAssertEqual(connection.afterAction.wire?["repairs"] as? Int, raised.isEmpty ? nil : 1, label)
+    }
+  }
+
+  /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the
+  /// click's events (a ⌘-Tab's or a click's front comes tens of ms after their input), is never undone by the delivery
+  /// guard or the after-action watch of the action that ran the activation; a delivery inside an activation another
+  /// action ran reads from its own events, as before.
+  func testASwitchMadeWhileTheActivationWasGuardedIsKeptAfterTheEvents() throws {
+    for lands in [20.0, 200.0] {  // inside the delivery guard, then in the after-action watch
+      let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+      seam.personInputAt = 5  // the guard began at 0, the events at 10: ⌘-Tab's ⌘, a modifier change
+      seam.onFrontmostRead = { if seam.clock >= lands { seam.frontmost = self.target } }
+      let connection = ConnectionState(id: 7, fd: -1)
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      try click(seam, meta: &meta)
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertEqual(seam.reactivated, [], "lands at \(lands): the person's switch stands")
+      XCTAssertEqual(seam.frontmost, target)
+      if lands < deliveryGuardMinimumMs { XCTAssertEqual(meta.delivery?.personInput, true) }
+    }
+    // A held activation another action ran: this delivery's own reading begins at its events.
+    let held = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let standing = freshActivation(held)
+    try standing.activate()
+    held.personInputAt = held.clock + 1
+    held.advance(5)
+    var stole = false
+    let outcome = try standing.deliver(window: 41, pointer: true, ranBy: nil) {
+      held.onFrontmostRead = { if !stole { stole = true; held.frontmost = self.target } }
+    }
+    XCTAssertEqual(held.reactivated, [user], "input before its own events: the engine's front, put back")
+    XCTAssertEqual(outcome?.personInput, false)
   }
 
   /// #697, the owner's ruling: the person typing into their own app inside the hold (their key 5 ms after the click's
   /// events, the click's own raise of the target's window after it) reorders no window, so the hold's repair of that
-  /// raise is made as with no input; their app is still never made frontmost again after it, and past the cap their
-  /// typing stops every repair as before.
-  func testTypingInsideTheHoldStopsNoRaiseOnlyAReactivationAndEveryRepairPastTheCap() throws {
+  /// raise is made as with no input. #701 (ruling 1696): nor does it switch apps, so the target coming to the front after
+  /// it is put back too; past the cap the same, the raise repaired on the display while they type, and their click there
+  /// still stops it.
+  func testTypingStopsNoRepairInsideTheHoldOrPastItsCap() throws {
     let typed = GuardSeam(frontmost: user)
     typed.targetAbove = false
     typed.personInputAt = 15
-    typed.personTyped = true
+    typed.personInputMakesNoSwitch = true
     typed.onFrontmostRead = { if typed.clock == 20 { typed.targetAbove = true } }
     var meta = meta()
     try click(typed, meta: &meta)
@@ -962,36 +1410,49 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertFalse(delivery.raiseLeft)
     XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
 
+    var stole = false
     let front = GuardSeam(frontmost: user, reactivationTakesFront: true)
     front.personInputAt = 15
-    front.personTyped = true
-    front.onFrontmostRead = { if front.clock == 20 { front.frontmost = self.target } }
+    front.personInputMakesNoSwitch = true
+    front.onFrontmostRead = { if front.clock >= 20 && !stole { stole = true; front.frontmost = self.target } }
     meta = self.meta()
     try click(front, meta: &meta)
     delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertEqual(front.reactivated, [], "a switch to the target may come from the keyboard: never undone")
-    XCTAssertTrue(delivery.personInput)
+    XCTAssertEqual(front.reactivated, [user], "the app's steal while the person types is put back: their keys stay theirs")
+    XCTAssertFalse(delivery.personInput)
+    XCTAssertEqual(front.frontmost, user)
 
-    // 40 ms samples: the events at 40, the cap at 100, the raise found at 120 after the person's key at 60.
-    let late = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
-    late.personInputAt = 60
-    late.personTyped = true
-    meta = self.meta()
-    try click(late, meta: &meta)
-    delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertTrue(delivery.personInput, "past the cap the raise is on the display: their typing stops the repair as before")
-    XCTAssertEqual(late.repairsOutsideHold, 0)
+    // 40 ms samples: the events at 40, the cap at 100, the raise found at 120 after the person's key at 60, and found
+    // again on every sample after it.
+    for typing in [true, false] {
+      let late = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
+      late.personInputAt = 60
+      late.personInputMakesNoSwitch = typing
+      meta = self.meta()
+      try click(late, meta: &meta)
+      delivery = try XCTUnwrap(meta.delivery)
+      if typing {
+        XCTAssertFalse(delivery.personInput, "past the cap their typing stops no raise's repair")
+        XCTAssertTrue(delivery.repairedAfterRelease)
+        XCTAssertGreaterThan(late.repairsOutsideHold, 1, "repaired on every sample that found it, to the repair window")
+      } else {
+        XCTAssertTrue(delivery.personInput, "their click past the cap: the raise is left")
+        XCTAssertTrue(delivery.raiseLeft)
+        XCTAssertEqual(late.repairsOutsideHold, 0)
+      }
+    }
   }
 
   /// #697's re-review: a menu's held activation restores the person's window by re-activating their app
-  /// (`restoresByActivationOnly`), so inside the hold their typing stops that restore as any input stops a
-  /// re-activation; and a raise inside the hold whose reading crossed the cap (the hold released while it was read)
-  /// waits on the person's typing as every repair past the cap does.
-  func testTypingStopsAnActivationOnlyRestoreAndARaiseWhoseReadingCrossedTheCap() throws {
+  /// (`restoresByActivationOnly`). #701 (ruling 1696): every repair and re-activation reads one rule, so that restore runs
+  /// through the person's typing and stops on their click. A raise whose reading crossed the cap (the hold released while
+  /// it was read) is repaired while the person types as every raise is, so the cap does not change the answer.
+  func testTypingStopsNeitherAnActivationOnlyRestoreNorARaiseWhoseReadingCrossedTheCap() throws {
     for typed in [true, false] {
       let seam = GuardSeam(frontmost: user)
       seam.targetAbove = false
-      if typed { seam.personInputAt = 15; seam.personTyped = true }
+      seam.personInputAt = 15
+      seam.personInputMakesNoSwitch = typed
       seam.onFrontmostRead = { if seam.clock == 20 { seam.targetAbove = true } }
       let menu = FakeActivation(pid: target, window: AXUIElementCreateApplication(target), windowFrame: frame, windowID: 41,
                                 restoresByActivationOnly: true, system: seam.system)
@@ -999,11 +1460,11 @@ final class ClickDeliveryTests: XCTestCase {
       try click(seam, activation: menu, meta: &meta)
       let delivery = try XCTUnwrap(meta.delivery)
       if typed {
-        XCTAssertEqual(seam.reactivated, [], "no re-activation after the person's keys")
+        XCTAssertFalse(seam.reactivated.isEmpty, "restored while the person types")
       } else {
-        XCTAssertFalse(seam.reactivated.isEmpty, "restored as before")
+        XCTAssertEqual(seam.reactivated, [], "no re-activation after the person's click")
       }
-      XCTAssertEqual(delivery.personInput, typed)
+      XCTAssertEqual(delivery.personInput, !typed)
     }
 
     // #321's hold (the events at 10, its cap at 210): the click's raises repaired inside it while the person types, then
@@ -1013,21 +1474,21 @@ final class ClickDeliveryTests: XCTestCase {
       let seam = GuardSeam(frontmost: user)
       reordering(seam, until: 190)
       seam.personInputAt = 15
-      seam.personTyped = true
+      seam.personInputMakesNoSwitch = true
       let reorder = seam.onFrontmostRead
       seam.onFrontmostRead = {
         reorder?()
-        if seam.clock == 200 { seam.targetAbove = true; seam.besidesTypingReadMs = readMs }
+        if seam.clock == 200 { seam.targetAbove = true; seam.switchReadMs = readMs }
       }
       var meta = meta()
       try click(seam, activation: activation(seam, at: insidePoint), meta: &meta)
       let delivery = try XCTUnwrap(meta.delivery)
       raises[readMs] = seam.raises
-      XCTAssertGreaterThan(seam.raises, 0, "the raises before it repaired inside the hold, typing or not")
-      XCTAssertEqual(delivery.personInput, readMs > 0, "the hold released during the reading: on the display, typing stops the repair")
-      XCTAssertEqual(seam.repairsOutsideHold, 0)
+      XCTAssertGreaterThan(seam.raises, 0, "the raises before it repaired inside the hold")
+      XCTAssertFalse(delivery.personInput, "typing stops no raise, whichever side of the cap it is read on")
+      XCTAssertFalse(delivery.raiseLeft)
     }
-    XCTAssertEqual(raises[15], raises[0].map { $0 - 1 }, "only the raise read across the cap is left")
+    XCTAssertEqual(raises[15], raises[0], "the raise read across the cap is repaired too")
   }
 
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
@@ -1703,10 +2164,75 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertNil(thirdConnection.afterAction.wire)
   }
 
-  /// #695: the person's move since the click ends the watch as their input does (`PersonInput`, the cursor read as the
-  /// events went), with no repair; an event of none of the person's kinds (the system's null event, which the engine's
-  /// next request on another connection makes) leaves the raise repaired.
-  func testTheCursorMovedSinceTheClickEndsTheWatchAndTheNullEventDoesNot() throws {
+  /// #701 (ruling 1696): the watch reads the person's input as the delivery guard does (`PersonInput.stops`). Their typing
+  /// since the click leaves it repairing the target's raises, each one, and putting the target's steal of the front back,
+  /// so their keys stay in their app; their click, or a modifier (⌘-Tab, ⌘`), ends it before a raise.
+  func testTypingLeavesTheWatchRepairingAndAClickOrModifierEndsIt() throws {
+    let typed = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    typed.targetAbove = false
+    let connection = ConnectionState(id: 7, fd: -1)
+    _ = try click(typed, on: connection)
+    typed.personInputAt = typed.clock + 5
+    typed.personInputMakesNoSwitch = true
+    typed.advance(15)
+    typed.targetAbove = true  // the app raises its window after the person's key
+    typed.advance(15)
+    XCTAssertEqual(typed.raises, 1, "the raise repaired while they type")
+    XCTAssertEqual(typed.targetAbove, false)
+    typed.targetAbove = true  // and again
+    typed.advance(15)
+    XCTAssertEqual(typed.raises, 2)
+    typed.frontmost = target  // the app takes the front while they type
+    typed.advance(15)
+    XCTAssertEqual(typed.reactivated, [user], "the steal put back: their keys stay in their app")
+    XCTAssertEqual(typed.frontmost, user)
+    XCTAssertEqual(connection.afterAction.wire?["repairs"] as? Int, 3)
+    XCTAssertTrue(connection.afterAction.watching)
+
+    for chord in ["click", "modifier"] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let other = ConnectionState(id: 8, fd: -1)
+      _ = try click(seam, on: other)
+      seam.personInputAt = seam.clock + 5  // a click, or ⌘-Tab's ⌘: a switch's input
+      seam.advance(15)
+      seam.targetAbove = true
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertEqual(seam.raises, 0, chord)
+      XCTAssertNil(other.afterAction.wire, chord)
+    }
+  }
+
+  /// #701 (ruling 1696): a menu's held activation puts the person's window back by re-activating their app
+  /// (`restoresByActivationOnly`); its watch's restore reads the one rule too: it runs through their typing and stops on
+  /// their click.
+  func testTheWatchsActivationOnlyRestoreRunsThroughTypingAndStopsOnAClick() throws {
+    for typing in [true, false] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let connection = ConnectionState(id: 7, fd: -1)
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      let menu = FakeActivation(pid: target, window: AXUIElementCreateApplication(target), windowFrame: frame, windowID: 41,
+                                restoresByActivationOnly: true, system: seam.system)
+      try click(seam, activation: menu, meta: &meta)
+      let before = seam.reactivated.count
+      seam.personInputAt = seam.clock + 5
+      seam.personInputMakesNoSwitch = typing
+      seam.advance(15)
+      seam.targetAbove = true
+      seam.advance(15)
+      if typing {
+        XCTAssertGreaterThan(seam.reactivated.count, before, "restored while they type")
+      } else {
+        XCTAssertEqual(seam.reactivated.count, before, "no re-activation after their click")
+      }
+    }
+  }
+
+  /// #701 (ruling 1696): the person's move since the click (the cursor gone from where it was, or a move away and back
+  /// that only its event records) and an event of none of the person's kinds (the system's null event, which the
+  /// engine's next request on another connection makes) make no switch: the watch repairs on (#695 ended on the move).
+  func testNeitherAMoveNorTheNullEventEndsTheWatch() throws {
     let moved = GuardSeam(frontmost: user)
     moved.targetAbove = false
     moved.cursorLocation = CGPoint(x: 500, y: 400)
@@ -1714,9 +2240,9 @@ final class ClickDeliveryTests: XCTestCase {
     _ = try click(moved, on: movedConnection)
     moved.cursorLocation = CGPoint(x: 540, y: 380)
     moved.targetAbove = true
-    moved.advance(deliveryRepairWindowMs)
-    XCTAssertEqual(moved.raises, 0, "the person's move: their order is theirs")
-    XCTAssertNil(movedConnection.afterAction.wire)
+    moved.advance(15)
+    XCTAssertEqual(moved.raises, 1, "the person's move: the raise is repaired")
+    XCTAssertEqual(movedConnection.afterAction.wire?["repairs"] as? Int, 1)
 
     let null = GuardSeam(frontmost: user)
     null.targetAbove = false
@@ -1729,7 +2255,6 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(null.raises, 1, "the null event is not the person's: the raise is repaired")
     XCTAssertEqual(nullConnection.afterAction.wire?["repairs"] as? Int, 1)
 
-    // A move away and back leaves the cursor where it was: the move's own type says the person moved.
     let back = GuardSeam(frontmost: user)
     back.targetAbove = false
     back.cursorLocation = CGPoint(x: 500, y: 400)
@@ -1737,10 +2262,11 @@ final class ClickDeliveryTests: XCTestCase {
     _ = try click(back, on: backConnection)
     back.advance(100)
     back.secondsSincePersonInput = secondsSinceLatestPersonInput { $0 == .mouseMoved ? 0.05 : 1_000 }
+    back.personInputMakesNoSwitch = true
     back.targetAbove = true
-    back.advance(deliveryRepairWindowMs)
-    XCTAssertEqual(back.raises, 0, "moved away and back: their order is theirs")
-    XCTAssertNil(backConnection.afterAction.wire)
+    back.advance(15)
+    XCTAssertEqual(back.raises, 1, "moved away and back: the raise is repaired")
+    XCTAssertEqual(backConnection.afterAction.wire?["repairs"] as? Int, 1)
   }
 
   private func lockedEngine() -> Engine {
@@ -2184,10 +2710,11 @@ final class GuardSeam {
   /// When the person's input came, on the fake clock (#697: a switch at a moment inside the hold); when set, the reading
   /// is the time since it once the clock has reached it, else none.
   var personInputAt: Double?
-  /// The person's input is typing alone (`personTypingTypes`): the reading without it answers none.
-  var personTyped = false
-  /// How long the reading without typing takes on the fake clock (#697's review: the cap may pass while it is read).
-  var besidesTypingReadMs: Double = 0
+  /// The person's input makes no switch (keys, moves, scrolls: none of `personSwitchTypes`, #701): the reading of the
+  /// input that can make one answers none.
+  var personInputMakesNoSwitch = false
+  /// How long that reading takes on the fake clock (#697's review: the cap may pass while it is read).
+  var switchReadMs: Double = 0
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
   /// Where the cursor is (every watch's move, `PersonInput`); none by default.
@@ -2255,7 +2782,31 @@ final class GuardSeam {
   var reactivationRefused: Set<pid_t> = []
   /// The user's key window: 42 at the first read, this one at every later read (route 4's read after the restore).
   var keyWindowAfterFirstRead: CGWindowID? = 42
+  /// The user's app's front window on the window list (the menu's held activation follows it, #701); 42 by default.
+  var userFrontWindow: CGWindowID? = 42
+  /// When set, the user's windows the target's is above, by number (#701: the guards compare it with the window they
+  /// keep, which follows the app's front window); a raise of one takes it out. The windows raised, in order.
+  var targetAboveWindows: Set<CGWindowID>?
+  var raisedWindows: [CGWindowID] = []
   var userWindowReads = 0
+  /// When set, the user's app's windows by Accessibility, front to back, every one a working window (#701: read before a
+  /// guard's first front read and after each raise); unread by default.
+  var userWindowList: [CGWindowID]?
+  var userWindowListReads = 0
+  /// Run as each read of the user's focused window begins (#701: their app opening windows between a guard's reads).
+  var onUserWindowRead: (() -> Void)?
+  /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
+  /// window between a guard's read of its front window and the raise).
+  var onRaise: ((CGWindowID) -> Void)?
+  /// Run after each reading of the person's last key press (#701: a key landing between a repair's reading and its raise).
+  var onKeyPressRead: (() -> Void)?
+  /// How long each of the window follow's reads takes their app on the fake clock (#701's high review: a busy or hung
+  /// app); a read given less than that (its budget's time left, as its messaging timeout) times out then, unanswered.
+  var followReadCost: Double = 0
+  /// The follow's reads sent, and the time each was given (ms).
+  var followReadsGiven: [Double] = []
+  /// When each raise of a user's window was made, on the fake clock, while `targetAboveWindows` is set.
+  var raisedAt: [Double] = []
 
   init(frontmost: pid_t?, frontmostAfterPost: pid_t? = nil, reactivates: Bool = true, step: Double = 10, raiseCost: Double = 0,
        reactivationTakesFront: Bool = false, targetInFront: @escaping (Int) -> Bool = { _ in false }) {
@@ -2277,6 +2828,16 @@ final class GuardSeam {
       timer.work()
     }
     clock = end
+  }
+
+  /// A follow's read as the live one answers it: given `left()` as its timeout, it takes `followReadCost` and answers, or
+  /// times out at what it was given, unanswered (its app sees it all the same).
+  private func followRead<T>(_ left: () -> Double, _ read: () -> T?) -> T? {
+    let given = left()
+    followReadsGiven.append(given)
+    let answer = read()
+    advance(min(followReadCost, given))
+    return followReadCost > given ? nil : answer
   }
 
   var system: ActivationSystem {
@@ -2309,13 +2870,17 @@ final class GuardSeam {
       return self.clock >= at ? (self.clock - at) / 1000 : 1_000
     }
     system.secondsSincePersonInput = personInput
-    system.secondsSincePersonInputBesidesTyping = {
-      if self.besidesTypingReadMs > 0 { self.advance(self.besidesTypingReadMs) }
-      return self.personTyped ? 1_000 : personInput()
+    system.secondsSincePersonSwitchInput = {
+      if self.switchReadMs > 0 { self.advance(self.switchReadMs) }
+      return self.personInputMakesNoSwitch ? 1_000 : personInput()
     }
     system.secondsSincePress = { self.secondsSincePress }
     system.cursorLocation = { self.cursorLocation }
-    system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
+    system.secondsSinceKeyPress = {
+      let seconds = self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000
+      self.onKeyPressRead?()
+      return seconds
+    }
     system.secondsSinceButtonPress = { self.buttonPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.holdScreenUpdates = { stamp in
       self.holds += 1
@@ -2351,26 +2916,50 @@ final class GuardSeam {
       if reactivates && self.reactivationTakesFront { self.frontmost = pid }
       return reactivates
     }
-    system.userWindow = { _ in
+    let focused = { () -> (element: AXUIElement, id: CGWindowID)? in
       self.userWindowReads += 1
+      self.onUserWindowRead?()
       let id: CGWindowID? = self.userWindowReads == 1 ? 42 : self.keyWindowAfterFirstRead
-      return id.map { (AXUIElementCreateApplication(990_002), $0) }
+      return id.map { (AXUIElementCreateApplication($0 == 42 ? 990_002 : 990_000 + pid_t($0)), $0) }
     }
-    system.userWindowNumber = { _ in 42 }
+    system.userWindow = { _ in focused() }
+    system.followedWindow = { _, left in self.followRead(left) { focused() } }
+    system.userWindowNumber = { _ in self.userFrontWindow }
+    let element = { (id: CGWindowID) in AXUIElementCreateApplication(id == 42 ? 990_002 : 990_000 + pid_t(id)) }
+    let number = { (element: AXUIElement) -> CGWindowID in
+      var pid: pid_t = 0
+      _ = AXUIElementGetPid(element, &pid)
+      return pid == 990_002 ? 42 : CGWindowID(pid - 990_000)
+    }
+    system.userWindows = { _, left in
+      self.followRead(left) {
+        self.userWindowListReads += 1
+        return self.userWindowList?.map(element)
+      }
+    }
+    system.workingWindowNumber = { window, left in self.followRead(left) { number(window) } }
     system.windowLayer = { window in
       self.windowLayerReads.append(self.posts.count)
       self.windowLayerQueries.append(window)
       return self.windowLayers[window] ?? self.windowLayer
     }
     var samples = 0
-    system.isInFront = { window, _, layer in
+    system.isInFront = { window, user, layer in
       samples += 1
       self.layersBefore.append(layer)
+      if let above = self.targetAboveWindows { return above.contains(user) }
       if let above = self.windowsAbove { return above.contains(window) }
       return self.targetAbove ?? self.targetInFront(samples)
     }
-    system.raise = { _ in
+    system.raise = { element in
       self.raises += 1
+      if self.targetAboveWindows != nil {
+        let id = number(element)
+        self.raisedWindows.append(id)
+        self.raisedAt.append(self.clock)
+        self.targetAboveWindows?.remove(id)
+        self.onRaise?(id)
+      }
       if self.holds == self.releases { self.repairsOutsideHold += 1 }
       if self.targetAbove != nil { self.targetAbove = false }
       if self.windowsAbove != nil { self.windowsAbove = [] }

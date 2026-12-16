@@ -5,6 +5,7 @@
 //
 //   input-clock-fixture --log <file> --mode <mode> [--x <n> --y <n>] [--menu-close-ms <n>] [--raise-from-ms <n>]
 //                       [--raise-ms <n>] [--raise-every-ms <n>] [--raise-after-ms <n>] [--activation-point inert]
+//                       [--latency-critical 1] [--close-after-ms <n>]
 //
 // The window holds a target view that accepts first mouse (route 3's coordinate click; its AXActivationPoint is its
 // centre, so route 3 posts its inert click outside the frame, as the guard-layer fixture's), an NSButton "Press" (the
@@ -23,10 +24,17 @@
 //                   restore's case)
 //   popup-activate  the app activated (NSApp.activate) `--raise-after-ms` after the pop-up's menu opens (#463's
 //                   `activated` case)
+//   steal           #701: once the app becomes active while another app is in front, it activates itself (NSApp.activate)
+//                   `--raise-after-ms` (60) after it and again every `--raise-every-ms` (20) for `--raise-ms` (1500)
+//                   after the first: an app that takes the front while the person types into theirs
+//   person-return   #701: the person's own app (launched under a bundle id of its own): their Return opens a window of
+//                   its own, key and in front, closed again `--close-after-ms` (4000) after
 //
 // Log lines (JSON; `t` Unix ms): ready {pid, frame, target, button, field, popup, activationPoint} in global top-left
 // coordinates; view {kind: down|up}; press; menu {state: open|close}; raised; activateCall; active {state: become|resign,
-// front}; mouse {x, y, active} for every left mouse down the app dispatches (the engine's and the person's alike).
+// front}; mouse {x, y, active} for every left mouse down the app dispatches (the engine's and the person's alike);
+// key {code} for every key down it dispatches (#701: the person's keys in an app that took the front); opened and closed
+// {window} (person-return's window, by its number).
 import AppKit
 import Foundation
 
@@ -45,7 +53,16 @@ let raiseFromMs = Double(options["raise-from-ms"] ?? "") ?? 0
 let raiseMs = Double(options["raise-ms"] ?? "") ?? 1_500
 let raiseEveryMs = Double(options["raise-every-ms"] ?? "") ?? 20
 let raiseAfterMs = Double(options["raise-after-ms"] ?? "") ?? 60
+let closeAfterMs = Double(options["close-after-ms"] ?? "") ?? 4_000
 let inertActivationPoint = options["activation-point"] == "inert"
+// #701: `--latency-critical 1` holds a latency-critical activity for the app's life, so its raise timer is not coalesced
+// while it is in the background, with no tolerance, and a raise from 0 goes at once: route 3's activation guard meets it
+// at its first sample and keeps repairing, which a timer's first raise came too late for (tab-guard, run 49410578746).
+// It keeps no delivery guard from settling: raises every 5 ms under it let the guard settle in 23 of 24 rows (run
+// 49424558074).
+let latencyCritical = options["latency-critical"] == "1"
+let activity = latencyCritical
+  ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "input-clock raises") : nil
 let logPath = options["log"] ?? "/tmp/input-clock-fixture.jsonl"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
@@ -137,14 +154,44 @@ actions.window = window
 window.initialFirstResponder = field
 
 var raiseTimer: Timer?
+/// #701: when the steal mode last activated the app itself; a become right after it is that activation's own.
+var lastStealAt: Date?
 let center = NotificationCenter.default
 center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
   let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   log(["event": "active", "state": "become", "front": front.map { Int($0) } ?? -1])
+  if mode == "steal" {
+    // #701: a become just after the app's own activation is that activation taking the front (logged `stolen`), which
+    // the workspace may still report as the person's app: it schedules nothing, or each steal would set off the next.
+    if let at = lastStealAt, Date().timeIntervalSince(at) < 0.2 {
+      log(["event": "active", "state": "stolen"])
+      return
+    }
+    guard front != getpid() else { return }
+    // The app's own activations, the first `raiseAfterMs` after the click's, then every `raiseEveryMs` to `raiseMs`.
+    var at = raiseAfterMs
+    while at <= raiseAfterMs + raiseMs {
+      let steal = Timer(timeInterval: at / 1000, repeats: false) { _ in
+        log(["event": "activateCall"])
+        lastStealAt = Date()
+        NSApp.activate(ignoringOtherApps: true)
+      }
+      steal.tolerance = 0
+      RunLoop.main.add(steal, forMode: .common)
+      at += max(raiseEveryMs, 1)
+    }
+    return
+  }
   guard front != getpid(), mode == "raise-hold" else { return }
   let from = Date().addingTimeInterval(raiseFromMs / 1000), until = from.addingTimeInterval(raiseMs / 1000)
   raiseTimer?.invalidate()
   var raises = 0
+  // Under `--latency-critical`, a raise from 0 goes at once as well, so route 3's activation guard meets it at its first
+  // sample rather than settling on it before the timer's first raise.
+  if latencyCritical && raiseFromMs == 0 {
+    window.orderFrontRegardless()
+    raises += 1
+  }
   let timer = Timer(timeInterval: raiseEveryMs / 1000, repeats: true) { timer in
     let now = Date()
     if now > until { timer.invalidate(); log(["event": "raised", "count": raises]); return }
@@ -152,6 +199,7 @@ center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: n
     window.orderFrontRegardless()
     raises += 1
   }
+  if latencyCritical { timer.tolerance = 0 }
   RunLoop.main.add(timer, forMode: .common)
   raiseTimer = timer
 }
@@ -162,6 +210,28 @@ center.addObserver(forName: NSApplication.didResignActiveNotification, object: n
 _ = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { event in
   let p = event.cgEvent?.location ?? .zero  // global, top-left: the event's own point, the engine's posted ones included
   log(["event": "mouse", "x": Double(p.x), "y": Double(p.y), "active": NSApp.isActive])
+  return event
+}
+// #701: every key down the app dispatches (the person's keys in an app that took the front), and person-return's window
+// opened on Return.
+var opened: [NSWindow] = []
+_ = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
+  log(["event": "key", "code": Int(event.keyCode)])
+  if mode == "person-return" && event.keyCode == 36 {
+    let frame = window.frame.offsetBy(dx: 30, dy: -30)
+    let new = NSWindow(contentRect: window.contentRect(forFrameRect: frame), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    new.title = "Opened \(opened.count + 1)"
+    new.isReleasedWhenClosed = false
+    new.hidesOnDeactivate = false
+    new.makeKeyAndOrderFront(nil)
+    opened.append(new)
+    log(["event": "opened", "window": new.windowNumber])
+    DispatchQueue.main.asyncAfter(deadline: .now() + closeAfterMs / 1000) {
+      log(["event": "closed", "window": new.windowNumber])
+      new.close()
+    }
+    return nil
+  }
   return event
 }
 window.orderFrontRegardless()

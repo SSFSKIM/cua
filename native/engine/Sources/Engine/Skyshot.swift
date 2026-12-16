@@ -203,7 +203,7 @@ extension Engine {
     // `spike357Diag {roles, prefixes}` reads afresh, after the walk, the value of every element read whose role is one of
     // `roles` or whose read string value starts with one of `prefixes`, and answers the timestamps of the reads.
     let spikeReuse = args["spike357Reuse"] as? String ?? "main"
-    guard ["main", "off", "reread"].contains(spikeReuse) else { throw EngineError.invalidArguments("spike357Reuse must be main, off or reread") }
+    guard ["main", "off", "reread", "watch"].contains(spikeReuse) else { throw EngineError.invalidArguments("spike357Reuse must be main, off, reread or watch") }
     let spikeDiag = args["spike357Diag"] as? [String: Any]
 
     var app = try timings.time("resolve") { try resolveApp(args) }
@@ -245,6 +245,12 @@ extension Engine {
     let enablementsBefore = webAccessibility.enablements(pid: appPid, launched: generation)
     // When the settles began reading the tree: a settled tree read before the process's Chromium readiness is not adopted.
     let settlesFrom = monotonicClock()
+    // Spike #357's "watch" arm: an observer from before the settles to the adoption, so the settle's tree is adopted only
+    // when no notification arrived after its last busy walk began (the settle's ten, and value, selection and live-region
+    // changes); the notifications that arrived are reported either way.
+    let spikeWatched = settleNotifications + [kAXValueChangedNotification, kAXSelectedTextChangedNotification, kAXSelectedChildrenChangedNotification,
+                                              kAXRowCountChangedNotification, "AXLiveRegionChanged", "AXLiveRegionCreated", "AXLoadComplete"]
+    let spikeWatch = spikeReuse == "watch" ? NotificationObserver(pid: appPid, names: spikeWatched, keep: true) : nil
     for kind in observationSettles(opened: opened, armed: connection.needsSettle.contains(app.key), forced: args["settle"] as? Bool) {
       let prefix = kind == .afterOpen ? "openSettle" : "settle"
       let settleCosts = FetchCosts()
@@ -381,6 +387,14 @@ extension Engine {
       spikeAdoptable = reused
     }
     let spikeWouldReuse = spikeAdoptable != nil
+    var spikeSince: [String: Int]?
+    if let spikeWatch {
+      let from = settled?.spike357WalkStartedMono ?? .infinity
+      spikeSince = spikeWatch.drain().filter { $0.at >= from }.reduce(into: [:]) { $0[$1.name, default: 0] += 1 }
+      spikeWatch.invalidate()
+      if !(spikeSince?.isEmpty ?? true) { spikeAdoptable = nil }
+      timings.set("spike357WatchRegistered", spikeWatch.registered.count)
+    }
     if let reused = spikeAdoptable, spikeReuse != "off" {
       source = reused
       timings.set("settleTreeReused", true)
@@ -530,7 +544,7 @@ extension Engine {
         "arm": spikeReuse, "wouldReuse": spikeWouldReuse, "invalidated": spikeInvalidated ?? NSNull(),
         "settleStartedAt": settled?.spike357StartedAt ?? NSNull(), "busyWalkStartedAt": settled?.spike357WalkStartedAt ?? NSNull(),
         "busyWalkEndedAt": settled?.spike357WalkEndedAt ?? NSNull(), "walkStartedAt": spikeWalkStartedAt, "walkEndedAt": spikeWalkEndedAt,
-        "fresh": spikeFresh, "freshMs": spikeFreshMs, "answeredAt": spike357Now(),
+        "fresh": spikeFresh, "freshMs": spikeFreshMs, "answeredAt": spike357Now(), "sinceBusyWalk": spikeSince ?? NSNull(),
       ] as [String: Any]
     }
     if let omitted = plan.screenshotOmitted { skyshot["screenshotOmitted"] = omitted }

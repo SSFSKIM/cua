@@ -2,9 +2,9 @@
 # Spike #357's hosted run (ci-kit gates spike357-*, dispatch only): this checkout's engine (main plus the spike's
 # `spike357Reuse` switch and timestamps) built in release, the tools compiled, the app installed when the image lacks it,
 # then ./measure.mjs. It always exits nonzero: ci-kit uploads a gate's artifacts only when the gate fails.
-#   sh scripts/spike-357/gate.sh <safari|cft|firefox|textedit> <behind,front> [reps] [budget-minutes] [cells]
+#   sh scripts/spike-357/gate.sh <safari|cft|firefox|textedit> <behind,front> [reps] [budget-minutes] [cells] [arms]
 set -u
-app=$1 placements=$2 reps=${3:-20} budget=${4:-75} cells=${5:-}
+app=$1 placements=$2 reps=${3:-20} budget=${4:-75} cells=${5:-} arms=${6:-main,off,reread}
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted || { echo "spike 357 runs only on a GitHub-hosted runner" >&2; exit 2; }
 sw_vers
 echo "image ${ImageOS:-?} ${ImageVersion:-?}"
@@ -31,7 +31,7 @@ defaults write com.apple.TextEdit RichText -int 0
 defaults write com.apple.TextEdit ApplePersistenceIgnoreState -bool YES
 defaults write com.apple.TextEdit NSQuitAlwaysKeepsWindows -bool NO
 set +e
-node scripts/spike-357/measure.mjs --app "$app" --placements "$placements" --reps "$reps" --budget "$budget" ${cells:+--cells "$cells"} \
+node scripts/spike-357/measure.mjs --app "$app" --placements "$placements" --reps "$reps" --budget "$budget" --arms "$arms" ${cells:+--cells "$cells"} \
   --out spike357-out --engine "$RUNNER_TEMP/eng/release/cua-engine" --side "$RUNNER_TEMP/side" --pix "$RUNNER_TEMP/pix" --axwatch "$RUNNER_TEMP/axwatch"
 echo "measure exited $?; rows: $(wc -l < spike357-out/rows.jsonl 2>/dev/null || echo 0)"
 exit 1

@@ -856,3 +856,23 @@ gates:
     timeout: 120
     run: sh scripts/spike-357/gate.sh textedit behind,front 20 85
     artifacts: ["spike357-out/**"]
+  # Spike #357's notification-gated reuse ("watch": the settle's tree adopted only when no notification arrived after its
+  # last busy walk began), against main and reuse off, on natural cells and the 300 ms delayed page update.
+  - name: spike357-watch-cft
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/spike-357/gate.sh cft behind 20 60 "type-short/input,type-long/editable,key-backspace/textarea,key-cmd-backspace/input,click/out,click-delay300/out" main,off,watch
+    artifacts: ["spike357-out/**"]
+  - name: spike357-watch-firefox
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/spike-357/gate.sh firefox behind 20 60 "type-short/input,type-long/editable,key-backspace/textarea,key-cmd-backspace/input,click/out,click-delay300/out" main,off,watch
+    artifacts: ["spike357-out/**"]
+  - name: spike357-watch-safari
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/spike-357/gate.sh safari behind 20 60 "type-short/input,type-long/editable,key-backspace/textarea,key-cmd-backspace/input,click/out,click-delay300/out" main,off,watch
+    artifacts: ["spike357-out/**"]

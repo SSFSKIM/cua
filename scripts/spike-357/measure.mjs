@@ -29,7 +29,7 @@ const {values: opt} = parseArgs({options: {app: {type: 'string'}, placements: {t
   side: {type: 'string'}, pix: {type: 'string'}, axwatch: {type: 'string'}, cells: {type: 'string'}}});
 const APP = opt.app, NATIVE = APP === 'textedit', REPS = Number(opt.reps), BUDGET_MS = Number(opt.budget) * 60_000;
 const PLACEMENTS = opt.placements.split(','), ARMS = opt.arms.split(',');
-if (!['safari', 'cft', 'firefox', 'textedit'].includes(APP) || !PLACEMENTS.every(p => ['behind', 'front'].includes(p)) || !ARMS.every(a => ['main', 'off', 'reread'].includes(a)) || !(REPS > 0)) throw new Error('bad arguments');
+if (!['safari', 'cft', 'firefox', 'textedit'].includes(APP) || !PLACEMENTS.every(p => ['behind', 'front'].includes(p)) || !ARMS.every(a => ['main', 'off', 'reread', 'watch'].includes(a)) || !(REPS > 0)) throw new Error('bad arguments');
 const OUT = opt.out, SHOTS = join(OUT, 'shots'), TMP = join(process.env.RUNNER_TEMP, 'spike357-shots');
 for (const d of [OUT, SHOTS, TMP]) fs.mkdirSync(d, {recursive: true});
 const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));

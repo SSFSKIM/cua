@@ -10,7 +10,7 @@ import * as fs from 'node:fs';
 
 const args = process.argv.slice(2), jsonAt = args.indexOf('--json');
 const jsonOut = jsonAt >= 0 ? args[jsonAt + 1] : null;
-const files = args.filter((a, i) => a !== '--json' && i !== jsonAt + 1);
+const files = args.filter((a, i) => jsonAt < 0 || (i !== jsonAt && i !== jsonAt + 1));
 const PIX_FLOOR = Number(process.env.PIX_FLOOR ?? 0);
 const norm = v => (typeof v === 'string' ? v.replace(/ /g, ' ').replace(/\n+$/, '') : v);
 const pct = (xs, p) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); if (!a.length) return null; return a[Math.min(a.length - 1, Math.ceil(p * a.length) - 1)]; };

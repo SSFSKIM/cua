@@ -786,3 +786,25 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
+  # #521: a control re-created in place is taken by the stale-point guard only where its label verified it
+  # (scripts/native-matrix/recreated-label-hosted.mjs and recreated-label-web-hosted.mjs, ./recreated-label-gate.sh): main's
+  # engine and this checkout's, each built and approved in a disposable home, in turn. `recreated-label`: an AppKit fixture
+  # behind TextEdit replaces its control between the observation and the click, by #296's path and #305's, the label gone,
+  # on one side only, the same or another; main pressed the replacement where the label never verified it, this engine
+  # refuses each as the label veto's, keeps and presses the verified ones as main does, and refuses a differing label as
+  # main; a plain click timed on both (#192). `recreated-label-web`: the frameless Electron fixture's page re-renders a
+  # toolbar button (its name moved from text to aria-label, gone, the same, another), and the cost cells: a nameless icon
+  # button remounted as itself, a label arriving after mount. Dispatch only:
+  # `ci-gate <sha> --gates recreated-label,recreated-label-web`.
+  - name: recreated-label
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/native-matrix/recreated-label-gate.sh appkit
+    artifacts: ["recreated-label-out/**"]
+  - name: recreated-label-web
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/native-matrix/recreated-label-gate.sh web
+    artifacts: ["recreated-label-web-out/**"]

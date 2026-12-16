@@ -128,7 +128,7 @@ private struct Record {
     members = { complete[ObjectIdentifier($0)] }
   }
 
-  func verdict(at point: CGPoint, shift: CGVector = .zero, hit: El?) -> StalePointVerdict<El> {
+  func verdict(at point: CGPoint, shift: CGVector = .zero, hit: El?, reads: StalePointReads<El> = reads) -> StalePointVerdict<El> {
     stalePointVerdict(at: point, windowShift: shift, nodes: nodes, frameless: frameless, recorded: members, hit: hit, reads: reads)
   }
 }
@@ -173,7 +173,8 @@ private struct Replay {
   let replacement: El
 }
 
-private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [StalePointLabelPart: Slot], editedNow: String? = nil) -> Replay {
+private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [StalePointLabelPart: Slot], editedNow: String? = nil,
+                    reads: StalePointReads<El> = reads) -> Replay {
   let window = El("AXWindow", CGRect(x: 0, y: 0, width: 600, height: 400))
   let shift = scene == .nativeShifted ? CGVector(dx: 30, dy: 0) : .zero
   let bar = El("AXGroup", CGRect(x: 0, y: 80, width: 600, height: 100))
@@ -245,7 +246,7 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
   if scene == .layerMoved { beneath?.frame = controlFrame.offsetBy(dx: 200, dy: 0) }
   let posted = CGPoint(x: point.x + shift.dx, y: point.y + shift.dy)
   let hit = scene == .press ? group : replacement
-  let verdict = record.verdict(at: posted, shift: shift, hit: hit)
+  let verdict = record.verdict(at: posted, shift: shift, hit: hit, reads: reads)
   // What the element route presses: the replacement, or the control beneath the layer.
   let press = stalePointPressVerdict(beneath ?? replacement, verdict, reads: reads)
   var names: [ObjectIdentifier: String] = [ObjectIdentifier(original): "A", ObjectIdentifier(replacement): "B"]
@@ -494,18 +495,20 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
   }
 
   /// Each label part is read once (the review of d9239c4e): a text typed over in its editable region whose live title
-  /// fails on the first read and reads absent on a second is unknown, never vouched for by its region on a re-read.
+  /// fails on the first strict read and reads absent on any later one is unknown, never vouched for by its region on a
+  /// re-read. Through the verdict alone, so main's source compiles this file (the recorder).
   func testEachLabelPartIsReadOnce() {
-    let r = replay(.edited, then: [:], now: [:], editedNow: "Hello world")
-    XCTAssertTrue(recreatedLabelVerified(r.recorded, r.replacement, reads), "typed over in its region, no label anywhere")
+    XCTAssertFalse(replay(.edited, then: [:], now: [:], editedNow: "Hello world").verdict.refused, "typed over in its region, no label anywhere")
     var titleReads = 0
     var changing = reads
     changing.strictLabel = { el, part in
-      guard el === r.replacement, part == .title else { return read(el, part, strict: true) }
+      // The live text: the replacement, the original gone.
+      guard el.frame != nil, el.role == "AXStaticText", part == .title else { return read(el, part, strict: true) }
       titleReads += 1
       return titleReads == 1 ? stalePointStrictLabelRead(nil, .cannotComplete) : stalePointStrictLabelRead(nil, .noValue)
     }
-    XCTAssertFalse(recreatedLabelVerified(r.recorded, r.replacement, changing))
+    let r = replay(.edited, then: [:], now: [:], editedNow: "Hello world", reads: changing)
+    XCTAssertEqual(r.verdict.reason, .nodeGone)
     XCTAssertEqual(titleReads, 1)
   }
 

@@ -214,7 +214,7 @@ async function run({label, out}) {
   fs.rmSync(scratch, {recursive: true, force: true});
   fs.mkdirSync(scratch, {recursive: true});
   const report = {cell: 'recreated-label-web', issue: 521, engineLabel: label, rows: [], cells: {}};
-  let server = null, client = null, code = 2;
+  let server = null, client = null, code = 2, launched = false;
   try {
     const installed = installedEngine();
     if (!installed) throw new Error(`no approved engine under ${home}`);
@@ -227,8 +227,9 @@ async function run({label, out}) {
     const b = BOUNDS;
     execFileSync('/usr/bin/open', ['-n', '-g', '-a', built.appPath, '--args', `--cua-fixture-user-data=${profile}`, `--cua-fixture-bounds=${b.x},${b.y},${b.width},${b.height}`,
       `--cua-fixture-url=${server.url}`, '--cua-fixture-frameless', FOCUS_SWITCH], {stdio: 'ignore', timeout: 30_000});
+    launched = true;
     await waitFor(() => server.events.some(e => e.type === 'load'), 'the page did not load in the fixture', 180_000);
-    const fixturePid = await waitFor(() => runningApps(FIXTURE_BUNDLE_ID)[0]?.pid, 'the fixture did not register');
+    await waitFor(() => runningApps(FIXTURE_BUNDLE_ID)[0]?.pid, 'the fixture did not register');
     const app = built.appPath;
     typingAidsOff();
     const person = join(scratch, 'person.txt');
@@ -289,12 +290,13 @@ async function run({label, out}) {
       report.cells[name] = summarize(rows.map(r => ({...r, clicks: r.clicks.map(c => ({id: c.target}))})));
       console.log(`recreated-label-web-cell: ${label} ${name} ${JSON.stringify(report.cells[name])}`);
     }
-    try { process.kill(fixturePid); } catch {}
     code = 0;
   } catch (error) {
     report.problem = String(error?.stack ?? error).slice(0, 800);
   } finally {
     try { client?.close(); } catch {}
+    // The fixture goes whatever happened, so the next engine's run never finds this one's.
+    if (launched) for (const {pid} of runningApps(FIXTURE_BUNDLE_ID)) { try { process.kill(pid); } catch {} }
     stopEngine();
     if (server) { fs.writeFileSync(join(out, 'events.jsonl'), server.events.map(e => JSON.stringify(e)).join('\n') + '\n'); await server.close(); }
     report.result = code === 0 ? 'PASS' : 'SETUP FAILED';

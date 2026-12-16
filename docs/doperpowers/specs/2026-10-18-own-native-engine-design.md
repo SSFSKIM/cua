@@ -10674,7 +10674,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   read (`PersonInput.typed`), the window raised back follows their app's focused window, read by Accessibility on the
   samples that would repair (`GuardedWindow`; the menu's held activation, the window list), so a window their app opens
   on their Return is never covered by the one the guard first read, and one it opened between that read and the raise
-  is raised back over it; without such a key the window first read is raised, as before.** Engine 0.4.16, plugin 0.33.22. `Activation.swift`
+  is raised back over it; without such a key the window first read is raised, as before. The follow's reads are bounded
+  (`windowFollowBudgetMs`), and a repair whose reads are cut off or fail raises nothing.** Engine 0.4.16, plugin 0.33.22. `Activation.swift`
   (`FakeActivation.activate`, `deliver`, `AfterActionWatch.sample`, `GuardedWindow`; `PersonInput.stops`,
   `personSwitchTypes`, `ActivationSystem.secondsSincePersonSwitchInput`, `userWindows`, `workingWindowNumber`,
   `OpenHold.person`).
@@ -10761,7 +10762,42 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     landing during a raise made without a follow; a second new window raised behind the new front; a steal seen put
     back and then a third app in front counted as a put-back. Review stopped there: each round's findings had narrowed
     to races of a few ms between two reads, fixed and tested as found.
-  Date/Author: 2026-12-14, cursor235's builder for #701; revised 2026-12-15 under ruling 1696.
+  - The high review of 7f53f16f7 (2026-12-15): four findings, fixed in 09c77f0d8 and its fix round (ac033bb3e,
+    1167706f1).
+    - The follow's reads are bounded: those of a repair before its raise share `windowFollowBudgetMs` and those after it
+      another as long, each read given what is left as its messaging timeout. A repair whose reads are cut off or fail
+      raises nothing that sample, never the window kept: 09c77f0d8's 50 ms budget, whose spent reads raised the window
+      kept, left the old window over the new one in 4 of 17 Return rows (run 49581434939). With a 250 ms budget and every
+      follow logged (run 49794917230, 949 follows), a repair's reads before its raise took 0.8 to 0.9 ms at the median,
+      up to 54.5 ms from an app handling the Return, and the windows read after a raise up to 45 ms; a 50 ms budget would
+      have cut a follow in 5 of its 18 Return rows. The budget is 100 ms, about twice the slowest; under it (run
+      49811143211, 626 follows) the slowest before a raise took 83 ms, and one TextEdit windows read after a raise was cut
+      at 100 ms, no window having opened.
+    - The app may answer the front read halfway through handling the Return, the old window still focused (run
+      49794917230: 1 of 18 Return rows, a 24 ms front read; the old window over the new one for 16 ms until the corrective
+      raise). Their app's windows are read again just after the front read, which is repeated while they changed across it
+      (`windowFollowFrontReads`, 3; past it nothing is raised that sample): 5 of 16 Return rows read it again in run
+      49811143211, and no corrective raise was needed.
+    - Only a repair's own read before its raise can show a window opened during it (no snapshot carried from an earlier
+      repair). A raise made without a follow is withheld when a key came between that repair's reading of the keys and
+      the raise, and the next sample follows; a key handled during such a raise is not caught (logged; 3 of 16 Return
+      rows had one in run 49811143211, all kept).
+    - Every raise, the corrective one included, is made only while its repair is live just before it; the activation
+      guard takes no sample once its time is out.
+    - The steal rows count only with the person's whole key train posted through the app's activation calls.
+    - input-clock-watches: an input lands past the hold's cap only where the delivery guard is still repairing there, and
+      how often varies by runner (key, move and scroll rows: 15, 14, 5 and 6; click and chord rows: 7, 8 and 0, the last
+      hiding behind #458's pop-up FAIL). The last cap cell runs more rows on the branch's engine, each kind's inputs in
+      turn, until 8 of each are answered past the cap (160 more at most), and a FAIL lists what it left unjudged.
+    - Hosted proof on 1167706f1 (run 49811143211, GREEN; main = 085807fb2, engine 0.4.15): `input-clock-inhold` Return
+      16 of 16, main 0 of 17; `tab-guard` 36 of 36 kept (main undid 8 of 31), `tab-before` 24 of 24 (main undid 5 of 25);
+      #697's cells unchanged. `input-clock-watches` PASS, #458's pop-up included: a key, move or scroll past the cap
+      repaired after it in 8 of 8 rows (36 extra rows), a click or chord stopped there in 8 of 8; in the watch 74 of 74
+      and 82 of 82; the steal cells put back 8 of 8, 7 of 7 and 8 of 8, the app taking 3, 0 and 0 keys (main left it in
+      front in every row, with 197, 197 and 176 keys). `guard-layer`, `refusal-watch-ordinary` and `engine-swift` PASS.
+      #192: click p50 97 ms, main 89, in the watches pass; the timing turns 96, main 101.
+  Date/Author: 2026-12-14, cursor235's builder for #701; revised 2026-12-15 under ruling 1696, and 2026-12-16 by the
+  high review's fix round.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background

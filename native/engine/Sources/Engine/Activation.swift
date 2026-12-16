@@ -127,7 +127,9 @@ let deliveryRepairWindowMs: Double = 1_000
 /// median (TextEdit while the person types: 1.7 ms at the 90th percentile, 38 ms at most); an app handling the person's
 /// Return (opening a window) in up to 54.5 ms, and its windows after a raise in up to 45 ms. A 50 ms budget would have
 /// cut a follow in 5 of those 18 Return rows (run 49581434939's, whose repairs then raised the window kept, left the old
-/// window over the new one in 4 of 17). This is about twice the slowest.
+/// window over the new one in 4 of 17). This is about twice the slowest. Under it (run 49811143211, 626 follows) the
+/// slowest reads before a raise took 83 ms (a Return row whose front read was repeated), and one windows read after a
+/// raise, of TextEdit with no window opening, was cut at 100 ms.
 let windowFollowBudgetMs: Double = 100
 /// How many times a follow reads their app's front window before its raise, until their app's windows read just after
 /// it are those read just before it (`GuardedWindow.targetAbove`); past it, nothing is raised that sample.

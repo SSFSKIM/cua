@@ -89,6 +89,7 @@ export function summarize(rows) {
 ///   the plain click's p50 too (#192). A re-created cell's click p50 is reported, not judged: the engines run one after
 ///   the other, and in run 49900766964 the same verified swap's click p50 was 9.5 ms slower on the branch in one cell and
 ///   9.1 ms faster in another, its guard p50 within 0.9 ms of main's in both, the gap outside the guard.
+/// A timing cell with no click or guard p50 on either engine (no `stalePoint.ms` read) is NO VERDICT.
 /// -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
 export function judge(main, branch, cells = CELLS) {
   const fails = [], unsure = [];
@@ -114,6 +115,9 @@ export function judge(main, branch, cells = CELLS) {
       if (b.labelUnverified) fails.push(`${name}: ${b.labelUnverified} refusals were the veto's, not #296's own`);
     } else if (spec.kind === 'timing') {
       if (!all(b, spec.expect) || !all(m, spec.expect)) fails.push(`${name}: branch ${JSON.stringify(b.outcomes)}, main ${JSON.stringify(m.outcomes)}`);
+      // A cell without its timings measured nothing: no p50 is read as zero.
+      const timed = [m.clickMs.p50, b.clickMs.p50, m.guardMs.p50, b.guardMs.p50].every(Number.isFinite);
+      if (!timed) { unsure.push(`${name}: no timing (click p50 ${m.clickMs.p50} / ${b.clickMs.p50}, guard p50 ${m.guardMs.p50} / ${b.guardMs.p50})`); continue; }
       if (spec.swap === false && b.clickMs.p50 - m.clickMs.p50 > p50Tolerance(m.clickMs.p50)) fails.push(`${name}: click p50 ${b.clickMs.p50} ms, main ${m.clickMs.p50} ms`);
       if (b.guardMs.p50 - m.guardMs.p50 > p50Tolerance(m.guardMs.p50)) fails.push(`${name}: guard p50 ${b.guardMs.p50} ms, main ${m.guardMs.p50} ms`);
     }

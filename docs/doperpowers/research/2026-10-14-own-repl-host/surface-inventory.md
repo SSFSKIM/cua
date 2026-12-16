@@ -1329,11 +1329,14 @@ it. `linux-engine.md` ends with a paragraph of its own:
 
 ### Table 3 amendment (2026-12-16, #708)
 
-#708 (the own native engine spec's Decision Log, the #708 entry) keeps an element's ID across a full read, and never
-gives an ID to another element, on cua's macOS engine (the vendor-engine rollback runs the vendor's facade and documents
+#708 (the own native engine spec's Decision Log, the #708 entry) keeps an element's ID across a full read where the
+engine keeps the element, and never gives an ID to another element, on cua's macOS engine (the vendor-engine rollback runs the vendor's facade and documents
 and gets neither). `macos/accessibility-tree` now ends, after #658's sentences:
 
-> An element ID stays with its element across every observation of the app, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), so an ID from an earlier read still clicks that element while the app shows it. No ID is ever given to another element: once its element is gone, or after the app relaunches, the task ends (`end_task`) or the runtime restarts, an earlier ID fails with `The element ID is no longer valid…` and nothing is sent; observe again for the current IDs.
+> An element ID from an earlier read, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), names the same element or fails with `The element ID is no longer valid…` with nothing sent; it is never given to another element. It can fail while its element is still shown (after the app relaunches, the task ends with `end_task` or the runtime restarts, and sometimes after the element moved or a cut tree left it out), so after that refusal observe again for the current IDs. On a device reached through `devices_use` this holds within one task: after `end_task` there, observe again before using an earlier ID.
 
-and its pointer in `agent-cursor.md` adds, before "read when": "an element ID keeps its element across reads, full ones
-included, and once that element is gone it is refused, never given to another;".
+and its pointer in `agent-cursor.md` adds, before "read when": "an earlier element ID, from a full read too, names the
+same element or is refused, never another, and may be refused while its element is still shown, so observe again then;".
+The guarantee is the same element or a refusal, not that an element still shown keeps its ID: the engine retires some
+reordered siblings whose handles stay, and the service retires IDs a cut tree leaves out (the medium review of
+1dbcf4ee..407c9070). On a remote device the floors do not outlive a task (tech-debt-tracker).

@@ -11009,8 +11009,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     far on the connection (Calculator: 39 at each `end_task`), about one digit per tenfold: Calculator's first costs 10
     characters of about 1,500, and a 300-element tree after 30 tasks numbers near 9,000, four digits where main printed
     up to three, about 300 characters more on its full read. That is the invariant's price, not logged as debt.
+  - The guarantee is the same element or a refusal, never that an element still shown keeps its index: the engine's
+    sibling matching retires some reordered siblings whose handles stay, and the service retires an index a cut tree
+    leaves out; the model reads again after a refusal (`macos/accessibility-tree`, as worded after the medium review of
+    1dbcf4ee..407c9070).
   - Logged (tech-debt-tracker): a trusted worker replaced in the middle of a cell numbers from the floors the cell began
-    with; the native-mac suite not yet run against the departure above.
+    with, and the supervisor's last-write-wins merge of response meta drops the first worker's raise for every app; on
+    a remote device the floors do not reach the device's server (`route` bypasses `runWork`) and `end_task` closes the
+    device session, so a later task there numbers from 0 (within one remote task the guarantee holds); the native-mac
+    suite not yet run against the departure above.
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
 ## Outcomes & Retrospective

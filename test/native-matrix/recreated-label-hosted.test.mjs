@@ -44,6 +44,7 @@ test('the predicted cells pass, and each way of failing them fails', () => {
   const slowGuard = {...pressed(), answer: {...pressed().answer, stalePoint: {...pressed().answer.stalePoint, ms: 9}}};
   assert.equal(judge(main, {...branch, 'timing-direct': cell(slowGuard, 30)}).result, 'FAIL', 'the re-created path\'s guard slower past the noise');
   assert.equal(judge(main, {...branch, 'timing-over': cell(refused(), 30)}).result, 'FAIL', 'a verified re-creation refused in the timing rows');
+  assert.equal(judge(main, {...branch, 'timing-direct': cell({...pressed(), clickMs: 120}, 30)}).result, 'PASS', 'a re-created cell\'s click p50 is reported, its guard judged');
   assert.equal(judge({...main, 'none-over': cell(refused('interactiveHit', false))}, branch).result, 'NO VERDICT', 'main did not reproduce');
   assert.equal(judge(main, {...branch, 'onesided-direct': summarize([{error: 'x', clicks: []}, {error: 'y', clicks: []}, ...Array.from({length: 6}, () => refused())])}).result,
     'NO VERDICT', 'too many harness failures');

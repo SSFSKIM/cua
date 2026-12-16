@@ -31,7 +31,8 @@ export const p50Tolerance = mainP50 => Math.max(5, 0.05 * mainP50);
 
 /// The cells: the role, the window's own buttons removed, a surviving group over the point, A's and B's title, and what
 /// the judge requires (`kind`). Every cell's window is bare: a standard window's close and minimize buttons leave every
-/// re-created match refused on main (#711). `plain` never swaps: the timing cell of a click on an unchanged control.
+/// re-created match refused on main (#711). The timing cells (#192) run 30 rows: `plain` never swaps (a click on an
+/// unchanged control), and `timing-direct` and `timing-over` are verified re-creations, the path #521's reads were added to.
 export const CELLS = Object.freeze({
   'none-direct': {role: 'button', over: false, a: 'none', b: 'none', path: '#296', kind: 'unverified'},
   'none-over': {role: 'button', over: true, a: 'none', b: 'none', path: '#305', kind: 'unverified'},
@@ -41,7 +42,9 @@ export const CELLS = Object.freeze({
   'same-direct': {role: 'button', over: false, a: 'text:Archive', b: 'text:Archive', path: '#296', kind: 'verified'},
   'same-over': {role: 'button', over: true, a: 'text:Archive', b: 'text:Archive', path: '#305', kind: 'verified'},
   'differ-direct': {role: 'button', over: false, a: 'text:Archive', b: 'text:Delete', path: '#296', kind: 'refused'},
-  plain: {role: 'button', over: false, a: 'text:Archive', b: 'text:Archive', path: '-', kind: 'timing', swap: false},
+  plain: {role: 'button', over: false, a: 'text:Archive', b: 'text:Archive', path: '-', kind: 'timing', swap: false, expect: 'pressedA'},
+  'timing-direct': {role: 'button', over: false, a: 'text:Archive', b: 'text:Archive', path: '#296', kind: 'timing', expect: 'pressedB'},
+  'timing-over': {role: 'button', over: true, a: 'text:Archive', b: 'text:Archive', path: '#305', kind: 'timing', expect: 'pressedB'},
 });
 
 const readLines = file => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
@@ -81,7 +84,8 @@ export function summarize(rows) {
 ///   every row, nothing pressed, each refusal the label veto's (`labelUnverified`);
 /// - verified: both pressed B in every row (a re-creation whose label verifies it is kept, as on main);
 /// - refused: both refused every row, nothing pressed, and the branch's refusals none of them the veto's;
-/// - timing: the branch's click p50 no slower than main's by more than `p50Tolerance`.
+/// - timing: every row of both its `expect` (the unchanged control pressed, or the verified replacement), and the branch's
+///   click p50 and guard p50 no slower than main's by more than `p50Tolerance`.
 /// -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
 export function judge(main, branch, cells = CELLS) {
   const fails = [], unsure = [];
@@ -106,13 +110,15 @@ export function judge(main, branch, cells = CELLS) {
       if (!all(b, 'refused') || !all(m, 'refused')) fails.push(`${name}: branch ${JSON.stringify(b.outcomes)}, main ${JSON.stringify(m.outcomes)}`);
       if (b.labelUnverified) fails.push(`${name}: ${b.labelUnverified} refusals were the veto's, not #296's own`);
     } else if (spec.kind === 'timing') {
-      if (!all(b, 'pressedA') || !all(m, 'pressedA')) fails.push(`${name}: branch ${JSON.stringify(b.outcomes)}, main ${JSON.stringify(m.outcomes)}`);
+      if (!all(b, spec.expect) || !all(m, spec.expect)) fails.push(`${name}: branch ${JSON.stringify(b.outcomes)}, main ${JSON.stringify(m.outcomes)}`);
       if (b.clickMs.p50 - m.clickMs.p50 > p50Tolerance(m.clickMs.p50)) fails.push(`${name}: click p50 ${b.clickMs.p50} ms, main ${m.clickMs.p50} ms`);
+      if (b.guardMs.p50 - m.guardMs.p50 > p50Tolerance(m.guardMs.p50)) fails.push(`${name}: guard p50 ${b.guardMs.p50} ms, main ${m.guardMs.p50} ms`);
     }
   }
   if (fails.length) return {result: 'FAIL', why: fails};
   if (unsure.length) return {result: 'NO VERDICT', why: unsure};
-  return {result: 'PASS', why: [`plain click p50 ${branch.plain?.clickMs.p50} ms, main ${main.plain?.clickMs.p50} ms; guard p50 ${branch.plain?.guardMs.p50} ms, main ${main.plain?.guardMs.p50} ms`]};
+  return {result: 'PASS', why: Object.entries(cells).filter(([, spec]) => spec.kind === 'timing').map(([name]) =>
+    `${name}: click p50 ${branch[name].clickMs.p50} ms, main ${main[name].clickMs.p50} ms; guard p50 ${branch[name].guardMs.p50} ms, main ${main[name].guardMs.p50} ms`)};
 }
 
 async function run({label, out}) {

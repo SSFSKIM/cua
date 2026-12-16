@@ -27,7 +27,8 @@ function predicted() {
     if (spec.kind === 'unverified') [main[name], branch[name]] = [cell(pressed()), cell(refused(spec.path === '#305' ? 'interactiveHit' : 'nodeGone'))];
     if (spec.kind === 'verified') [main[name], branch[name]] = [cell(pressed()), cell(pressed())];
     if (spec.kind === 'refused') [main[name], branch[name]] = [cell(refused('nodeGone', false)), cell(refused('nodeGone', false))];
-    if (spec.kind === 'timing') [main[name], branch[name]] = [cell(pressed('A'), 30), cell({...pressed('A'), clickMs: 93}, 30)];
+    const who = spec.expect === 'pressedA' ? 'A' : 'B';
+    if (spec.kind === 'timing') [main[name], branch[name]] = [cell(pressed(who), 30), cell({...pressed(who), clickMs: 93}, 30)];
   }
   return {main, branch};
 }
@@ -40,6 +41,9 @@ test('the predicted cells pass, and each way of failing them fails', () => {
   assert.equal(judge(main, {...branch, 'same-direct': cell(refused())}).result, 'FAIL', 'a verified re-creation refused');
   assert.equal(judge(main, {...branch, 'differ-direct': cell(refused())}).result, 'FAIL', '#296\'s own refusal taken by the veto');
   assert.equal(judge(main, {...branch, plain: cell({...pressed('A'), clickMs: 120}, 30)}).result, 'FAIL', 'slower than main past the noise');
+  const slowGuard = {...pressed(), answer: {...pressed().answer, stalePoint: {...pressed().answer.stalePoint, ms: 9}}};
+  assert.equal(judge(main, {...branch, 'timing-direct': cell(slowGuard, 30)}).result, 'FAIL', 'the re-created path\'s guard slower past the noise');
+  assert.equal(judge(main, {...branch, 'timing-over': cell(refused(), 30)}).result, 'FAIL', 'a verified re-creation refused in the timing rows');
   assert.equal(judge({...main, 'none-over': cell(refused('interactiveHit', false))}, branch).result, 'NO VERDICT', 'main did not reproduce');
   assert.equal(judge(main, {...branch, 'onesided-direct': summarize([{error: 'x', clicks: []}, {error: 'y', clicks: []}, ...Array.from({length: 6}, () => refused())])}).result,
     'NO VERDICT', 'too many harness failures');

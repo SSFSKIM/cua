@@ -808,3 +808,27 @@ gates:
     timeout: 60
     run: sh scripts/native-matrix/recreated-label-gate.sh web
     artifacts: ["recreated-label-web-out/**"]
+  # #521's keep check on #431's kit (scripts/probe-431/, from probe/431-qual; ./keep-gate.sh and its README section):
+  # main's engine at #521's base and this checkout's, built from source, run #431's genuine re-creation cells (remount,
+  # retext, plain, like, btnremount, tableremount, tablecellremount, at the text and the control) interleaved, 12 per unit
+  # and head, in one browser lane each; ./keep-report.mjs passes when every row of this head is its paired main row's
+  # verdict, kept and landed (the kit's keptAsMain), and exits 3 on a run too invalid to judge. Dispatch only:
+  # `ci-gate <sha> --gates qual-431-keep-cft,qual-431-keep-safari,qual-431-keep-electron`.
+  - name: qual-431-keep-cft
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-431/keep-gate.sh cft
+    artifacts: ["qual-431-keep-cft-out/**"]
+  - name: qual-431-keep-safari
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-431/keep-gate.sh safari
+    artifacts: ["qual-431-keep-safari-out/**"]
+  - name: qual-431-keep-electron
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-431/keep-gate.sh electron
+    artifacts: ["qual-431-keep-electron-out/**"]

@@ -66,6 +66,11 @@
 //   `cua.rewriteDocumentation()` still writes it. The restart notice then says so in one line and names that call.
 //   A kernel reset (js_reset, a cell's timeout, a kernel exit) in the runtime that first delivered a document delivers
 //   it again, as the vendor's host does, which the parity suites pin; in a later runtime it stays withheld.
+// - The index floors (#708, src/services/engine/index-floors.mjs): cua's macOS engine service reports, per app, the next
+//   element index it would issue (`_meta['cua/indexFloors']`, stripped here, from any result); the connection keeps the
+//   highest per app and puts them in every js and js_reset's request metadata (`cua/indexFloors`, which a
+//   client cannot set), so a service that starts over in a later runtime or a replaced worker never reissues an index
+//   the model may still hold.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -90,6 +95,7 @@ import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
 import {jsonLine, lines} from '../repl-host/jsonl.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
+import {INDEX_FLOORS_META, raiseFloors} from '../services/engine/index-floors.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -164,6 +170,8 @@ export function createServer({
     const earlier = [...delivered].filter(([, entry]) => entry.generation < gen).map(([name, entry]) => [name, entry.digest]);
     return earlier.length ? Object.fromEntries(earlier) : null;
   };
+  // The highest next element index cua's engine service reported per app on this connection (#708): app path -> floor.
+  const indexFloors = new Map();
   // The connection's computer-use app approvals (./approval-memory.mjs), stamped with their provenance only for cua's own
   // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
   const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
@@ -185,7 +193,7 @@ export function createServer({
   // The turn metadata and the sandbox state, over whatever `_meta` the client sent, less the browser keys' metadata,
   // which only the connection puts on a call as it reaches the runtime (src/mcp/connection.mjs).
   const turnMeta = (taskId, callId, clientMeta) => {
-    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, [DELIVERED_DOCUMENTS_META]: ___, ...kept} = clientMeta ?? {};
+    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, [DELIVERED_DOCUMENTS_META]: ___, [INDEX_FLOORS_META]: ____, ...kept} = clientMeta ?? {};
     return withSandbox({
       ...kept, callId, threadId: sessionId, sessionId,
       'x-codex-turn-metadata': {session_id: sessionId, thread_id: sessionId, turn_id: taskId, call_id: callId, model: clientModel ?? 'mcp-client'},
@@ -299,17 +307,19 @@ export function createServer({
     const ticket = lifecycle.submit(({taskId, callId}) => {
       sent = {generation, withheld: deliveredBefore(generation)};
       const withheld = sent.withheld ? {[DELIVERED_DOCUMENTS_META]: sent.withheld} : {};
+      const floors = indexFloors.size ? {[INDEX_FLOORS_META]: Object.fromEntries(indexFloors)} : {};
+      // The reply's floors are kept before the lifecycle settles it, since settling dispatches the next queued call.
       return upstreamRequest('tools/call', {
         ...msg.params,
-        _meta: {...turnMeta(taskId, callId, msg.params._meta), ...withheld},
-      }, {clientKey: key});
+        _meta: {...turnMeta(taskId, callId, msg.params._meta), ...withheld, ...floors},
+      }, {clientKey: key}).then(reply => { raiseFloors(indexFloors, reply?.result?._meta?.[INDEX_FLOORS_META]); return reply; });
     });
     queuedWork.set(key, ticket);
     counted(ticket.promise).then(({taskId, reply}) => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      const {[DOCUMENTS_META]: documents, ...meta} = result._meta ?? {};
+      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, ...meta} = result._meta ?? {};
       if (result._meta) result._meta = meta;
       if (result.isError !== true && documents && typeof documents === 'object') {
         for (const [name, digest] of Object.entries(documents)) {

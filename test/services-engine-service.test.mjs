@@ -223,6 +223,30 @@ test('#708: an index cached before a full read presses the same element after it
   assert.ok(appStates(engine).every(observe => !('disableDiff' in observe.args)), 'getApp sends no disableDiff to the engine');
 });
 
+// #708: the MCP connection outlives the service (the runtime's idle stop, a replaced worker). The service reports each
+// app's next index as cua/indexFloors, and a service that starts over numbers on from the floor its request carries.
+test('#708: the floors: every observation reports each app\'s next index; a service started over numbers on from the request\'s floor', async t => {
+  const {getApp, call, meta, nodeRepl, engine} = await session(t);
+  const {app} = await getApp('TextEdit');
+  assert.deepEqual(meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 3});
+  await call(() => app.getAXState({emit: false}));
+  assert.deepEqual(meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 3});
+  await getApp('Finder');
+  assert.deepEqual(meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 3, [APPS.Finder.appPath]: 3}, 'every app the service numbered');
+
+  // A new service on the same connection (the runtime restarted after idling): the request carries the floors.
+  const again = await session(t, {});
+  again.nodeRepl.requestMeta = {...again.nodeRepl.requestMeta, 'cua/indexFloors': {[APPS.TextEdit.appPath]: 3, '/elsewhere': 'x'}};
+  const {state, app: rebound} = await again.getApp('TextEdit');
+  assert.equal(state.text, 'Window: "Untitled", App: TextEdit.\n3 standard window Untitled, Secondary Actions: Raise\n\t4 button OK\n\t5 button Cancel\n');
+  assert.deepEqual(again.meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 6});
+  await assert.rejects(again.call(() => rebound.click(1)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`}, 'an index of the earlier service is refused');
+  assert.equal(again.engine.executes().filter(p => p.method === 'click').length, 0, 'nothing sent');
+  // Finder has no floor in that request: its first numbering starts at 0, as on a new connection.
+  assert.match((await again.getApp('Finder')).state.text, /\n0 standard window Untitled/);
+  assert.ok(engine.executes().length > 0 && nodeRepl.requestMeta['cua/indexFloors'] === undefined);
+});
+
 test('an element index becomes the lineage\'s token, every execute carrying its lineage; input results carry the engine\'s meta and return nothing', async t => {
   const {getApp, call, engine, meta, record} = await session(t);
   const {app} = await getApp('TextEdit');

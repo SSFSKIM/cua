@@ -40,16 +40,21 @@ test('the keys are found by identifier or glyph; lines and the display are read 
 
 // One lane's round as the cell records it, from the service's own texts. `renumber` is main's full read: a new lineage
 // numbered from 0 again (a fresh numbering here); the fix keeps the lineage. `pressed` is the display after the click
-// by the kept index.
+// by the kept index. After the release the engine's lineage is new: the fix numbers on, main from 0.
+const CHANGES = ['clear', 'clear', 'one', 'add', 'two', 'equals'].map(key => ({key, ok: true}));
 function round(lane, {renumber, pressed, answer = {ok: true}, afterRelease = {ok: false, errorName: 'elementNoLongerValid'}}) {
   const observations = createObservations();
   const first = observations.read('C', calculator(), {disableDiff: true}).text;
   const seven = keyIndex(first, 'seven');
   const after = renumber ? createObservations() : observations;
-  const state = (display, revision) => calculator({lineage: renumber ? 'L2' : 'L1', revision, display, calculated: true});
+  const state = (display, revision, lineage = renumber ? 'L2' : 'L1') => calculator({lineage, revision, display, calculated: true});
   const second = after.read('C', state('3', 2), {disableDiff: true}).text;
   const third = after.read('C', state(pressed, 3), {disableDiff: true}).text;
-  return {lane, round: 0, first, seven, second, answer, third, afterRelease: {answer: afterRelease}};
+  const released = (renumber ? createObservations() : after).read('C', state(pressed, 1, 'L9'), {}).text;
+  // The restart: a new service, its floors from the old one's (main's reads none).
+  const restarted = createObservations().read('C', state(pressed, 1, 'L10'), {floor: renumber ? 0 : after.floors().C}).text;
+  return {lane, round: 0, first, seven, changes: CHANGES, second, answer, third, afterRelease: {text: released, answer: afterRelease},
+    afterRestart: {text: restarted, answer: afterRelease}};
 }
 
 test('the fix\'s round passes: the kept index names Seven after the full read and the display reads 7; main\'s renumbering names the key before it', () => {
@@ -60,7 +65,7 @@ test('the fix\'s round passes: the kept index names Seven after the full read an
   const control = round('control', {renumber: true, pressed: '0', afterRelease: {ok: true}});
   const seen = judgeRound(control);
   assert.equal(seen.addressed, 'button Description: All Clear, ID: AllClear', 'one element off once the Delete key came, as #205 saw');
-  assert.deepEqual([seen.fixPass, seen.reproduced], [false, true]);
+  assert.deepEqual([seen.fixPass, seen.reproduced, seen.reaimedAfterRelease, seen.reaimedAfterRestart], [false, true, true, true]);
 });
 
 test('the judge: the fix passes every round and the control reproduced; a fix that re-aims, or a control that never re-aims, fails', () => {
@@ -78,6 +83,20 @@ test('the judge: the fix passes every round and the control reproduced; a fix th
   // A fix round that pressed another element fails, and so does one whose kept index still works after the release.
   assert.equal(judge({rounds: [{...reaimed, lane: 'fix'}, reaimed], freshBind}).pass, false);
   assert.equal(judge({rounds: [{...fixRound, afterRelease: {answer: {ok: true}}}, reaimed], freshBind}).pass, false);
+  // A round whose view change did not take counts for neither lane: a key missing or refused, or no result shown.
+  for (const broken of [{changes: [...CHANGES.slice(0, 5), {key: 'equals', missing: true}]}, {changes: [{key: 'one', ok: false, errorName: 'userIntervened'}]},
+    {second: fixRound.first}]) {
+    const verdict = judgeRound({...fixRound, ...broken});
+    assert.deepEqual([verdict.setUp, verdict.fixPass], [false, false], JSON.stringify(broken).slice(0, 80));
+    assert.equal(judgeRound({...reaimed, ...broken}).reproduced, false);
+  }
+  // A refusal that still changed the display, or a released index refused but printed for another element, fails.
+  const changedOnRefusal = {...refusing, third: refusing.third.replace(`text ${LRM}3`, `text ${LRM}8`)};
+  assert.notEqual(changedOnRefusal.third, refusing.third);
+  assert.equal(judgeRound(changedOnRefusal).fixPass, false);
+  assert.equal(judgeRound({...fixRound, afterRelease: {text: reaimed.afterRelease.text, answer: {ok: false, errorName: 'elementNoLongerValid'}}}).fixPass, false);
+  assert.equal(judgeRound({...fixRound, afterRestart: {text: reaimed.afterRestart.text, answer: {ok: true}}}).fixPass, false, 'a restart that re-aims');
+  assert.equal(judgeRound({...fixRound, afterRestart: undefined}).fixPass, false, 'a restart never reached');
   // A control that never re-aimed cannot tell the lanes apart; nor can fresh binds that differ.
   assert.equal(judge({rounds: [fixRound, round('control', {renumber: false, pressed: '7'})], freshBind}).pass, false);
   assert.equal(judge({rounds: [fixRound, reaimed], freshBind: {...freshBind, fix: `${fixRound.first} `}}).pass, false);

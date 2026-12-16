@@ -29,11 +29,13 @@
 //            (`indexState`). So an index the model kept from any earlier observation names the element it named then,
 //            or is refused; it never names another.
 //
-//   advanceNumbering(previous | null, skyshot) → the numbering of `skyshot`: in preorder over the rendered tree (then
-//   the trailer's elements that the tree does not print), a token the previous numbering of the same lineage held
-//   keeps its index; every other token takes `next`, `next + 1`, …; a token absent from this observation is retired
-//   with its index. A token retired and seen again later is a new element to the model and takes a new index. Only an
-//   app's first numbering on the connection (`previous` null) starts at 0.
+//   advanceNumbering(previous | null, skyshot, floor = 0) → the numbering of `skyshot`: in preorder over the rendered
+//   tree (then the trailer's elements that the tree does not print), a token the previous numbering of the same lineage
+//   held keeps its index; every other token takes `next`, `next + 1`, …, `next` never below `floor`; a token absent
+//   from this observation is retired with its index. A token retired and seen again later is a new element to the
+//   model and takes a new index. `floor` is the connection's for the app (./index-floors.mjs): what an earlier service
+//   on the same MCP connection issued, before the runtime's idle stop or a replaced worker ended it. So only an app's
+//   first numbering on the connection starts at 0.
 //
 // The service's sequence per observation (M1a.5):
 //   const numbering = advanceNumbering(state?.numbering ?? null, skyshot);
@@ -100,11 +102,12 @@ export function screenshotUnavailable(skyshot) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Numbering.
 
-export function advanceNumbering(previous, skyshot) {
+export function advanceNumbering(previous, skyshot, floor = 0) {
   const continuing = previous != null && previous.lineage === skyshot.lineage;
   const indexes = new Map();
-  // Another lineage keeps no index, and reissues none either (#708): its numbering starts where the last one stopped.
-  let next = previous?.next ?? 0;
+  // Another lineage keeps no index, and reissues none either (#708): its numbering starts where the last one stopped,
+  // or for a service that started over, where the connection's last one did.
+  let next = Math.max(previous?.next ?? 0, floor);
   for (const token of presentedTokens(present(skyshot))) {
     if (indexes.has(token)) continue;
     const kept = continuing ? previous.indexes.get(token) : undefined;

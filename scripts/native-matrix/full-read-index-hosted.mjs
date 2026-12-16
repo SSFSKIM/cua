@@ -6,24 +6,25 @@
 // cua's facade (src/cua-api/create-tinysky-alt.mjs, its Sky proxy and the macOS binder) over cua's engine service
 // (src/services/engine/service.mjs, its approvals accepted) over the engine's client, one engine connection per round.
 // Two lanes share the engine and Calculator, their rounds interleaved: `fix`, this checkout's facade, service and
-// client; and `control`, the same three files of main before the fix (CONTROL_COMMIT, a tree the gate extracts and
-// extracts from this repository's history, or --control names), which renumbers a full read from 0.
+// client; and `control`, the same files of main before the fix (CONTROL_COMMIT, extracted from this repository's
+// history, or the tree --control names), which numbers a full read from 0 again.
 //
 //   freshBind   getApp on a new connection, fix and control in turn on the same Calculator state: the same text, byte
 //               for byte (the fix changes nothing of a first read).
-//   rounds      per lane and round, on a new connection: getApp (the fresh bind) and the Seven key's index cached from
+//   rounds      per lane and round, on a new connection: getApp (the fresh bind) and the Seven key's index kept from
 //               it; the clear key twice, then 1 + 2 = clicked by the bind's indexes (the view changes); getApp again
-//               (a full read); a click by the cached index; then a full read to see where it landed. Then the engine
-//               connection is released (as end_task does) and the app read again on the new lineage, and the cached
-//               index clicked once more.
-//   cost        every full read on a connection already observing (getApp again and getAXState({disableDiffing:
-//               true}), the extra reads per round included) timed in the cell, p50 and p95 per lane, and the size of
-//               each read.
-// The fix passes every round when the cached index's line in the second read is the Seven key, the click answered ok
-// and the display then reads 7; or the line is gone and the click was refused with nothing pressed. After the release
-// the cached index must be refused. The control reproduces #708 in a round when that line is another element and the
-// click answered ok. The gate passes when the fix passes every round and the control reproduced in at least one: else
-// the cell could not tell the two apart.
+//               (a full read); a click by the kept index; then a full read to see where it landed. Then the engine
+//               connection is released (as end_task does), the app read again on the new lineage and the kept index
+//               clicked once more; then a new service on a new connection, its request carrying the floors the MCP
+//               connection keeps across a runtime's idle stop, binds the app and the kept index is clicked again.
+//   cost        the full reads on a connection already observing: the two after clicks (the engine settles first) and
+//               --reads more at rest per round, timed in the cell, p50 and p95 per lane, and their sizes.
+// A round counts once its view change took (every key pressed ok, the result 3 shown). The fix passes it when the kept
+// index's line in the second read is the Seven key, the click answered ok and the display then reads 7; or the line is
+// gone and the click was refused with the display unchanged; and after the release and after the restart the kept
+// index names nothing and is refused. The control reproduces #708 in a round when that line is another element and the
+// click answered ok. The gate passes when the fix passes every round and the control reproduced in at least one (else
+// the cell could not tell them apart), and the fresh binds read the same.
 //
 //   node scripts/native-matrix/full-read-index-hosted.mjs --out <dir> [--control <tree>] [--rounds <n>] [--reads <n>]
 // Writes <dir>/report.json and report.md. Exit 0 PASS, 1 FAIL, 2 when the stage failed.
@@ -86,11 +87,15 @@ export function isKey(text, key) {
 export const keyIndex = (text, key) => elementLines(text).find(line => isKey(line.text, key))?.index ?? null;
 // The lines that are not buttons, which hold the display.
 const displayLines = text => elementLines(text).filter(line => !/^button\b/.test(line.text)).map(line => line.text);
-// Whether a read shows 7 on its own in a line the previous read did not have: the display after a 7 began a new entry.
-export function showsSeven(before, after) {
+// Whether a read shows `digit` on its own in a line the previous read did not have: the display after a key began a new
+// entry, or after = gave its result.
+export function showsValue(before, after, digit) {
   const had = new Set(displayLines(before));
-  return displayLines(after).some(line => !had.has(line) && /(^|[^\d.,])7$/.test(line));
+  return displayLines(after).some(line => !had.has(line) && new RegExp(`(^|[^\\d.,])${digit}$`).test(line));
 }
+export const showsSeven = (before, after) => showsValue(before, after, '7');
+// Whether the display lines of two reads differ (a press that changed what Calculator shows).
+export const displayChanged = (before, after) => displayLines(before).join('\n') !== displayLines(after).join('\n');
 
 const quantile = (values, q) => {
   if (!values.length) return null;
@@ -102,24 +107,38 @@ const REFUSALS = new Set(['elementNoLongerValid', 'invalidElementID']);
 
 // ---- The verdict ------------------------------------------------------------------------------------------------
 
-// One round of a lane, from what it recorded: {addressed, same, refused, landed, reproduced, afterRelease}.
+// One round of a lane, from what it recorded. The round counts only once its view change took: every key of 1 + 2 = found
+// and pressed ok, and the second read showing the result 3. Then the fix's rule: the kept index names Seven and its
+// click made the display read 7, or the index names nothing and its click was refused with the display unchanged; and
+// after the release the kept index names nothing in the new tree and is refused. The control reproduces #708 when the
+// kept index names another element and its click answered ok.
 export function judgeRound(round) {
+  const setUp = Array.isArray(round.changes) && round.changes.length > 0 && round.changes.every(change => change.ok === true)
+    && typeof round.first === 'string' && typeof round.second === 'string' && showsValue(round.first, round.second, '3');
   const addressed = round.second == null || round.seven == null ? null : lineAt(round.second, round.seven);
   const same = addressed !== null && isKey(addressed, 'seven');
-  const refused = round.answer?.ok === false && REFUSALS.has(round.answer.errorName);
+  const refused = round.answer?.ok === false && REFUSALS.has(round.answer.errorName) && typeof round.third === 'string' && !displayChanged(round.second, round.third);
   const landed = round.answer?.ok === true && showsSeven(round.second, round.third);
-  const releasedRefused = round.afterRelease?.answer?.ok === false && REFUSALS.has(round.afterRelease.answer.errorName);
+  const refusedIn = step => step?.answer?.ok === false && REFUSALS.has(step.answer.errorName) && typeof step.text === 'string' && lineAt(step.text, round.seven) === null;
+  const releasedRefused = refusedIn(round.afterRelease) && refusedIn(round.afterRestart);
   const problems = [];
   if (round.seven == null) problems.push('no Seven key in the fresh bind');
   if (round.problem) problems.push(round.problem);
-  const fixPass = round.seven != null && !round.problem && ((same && landed) || (addressed === null && refused)) && releasedRefused;
-  if (round.seven != null && !round.problem) {
+  if (!setUp) problems.push(`the view did not change as set up: ${JSON.stringify(round.changes ?? null)}`);
+  const counted = round.seven != null && !round.problem && setUp;
+  const fixPass = counted && ((same && landed) || (addressed === null && refused)) && releasedRefused;
+  if (counted) {
     if (addressed !== null && !same) problems.push(`the cached index ${round.seven} names "${addressed}" after the full read`);
     if (same && !landed) problems.push(`the click on Seven answered ${round.answer?.ok ? 'ok' : round.answer?.errorName} and the display does not read 7`);
-    if (addressed === null && !refused) problems.push(`the cached index is not printed and the click answered ${round.answer?.ok ? 'ok' : round.answer?.errorName}`);
-    if (!releasedRefused) problems.push(`after the release the cached index answered ${round.afterRelease?.answer?.ok ? 'ok' : round.afterRelease?.answer?.errorName ?? 'nothing'}`);
+    if (addressed === null && !refused) problems.push(`the cached index is not printed and the click answered ${round.answer?.ok ? 'ok' : round.answer?.errorName}, the display ${displayChanged(round.second, round.third ?? '') ? 'changed' : 'unchanged'}`);
+    for (const [what, step] of [['the release', round.afterRelease], ['the restart', round.afterRestart]]) {
+      if (!refusedIn(step)) problems.push(`after ${what} the cached index names ${JSON.stringify(step?.text == null ? null : lineAt(step.text, round.seven))} and answered ${step?.answer?.ok ? 'ok' : step?.answer?.errorName ?? 'nothing'}`);
+    }
   }
-  return {addressed, same, refused, landed, releasedRefused, fixPass, reproduced: addressed !== null && !same && round.answer?.ok === true, problems};
+  // Main's answer after the release and the restart: the kept index re-aimed at another element and answered ok.
+  const reaimed = step => step?.answer?.ok === true && typeof step.text === 'string' && lineAt(step.text, round.seven) !== null && !isKey(lineAt(step.text, round.seven), 'seven');
+  return {addressed, same, refused, landed, releasedRefused, setUp, fixPass, reproduced: counted && addressed !== null && !same && round.answer?.ok === true,
+    reaimedAfterRelease: reaimed(round.afterRelease), reaimedAfterRestart: reaimed(round.afterRestart), problems};
 }
 
 // -> {lanes: {fix, control}, freshBind, pass}.
@@ -129,6 +148,7 @@ export function judge(run) {
     const rounds = (run.rounds ?? []).filter(round => round.lane === lane).map(round => ({round: round.round, ...judgeRound(round)}));
     lanes[lane] = {rounds: rounds.length, passed: rounds.filter(r => r.fixPass).length, reproduced: rounds.filter(r => r.reproduced).length,
       sameElement: rounds.filter(r => r.same && r.landed).length, refusedInstead: rounds.filter(r => r.addressed === null && r.refused).length,
+      reaimedAfterRelease: rounds.filter(r => r.reaimedAfterRelease).length, reaimedAfterRestart: rounds.filter(r => r.reaimedAfterRestart).length,
       problems: rounds.filter(r => !r.fixPass).map(r => `round ${r.round}: ${r.problems.join('; ') || 'not passed'}`)};
   }
   const fresh = run.freshBind ?? {};
@@ -144,10 +164,14 @@ export function render(report) {
     `- engine ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}; macOS ${report.os ?? '?'}; control ${String(report.control?.commit ?? '?').slice(0, 12)}`];
   if (report.problem) lines.push(`- problem: ${report.problem}`);
   if (v.freshBind) lines.push(`- fresh bind: fix and control ${v.freshBind.identical ? 'byte-identical' : 'DIFFER'} (control stable: ${v.freshBind.stable})`);
-  lines.push('', '| lane | rounds | fix rule passed | same element pressed | refused instead | another element pressed, ok |', '|---|---|---|---|---|---|');
-  for (const [lane, l] of Object.entries(v.lanes ?? {})) lines.push(`| ${lane} | ${l.rounds} | ${l.passed} | ${l.sameElement} | ${l.refusedInstead} | ${l.reproduced} |`);
-  lines.push('', '| lane | full read ms p50 | p95 | n | characters p50 (second read) | first index after release |', '|---|---|---|---|---|---|');
-  for (const [lane, c] of Object.entries(report.cost ?? {})) lines.push(`| ${lane} | ${c.ms?.p50 ?? '?'} | ${c.ms?.p95 ?? '?'} | ${c.ms?.n ?? 0} | ${c.chars?.p50 ?? '?'} | ${c.firstIndexAfterRelease ?? '?'} |`);
+  lines.push('', '| lane | rounds | fix rule passed | same element pressed | refused instead | another element pressed, ok | re-aimed after release / restart |',
+    '|---|---|---|---|---|---|---|');
+  for (const [lane, l] of Object.entries(v.lanes ?? {})) {
+    lines.push(`| ${lane} | ${l.rounds} | ${l.passed} | ${l.sameElement} | ${l.refusedInstead} | ${l.reproduced} | ${l.reaimedAfterRelease} / ${l.reaimedAfterRestart} |`);
+  }
+  lines.push('', '| lane | full read at rest ms p50 / p95 (n) | after a click p50 / p95 (n) | engine ms at rest p50 / p95 | characters p50: second read, after release | first index after release |', '|---|---|---|---|---|---|');
+  const pair = m => `${m?.p50 ?? '?'} / ${m?.p95 ?? '?'} (${m?.n ?? 0})`;
+  for (const [lane, c] of Object.entries(report.cost ?? {})) lines.push(`| ${lane} | ${pair(c.rest)} | ${pair(c.afterAction)} | ${c.restEngineMs?.p50 ?? '?'} / ${c.restEngineMs?.p95 ?? '?'} | ${c.chars?.p50 ?? '?'}, ${c.charsAfterRelease?.p50 ?? '?'} | ${c.firstIndexAfterRelease ?? '?'} |`);
   for (const [lane, l] of Object.entries(v.lanes ?? {})) if (lane === 'fix' && l.problems.length) lines.push('', `- fix problems: ${l.problems.join(' | ')}`);
   return `${lines.join('\n')}\n`;
 }
@@ -218,11 +242,11 @@ export async function main(argv = process.argv.slice(2)) {
     };
     const lanes = {fix: await laneStack(ROOT), control: await laneStack(control)};
     // A new engine connection and service for `lane`, made the one the facades answer through.
-    const connect = lane => {
+    const connect = (lane, {requestMeta = {}} = {}) => {
       const stack = lanes[lane];
       const client = stack.createEngineClient({nodeRepl: engineNodeRepl(openSeam), appPath: installed.bundlePath});
       const service = stack.createService({client, nodeRepl: {
-        env: {CUA_ENGINE_SCREENSHOTS: screenshots}, requestMeta: {},
+        env: {CUA_ENGINE_SCREENSHOTS: screenshots}, requestMeta,
         createElicitation: async () => ({action: 'accept', content: null}),
         setResponseMeta: value => Object.assign(meta, value), emitContentItem: () => {},
         withSuspendedTimeout: fn => fn(),
@@ -239,14 +263,15 @@ export async function main(argv = process.argv.slice(2)) {
     }
     const states = () => writes.filter(w => w.name === 'cua.state').map(w => w.text);
     // A read the facade writes (getApp with emit): its text and the time it took.
-    const timed = async (lane, fn, {record = true} = {}) => {
+    // `kind`: 'afterAction' for the first read after clicks (the engine settles first), 'rest' for a read with none since.
+    const timed = async (lane, fn, {record = true, kind = 'rest'} = {}) => {
       const before = states().length;
       for (const key of Object.keys(meta)) delete meta[key];
       const t0 = performance.now();
       const value = await fn();
       const ms = performance.now() - t0;
       const text = typeof value === 'string' ? value : states().slice(before).at(-1);
-      if (record) { report.timings[lane].push({ms: Math.round(ms * 10) / 10, engineMs: meta['cua/engineMs'] ?? null}); report.sizes[lane].push(String(text ?? '').length); }
+      if (record) { report.timings[lane].push({kind, ms: Math.round(ms * 10) / 10, engineMs: meta['cua/engineMs'] ?? null}); report.sizes[lane].push(String(text ?? '').length); }
       return {value, text, ms};
     };
     const facadeOf = lane => lanes[lane].facade;
@@ -289,20 +314,32 @@ export async function main(argv = process.argv.slice(2)) {
           }
           await sleep(500);
           // The full read the model takes after the calculation, then the click by the index it kept.
-          const second = await timed(lane, () => cua.getApp(CALCULATOR));
+          const second = await timed(lane, () => cua.getApp(CALCULATOR), {kind: 'afterAction'});
           round.second = second.text;
           const again = second.value;
           round.answer = round.seven == null ? null : await answerOf(() => again.click(round.seven), meta);
           await sleep(700);
-          round.third = (await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}))).text;
+          round.third = (await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}), {kind: 'afterAction'})).text;
           for (let i = 0; i < extraReads; i++) await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}));
           // The engine connection released (end_task), the app read again on a new lineage, and the cached index clicked.
           await client.release();
           const renewed = await timed(lane, () => again.getAXState({emit: false}), {record: false});
           round.afterRelease = {text: renewed.text, firstIndex: elementLines(renewed.text)[0]?.index ?? null, chars: renewed.text?.length ?? null,
             addressed: round.seven == null ? null : lineAt(renewed.text, round.seven)};
+          const floors = meta['cua/indexFloors'] ?? null;
           round.afterRelease.answer = round.seven == null ? null : await answerOf(() => again.click(round.seven), meta);
           await sleep(500);
+          // The runtime restarted after idling: a new service on a new engine connection, its request carrying the
+          // floors the MCP connection kept (main's service reports none and reads none), the app bound again, and the
+          // kept index clicked once more.
+          await client.release();
+          const restartClient = connect(lane, {requestMeta: floors ? {'cua/indexFloors': floors} : {}});
+          try {
+            const rebound = await timed(lane, () => cua.getApp(CALCULATOR), {record: false});
+            round.afterRestart = {text: rebound.text, floors, firstIndex: elementLines(rebound.text)[0]?.index ?? null,
+              answer: round.seven == null ? null : await answerOf(() => rebound.value.click(round.seven), meta)};
+            await sleep(500);
+          } finally { await restartClient.release(); restartClient.close(); }
         } catch (error) {
           round.problem = String(error?.message ?? error).slice(0, 400);
         } finally {
@@ -314,9 +351,12 @@ export async function main(argv = process.argv.slice(2)) {
       }
     }
 
+    const of = (lane, kind) => report.timings[lane].filter(t => t.kind === kind);
     report.cost = Object.fromEntries(['fix', 'control'].map(lane => [lane, {
-      ms: summary(report.timings[lane].map(t => t.ms)), engineMs: summary(report.timings[lane].map(t => t.engineMs).filter(v => typeof v === 'number')),
+      rest: summary(of(lane, 'rest').map(t => t.ms)), afterAction: summary(of(lane, 'afterAction').map(t => t.ms)),
+      restEngineMs: summary(of(lane, 'rest').map(t => t.engineMs).filter(v => typeof v === 'number')),
       chars: summary(report.run.rounds.filter(r => r.lane === lane && typeof r.second === 'string').map(r => r.second.length)),
+      charsAfterRelease: summary(report.run.rounds.filter(r => r.lane === lane && typeof r.afterRelease?.chars === 'number').map(r => r.afterRelease.chars)),
       firstIndexAfterRelease: report.run.rounds.filter(r => r.lane === lane).at(-1)?.afterRelease?.firstIndex ?? null,
     }]));
     report.verdict = judge(report.run);

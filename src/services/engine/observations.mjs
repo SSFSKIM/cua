@@ -9,7 +9,7 @@
 //       previous observation of the app (the full tree when there is none, it was of another lineage, or the diff would
 //       be longer). Every observation advances the baseline, including one whose text the caller discards (a
 //       screenshot's).
-//   read(app, skyshot, {disableDiff, root, depth}) -> {text, outline}: what observe answers, and the outline the model is
+//   read(app, skyshot, {disableDiff, root, depth, floor}) -> {text, outline}: what observe answers, and the outline the model is
 //       shown in its place when that text is longer than OUTLINE_CAP (#658; ./view.mjs), else outline null. With `root`
 //       or `depth` it is a view (render.mjs renderView): the full text of its scope, never a diff and never outlined, on
 //       the observation's own numbering. `root` is an index the model read before: one of another lineage than the
@@ -17,6 +17,8 @@
 //       numbering does not hold answers as element() does; a refused view advances nothing, so the next observation
 //       still answers against the last one the model was shown. The engine has observed by then (its screenshot and
 //       lineage moved on), so until an observation of the app succeeds every input to it is refused (`ready`).
+//       `floor` is the connection's for the app (./index-floors.mjs), below which no index is issued.
+//   floors() -> {app: next}: the next index of every app observed, which the MCP connection keeps as its floors.
 //   checkRoot(app, root): the refusal a view's `root` meets against the latest observation, before the engine is asked.
 //   ready(app): throws observationRequired while a refused view stands for the app.
 //   element(app, index) -> {token, lineage}: the token the latest observation numbered `index`, and the lineage it
@@ -51,9 +53,9 @@ export function createObservations() {
     return null;
   }
 
-  function read(app, skyshot, {disableDiff = false, root, depth} = {}) {
+  function read(app, skyshot, {disableDiff = false, root, depth, floor = 0} = {}) {
     const previous = latest.get(app) ?? null;
-    const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot)};
+    const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot, floor)};
     if (root !== undefined || depth !== undefined) {
       if (root !== undefined) {
         const refusal = previous?.numbering.lineage !== skyshot.lineage ? refused('elementNoLongerValid', NO_LONGER_VALID) : rootRefusal(current.numbering, root);
@@ -96,6 +98,10 @@ export function createObservations() {
 
     lineage(app) {
       return latest.get(app)?.numbering.lineage;
+    },
+
+    floors() {
+      return Object.fromEntries([...latest].map(([app, {numbering}]) => [app, numbering.next]));
     },
 
     focus(app) {

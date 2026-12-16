@@ -1333,7 +1333,7 @@ it. `linux-engine.md` ends with a paragraph of its own:
 gives an ID to another element, on cua's macOS engine (the vendor-engine rollback runs the vendor's facade and documents
 and gets neither). `macos/accessibility-tree` now ends, after #658's sentences:
 
-> An element ID stays with its element across every observation of the app, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), so an ID from an earlier read still clicks that element while the app shows it. No ID is ever given to another element: once its element is gone, or after the app relaunches or the task ends (`end_task`), an earlier ID fails with `The element ID is no longer valid…` and nothing is sent; observe again for the current IDs.
+> An element ID stays with its element across every observation of the app, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), so an ID from an earlier read still clicks that element while the app shows it. No ID is ever given to another element: once its element is gone, or after the app relaunches, the task ends (`end_task`) or the runtime restarts, an earlier ID fails with `The element ID is no longer valid…` and nothing is sent; observe again for the current IDs.
 
 and its pointer in `agent-cursor.md` adds, before "read when": "an element ID keeps its element across reads, full ones
 included, and once that element is gone it is refused, never given to another;".

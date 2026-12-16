@@ -36,6 +36,9 @@
 //   not, and neither relaunches on the failure itself.
 // - Index translation: an element_index becomes `element`, the token the app's latest observation numbered so, and every
 //   execute carries the lineage of that observation (coordinates and keys too), which the engine checks.
+// - Index floors (#708, ./index-floors.mjs): an app's numbering starts no lower than the request metadata's
+//   `cua/indexFloors` for it, and every observation shown reports each app's next index there in the result meta, which
+//   the MCP connection keeps across a runtime's idle stop or a replaced worker, so no service reissues an index.
 // - Result meta, per call (response meta merges by key across an execution's calls, so each call resets its keys and
 //   one that does not set a key leaves no earlier call's value standing as its own): codex/toolSurface (the policy's);
 //   cua/nativeEngine {engine, version, build} on every result; cua/engineMs, the client's time around the socket round
@@ -123,6 +126,7 @@
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {createEngineClient} from './client.mjs';
+import {INDEX_FLOORS_META, floorOf} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
@@ -345,7 +349,11 @@ export function createService({nodeRepl, client = null}) {
       forget(given, identities.get(given));
       if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null)) throw new IdentityChanged();
     }
-    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth} : {disableDiff: input.disableDiff === true});
+    // The connection's floor for the app (#708): a service that started over (the runtime's idle stop, a replaced
+    // worker) numbers on from what the connection's earlier one issued; and the floors go back for the next one.
+    const floor = floorOf(nodeRepl?.requestMeta, target.appPath);
+    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
+    setMeta({[INDEX_FLOORS_META]: observations.floors()});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
     if (skyshot.screenshotOmitted) setMeta({'cua/screenshotOmitted': skyshot.screenshotOmitted});
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});

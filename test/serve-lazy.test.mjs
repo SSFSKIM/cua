@@ -27,6 +27,7 @@ import {writeCuaRecord, writeVendorRecord} from './fixtures/route-records.mjs';
 import {hostIdentity, REPL_HOST_VERSION} from '../src/repl-host/identity.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../src/repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../src/cua-api/bootstrap-emitter.mjs';
+import {INDEX_FLOORS_META} from '../src/services/engine/index-floors.mjs';
 import {BROWSER_SERVICE_IMPL_DIR} from '../src/runtime/launch.mjs';
 import {openConnection} from '../src/mcp/connection.mjs';
 import {verifiedLinuxEngineVersion} from '../src/runtime/linux-engine.mjs';
@@ -864,6 +865,39 @@ test('a restart before any successful delivery offers nothing and the document s
   assert.deepEqual(call3.params._meta[DELIVERED_DOCUMENTS_META], {'cua.core': 'core-digest'});
   withDocuments(third, call3, ['NEW CORE', 'ok'], {'cua.core': 'new-digest'});
   assert.deepEqual((await js3.response).result.content.map(c => c.text), [below, 'NEW CORE', 'ok']);
+});
+
+// #708: the element index floors outlive the runtime. cua's engine service reports each app's next index; the connection
+// keeps the highest and offers them to every later call, so a service that starts over numbers on from them.
+test('the index floors a result reports are kept per app, never lowered, offered to every later call and to the runtime after an idle stop', async t => {
+  const h = idleHarness();
+  t.after(async () => { h.client.eof(); await h.server.closed; });
+  await h.client.request('initialize', INIT).response;
+  const A = '/System/Applications/Calculator.app', B = '/System/Applications/TextEdit.app';
+  // A client cannot set them: its key never reaches the runtime.
+  const js1 = h.client.call('js', {code: 'first'}, {meta: {[INDEX_FLOORS_META]: {[A]: 1}}});
+  await until('launch 1', () => h.runtimes.length === 1);
+  const [first] = h.runtimes;
+  const call1 = await first.nextCall('js');
+  assert.equal(Object.hasOwn(call1.params._meta, INDEX_FLOORS_META), false, 'nothing yet, and the client\'s key is dropped');
+  first.reply(call1, {content: [{type: 'text', text: 'state'}], isError: false, _meta: {[INDEX_FLOORS_META]: {[A]: 40}, 'cua/nativeEngine': {engine: 'cua'}}});
+  const one = (await js1.response).result;
+  assert.equal(Object.hasOwn(one._meta, INDEX_FLOORS_META), false, 'the service\'s report stays with the connection');
+  assert.deepEqual(one._meta['cua/nativeEngine'], {engine: 'cua'});
+  // An error's report counts too (indexes were shown before the cell failed); a lower or malformed one lowers nothing.
+  const js2 = h.client.call('js', {code: 'second'});
+  const call2 = await jsCall(first, 'second');
+  assert.deepEqual(call2.params._meta[INDEX_FLOORS_META], {[A]: 40});
+  first.reply(call2, {content: [{type: 'text', text: 'boom'}], isError: true, _meta: {[INDEX_FLOORS_META]: {[A]: 12, [B]: 7, '/x': -1, '/y': 'z'}}});
+  await js2.response;
+  await idleStop(h, first, 1);
+
+  const js3 = h.client.call('js', {code: 'after the restart'});
+  await until('launch 2', () => h.runtimes.length === 2);
+  const call3 = await h.runtimes[1].nextCall('js');
+  assert.deepEqual(call3.params._meta[INDEX_FLOORS_META], {[A]: 40, [B]: 7}, 'the restarted runtime\'s service numbers on from them');
+  h.runtimes[1].text(call3, 'state');
+  await js3.response;
 });
 
 test('a call that races the idle stop, during its completion or its teardown, waits and runs on a fresh runtime; the dying one is never heard from', async t => {

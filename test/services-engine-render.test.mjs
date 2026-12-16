@@ -61,6 +61,14 @@ test('another lineage keeps no index and reissues none: it starts at the previou
   assert.deepEqual([...advanceNumbering(null, skyshot(win([button('b', 1, 'B')]), {lineage: 'L2'})).indexes], [['w', 0], ['b', 1]]);
 });
 
+test('#708: a floor raises where a numbering starts, and never lowers it', () => {
+  const shot = skyshot(win([button('a', 1, 'A')]));
+  assert.deepEqual([...advanceNumbering(null, shot, 40).indexes], [['w', 40], ['a', 41]], 'a service started over numbers on from the connection\'s floor');
+  const first = advanceNumbering(null, shot);
+  const kept = advanceNumbering(first, skyshot(win([button('a', 1, 'A'), button('b', 1, 'B')]), {revision: 2}), 1);
+  assert.deepEqual([...kept.indexes], [['w', 0], ['a', 1], ['b', 2]], 'a floor below next changes nothing');
+});
+
 test('#708: Calculator\'s case: an index cached before a full read names the same element after it, or is refused, never its neighbour', () => {
   const keys = ['Seven', 'Eight', 'Nine'].map((title, i) => button(`k${i}`, 1, title));
   const first = advanceNumbering(null, skyshot(win(keys)));

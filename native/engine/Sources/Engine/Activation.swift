@@ -122,8 +122,16 @@ let deliveryRepairWindowMs: Double = 1_000
 /// each for its own 1 s messaging timeout. A repair's reads before its raise share this budget, and its reads after the
 /// raise another as long; each read is given what is left as its timeout, and none is sent once it is spent. A read cut
 /// off raises nothing that sample (never the window kept: their app may be busy opening the window of their Return,
-/// which that one must not be raised over), and the next sample reads again.
-let windowFollowBudgetMs: Double = 250
+/// which that one must not be raised over), and the next sample reads again. Measured on the hosted runners with a 250 ms
+/// budget (run 49794917230, 949 follows): an app answers a repair's reads before its raise in 0.8 to 0.9 ms at the
+/// median (TextEdit while the person types: 1.7 ms at the 90th percentile, 38 ms at most); an app handling the person's
+/// Return (opening a window) in up to 54.5 ms, and its windows after a raise in up to 45 ms. A 50 ms budget would have
+/// cut a follow in 5 of those 18 Return rows (run 49581434939's, whose repairs then raised the window kept, left the old
+/// window over the new one in 4 of 17). This is about twice the slowest.
+let windowFollowBudgetMs: Double = 100
+/// How many times a follow reads their app's front window before its raise, until their app's windows read just after
+/// it are those read just before it (`GuardedWindow.targetAbove`); past it, nothing is raised that sample.
+let windowFollowFrontReads = 3
 /// The least of that budget a read is sent with: below it nothing is sent (a messaging timeout of 0 would set the
 /// system's default instead).
 let windowFollowReadFloorMs: Double = 1
@@ -637,7 +645,10 @@ fileprivate struct GuardedUser {
 /// that was not, one they work in (`opened`), was opened in between, under the one just raised or over it, and is raised
 /// back on top and kept, unless the repair is no longer live by then (`restore`'s `live`: the person's input that stops a
 /// repair, or the caller's repair window closed). Only that repair's own read before can show such a window (the high
-/// review of 7f53f16f7): one there before it was not opened by a Return handled during the raise. A key handled during a
+/// review of 7f53f16f7): one there before it was not opened by a Return handled during the raise. Their app may also
+/// answer the front read itself halfway through handling their Return, with the old window still focused, so its windows
+/// are read again just after the front read, which is read again while they changed across it (`windowFollowFrontReads`):
+/// the raise is of a front window read while their app's windows stood still. A key handled during a
 /// raise made without a follow (no key yet when that repair read its keys, nor just before the raise) is not caught: no
 /// read of their app preceded that raise (logged). The menu's held activation reads none: its restore re-activates their
 /// app, which keeps its own windows' order.
@@ -650,6 +661,29 @@ fileprivate struct GuardedUser {
 ///
 /// Each follow's reads, their times and what they found, are logged at debug level (category `watch`, read by the
 /// input-clock gates: `followLine` in scripts/native-matrix/input-clock-hosted.mjs).
+/// What one follow's reads before its raise took (`GuardedWindow`'s debug line): the windows reads' and front reads' times
+/// summed (ms, nil when none was sent), how many front reads, and how the last windows read ended.
+private struct FollowReading {
+  var windowsMs: Double?
+  var frontMs: Double?
+  var fronts = 0
+  var listed = false
+  var lastWindows = "unsent"
+
+  mutating func windows(_ read: (value: [AXUIElement]?, ms: Double?)?) {
+    guard let read else { return }
+    listed = true
+    if let ms = read.ms { windowsMs = (windowsMs ?? 0) + ms }
+    lastWindows = read.ms == nil ? "unsent" : read.value == nil ? "unread" : String(read.value?.count ?? 0)
+  }
+
+  mutating func front(_ ms: Double?) {
+    guard let ms else { return }
+    fronts += 1
+    frontMs = (frontMs ?? 0) + ms
+  }
+}
+
 fileprivate final class GuardedWindow: @unchecked Sendable {
   typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
   /// A follow's read, given what is left of its budget (ms).
@@ -704,16 +738,41 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
       }
       if stopped() { return true }
       let deadline = now() + windowFollowBudgetMs
+      let keys = { (list: [AXUIElement]) in Set(list.map(ElementKey.init)) }
+      var reading = FollowReading()
       let listed = windows.map { sent(before: deadline, $0) }
-      let before = listed?.value.map { Set($0.map(ElementKey.init)) }
-      let read = sent(before: deadline, front)
-      guard let now = read.value else {
-        // Their front window unread (failed, or the budget spent: their app busy or hung): nothing raised this sample.
-        logFollow(listed, before?.count, read.ms, read.ms == nil ? "unsent" : "unread")
+      reading.windows(listed)
+      var before = listed?.value.map(keys)
+      var found: Window?
+      // Their front window, read until their app's windows read just after it are those read just before it (at most
+      // `windowFollowFrontReads` times): an app handling their Return may answer the front read halfway, before the
+      // window it opens takes focus, and the old window raised then lands over the new one (run 49794917230: 1 of 18
+      // Return rows, the front read taking 24 ms and the new window listed only after it). With their windows unread
+      // before it, the front read is taken as it is.
+      while reading.fronts < windowFollowFrontReads {
+        let read = sent(before: deadline, front)
+        reading.front(read.ms)
+        guard let window = read.value else {
+          // Unread (failed, or the budget spent: their app busy or hung): nothing raised this sample.
+          logFollow(reading, before?.count, read.ms == nil ? "unsent" : "unread")
+          return true
+        }
+        guard let windows, before != nil else { found = window; break }
+        let again = sent(before: deadline, windows)
+        reading.windows(again)
+        guard let after = again.value.map(keys) else {
+          logFollow(reading, nil, "unchecked")  // read, but their windows after it unread: nothing raised this sample
+          return true
+        }
+        if after == before { found = window; break }
+        before = after
+      }
+      guard let now = found else {
+        logFollow(reading, before?.count, "unsettled")  // their app's windows changing across every front read
         return true
       }
       let moved = now.id != kept.id
-      logFollow(listed, before?.count, read.ms, moved ? "moved" : "kept")
+      logFollow(reading, before?.count, moved ? "moved" : "kept")
       kept = now
       if moved, !isInFront(target, now.id) { return false }
       ready = Ready(window: now, followed: true, before: before)
@@ -765,13 +824,13 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
     }
   }
 
-  /// One follow's reads before its raise: their app's windows (time, count or unread/unsent) and its front window (time,
-  /// kept/moved/unread/unsent), in the form the input-clock gates parse.
-  private func logFollow(_ listed: (value: [AXUIElement]?, ms: Double?)?, _ count: Int?, _ frontMs: Double?, _ found: String) {
-    let windowsMs = listed?.ms.map { String(format: "%.2f", $0) } ?? "-"
-    let windowsFound = listed == nil ? "none" : count.map(String.init) ?? (listed?.ms == nil ? "unsent" : "unread")
-    let frontText = frontMs.map { String(format: "%.2f", $0) } ?? "-"
-    followLog.debug("window follow: windows=\(windowsMs, privacy: .public)/\(windowsFound, privacy: .public) front=\(frontText, privacy: .public)/\(found, privacy: .public) budget=\(windowFollowBudgetMs, format: .fixed(precision: 0))")
+  /// One follow's reads before its raise, in the form the input-clock gates parse: their app's windows (every such read's
+  /// time, summed, and the count last read, or unread/unsent/none) and its front window (every front read's time, summed,
+  /// and kept/moved/unread/unsent/unsettled/unchecked), how many front reads it took, and the budget.
+  private func logFollow(_ reading: FollowReading, _ count: Int?, _ found: String) {
+    let ms = { (value: Double?) in value.map { String(format: "%.2f", $0) } ?? "-" }
+    let windowsFound = !reading.listed ? "none" : count.map(String.init) ?? reading.lastWindows
+    followLog.debug("window follow: windows=\(ms(reading.windowsMs), privacy: .public)/\(windowsFound, privacy: .public) front=\(ms(reading.frontMs), privacy: .public)/\(found, privacy: .public) budget=\(windowFollowBudgetMs, format: .fixed(precision: 0)) fronts=\(reading.fronts)")
   }
 
   /// A follow's read after its raise (time, count or unread/unsent) and what it raised of a window opened meanwhile.
@@ -973,8 +1032,11 @@ final class FakeActivation {
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
     let needed = holdsThroughDelivery ? activationGuardStableSamplesBeforeDelivery : activationGuardStableSamples
     var stable = 0
+    let expired = { activationFailed("the app's window did not stay behind the frontmost window within 1 s") }
     while stable < needed {
       system.sleep(activationGuardSampleMs)
+      // An expired guard takes no further sample (#701's high review), its sleep included.
+      if system.now() - started >= activationGuardTimeoutMs { throw expired() }
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
@@ -1009,9 +1071,7 @@ final class FakeActivation {
       }
       // Its time read after the sample's reads and repair (#701's high review: a follow's reads may take a sample past
       // the timeout, and an expired guard takes no further sample).
-      if stable < needed && system.now() - started >= activationGuardTimeoutMs {
-        throw activationFailed("the app's window did not stay behind the frontmost window within 1 s")
-      }
+      if stable < needed && system.now() - started >= activationGuardTimeoutMs { throw expired() }
     }
     if holdsThroughDelivery {
       keepsHold = true

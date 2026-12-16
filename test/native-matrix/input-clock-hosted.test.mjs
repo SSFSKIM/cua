@@ -2,8 +2,8 @@
 // live runs record them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {INHOLD_CELLS, PAST_CAP_EXTRA, TAB_MIN_ROWS, WATCH_CELLS, WATCH_PHASE_MIN_ROWS, followLine, followsOfRow, inholdVoid, judgeInhold, judgeReturn, judgeWatches, movementsOf, orderAt, repairsAfter, returnOf, rowDecisions,
-  STEAL_TYPING_AFTER_MS, stealOf, stealTypingVoid, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeFollows, summarizeWatches, switchOf, tabOutcome, pastCapAnswered, voidReason, watchEnd, watchReactivation} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+import {INHOLD_CELLS, PAST_CAP_EXTRA, TAB_MIN_ROWS, WATCH_CELLS, WATCH_PHASE_MIN_ROWS, WATCH_STOP_CELLS, followLine, followsOfRow, inholdVoid, judgeInhold, judgeReturn, judgeWatches, movementsOf, orderAt, repairsAfter, returnOf, rowDecisions,
+  STEAL_TYPING_AFTER_MS, stealOf, stealTypingVoid, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeFollows, summarizeWatches, switchOf, tabOutcome, pastCapAnswered, pastCapStopped, voidReason, watchEnd, watchReactivation} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -140,19 +140,34 @@ test('#701: the person\'s key, move or scroll past the cap and in the watch stop
 test('#701: the rows answered past the cap are pooled as the verdict pools them, and the cap cells run more until enough are', () => {
   const rows = branchRows();
   assert.equal(pastCapAnswered(rows), 40, 'every no-switch row of the cap cells landed past the cap and was repaired there');
+  assert.equal(pastCapStopped(rows), 32, 'every click and chord of the cap cells stopped the guard past the cap');
   const settled = rows.map(r => (['cap-key', 'cap-move', 'cap-scroll'].includes(r.cell) && r.rep > 2 ? {...r, inputPhase: 'watch', repairsByWatch: 2} : r));
   assert.equal(pastCapAnswered(settled), 6);
   assert.equal(pastCapAnswered(settled.map(r => (r.cell === 'cap-key' && r.rep === 1 ? {...r, repairsByGuard: 0} : r))), 5, 'landed past the cap, nothing repaired there');
   assert.equal(pastCapAnswered(settled.map(r => (r.cell === 'cap-key' && r.rep === 1 ? {...r, void: 'x'} : r))), 5, 'a void row answers nothing');
-  // The extension runs only cells that share the last cap cell's fixture and action, and aims past the verdict's bar.
-  const last = Object.entries(WATCH_CELLS).find(([, c]) => c.extend)?.[0];
-  assert.equal(last, 'cap-scroll');
-  for (const name of PAST_CAP_EXTRA.cells) {
+  const clicksInWatch = rows.map(r => (r.cell === 'cap-chord' ? {...r, inputPhase: 'watch'} : r));
+  assert.equal(pastCapStopped(clicksInWatch), 16);
+  // The extension runs only cells that share the last cap cell's fixture and action, each kind counted as the verdict
+  // counts it, and aims past the verdict's bar.
+  const [last, ...others] = Object.entries(WATCH_CELLS).filter(([, c]) => c.extend).map(([n]) => n);
+  assert.equal(last, 'cap-chord');
+  assert.deepEqual(others, []);
+  const [keys, stops] = PAST_CAP_EXTRA.kinds;
+  for (const name of [...keys.cells, ...stops.cells]) {
     assert.equal(WATCH_CELLS[name].fixture, WATCH_CELLS[last].fixture, name);
-    assert.equal(WATCH_CELLS[name].noSwitch, true, name);
     assert.equal(WATCH_CELLS[name].phase, 'cap', name);
   }
+  assert.ok(keys.cells.every(n => WATCH_CELLS[n].noSwitch));
+  assert.ok(stops.cells.every(n => WATCH_STOP_CELLS.includes(n)));
+  assert.equal(keys.count(settled), 6);
+  assert.equal(stops.count(clicksInWatch), 16);
   assert.ok(PAST_CAP_EXTRA.until > WATCH_PHASE_MIN_ROWS);
+  // What a FAIL leaves unproven is listed beside it.
+  const popupAndShort = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'popup' && r.rep === 1
+    ? {...r, answer: {popUp: {restored: {complete: false}}}} : ['cap-click', 'cap-chord', 'guard-click'].includes(r.cell) ? {...r, inputPhase: 'watch'} : r)})));
+  assert.equal(popupAndShort.result, 'FAIL');
+  assert.ok(popupAndShort.why.includes('popup: the restore completed in 11 of 12 rows'), popupAndShort.why.join('; '));
+  assert.ok(popupAndShort.why.includes('a click or chord past the cap: stopped there in 0 rows (6 needed)'), popupAndShort.why.join('; '));
 });
 
 test('#701: the engine\'s window follow lines, read from ndjson with their time, summarized and matched to a row', () => {
@@ -169,8 +184,10 @@ test('#701: the engine\'s window follow lines, read from ndjson with their time,
     'after-action watch ended: window after 1000.0 ms (posted 7, user 1, target 2)',
   ];
   const entries = lines.map(followLine).filter(Boolean);
-  assert.deepEqual(entries[0], {t: 1_765_000_000_020, kind: 'read', windowsMs: 1.25, windows: '2', frontMs: 0.75, front: 'moved', budget: 250});
-  assert.deepEqual(entries[2], {t: 1_765_000_000_030, kind: 'read', windowsMs: 250.1, windows: 'unread', frontMs: null, front: 'unsent', budget: 250});
+  assert.deepEqual(entries[0], {t: 1_765_000_000_020, kind: 'read', windowsMs: 1.25, windows: '2', frontMs: 0.75, front: 'moved', budget: 250, fronts: 1});
+  assert.deepEqual(entries[2], {t: 1_765_000_000_030, kind: 'read', windowsMs: 250.1, windows: 'unread', frontMs: null, front: 'unsent', budget: 250, fronts: 1});
+  assert.deepEqual(followLine('window follow: windows=2.10/2 front=25.00/unsettled budget=100 fronts=3'),
+    {t: null, kind: 'read', windowsMs: 2.1, windows: '2', frontMs: 25, front: 'unsettled', budget: 100, fronts: 3});
   assert.deepEqual(followLine('window follow raise: after=0.50/3 opened=raised'), {t: null, kind: 'raise', afterMs: 0.5, after: '3', opened: 'raised'});
   const row = {answer: {delivery: {postedAt: 1_765_000_000_010, guardMs: 150}}};
   const f = summarizeFollows(followsOfRow(entries, row));
@@ -178,7 +195,7 @@ test('#701: the engine\'s window follow lines, read from ndjson with their time,
   assert.equal(f.budget, 250);
   assert.deepEqual(f.windowsMs, {n: 3, p50: 60, p90: 250.1, max: 250.1});
   assert.deepEqual(f.frontMs, {n: 2, p50: 12, p90: 12, max: 12});
-  assert.deepEqual([f.windowsUnread, f.frontUnread, f.frontUnsent, f.moved, f.afterUnread, f.withheld, f.keyDuringRaise], [1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([f.windowsUnread, f.frontUnread, f.frontUnsent, f.moved, f.afterUnread, f.withheld, f.keyDuringRaise, f.reread, f.unsettled], [1, 1, 1, 1, 1, 1, 1, 0, 0]);
   assert.deepEqual(followsOfRow(entries, {answer: {}}), []);
 });
 

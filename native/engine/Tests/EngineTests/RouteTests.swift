@@ -1205,6 +1205,26 @@ final class ClickDeliveryTests: XCTestCase {
       XCTAssertFalse(try XCTUnwrap(typedBetween.delivery, label).raiseLeft, label)
     }
 
+    // Their app answering the front read halfway through handling their Return (the old window, still focused), the window
+    // it opens listed only after that read: the front window is read again before any raise, and the new one raised; the
+    // old one is never raised over it (run 49794917230: 1 of 18 Return rows, its corrective raise coming 16 ms after).
+    let halfway = GuardSeam(frontmost: user)
+    halfway.personInputAt = 15
+    halfway.personInputMakesNoSwitch = true
+    halfway.keyPressedAt = 15  // their Return
+    halfway.targetAboveWindows = []
+    halfway.userWindowList = [42]
+    halfway.keyWindowAfterFirstRead = 42
+    halfway.onFrontmostRead = { if halfway.clock == 20 { halfway.targetAboveWindows = [42, 43] } }
+    halfway.onUserWindowRead = {
+      if halfway.userWindowReads == 2 { halfway.userWindowList = [43, 42] }  // opened while the old one is answered
+      if halfway.userWindowReads == 3 { halfway.keyWindowAfterFirstRead = 43 }
+    }
+    var answered = self.meta()
+    try click(halfway, meta: &answered)
+    XCTAssertEqual(halfway.userWindowReads, 3, "the guard's own read, then the front read twice")
+    XCTAssertEqual(halfway.raisedWindows, [43], "the new window raised, the old one never")
+
     // Their Return opening a window in front and their app another behind it, both between the read of its windows and of
     // its front window: the new front one is raised, the one behind never over it (review of e09e5795d).
     let two = GuardSeam(frontmost: user)
@@ -1271,8 +1291,8 @@ final class ClickDeliveryTests: XCTestCase {
       XCTAssertFalse(delivery.raiseLeft, label)
     }
 
-    // A slow app inside the budget: their Return's window is followed and raised; the read after the raise has a budget of
-    // its own.
+    // A slow app inside the budget: their Return's window is followed and raised, their app's windows read before and after
+    // the front read (the same: it was not answered halfway); the read after the raise has a budget of its own.
     let slow = GuardSeam(frontmost: user)
     slow.personInputAt = 15
     slow.personInputMakesNoSwitch = true
@@ -1283,9 +1303,9 @@ final class ClickDeliveryTests: XCTestCase {
     slow.onFrontmostRead = { if slow.clock == 20 { slow.keyWindowAfterFirstRead = 43; slow.targetAboveWindows = [42, 43]; slow.userWindowList = [43, 42] } }
     meta = self.meta()
     try click(slow, meta: &meta)
-    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs])
+    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs - 40, windowFollowBudgetMs])
     XCTAssertEqual(slow.raisedWindows, [43])
-    XCTAssertEqual(slow.raisedAt, [60])
+    XCTAssertEqual(slow.raisedAt, [80])
 
     // Their click after their key, before the repair: nothing of their app read, nothing raised, the guard ends on it.
     let clicked = GuardSeam(frontmost: user)

@@ -416,13 +416,20 @@ const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
 const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}]);
 /// Rows a verdict needs answered past the cap, and in the watch, for the no-switch and the stop cells, pooled (#701).
 export const WATCH_PHASE_MIN_ROWS = 6;
-/// #701: a key, move or scroll lands past the cap only in a row whose delivery guard RAISE_GUARD keeps repairing to its
-/// end (the rest settle before the input and hand it to the watch), and how many do varies by runner: 15, 14 and 5 of the
-/// 56 no-switch rows (runs 49554176870, 49528292341, 49581434939; main 10, 10 and 2). So the last of the cap cells runs
-/// more rows, cycling the three cap cells' inputs on the same fixture and each counted under its own cell, until the
-/// rows answered past the cap reach `until` (`pastCapAnswered`, pooled as the verdict pools them) or `upTo` more have run.
-export const PAST_CAP_EXTRA = Object.freeze({cells: Object.freeze(['cap-key', 'cap-move', 'cap-scroll']), until: WATCH_PHASE_MIN_ROWS + 2, upTo: 60});
-
+/// #701: the cells whose person's click or chord stops a raise's repair (`judgeWatches` pools them by phase).
+export const WATCH_STOP_CELLS = Object.freeze(['guard-click', 'cap-click', 'cap-chord', 'watch-click', 'watch-chord']);
+/// #701: an input lands past the cap only in a row whose delivery guard is still repairing at its hold's cap (the rest
+/// settle 60 to 90 ms after the events, before the input, and hand it to the watch), and how many do varies by runner:
+/// of the 56 key, move and scroll rows 15, 14, 5 and 6 of 116 (runs 49554176870, 49528292341, 49581434939, 49794917230);
+/// of the 40 click and chord rows 7, 8 and 0 (the last three). So the last cap cell runs more rows on the branch's engine
+/// (main's are notes), cycling the cap cells' inputs of each kind still short on the same fixture, each row counted under
+/// its own cell, until the rows answered past the cap of each kind (`pastCapAnswered`, `pastCapStopped`, pooled as the
+/// verdict pools them) reach `until`, or `upTo` more have run.
+export const PAST_CAP_EXTRA = Object.freeze({
+  kinds: Object.freeze([Object.freeze({cells: Object.freeze(['cap-key', 'cap-move', 'cap-scroll']), count: rows => pastCapAnswered(rows)}),
+    Object.freeze({cells: Object.freeze(['cap-click', 'cap-chord']), count: rows => pastCapStopped(rows)})]),
+  until: WATCH_PHASE_MIN_ROWS + 2, upTo: 160});
+/// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
 /// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
 /// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
 /// cycled by row, whose first event the system marks with its null event), or another process's post timed by the side
@@ -445,10 +452,9 @@ export const WATCH_CELLS = Object.freeze({
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, noSwitch: true, reps: 8},
   'cap-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 16},
   'cap-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12},
-  'cap-scroll': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'scroll', at: 'person', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12,
-    extend: PAST_CAP_EXTRA},
+  'cap-scroll': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'scroll', at: 'person', afterMs: 150}, noSwitch: true, phase: 'cap', reps: 12},
   'cap-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 150}, phase: 'cap', reps: 16},
-  'cap-chord': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'chord', afterMs: 150}, phase: 'cap', reps: 16},
+  'cap-chord': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'chord', afterMs: 150}, phase: 'cap', reps: 16, extend: PAST_CAP_EXTRA},
   // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
   // completes after its 5 s debounce (`userIntervened`), so these rows wait longer before observing.
   'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 8_000, reps: 8},
@@ -509,8 +515,10 @@ export function watchReactivation(line) {
 
 /// #701: the engine's debug lines for its window follow (Activation.swift `GuardedWindow`), from ndjson (`timestamp`, read
 /// as Unix ms) or plain text: -> {t, kind: read|raise|withheld|keyDuringRaise, ...} | null. A read line carries the
-/// person's app's windows read before the raise (`windowsMs`, `windows`: a count, unread, unsent or none) and its front
-/// window (`frontMs`, `front`: kept, moved, unread or unsent) and the budget; a raise line the windows read after it
+/// person's app's windows read before the raise (`windowsMs`, every such read's time summed; `windows`: a count, unread,
+/// unsent or none) and its front window (`frontMs`, summed; `front`: kept, moved, unread, unsent, unsettled, or unchecked:
+/// read, but the windows after it unread), the
+/// budget and how many front reads it took (`fronts`); a raise line the windows read after it
 /// (`afterMs`, `after`) and what it did of a window opened meanwhile (`opened`: raised, stopped or none). A time is null
 /// for a read not sent.
 export function followLine(line) {
@@ -521,8 +529,8 @@ export function followLine(line) {
     if (entry.timestamp) t = Date.parse(String(entry.timestamp).replace(' ', 'T').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
   } catch {}
   const ms = v => (v === '-' ? null : Number(v));
-  let m = /window follow: windows=(\S+)\/(\S+) front=(\S+)\/(\S+) budget=(\d+)/.exec(message ?? '');
-  if (m) return {t, kind: 'read', windowsMs: ms(m[1]), windows: m[2], frontMs: ms(m[3]), front: m[4], budget: Number(m[5])};
+  let m = /window follow: windows=(\S+)\/(\S+) front=(\S+)\/(\S+) budget=(\d+)(?: fronts=(\d+))?/.exec(message ?? '');
+  if (m) return {t, kind: 'read', windowsMs: ms(m[1]), windows: m[2], frontMs: ms(m[3]), front: m[4], budget: Number(m[5]), fronts: m[6] == null ? 1 : Number(m[6])};
   m = /window follow raise: after=(\S+)\/(\S+) opened=(\S+)/.exec(message ?? '');
   if (m) return {t, kind: 'raise', afterMs: ms(m[1]), after: m[2], opened: m[3]};
   if (/window follow: withheld/.test(message ?? '')) return {t, kind: 'withheld'};
@@ -547,6 +555,7 @@ export function summarizeFollows(entries) {
     windowsUnread: count(reads, 'windows', 'unread') + count(reads, 'windows', 'unsent'),
     frontUnread: count(reads, 'front', 'unread'), frontUnsent: count(reads, 'front', 'unsent'), moved: count(reads, 'front', 'moved'),
     afterUnread: count(raises, 'after', 'unread') + count(raises, 'after', 'unsent'), openedRaised: count(raises, 'opened', 'raised'),
+    reread: reads.filter(e => e.fronts > 1).length, unsettled: count(reads, 'front', 'unsettled'), unchecked: count(reads, 'front', 'unchecked'),
     withheld: entries.filter(e => e.kind === 'withheld').length, keyDuringRaise: entries.filter(e => e.kind === 'keyDuringRaise').length};
 }
 
@@ -563,7 +572,7 @@ export function followNote(f) {
   const t = s => (s.n ? `${s.p50} / ${s.p90} / ${s.max} ms (${s.n})` : 'none');
   return `window follow (#701, budget ${f.budget ?? '?'} ms): ${f.follows} follows; their app's windows read in ${t(f.windowsMs)}, its front window in ${t(f.frontMs)}, `
     + `both in ${t(f.beforeMs)}, the windows after a raise in ${t(f.afterMs)} (p50 / p90 / max); windows unread ${f.windowsUnread}, front unread ${f.frontUnread}, `
-    + `front not sent ${f.frontUnsent}, moved ${f.moved}, after unread ${f.afterUnread}, opened raised ${f.openedRaised}; withheld for a key ${f.withheld}, `
+    + `front not sent ${f.frontUnsent}, read again ${f.reread}, unsettled ${f.unsettled}, unchecked ${f.unchecked}, moved ${f.moved}, after unread ${f.afterUnread}, opened raised ${f.openedRaised}; withheld for a key ${f.withheld}, `
     + `a key during a raise without a follow ${f.keyDuringRaise}`;
 }
 
@@ -717,11 +726,15 @@ export function summarizeWatches(rows, ends = [], reactivations = []) {
 
 /// The branch's verdict, main's cells beside it. -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
 
-/// #701: the no-switch rows answered past the cap (a repair after the input there, or a stop on it), pooled as
-/// `judgeWatches` pools them; what `PAST_CAP_EXTRA` runs rows to.
+/// #701: the no-switch rows answered past the cap (a repair after the input there, or a stop on it), and the stop cells'
+/// rows stopped there, each pooled as `judgeWatches` pools them; what `PAST_CAP_EXTRA` runs rows to.
 export function pastCapAnswered(rows) {
   const cells = summarizeWatches(rows);
   return Object.keys(WATCH_CELLS).filter(n => WATCH_CELLS[n].noSwitch).reduce((n, name) => n + (cells[name]?.answeredIn?.cap ?? 0), 0);
+}
+export function pastCapStopped(rows) {
+  const cells = summarizeWatches(rows);
+  return WATCH_STOP_CELLS.reduce((n, name) => n + (cells[name]?.stoppedIn?.cap ?? 0), 0);
 }
 
 export function judgeWatches(main, branch) {
@@ -767,7 +780,7 @@ export function judgeWatches(main, branch) {
     if (b.repairedAfterInput < need) unsure.push(`${name}: a repair after the person's input in ${b.repairedAfterInput} of ${b.rows} rows (${need} needed)`);
     if (main?.[name]) notes.push(`main ${name}: the person's input stopped the repair in ${main[name].personActed} of ${main[name].rows}, left over TextEdit ${main[name].leftAbove}, repaired after it ${main[name].repairedAfterInput}`);
   }
-  const stops = ['guard-click', 'cap-click', 'cap-chord', 'watch-click', 'watch-chord'];
+  const stops = WATCH_STOP_CELLS;
   for (const name of [...stops, 'guard-switch']) {
     const b = branch[name];
     if (b.personActed !== b.rows) fails.push(`${name}: the person's input ended the watch in ${b.personActed} of ${b.rows} rows`);
@@ -805,7 +818,9 @@ export function judgeWatches(main, branch) {
   for (const name of own.filter(n => n !== 'timing')) {
     if (main?.[name]) notes.push(`main ${name}: person acted ${main[name].personActed}/${main[name].rows}, left above ${main[name].leftAbove}, restored ${main[name].restoredComplete}/${main[name].restored}, activated ${main[name].activated}`);
   }
-  if (fails.length) return {result: 'FAIL', why: [...fails, ...notes]};
+  // What could not be judged is listed beside a FAIL too: a gate red only on an accepted failure still shows what it left
+  // unproven.
+  if (fails.length) return {result: 'FAIL', why: [...fails, ...unsure, ...notes]};
   if (unsure.length) return {result: 'NO VERDICT', why: [...unsure, ...notes]};
   return {result: 'PASS', why: notes};
 }
@@ -856,17 +871,18 @@ async function watches({out, label, only, timingOnly}) {
       await sampler?.stop();
       sampler = orderSampler(watcher, [st.person, fixture.pid]);
       await sleep(300);
-      const extend = cell.extend;
-      if (extend?.cells.some(n => WATCH_CELLS[n].fixture !== cell.fixture || WATCH_CELLS[n].action !== cell.action)) {
+      // #701 (`PAST_CAP_EXTRA`): past its reps, a cell with an extension runs, on the branch's engine, the rows of its
+      // kinds still short in turn until each has enough answered where it aims.
+      const extend = label === 'branch' ? cell.extend : null;
+      if (extend?.kinds.some(k => k.cells.some(n => WATCH_CELLS[n].fixture !== cell.fixture || WATCH_CELLS[n].action !== cell.action))) {
         throw new Error(`${name}: an extension runs only cells on its own fixture and action`);
       }
       for (let rep = 0; ; rep++) {  // rep 0 warms up and is not counted
-        // #701 (`PAST_CAP_EXTRA`): past its reps, a cell with an extension runs its cells' rows in turn until enough rows
-        // were answered where it aims.
         let rowName = name;
         if (rep > cell.reps) {
-          if (!extend || rep - cell.reps > extend.upTo || pastCapAnswered(report.rows) >= extend.until) break;
-          rowName = extend.cells[(rep - cell.reps - 1) % extend.cells.length];
+          const short = extend?.kinds.filter(k => k.count(report.rows) < extend.until).flatMap(k => k.cells) ?? [];
+          if (!short.length || rep - cell.reps > extend.upTo) break;
+          rowName = short[(rep - cell.reps - 1) % short.length];
         }
         const rowCell = WATCH_CELLS[rowName];
         const row = {cell: rowName, rep, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {}), ...(rep > cell.reps ? {extra: true} : {})};
@@ -1695,14 +1711,14 @@ function judgeInholdAll({out, logFile}) {
   // #701: each of the branch's Return rows with its follows (`followsOfRow`), the reads' times and what they found.
   const returnRows = (branch?.rows ?? []).filter(r => INHOLD_CELLS[r.cell]?.person === 'return' && !r.error);
   if (returnRows.length) {
-    lines.push('', 'Return rows\' window follows (branch): Return from the events, the first repair inside the hold, the follows in the row (their reads before the raise, ms, max), their front window unread / not sent, the windows after a raise unread, a window opened during a raise raised, raises withheld for a key, keys during a raise without a follow.', '',
-      '| rep | offset | Return | first repair | kept | void | follows | before max | front unread / not sent | after unread | opened raised | withheld | key during raise |',
-      '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    lines.push('', 'Return rows\' window follows (branch): Return from the events, the first repair inside the hold, the follows in the row (their reads before the raise, ms, max; those that read the front window again), their front window unread / not sent, the windows after a raise unread, a window opened during a raise raised, raises withheld for a key, keys during a raise without a follow.', '',
+      '| rep | offset | Return | first repair | kept | void | follows | before max | read again | front unread / not sent | after unread | opened raised | withheld | key during raise |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const row of returnRows) {
       const f = summarizeFollows(followsOfRow(followEntries, row));
       const r = row.returned ?? {};
       const kept = Boolean(r.front && r.newOnTop && r.newOverTarget && !r.oldOverNew);
-      lines.push(`| ${row.rep} | ${row.offset} | ${row.offsetMs ?? '-'} | ${row.answer?.delivery?.restoreLatencyMs ?? '-'} | ${kept} | ${row.void ? 'void' : ''} | ${f.follows} | ${f.beforeMs.max ?? '-'} | ${f.frontUnread} / ${f.frontUnsent} | ${f.afterUnread} | ${f.openedRaised} | ${f.withheld} | ${f.keyDuringRaise} |`);
+      lines.push(`| ${row.rep} | ${row.offset} | ${row.offsetMs ?? '-'} | ${row.answer?.delivery?.restoreLatencyMs ?? '-'} | ${kept} | ${row.void ? 'void' : ''} | ${f.follows} | ${f.beforeMs.max ?? '-'} | ${f.reread} | ${f.frontUnread} / ${f.frontUnsent} | ${f.afterUnread} | ${f.openedRaised} | ${f.withheld} | ${f.keyDuringRaise} |`);
     }
   }
   const voids = [['main', {...mainCells, ...mainTab}], ['branch', {...branchCells, ...branchTab}]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)

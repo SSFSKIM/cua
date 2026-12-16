@@ -94,8 +94,13 @@ export function showsValue(before, after, digit) {
   return displayLines(after).some(line => !had.has(line) && new RegExp(`(^|[^\\d.,])${digit}$`).test(line));
 }
 export const showsSeven = (before, after) => showsValue(before, after, '7');
-// Whether the display lines of two reads differ (a press that changed what Calculator shows).
+// Whether a read shows Calculator's display (a line that is not a button ending in a number), and whether the display
+// lines of two reads differ (a press that changed what Calculator shows). A refusal counts only between two reads that
+// both show the display and show it alike.
+export const hasDisplay = text => displayLines(text).some(line => /(^|[^\d.,])\d[\d.,]*$/.test(line));
 export const displayChanged = (before, after) => displayLines(before).join('\n') !== displayLines(after).join('\n');
+const displayKept = (before, after) => typeof before === 'string' && typeof after === 'string' && hasDisplay(before) && hasDisplay(after)
+  && !displayChanged(before, after);
 
 const quantile = (values, q) => {
   if (!values.length) return null;
@@ -117,11 +122,11 @@ export function judgeRound(round) {
     && typeof round.first === 'string' && typeof round.second === 'string' && showsValue(round.first, round.second, '3');
   const addressed = round.second == null || round.seven == null ? null : lineAt(round.second, round.seven);
   const same = addressed !== null && isKey(addressed, 'seven');
-  const refused = round.answer?.ok === false && REFUSALS.has(round.answer.errorName) && typeof round.third === 'string' && !displayChanged(round.second, round.third);
+  const refused = round.answer?.ok === false && REFUSALS.has(round.answer.errorName) && displayKept(round.second, round.third);
   const landed = round.answer?.ok === true && showsSeven(round.second, round.third);
   // A refusal after the release or the restart: the kept index printed for nothing, refused, and the display unchanged.
   const refusedIn = step => step?.answer?.ok === false && REFUSALS.has(step.answer.errorName) && typeof step.text === 'string'
-    && lineAt(step.text, round.seven) === null && typeof step.after === 'string' && !displayChanged(step.text, step.after);
+    && lineAt(step.text, round.seven) === null && displayKept(step.text, step.after);
   const releasedRefused = refusedIn(round.afterRelease) && refusedIn(round.afterRestart);
   const problems = [];
   if (round.seven == null) problems.push('no Seven key in the fresh bind');
@@ -328,10 +333,11 @@ export async function main(argv = process.argv.slice(2)) {
           const renewed = await timed(lane, () => again.getAXState({emit: false}), {record: false});
           round.afterRelease = {text: renewed.text, firstIndex: elementLines(renewed.text)[0]?.index ?? null, chars: renewed.text?.length ?? null,
             addressed: round.seven == null ? null : lineAt(renewed.text, round.seven)};
-          const floors = meta['cua/indexFloors'] ?? null;
           round.afterRelease.answer = round.seven == null ? null : await answerOf(() => again.click(round.seven), meta);
           await sleep(700);
           round.afterRelease.after = (await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}), {record: false})).text;
+          // The floors as the MCP connection would hold them after this cell: the last observation's report.
+          const floors = meta['cua/indexFloors'] ?? null;
           // The runtime restarted after idling: a new service on a new engine connection, its request carrying the
           // floors the MCP connection kept (main's service reports none and reads none), the app bound again, and the
           // kept index clicked once more.

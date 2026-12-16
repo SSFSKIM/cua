@@ -103,6 +103,9 @@ test('the judge: the fix passes every round and the control reproduced; a fix th
     assert.notEqual(pressed.after, fixRound[step].after);
     assert.equal(judgeRound({...fixRound, [step]: pressed}).fixPass, false, `${step}: refused but pressed`);
     assert.equal(judgeRound({...fixRound, [step]: {...fixRound[step], after: undefined}}).fixPass, false, `${step}: never read after`);
+    const blind = text => text.split('\n').filter(line => !line.includes('text ')).join('\n');
+    assert.equal(judgeRound({...fixRound, [step]: {...fixRound[step], text: blind(fixRound[step].text), after: blind(fixRound[step].after)}}).fixPass, false,
+      `${step}: no display in either read`);
   }
   // A control that never re-aimed cannot tell the lanes apart; nor can fresh binds that differ.
   assert.equal(judge({rounds: [fixRound, round('control', {renumber: false, pressed: '7'})], freshBind}).pass, false);

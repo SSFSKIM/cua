@@ -11231,7 +11231,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     `selectUnconfirmed`) and by a click; Safari's, in front and behind the cover, every row by a click; a Chrome for
     Testing page behind the cover took neither (`backgroundClickRefused`; the click placed no caret), so the documents
     send the agent to the person or another way there. `type_text` answered `typeUnconfirmed` over every right row (its
-    read-back, logged above), so the documents tell the agent to observe then. FALLBACK_RUN.
+    read-back, logged above), so the documents tell the agent to observe then. Run 50046734893 (57f093f6, the final
+    engine) holds each named fallback to every row and rep (`CLAIMS`): Chrome for Testing in front, by a click 54 of
+    54 and by `select_text`'s caret 57 of 60 (the three misses its image row in ProseMirror, where the answers say to
+    click); the Electron fixture in front and behind the cover, the same; Safari in front and behind it, by a click 72
+    of 72 each; Chrome for Testing behind the cover, 0 of 114. The same run's `select-text`: 0 wrong successes, 0
+    false unconfirmed and 0 false refusals over 351 right rows (3 reps), main's engine 130 wrong successes of 183;
+    runs 49981702721 (76daf04e) and 49988018867 (77a31ec8) answered `selectUnconfirmed` over 3 and 6 right Safari
+    rows (of 549) until the occurrence rule (c) took its final form.
   Date/Author: 2026-12-16, cursor235's builder for #214; amended 2026-12-17.
 
 ## Outcomes & Retrospective

@@ -312,8 +312,9 @@ func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) 
 /// AXStringForRange in its value's units while its selection lands by other units; its marker text is what its DOM
 /// selects (hosted run 49951531401: "italic" written, AXSelectedText "italic", markers and the DOM "alic t").
 /// `closed`: the element classified as a password field or unreadable (#405), so nothing of it was kept.
-/// `markerUnread`: the element answered a selected marker range but gave no text for it, so its selection is not judged
-/// by AXSelectedText, which WebKit answers in other units than it selects by.
+/// `markerUnread`: the element answered a selected marker range but gave no text for it. Its selection is then not
+/// confirmed by AXSelectedText, which WebKit answers in other units than it selects by: `selectionCheck` holds it
+/// unconfirmed.
 struct SelectionRead: Equatable {
   var range: NSRange?
   var text: String?
@@ -337,14 +338,16 @@ enum SelectionCheck: String, Equatable {
 /// marker text where the element has one, with each run of line breaks counted as one (WebKit's markers show one break
 /// between blocks where its value shows two, and its AXSelectedText answers in other units than its selection, so
 /// there the markers alone are what it selected), else AXSelectedText exactly, unit for unit. Any other range read, or
-/// other text, is a mismatch; a read missing the range or the text (the marker text where there is a marker range) is
+/// other text, is a mismatch, and so is a marker range without its text; a read missing the range or the text is
 /// unread. The range is required as well as the
 /// text, so a read taken before the app applied the write (its old selection) is never taken for the new one, even
 /// when it holds the same words elsewhere (a phrase that prefix or suffix placed).
 func selectionCheck(_ read: SelectionRead, written: NSRange, expected: String) -> SelectionCheck {
   if read.closed { return .unread }
   if let range = read.range, range != written { return .mismatch }
-  if read.markerUnread { return .unread }
+  // A field that reports a selection whose marker text it does not give cannot confirm it: not confirmed, so the poll
+  // reads on for the window and the answer is selectUnconfirmed, never the note of a field reporting no selection.
+  if read.markerUnread { return .mismatch }
   if let marker = read.marker {
     if singleBreaks(marker) != singleBreaks(expected) { return .mismatch }
   } else if let text = read.text, text != expected {
@@ -496,7 +499,9 @@ func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead
       "The caret could not be confirmed: the requested text read back selected in \(app)'s field, but the caret written \(type == .cursorBefore ? "before" : "after") it does not show where it was written, so typing now could go elsewhere.\(seen) Do not type yet. \(remedy)")
   }
   var seen = ""
-  if let range = last.range {
+  if last.markerUnread, last.range == written {
+    seen = " The field reports a selection where it was written, but does not give its text."
+  } else if let range = last.range {
     if let excerpt = selectionExcerpt(last.marker.flatMap { $0 == last.text ? nil : $0 } ?? last.text) { seen = " The field reports \(excerpt) selected" }
     else { seen = " The field reports characters \(range.location + 1) to \(range.location + range.length) selected" }
     seen += range == written ? ", where the selection was written." : "."

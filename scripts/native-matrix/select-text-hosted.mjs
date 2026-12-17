@@ -210,6 +210,14 @@ export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targe
 export const CONFIRMED_IDS = Object.freeze(['bold', 'italic', 'listItem', 'callout', 'reported', 'afterCallout', 'code', 'ambiguous', 'nbsp', 'nbspSpan',
   'afterImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore']);
 export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage']);
+// Whether a row's target holds the same selection after the call as before it (`domBefore`, web targets): what a
+// refusal must leave. -> true | false | null when either side was not read.
+export function selectionKept(row) {
+  if (!row.domBefore) return null;
+  const before = truthOf({...row, dom: row.domBefore}), after = truthOf(row);
+  if (!before || !after) return null;
+  return JSON.stringify(before) === JSON.stringify(after);
+}
 export function expectedOf(row) {
   if (!CHROMIUM_RICH.lanes.includes(row.lane) || !CHROMIUM_RICH.targets.includes(row.target)) return null;
   if (CONFIRMED_IDS.includes(row.phrase?.id)) return 'confirmed';
@@ -271,6 +279,9 @@ export function verdict({main, branch, minReps = REPS}) {
     }
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the block-break refusal is due`);
+    }
+    if (r.answer?.errorName === 'selectionNotSettable' && WEB_LANES.includes(r.lane) && selectionKept(r) !== true) {
+      failures.push(`branch: ${key(r)} rep ${r.rep} refused, but the editor's selection ${selectionKept(r) === false ? 'changed' : 'was not read before and after'}`);
     }
   }
   return {pass: failures.length === 0, failures, main: m, branch: b};
@@ -496,6 +507,8 @@ async function selectRow(s, lane, row, {person}) {
     if (p.prefix) args.prefix = p.prefix;
     if (p.suffix) args.suffix = p.suffix;
     if (p.type) args.selection_type = p.type;
+    // What the editor holds selected before the call, so a refusal can be held to leaving it so.
+    if (lane.web) row.domBefore = await s.server.control(lane.label, 'state', {which: row.target});
     const t0 = Date.now();
     row.answer = await answerOf(() => s.client.execute('select_text', args, {lineage: shot.lineage}));
     row.wallMs = Date.now() - t0;

@@ -4,7 +4,7 @@
 // none, and no right selection answered selectUnconfirmed.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cost, engineRange, markdownMapped, selectionVerdict, sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {cost, engineRange, markdownMapped, selectionKept, selectionVerdict, sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
 
 const run = (location, length, font) => ({location, length, keys: font ? ['AXFont'] : [], ...(font ? {font} : {})});
 
@@ -77,8 +77,14 @@ test('the verdict needs main\'s wrong success, none on the branch, and no right 
   assert.equal(verdict({main: null, branch}).pass, false);
 
   const ordered = {id: 'ordered', text: 'beta step'};
-  const refused = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
+  const refused = report([row(), row({phrase: ordered, dom: wrongDom, domBefore: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
   assert.equal(verdict({main, branch: refused}).pass, true, verdict({main, branch: refused}).failures.join('; '));
+  const moved = report([row(), row({phrase: ordered, dom: wrongDom, domBefore: {inside: true, pm: {text: '', empty: true, before: '', after: 'Quarterly pl'}},
+    answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
+  assert.equal(selectionKept(moved.rows[1]), false);
+  assert.match(verdict({main, branch: moved}).failures.join('\n'), /chrome\/pm\/ordered rep 0 refused, but the editor's selection changed/);
+  const unread = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
+  assert.match(verdict({main, branch: unread}).failures.join('\n'), /was not read before and after/);
   const unrefused = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}}), branch.rows[1]]);
   assert.match(verdict({main, branch: unrefused}).failures.join('\n'), /chrome\/pm\/ordered rep 0 answered selectUnconfirmed where the block-break refusal is due/);
   const unconfirmed = report([row({answer: {ok: false, errorName: 'selectUnconfirmed'}, dom: wrongDom}), branch.rows[1]]);

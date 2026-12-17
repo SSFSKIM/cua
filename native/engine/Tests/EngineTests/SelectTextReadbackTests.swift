@@ -126,8 +126,8 @@ final class SelectTextReadbackTests: XCTestCase {
     let italic = NSRange(location: 73, length: 6)
     XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "alic t"), written: italic, expected: "italic"), .mismatch)
     XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "italic"), written: italic, expected: "italic"), .confirmed)
-    XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", markerUnread: true), written: italic, expected: "italic"), .unread,
-                   "a marker range without its text: AXSelectedText alone does not confirm")
+    XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", markerUnread: true), written: italic, expected: "italic"), .mismatch,
+                   "a marker range without its text: AXSelectedText alone does not confirm, and the field does report a selection")
     XCTAssertEqual(selectionCheck(SelectionRead(range: NSRange(location: 1, length: 6), text: "italic", markerUnread: true), written: italic, expected: "italic"), .mismatch)
     // Safari's "core team": AXSelectedText " core tea", the marker text and the DOM "core team".
     let bold = NSRange(location: 27, length: 9)
@@ -261,6 +261,15 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertEqual(result.last, offset, "the error shows what the field read")
   }
 
+  func testAMarkerRangeWithoutItsTextIsReadForTheWholeWindowAndNotConfirmed() {
+    let unmarked = SelectionRead(range: written, text: "no new marketing", markerUnread: true)
+    let result = poll([unmarked])
+    XCTAssertEqual(result.record.check, .mismatch)
+    XCTAssertGreaterThanOrEqual(result.record.ms, selectReadbackWindowMs, "read on for the window, not ended early as a field reporting nothing")
+    let later = poll([unmarked, unmarked, unmarked, unmarked, SelectionRead(range: written, text: "no new marketing", marker: "no new marketing")])
+    XCTAssertEqual(later.record.check, .confirmed, "a marker text read later still confirms")
+  }
+
   func testAnElementThatReportsNoSelectionEndsEarlyAsUnread() {
     let result = poll([SelectionRead()])
     XCTAssertEqual(result.record.check, .unread)
@@ -295,6 +304,9 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertTrue(caretText.message.contains("so no caret was placed beside it"), caretText.message)
     XCTAssertTrue(caretText.message.contains("The field reports \"alic t\" selected"), "the marker text, where it differs, is the faithful one")
     let long = String(repeating: "word ", count: 40)
+    let unmarked = selectUnconfirmed(app: "Safari", type: .text, last: SelectionRead(range: written, text: "no new marketing", markerUnread: true), written: written, caretStep: false)
+    XCTAssertTrue(unmarked.message.contains("The field reports a selection where it was written, but does not give its text."), unmarked.message)
+    XCTAssertFalse(unmarked.message.contains("no new marketing"), "AXSelectedText is not shown as what was selected")
     let cut = selectUnconfirmed(app: "Notes", type: .text, last: SelectionRead(range: NSRange(location: 0, length: 200), text: long), written: written, caretStep: false)
     XCTAssertTrue(cut.message.contains("…\" selected") || cut.message.contains("\"…"), cut.message)
   }

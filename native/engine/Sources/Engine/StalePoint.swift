@@ -656,9 +656,6 @@ struct StalePointVerdict<Element> {
   /// after #296's has kept the point too (`labelVetoed`), so that main's rules read exactly what main reads and each
   /// refusal main makes keeps its own reason.
   var labelChecks: [StalePointLabelCheck<Element>] = []
-  /// #521: on the label veto's refusal, the keep it replaced (main's verdict), which the element route's press check
-  /// after a wait judges first (`StalePointGate.check`), so a refusal main makes there keeps its reason.
-  var labelVetoedKeep: StalePointKept<Element>?
   var refused: Bool { reason.refuses }
 }
 
@@ -670,10 +667,12 @@ enum StalePointLabelCheck<Element> {
   case hit(ScreenshotNode<Element>, Element)
 }
 
-/// The keep a label veto replaced (`StalePointVerdict.labelVetoedKeep`).
-final class StalePointKept<Element> {
-  let verdict: StalePointVerdict<Element>
-  init(_ verdict: StalePointVerdict<Element>) { self.verdict = verdict }
+/// #521: whether `stalePointVerdict` leaves its label checks pending (`StalePointVerdict.labelChecks`) for its caller to
+/// run after reads of its own: bound only by `StalePointGate.check` around its recheck, whose press check reads after
+/// the verdict's, so every read the veto makes comes after every read main makes in that check. Unbound, the verdict
+/// runs them itself, last.
+enum StalePointLabelChecks {
+  @TaskLocal static var deferred = false
 }
 
 /// The reads the guard makes (the unit tests' seams; `.live` over the Accessibility API).
@@ -1322,7 +1321,8 @@ func stalePointVerdict<Element>(at point: CGPoint, windowShift: CGVector = .zero
                                 reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
   let kept = inertLayerVerdict(at: point, windowShift: windowShift, nodes: nodes, frameless: frameless, recorded: recorded, hit: first,
                                rehit: rehit, sleep: sleep, reads: reads)
-  return labelVetoed(otherControlOnTopVerdict(kept, correctedHit: correctedHit, windowCheck: windowCheck, sleep: sleep, reads), reads)
+  let verdict = otherControlOnTopVerdict(kept, correctedHit: correctedHit, windowCheck: windowCheck, sleep: sleep, reads)
+  return StalePointLabelChecks.deferred ? verdict : labelVetoed(verdict, reads)
 }
 
 /// #521: main's final keep turned into a refusal where it rests on a re-created match whose label never verified it
@@ -1330,8 +1330,8 @@ func stalePointVerdict<Element>(at point: CGPoint, windowShift: CGVector = .zero
 /// reads); every refusal, main's own reasons included, passes as it came. The checks in order, the first unverified
 /// refusing: #296's match `nodeGone`, nothing named as found (as #431's veto refuses), the control beneath #433's layer
 /// still reported; #305's as `interactiveHit`, main's answer for a hit it does not take. Each is marked
-/// `labelUnverified` and carries the keep it replaced (`labelVetoedKeep`).
-private func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
+/// `labelUnverified`.
+func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
   guard !verdict.refused, !verdict.labelChecks.isEmpty else { return verdict }
   var kept = verdict
   kept.labelChecks = []
@@ -1353,7 +1353,6 @@ private func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads
     }
     refused.hitCorrection = verdict.hitCorrection
     refused.labelUnverified = true
-    refused.labelVetoedKeep = StalePointKept(kept)
     return refused
   }
   return kept
@@ -2270,18 +2269,19 @@ struct StalePointGate<Element> {
   }
 
   /// The verdict on `pressed` just before the route acts on it: the first one, or after a wait the recheck's, each
-  /// judged by `stalePointPressVerdict` (#521: a recheck the label veto refused judged on the keep it replaced, main's
-  /// press refusal standing); its record (`rechecked` after a wait; the time and window-list reads of every
-  /// check so far, the first's included; the hit-test time of the last hit judged) and its refusal.
+  /// judged by `stalePointPressVerdict` (#521: a recheck's label checks run after the press is judged, on a keep only);
+  /// its record (`rechecked` after a wait; the time and window-list reads of every check so far, the first's included;
+  /// the hit-test time of the last hit judged) and its refusal.
   func check(_ pressed: Element, waited: Bool, afterActivation: Bool = false, now: () -> Double,
              reads: StalePointReads<Element>) -> (record: StalePointRecord, refusal: EngineError?) {
     let started = now()
-    let rechecked = waited ? recheck() : nil
+    // #521: the recheck's label checks are left pending, so the press is judged on main's verdict, a refusal main makes
+    // there keeping its reason (the element the route resolved before the wait gone with its remount, a resized field
+    // its text no longer read inside), and they run only on a final keep, after every read of main's in this check.
+    let rechecked = waited ? StalePointLabelChecks.$deferred.withValue(true) { recheck() } : nil
     let judged = rechecked?.verdict ?? first
-    // #521: on the label veto's refusal the press is judged on the keep it replaced, main's, so a refusal main makes there
-    // (the element the route resolved before the wait gone with its remount) keeps its reason; past it, the veto's.
-    var verdict = stalePointPressVerdict(pressed, judged.labelVetoedKeep?.verdict ?? judged, reads: reads)
-    if judged.labelVetoedKeep != nil, !verdict.refused || verdict.labelUnverified { verdict = judged }
+    var verdict = stalePointPressVerdict(pressed, judged, reads: reads)
+    if !verdict.refused, !judged.labelChecks.isEmpty, case let vetoed = labelVetoed(judged, reads), vetoed.refused { verdict = vetoed }
     costs.ms += now() - started
     if let rechecked {
       if let again = rechecked.windowsMs { costs.windowsMs = (costs.windowsMs ?? 0) + again }

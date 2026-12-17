@@ -167,7 +167,15 @@ private enum Scene: String, CaseIterable {
   /// `edited` with one of the replacement's parent reads failing (the case's `fault`-th): main's rules read exactly what
   /// main reads, the label checked after them, so a refusal main makes keeps its reason.
   case editedFault
+  /// The field route after a wait (`StalePointGate`): the first check kept the text on its own handle, then the field
+  /// grew by 40 pt and its text was re-created in place, typed over, and the route presses the field; one of the
+  /// replacement's parent reads failing (the case's `fault`-th). The press check reads the text's ancestors to reach the
+  /// field before any label check reads.
+  case fieldResized
 }
+
+/// The scenes judged by the element route's gate after a wait: the recheck is the verdict, read inside the gate.
+private let gateScenes: Set<Scene> = [.remountPressed, .fieldResized]
 
 /// One scene built with the original control's labels, recorded, then the control replaced in place with `now`'s
 /// labels. -> the verdict, the element route's check of what it presses (`StalePointGate.check`), and the elements a
@@ -206,7 +214,7 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
     window.add(page)
     page.add(bar)
   }
-  let editedScene = scene == .edited || scene == .editedFault
+  let editedScene = scene == .edited || scene == .editedFault || scene == .fieldResized
   let textScene = scene == .text || editedScene
   let layer = scene == .layerKept || scene == .layerMoved
   let holder: El
@@ -248,8 +256,8 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
     (group, wrapper) = (badge, wrap)
   }
   let record = Record(window)
-  // `remountPressed`: the first check, before the remount, on the original.
-  let firstKept = scene == .remountPressed ? record.verdict(at: point, hit: original, reads: reads) : nil
+  // The gate's scenes: the first check, before the remount, on the original.
+  let firstKept = gateScenes.contains(scene) ? record.verdict(at: point, hit: original, reads: reads) : nil
   if scene == .nativeShifted {
     for el in [window, bar, original] { el.frame = el.frame?.offsetBy(dx: shift.dx, dy: shift.dy) }
   }
@@ -269,14 +277,28 @@ private func replay(_ scene: Scene, then: [StalePointLabelPart: Slot], now: [Sta
     (layerHolder ?? holder).add(replacement)
   }
   if scene == .layerMoved { beneath?.frame = controlFrame.offsetBy(dx: 200, dy: 0) }
+  if scene == .fieldResized { holder.frame = holder.frame?.insetBy(dx: -20, dy: -20) }
   let posted = CGPoint(x: point.x + shift.dx, y: point.y + shift.dy)
   let hit = scene == .press ? group : replacement
-  let verdict = record.verdict(at: posted, shift: shift, hit: hit, reads: reads)
-  // What the element route presses: the replacement, the control beneath the layer, or (after a wait) the original. The
-  // first check is the verdict itself, or after a wait the one before the remount, the recheck answering the verdict.
-  let gate = StalePointGate(first: firstKept ?? verdict, firstMs: 0) { StalePointRecheck(verdict) }
-  let pressed = scene == .remountPressed ? original : beneath ?? replacement
-  let press = gate.check(pressed, waited: scene == .remountPressed, now: { 0 }, reads: reads).record
+  // What the element route presses: the replacement, the control beneath the layer, or after a wait the original or the
+  // field. Without a wait the gate's first check is the verdict; after one, the first is the check before the remount
+  // and the verdict is the recheck the gate reads itself, as the route's recheck is.
+  let pressed = scene == .remountPressed ? original : scene == .fieldResized ? holder : beneath ?? replacement
+  let verdict: StalePointVerdict<El>
+  let press: StalePointRecord
+  if let firstKept {
+    var rechecked: StalePointVerdict<El>?
+    let gate = StalePointGate(first: firstKept, firstMs: 0) {
+      let again = record.verdict(at: posted, shift: shift, hit: hit, reads: reads)
+      rechecked = again
+      return StalePointRecheck(again)
+    }
+    press = gate.check(pressed, waited: true, now: { 0 }, reads: reads).record
+    verdict = rechecked!
+  } else {
+    verdict = record.verdict(at: posted, shift: shift, hit: hit, reads: reads)
+    press = StalePointGate(first: verdict, firstMs: 0) { StalePointRecheck(verdict) }.check(pressed, waited: false, now: { 0 }, reads: reads).record
+  }
   var names: [ObjectIdentifier: String] = [ObjectIdentifier(original): "A", ObjectIdentifier(replacement): "B"]
   if let group { names[ObjectIdentifier(group)] = "G" }
   if let groupNow { names[ObjectIdentifier(groupNow)] = "H" }
@@ -338,7 +360,7 @@ private func cases(_ scene: Scene) -> [Case] {
         out.append(("\(t)\(d)>\(t2)\(d2)/\(typed)", [.title: t, .description: d, .value: .absent], [.title: t2, .description: d2, .value: .absent], typed, 0))
       }
     } } } }
-  case .editedFault:
+  case .editedFault, .fieldResized:
     for title in [Slot.absent, .open] { for typed in [nil, "Hello world"] { for fault in 0...10 {
       out.append(("\(title)>\(title)/\(typed ?? "-")/\(fault)", [.title: title, .value: .absent], [.title: title, .value: .absent], typed, fault))
     } } }
@@ -486,8 +508,8 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
         if head == was { continue }
         let what = "\(scene) \(c.key): main \(was), head \(head)"
         // A failed parent read leaves the label unknown: #298's region may not read.
-        let cls = scene == .editedFault && c.fault > 0 ? .unknown
-          : labelClass(r.recorded, r.replacement, edited: editedScenes.contains(scene) && (c.edited != nil || scene == .editedFault))
+        let cls = c.fault > 0 ? .unknown
+          : labelClass(r.recorded, r.replacement, edited: editedScenes.contains(scene) && (c.edited != nil || scene != .edited))
         XCTAssertNotEqual(cls, .verified, what)
         XCTAssertNotEqual(cls, .differ, what)
         flips["\(scene) \(cls)", default: 0] += 1
@@ -501,15 +523,16 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
         XCTAssertEqual(h[9], "R", what)
         XCTAssertEqual(h[3], m[3], "the same node: \(what)")
         XCTAssertEqual(Array(h[6...7]), Array(m[6...7]), "the control beneath is main's: \(what)")
-        if m[2] == "recreated" {
+        if !verdictChanged {
+          // The verdict is main's: the press gate refused it, or after a wait the gate's label check on main's keep.
+          XCTAssertTrue(h[8] == "pressedOther" || (gateScenes.contains(scene) && ["nodeGone", "interactiveHit"].contains(h[8])), what)
+        } else if m[2] == "recreated" {
           XCTAssertEqual(Array(h[0...2]), ["nodeGone", "R", "-"], what)
           XCTAssertEqual(h[4], "-", what)
-        } else if m[0] == "recordedHit" {
+        } else {
+          XCTAssertEqual(m[0], "recordedHit", what)
           XCTAssertEqual(Array(h[0...2]), ["interactiveHit", "R", m[2]], what)
           XCTAssertEqual(h[4], m[4], what)
-        } else {
-          XCTAssertEqual(Array(h[0...7]), Array(m[0...7]), "the verdict is main's; only the press gate refuses: \(what)")
-          XCTAssertEqual(h[8], "pressedOther", what)
         }
       }
       scenes[scene] = lines
@@ -550,11 +573,15 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
   /// gone; that refusal and its sentence stand, never the veto's.
   func testAPressOfTheOriginalAfterARemountKeepsMainsRefusal() {
     let r = replay(.remountPressed, then: [.title: .open], now: [.description: .delete])
-    XCTAssertEqual(r.verdict.reason, .nodeGone, "the recheck alone is the veto's")
+    XCTAssertEqual(r.verdict.reason, .sameElement, "the recheck inside the gate is main's, its label check left to the gate")
     XCTAssertEqual(r.press.verdict, .refused)
     XCTAssertEqual(r.press.reason, .pressedOther)
     XCTAssertEqual(r.press.identity, .recreated, "main's keep judged, the replacement found")
     XCTAssertNil(r.press.wire["labelUnverified"])
+    // The field route after a wait: the field grown by 40 pt, its text re-created and typed over in its region; the press
+    // reaches the field through its text, and the region verifies the text.
+    let field = replay(.fieldResized, then: [:], now: [:], editedNow: "Hello world")
+    XCTAssertEqual(field.press.verdict, .kept, "the field typed over in its region, the press reaching it through its text")
   }
 
   /// Each label part is read once (the review of d9239c4e): a text typed over in its editable region whose live title
@@ -586,7 +613,7 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
 }
 
 /// The scenes of #298's edited-in-place exemption.
-private let editedScenes: Set<Scene> = [.edited, .editedFault]
+private let editedScenes: Set<Scene> = [.edited, .editedFault, .fieldResized]
 
 /// The shapes of `testEveryLabelShapeKeepsOnlyWhereItVerified`'s cases, by class.
 private let expectedClasses: [Class: Int] = [.verified: 108, .differ: 108, .unknown: 1728, .oneSided: 432, .none: 25]
@@ -601,10 +628,11 @@ private let expectedFlips: [String: Int] = [
   "edited oneSided": 40, "edited unknown": 100,
   // `overRecreated` and `layerMoved`: none, every one of main's lines a refusal it keeps.
   "layerKept none": 25, "layerKept oneSided": 432, "layerKept unknown": 1688,
-  // `remountPressed`: the recheck's verdict alone; the press of the original stays main's `pressedOther`.
-  "remountPressed none": 25, "remountPressed oneSided": 432, "remountPressed unknown": 1688,
+  // `remountPressed`: none, the press of the original main's `pressedOther` in every case.
   // `editedFault`: a keep of main's whose region walk, after main's reads, met the failed read; every refusal main's.
   "editedFault unknown": 2,
+  // `fieldResized`: likewise after the press check reached the field through the text; main's `pressedOther` kept.
+  "fieldResized unknown": 2,
 ]
 
 private func write(_ scenes: [Scene: [String]], to url: URL) throws {

@@ -1340,3 +1340,15 @@ same element or is refused, never another, and may be refused while its element 
 The guarantee is the same element or a refusal, not that an element still shown keeps its ID: the engine retires some
 reordered siblings whose handles stay, and the service retires IDs a cut tree leaves out (the medium review of
 1dbcf4ee..407c9070). On a remote device the floors do not outlive a task (tech-debt-tracker).
+
+### Table 3 amendment (2026-12-16, #214)
+
+#214 (the own native engine spec's Decision Log, the #214 entry) has `selectText` read the field's selection back on
+cua's macOS engine and fail with `selectUnconfirmed` when the field does not report the requested text selected (the
+vendor-engine rollback runs the vendor's facade and documents and gets neither). `macos/typing`, after the sentence
+ending "so text typed right after it can land before the key takes effect.", now reads:
+
+> `selectText` reads the field's selection back, and succeeds only once the field reports exactly the requested text selected, or its caret right before or after it; otherwise it fails with `selectUnconfirmed`, saying what the field reports selected: typing then would replace other text, so do not type over that selection, and observe the app before any retry. A field that does not report its selection still takes it, and the result's text says the selection could not be confirmed. In the rich text of a Chromium-based app (an editor such as ProseMirror), text that ends at the end of a paragraph or list item, or a caret right after it, cannot be selected exactly, so `selectText` selects nothing there and fails with `selectionNotSettable`: select text that ends before the paragraph's last character, or a caret before a character.
+
+`agent-cursor.md` adds `selectUnconfirmed` to the errors ending in `Unconfirmed`, and its `macos/typing` pointer reads
+"how `selectText` and `typeText` confirm what they did," and "when `selectText` or `typeText` fails".

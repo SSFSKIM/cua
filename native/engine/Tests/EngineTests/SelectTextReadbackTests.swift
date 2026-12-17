@@ -303,11 +303,13 @@ final class SelectTextReadbackTests: XCTestCase {
   }
 
   func testATextThatOccursAgainIsToldApart() {
-    XCTAssertTrue(occursAgain("1", in: "Z\n1\n1\n11.00"))
-    XCTAssertTrue(occursAgain("11", in: "111"), "overlapping")
-    XCTAssertFalse(occursAgain("core team", in: "We keep the core team and ship on time."))
-    XCTAssertTrue(occursAgain("flat.\nThen", in: "flat.\n\nThen and flat.\nThen"), "each run of breaks as one")
-    XCTAssertFalse(occursAgain("", in: "abc"))
+    XCTAssertTrue(shiftCouldRepeat("1", at: 6, in: "Z\n1\n1\n11.00"), "the first digit of 11.00, the second within reach")
+    XCTAssertFalse(shiftCouldRepeat("1", at: 7, in: "Z\n1\n1\n11.00"), "the last: a shift lands only later")
+    XCTAssertFalse(shiftCouldRepeat("beta", at: 26, in: "alpha beta gamma \u{1F600} delta beta"), "a plain input: no break before, no shift")
+    XCTAssertFalse(shiftCouldRepeat("beta", at: 6, in: "alpha beta gamma \u{1F600} delta beta"), "no break before")
+    XCTAssertTrue(shiftCouldRepeat("cat", at: 7, in: "x\n\nthe cat sat; the cat ran"))
+    XCTAssertFalse(shiftCouldRepeat("core team", at: 28, in: "Quarterly plan\n\nWe keep the core team and ship on time."))
+    XCTAssertFalse(shiftCouldRepeat("", at: 0, in: "abc"))
     let error = selectIndistinct(app: "Safari", type: .text)
     XCTAssertEqual(error.errorName, "selectUnconfirmed")
     XCTAssertTrue(error.message.contains("occurs more than once"), error.message)

@@ -484,8 +484,8 @@ export async function quitLane(lane) {
 }
 
 const nodesOf = shot => (Array.isArray(shot?.nodes) ? shot.nodes : []);
-export async function observe(s, lane, includeScreenshot = false) {
-  const {result} = await s.client.execute('get_app_state', {app: lane.path, includeScreenshot});
+export async function observe(s, lane, screenshots = null) {
+  const {result} = await s.client.execute('get_app_state', screenshots ? {app: lane.path, includeScreenshot: true, outputDirectory: screenshots} : {app: lane.path, includeScreenshot: false});
   return result;
 }
 export function findNode(shot, target) {

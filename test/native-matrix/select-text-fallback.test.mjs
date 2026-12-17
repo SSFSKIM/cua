@@ -10,13 +10,13 @@ const TEXT = `Note: keep the budget flat.${BLOCK}Then we ship${BLOCK}${BLOCK}bet
 test('the keys an agent presses: one shift+Right per character, a surrogate pair and its modifier as one', () => {
   assert.equal(graphemes('\u{1F44D}\u{1F3FD} thumbs'), 8);
   assert.equal(keysOf(row('ordered'), {place: 'select', extend: 'arrows'}), Array(9).fill('shift+Right').join(' '));
-  assert.equal(keysOf(row('ordered'), {place: 'click', extend: 'end'}), 'shift+End');
+  assert.equal(keysOf(row('ordered'), {place: 'click', extend: 'lineEnd'}), 'shift+super+Right');
   assert.equal(keysOf(row('fromBreak'), {place: 'select', extend: 'arrows'}), ['Left', ...Array(5).fill('shift+Right')].join(' '), 'back over the break, then over it and Then');
   assert.equal(keysOf(row('fromBreak'), {place: 'click', extend: 'arrows'}), Array(5).fill('shift+Right').join(' '));
   assert.equal(keysOf(row('caretAfter'), {place: 'select', extend: 'arrows'}), Array(5).fill('Right').join(' '));
-  assert.equal(keysOf(row('caretAfter'), {place: 'select', extend: 'end'}), 'End');
+  assert.equal(keysOf(row('caretAfter'), {place: 'select', extend: 'lineEnd'}), 'super+Right');
   assert.equal(keysOf(row('caretAfter'), {place: 'click', extend: 'none'}), null, 'the click places the caret after it');
-  assert.deepEqual(variantsOf('safari', row('ordered')), [{place: 'click', extend: 'arrows'}, {place: 'click', extend: 'end'}]);
+  assert.deepEqual(variantsOf('safari', row('ordered')), [{place: 'click', extend: 'arrows'}, {place: 'click', extend: 'lineEnd'}]);
   assert.deepEqual(variantsOf('chrome', row('beforeImage')), [{place: 'select', extend: 'arrows'}, {place: 'click', extend: 'arrows'}]);
 });
 
@@ -42,9 +42,11 @@ test('a fallback works only when the DOM held exactly the selection and the typi
   assert.equal(fallbackVerdict(rowOf({place: {ok: false, errorName: 'backgroundClickRefused'}})), 'place: backgroundClickRefused');
   assert.equal(fallbackVerdict(rowOf({typed: at(TEXT.slice(0, exp.start) + MARKER + TEXT.slice(exp.end + 1), 0, 0)})), 'typed wrong', 'the next block joined');
   assert.equal(fallbackVerdict(rowOf({problem: 'x'})), 'harness');
+  assert.equal(fallbackVerdict(rowOf({type: {ok: false, errorName: 'typeUnconfirmed'}})), 'works', 'judged by the text, type_text\'s answer counted apart');
+  assert.equal(fallbackVerdict(rowOf({type: {ok: false, errorName: 'userIntervened'}})), 'type: userIntervened');
   const rows = [rowOf(), rowOf({rep: 1, selected: at(TEXT, 0, 1)})];
   rows.forEach(r => { r.verdict = fallbackVerdict(r); });
-  assert.deepEqual(fallbackTable(rows).map(t => [t.works, t.n, t.other]), [[1, 2, {'selection wrong': 1}]]);
+  assert.deepEqual(fallbackTable(rows).map(t => [t.works, t.typedOk, t.n, t.other]), [[1, 1, 2, {'selection wrong': 1}]]);
   const claim = {lane: 'chrome', placement: 'front', place: 'select', extend: 'arrows'};
   assert.equal(fallbackJudge({reps: 3, lanes: {chrome: {done: true}}, rows}, {claims: []}).pass, true);
   assert.match(fallbackJudge({reps: 3, lanes: {chrome: {done: true}}, rows}, {claims: [claim]}).failures.join('\n'), /rep 1: selection wrong/);

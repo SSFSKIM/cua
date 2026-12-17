@@ -457,19 +457,16 @@ func markerAware(_ read: SelectionRead, known: inout Bool) -> SelectionRead {
   return read
 }
 
-/// Whether `text` occurs more than once in `haystack`, overlapping occurrences counted, each run of line breaks as one.
-func occursAgain(_ text: String, in haystack: String) -> Bool {
-  let needle = singleBreaks(text) as NSString, hay = singleBreaks(haystack) as NSString
-  guard needle.length > 0 else { return false }
-  var from = 0, count = 0
-  while from < hay.length {
-    let found = hay.range(of: needle as String, options: .literal, range: NSRange(location: from, length: hay.length - from))
-    guard found.location != NSNotFound else { break }
-    count += 1
-    if count > 1 { return true }
-    from = found.location + 1
-  }
-  return false
+/// Whether a WebKit rich text's selection written at `location` (value units) could have landed on the same text at
+/// another place (#214, the review of 0d5426ae..0ae90b55): its setter counts one break per block where its value shows
+/// two, so a range written by value offsets lands later by up to the breaks before it, never earlier. So: a line break
+/// before `location`, and `text` again after it. A plain field (no break before) lands where written.
+func shiftCouldRepeat(_ text: String, at location: Int, in value: String) -> Bool {
+  let hay = value as NSString, needle = text as NSString
+  guard needle.length > 0, location >= 0, location < hay.length else { return false }
+  let breaks = hay.substring(to: location).unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
+  guard breaks, location + 1 < hay.length else { return false }
+  return hay.range(of: text, options: .literal, range: NSRange(location: location + 1, length: hay.length - location - 1)).location != NSNotFound
 }
 
 /// The text of a marker range in the element (AXStringForTextMarkerRange); nil when it gives none.
@@ -678,9 +675,9 @@ extension Engine {
       // #405: a field that classifies closed while its selection is read back is read and written no further.
       if readback.last.closed { meta.selectReadback = readback.record; throw selectClosedAfterWrite(app: app.displayName) }
       // A non-Chromium web text confirmed by its marker text alone: its range reads back as written wherever it selected,
-      // so a text that occurs again is not confirmed (the review of 0d5426ae..0ae90b55).
+      // so a text its write could have reached again is not confirmed (the review of 0d5426ae..0ae90b55).
       if readback.record.check == .confirmed, readback.last.marker != nil, webAccessibility.pageEngine(app.appPath) != .chromium,
-         occursAgain(match.text, in: searched.plain ?? searched.markdown?.text ?? "") {
+         shiftCouldRepeat(match.text, at: found.range.location, in: searched.plain ?? searched.markdown?.text ?? "") {
         readback.record.check = .indistinct
       }
       var finalRange = textRange

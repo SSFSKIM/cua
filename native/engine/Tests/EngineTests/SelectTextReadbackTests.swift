@@ -82,7 +82,7 @@ final class SelectTextReadbackTests: XCTestCase {
     let result = withUnsafeMutablePointer(to: &calls) { placedMatch(found, plain: plain, read: reader(plain, calls: $0)) }
     XCTAssertEqual(result.match, found)
     XCTAssertFalse(result.moved)
-    XCTAssertEqual(calls, [NSRange(location: 0, length: 36)], "one read, to one unit past the match's end")
+    XCTAssertEqual(calls, [NSRange(location: 0, length: 38)], "one read, to three units past the match's end")
     let unread = placedMatch(found, plain: plain, read: { _ in nil })
     XCTAssertEqual(unread.match, found, "no range-space text: the read-back judges")
   }
@@ -126,6 +126,9 @@ final class SelectTextReadbackTests: XCTestCase {
     let italic = NSRange(location: 73, length: 6)
     XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "alic t"), written: italic, expected: "italic"), .mismatch)
     XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "italic"), written: italic, expected: "italic"), .confirmed)
+    XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", markerUnread: true), written: italic, expected: "italic"), .unread,
+                   "a marker range without its text: AXSelectedText alone does not confirm")
+    XCTAssertEqual(selectionCheck(SelectionRead(range: NSRange(location: 1, length: 6), text: "italic", markerUnread: true), written: italic, expected: "italic"), .mismatch)
     // Safari's "core team": AXSelectedText " core tea", the marker text and the DOM "core team".
     let bold = NSRange(location: 27, length: 9)
     XCTAssertEqual(selectionCheck(SelectionRead(range: bold, text: " core tea", marker: "core team"), written: bold, expected: "core team"), .confirmed)
@@ -148,13 +151,30 @@ final class SelectTextReadbackTests: XCTestCase {
     for phrase in ["beta step", "line two", "\u{1F44D}\u{1F3FD} thumbs", "flat."] {
       XCTAssertTrue(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
     }
-    for phrase in ["beta ste", "line one", "Old plans", "ends here", "flat.\nThen", "one\nline"] {
+    for phrase in ["beta ste", "line one", "Old plans", "ends here", "flat.\nThen", "one\nline", "Logo ", "Logo \n"] {
       XCTAssertFalse(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
     }
+    // An image after the match is no block's end; a block that ends before one still is.
+    let imageAfterBreak = "end.\n\n\nnext"
+    XCTAssertTrue(placedMatch(textMatch(of: "end.", prefix: "", suffix: "", markdown: nil, plain: imageAfterBreak)!, plain: imageAfterBreak,
+                              read: reader("end.\u{FFFC}next")).endsAtBreak)
     XCTAssertFalse(placedMatch(found("beta step"), plain: value, read: reader(value)).endsAtBreak, "a range space that counts the break")
     let refused = selectAtBreakRefused(app: "Notes", type: .text)
     XCTAssertEqual(refused.errorName, "selectionNotSettable")
     XCTAssertTrue(refused.message.hasPrefix("Nothing was selected: the requested text ends at the end of a paragraph or list item"), refused.message)
+  }
+
+  func testAStartAtABlockBreakTheRangeSpaceDoesNotCountIsFlagged() {
+    let found = { (phrase: String) in textMatch(of: phrase, prefix: "", suffix: "", markdown: nil, plain: self.value)! }
+    let start = placedMatch(found("\nThen"), plain: value, read: reader(ranged))
+    XCTAssertTrue(start.startsAtBreak, "the moved range would start at \"Then\", leaving the break out")
+    for phrase in ["flat.\nThen", "Then", "one\nline", "\nline two"] {
+      XCTAssertFalse(placedMatch(found(phrase), plain: value, read: reader(ranged)).startsAtBreak, phrase)
+    }
+    XCTAssertFalse(placedMatch(found("\nThen"), plain: value, read: reader(value)).startsAtBreak, "a range space that counts the break")
+    let refused = selectAtBreakRefused(app: "Notes", type: .text, atStart: true)
+    XCTAssertEqual(refused.errorName, "selectionNotSettable")
+    XCTAssertTrue(refused.message.hasPrefix("Nothing was selected: the requested text starts with the line break between two paragraphs"), refused.message)
   }
 
   // MARK: the reads
@@ -189,6 +209,14 @@ final class SelectTextReadbackTests: XCTestCase {
                                                                  selectedTextMarkerRangeAttribute: "markers" as CFString] },
                                    string: string, markerText: { _, value in (value as? String) == "markers" ? "ew marketing. Ol" : nil })
     XCTAssertEqual(marked.marker, "ew marketing. Ol")
+    XCTAssertFalse(marked.markerUnread)
+    let unmarked = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "no new marketing" as CFString,
+                                                                   selectedTextMarkerRangeAttribute: "markers" as CFString] },
+                                     string: string, markerText: { _, _ in nil })
+    XCTAssertEqual(unmarked, SelectionRead(range: written, text: "no new marketing", markerUnread: true))
+    let none = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: axRangeValue(CFRange(location: NSNotFound, length: 0))] },
+                                 string: string, markerText: { _, _ in nil })
+    XCTAssertNil(none.range, "NSNotFound is no range")
   }
 
   func testAPasswordFieldIsReadClosedAndNothingOfItKept() {

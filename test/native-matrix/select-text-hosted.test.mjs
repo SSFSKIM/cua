@@ -47,6 +47,10 @@ test('a row is judged by what the target holds selected, never by the engine\'s 
   assert.deepEqual(truthOf(textedit), {text: 'beta', collapsed: false, before: 'alpha ', after: ' gamma'});
   assert.equal(selectionVerdict(textedit), 'right');
   assert.equal(selectionVerdict({...textedit, ax: {value: 'alpha beta gamma', selectedRange: {location: 7, length: 4}}}), 'wrong');
+  const ambiguous = {id: 'ambiguous', text: 'cat', prefix: 'the ', suffix: ' ran'};
+  assert.equal(selectionVerdict(row({phrase: ambiguous, dom: {inside: true, pm: {text: 'cat', empty: false, before: ' sat; the ', after: ' ran; the do'}}})), 'right');
+  assert.equal(selectionVerdict(row({phrase: ambiguous, dom: {inside: true, pm: {text: 'cat', empty: false, before: 'the ', after: ' sat; the ca'}}})), 'wrong',
+    'the same words at another occurrence than prefix and suffix place');
 });
 
 const report = (rows, extra = {}) => ({reps: 3, lanes: {chrome: {done: true}}, rows: rows.map(r => ({...r, verdict: selectionVerdict(r)})), minimized: [], ...extra});
@@ -71,6 +75,14 @@ test('the verdict needs main\'s wrong success, none on the branch, and no right 
   assert.match(verdict({main, branch: {...branch, reps: 1}}).failures.join('\n'), /ran 1 reps/);
   assert.match(verdict({main, branch: report([row({dom: null}), branch.rows[1]])}).failures.join('\n'), /could not be read/);
   assert.equal(verdict({main: null, branch}).pass, false);
+
+  const ordered = {id: 'ordered', text: 'beta step'};
+  const refused = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
+  assert.equal(verdict({main, branch: refused}).pass, true, verdict({main, branch: refused}).failures.join('; '));
+  const unrefused = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}}), branch.rows[1]]);
+  assert.match(verdict({main, branch: unrefused}).failures.join('\n'), /chrome\/pm\/ordered rep 0 answered selectUnconfirmed where the block-break refusal is due/);
+  const unconfirmed = report([row({answer: {ok: false, errorName: 'selectUnconfirmed'}, dom: wrongDom}), branch.rows[1]]);
+  assert.match(verdict({main, branch: unconfirmed}).failures.join('\n'), /chrome\/pm\/reported rep 0 answered selectUnconfirmed where a confirmed selection is due/);
 });
 
 test('the tally and the cost', () => {

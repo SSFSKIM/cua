@@ -72,6 +72,8 @@ export const DOC_PHRASES = Object.freeze([
   {id: 'acrossBold', text: 'core team and ship'},
   {id: 'last', text: 'ends here'},
   {id: 'acrossBlocks', text: 'flat.\nThen'},
+  {id: 'fromBreak', text: '\nThen'},
+  {id: 'beforeImage', text: 'Logo '},
   {id: 'caretBefore', text: 'Old plans', type: 'cursor_before'},
   {id: 'caretAfter', text: 'flat.', type: 'cursor_after'},
 ]);
@@ -185,16 +187,33 @@ export function truthOf(row) {
   if (row.target === 'pm' && d.pm) return {text: d.pm.text, collapsed: d.pm.empty, before: d.pm.before, after: d.pm.after};
   return {text: d.domText, collapsed: d.collapsed, before: d.before, after: d.after};
 }
-// Whether the target holds exactly what the row asked: the text, or a caret right before or after it (NBSP read as a
-// space, as Chrome's accessibility value may show it). -> 'right' | 'wrong' | 'unread'.
+// Whether the target holds exactly what the row asked: the text, or a caret right before or after it, at the occurrence
+// its prefix and suffix place (NBSP read as a space, as Chrome's accessibility value may show it).
+// -> 'right' | 'wrong' | 'unread'.
 export function selectionVerdict(row) {
   const truth = truthOf(row);
   if (!truth) return 'unread';
   if (truth.outside) return 'wrong';
   const type = row.phrase.type ?? 'text', want = nbspAsSpace(row.phrase.text);
-  if (type === 'text') return nbspAsSpace(truth.text) === want ? 'right' : 'wrong';
+  const prefix = nbspAsSpace(row.phrase.prefix ?? ''), suffix = nbspAsSpace(row.phrase.suffix ?? '');
+  const before = nbspAsSpace(truth.before ?? ''), after = nbspAsSpace(truth.after ?? '');
+  if (type === 'text') return nbspAsSpace(truth.text) === want && before.endsWith(prefix) && after.startsWith(suffix) ? 'right' : 'wrong';
   if (!truth.collapsed) return 'wrong';
-  return (type === 'cursor_before' ? nbspAsSpace(truth.after ?? '').startsWith(want) : nbspAsSpace(truth.before ?? '').endsWith(want)) ? 'right' : 'wrong';
+  return (type === 'cursor_before' ? after.startsWith(want + suffix) && before.endsWith(prefix) : before.endsWith(prefix + want) && after.startsWith(suffix)) ? 'right' : 'wrong';
+}
+
+// What the branch must answer where #214's design fixes it, on Chromium's rich text (Chrome for Testing and the
+// Electron fixture, the ProseMirror and contenteditable editors): the rows its range space can hold, selected and
+// confirmed by the read-back; the rows that end, or start, at a block break its ranges do not count, refused
+// (selectionNotSettable) before anything is written.
+export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: ['pm', 'ce']});
+export const CONFIRMED_IDS = Object.freeze(['bold', 'italic', 'listItem', 'callout', 'reported', 'afterCallout', 'code', 'ambiguous', 'nbsp', 'nbspSpan',
+  'afterImage', 'beforeImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore']);
+export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak']);
+export function expectedOf(row) {
+  if (!CHROMIUM_RICH.lanes.includes(row.lane) || !CHROMIUM_RICH.targets.includes(row.target)) return null;
+  if (CONFIRMED_IDS.includes(row.phrase?.id)) return 'confirmed';
+  return REFUSED_IDS.includes(row.phrase?.id) ? 'refused' : null;
 }
 
 // ---- the verdict ----------------------------------------------------------------------------------------------------
@@ -223,8 +242,8 @@ export function tally(report) {
 // The gate's verdict over main's cells (the control) and this checkout's: main must answer ok over a wrong selection
 // at least once (the defect the gate exists for, shown on the same runner); the branch never: each row it answers ok
 // holds exactly the requested text or caret, confirmed by its read-back; it answers selectUnconfirmed over no right
-// selection; every row main answered ok over a right selection the branch answers ok too; and the harness read every
-// row of both. -> {pass, failures}.
+// selection; every row main answered ok over a right selection the branch answers ok too; each row `expectedOf` names
+// is answered as named; and the harness read every row of both. -> {pass, failures}.
 export function verdict({main, branch, minReps = REPS}) {
   const failures = [];
   if (!main) failures.push('main\'s cells did not report');
@@ -246,6 +265,13 @@ export function verdict({main, branch, minReps = REPS}) {
   for (const r of allRows(branch)) {
     if (mainRight.has(key(r)) && !r.answer?.ok) failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.errorName} where main selected it right`);
     if (r.answer?.ok && r.verdict === 'right' && checkOf(r) !== 'confirmed') failures.push(`branch: ${key(r)} rep ${r.rep} ok without a confirmed read-back`);
+    const expected = expectedOf(r);
+    if (expected === 'confirmed' && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed')) {
+      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${r.verdict})` : r.answer?.errorName} where a confirmed selection is due`);
+    }
+    if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
+      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the block-break refusal is due`);
+    }
   }
   return {pass: failures.length === 0, failures, main: m, branch: b};
 }

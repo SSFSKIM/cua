@@ -262,27 +262,45 @@ func rangeSpaceMatch(_ match: TextMatch, value: [UInt16], ranged: [UInt16], map:
                    text: String(utf16CodeUnits: Array(ranged[first...last]), count: last - first + 1), markdown: match.markdown)
 }
 
+/// Where select_text writes a plain match (#214) (`placedMatch`), and the block breaks at its edges.
+struct PlacedMatch: Equatable {
+  var match: TextMatch
+  /// The match was moved into the element's range space.
+  var moved = false
+  /// The value's unit right after the match is a line break the range space does not count (the end of a Chromium rich
+  /// text's paragraph or list item), where a range's end, or a caret, is the next block's start: Chromium's selection
+  /// then takes the break with it and its caret lands in the next block, which no read of its ranges can tell apart
+  /// (hosted run 49951531401: "beta step" selected with the break after it, AXSelectedText reading "beta step"). An
+  /// inline object right after the match (two breaks in the value, one U+FFFC in the range space) is no block's end.
+  var endsAtBreak = false
+  /// The match's first unit is such a break ("\nThen"): the range space has no place before it but the next block's
+  /// start, so the selection would leave the break out, and a caret before it would land after it.
+  var startsAtBreak = false
+}
+
 /// Where select_text writes a plain match (#214): unchanged when the element's range space reads the value's own units
-/// up to one unit past the match's end, or gives no text; else moved into the range space (`rangeSpaceMatch`), or left
-/// unchanged, for the read-back to judge, when it cannot be moved. `endsAtBreak`: the value's unit right after the
-/// match is a line break the range space does not count (the end of a Chromium rich text's paragraph or list item),
-/// where a range's end, or a caret, is the next block's start: Chromium's selection then takes the break with it and its
-/// caret lands in the next block, which no read of its ranges can tell apart (hosted run 49951531401: "beta step"
-/// selected with the break after it, AXSelectedText reading "beta step").
-func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) -> (match: TextMatch, moved: Bool, endsAtBreak: Bool) {
-  let end = match.range.location + match.range.length
+/// up to the match's end and a little past it, or gives no text; else moved into the range space (`rangeSpaceMatch`), or
+/// left unchanged, for the read-back to judge, when it cannot be moved; with the block breaks at its edges.
+func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) -> PlacedMatch {
+  let start = match.range.location, end = start + match.range.length
   let value = Array(plain.utf16)
-  guard end > 0, end <= value.count else { return (match, false, false) }
-  let through = min(value.count, end + 1)
-  guard let ranged = rangeSpacePrefix(length: through, read: read) else { return (match, false, false) }
+  guard match.range.length > 0, start >= 0, end <= value.count else { return PlacedMatch(match: match) }
+  // Three units past the end tell a block's end (one break) from an inline object (two, then text).
+  let through = min(value.count, end + 3)
+  guard let ranged = rangeSpacePrefix(length: through, read: read) else { return PlacedMatch(match: match) }
   let units = Array(ranged.utf16)
-  if units.count >= through, Array(units[0..<through]) == Array(value[0..<through]) { return (match, false, false) }
+  if units.count >= through, Array(units[0..<through]) == Array(value[0..<through]) { return PlacedMatch(match: match) }
   let prefix = Array(value[0..<through])
   let map = alignedOffsets(value: prefix, ranged: units)
-  let endsAtBreak = through > end && (prefix[end] == 0x0A || prefix[end] == 0x0D) && map[end] == nil
-    && map[end - 1] != nil
-  guard let moved = rangeSpaceMatch(match, value: prefix, ranged: units, map: map) else { return (match, false, endsAtBreak) }
-  return (moved, moved.range != match.range || moved.text != match.text, endsAtBreak)
+  let isBreak = { (i: Int) in i < prefix.count && (prefix[i] == 0x0A || prefix[i] == 0x0D) }
+  let objectAfter = map[end - 1].map { $0 + 1 < units.count && units[$0 + 1] == 0xFFFC } == true && isBreak(end + 1) && !isBreak(end + 2)
+  var placed = PlacedMatch(match: match)
+  placed.endsAtBreak = isBreak(end) && map[end] == nil && map[end - 1] != nil && !objectAfter
+  placed.startsAtBreak = isBreak(start) && map[start] == nil
+  guard let moved = rangeSpaceMatch(match, value: prefix, ranged: units, map: map) else { return placed }
+  placed.match = moved
+  placed.moved = moved.range != match.range || moved.text != match.text
+  return placed
 }
 
 // MARK: #214: the read-back after the write
@@ -294,11 +312,14 @@ func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) 
 /// AXStringForRange in its value's units while its selection lands by other units; its marker text is what its DOM
 /// selects (hosted run 49951531401: "italic" written, AXSelectedText "italic", markers and the DOM "alic t").
 /// `closed`: the element classified as a password field or unreadable (#405), so nothing of it was kept.
+/// `markerUnread`: the element answered a selected marker range but gave no text for it, so its selection is not judged
+/// by AXSelectedText, which WebKit answers in other units than it selects by.
 struct SelectionRead: Equatable {
   var range: NSRange?
   var text: String?
   var marker: String?
   var closed = false
+  var markerUnread = false
 }
 
 /// What one read shows of the selection select_text wrote.
@@ -316,12 +337,14 @@ enum SelectionCheck: String, Equatable {
 /// marker text where the element has one, with each run of line breaks counted as one (WebKit's markers show one break
 /// between blocks where its value shows two, and its AXSelectedText answers in other units than its selection, so
 /// there the markers alone are what it selected), else AXSelectedText exactly, unit for unit. Any other range read, or
-/// other text, is a mismatch; a read missing the range or the text is unread. The range is required as well as the
+/// other text, is a mismatch; a read missing the range or the text (the marker text where there is a marker range) is
+/// unread. The range is required as well as the
 /// text, so a read taken before the app applied the write (its old selection) is never taken for the new one, even
 /// when it holds the same words elsewhere (a phrase that prefix or suffix placed).
 func selectionCheck(_ read: SelectionRead, written: NSRange, expected: String) -> SelectionCheck {
   if read.closed { return .unread }
   if let range = read.range, range != written { return .mismatch }
+  if read.markerUnread { return .unread }
   if let marker = read.marker {
     if singleBreaks(marker) != singleBreaks(expected) { return .mismatch }
   } else if let text = read.text, text != expected {
@@ -368,14 +391,17 @@ func liveSelectionRead(_ element: AXUIElement, ax: AXOps, string: (AXUIElement, 
   case .closed: return SelectionRead(closed: true)
   case .failed: return SelectionRead()
   case .read(let read):
+    // A range past any field's length (NSNotFound for no selection) is no range read (`readbackLengthLimit`).
     let range = rangeWire(read.values[kAXSelectedTextRangeAttribute]).flatMap { wire -> NSRange? in
-      guard let location = wire["location"], let length = wire["length"] else { return nil }
+      guard let location = wire["location"], let length = wire["length"], location >= 0, length >= 0,
+            location <= readbackLengthLimit, length <= readbackLengthLimit - location else { return nil }
       return NSRange(location: location, length: length)
     }
     var text = plainText(read.values[kAXSelectedTextAttribute])
     if let range, range.length > 0, text?.isEmpty ?? true { text = string(element, range) }
-    let marker = read.values[selectedTextMarkerRangeAttribute].flatMap { markerText(element, $0) }
-    return SelectionRead(range: range, text: text, marker: marker)
+    let markerRange = read.values[selectedTextMarkerRangeAttribute]
+    let marker = markerRange.flatMap { markerText(element, $0) }
+    return SelectionRead(range: range, text: text, marker: marker, markerUnread: markerRange != nil && marker == nil)
   }
 }
 
@@ -481,9 +507,16 @@ func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead
 }
 
 /// #214: a selection whose end, or a caret after the text, falls where the value shows a block break its ranges do not
-/// count (`placedMatch`'s `endsAtBreak`): refused before anything is written, since the app would take the break with
+/// count (`placedMatch`'s `endsAtBreak`), or a selection or a caret before the text that starts with one
+/// (`startsAtBreak`, `atStart`): refused before anything is written, since the app would take the break with
 /// the selection, or put the caret in the next block, and no read of its ranges could tell.
-func selectAtBreakRefused(app: String, type: TextSelectionType) -> EngineError {
+func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = false) -> EngineError {
+  if atStart {
+    let what = type == .text ? "a selection cannot start at that break: it would leave the break out, so typing over it would not join the two"
+      : "a caret placed before that break lands after it, at the start of the next paragraph or list item"
+    return EngineError(name: "selectionNotSettable",
+      "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). Leave the line break out of the requested text, or select text that starts after it.")
+  }
   let what = type == .text ? "a selection cannot end there without taking the line break after it, so typing over it would join the next paragraph or list item to it"
     : "a caret placed there lands at the start of the next paragraph or list item"
   return EngineError(name: "selectionNotSettable",
@@ -518,11 +551,12 @@ extension Engine {
         throw selectTextNotFound
       }
       // #214: a plain match moved into the element's range space where it counts other units than its value; an end at
-      // a block break no range can hold is refused before anything is written.
+      // a block break no range can hold, or a start at one, is refused before anything is written.
       var match = found
       if !found.markdown, let plain = searched.plain {
         let placed = placedMatch(found, plain: plain, read: { stringForRange(of: target.element, range: $0) })
         if placed.endsAtBreak, selectionType != .cursorBefore { throw selectAtBreakRefused(app: app.displayName, type: selectionType) }
+        if placed.startsAtBreak, selectionType != .cursorAfter { throw selectAtBreakRefused(app: app.displayName, type: selectionType, atStart: true) }
         match = placed.match
       }
       // Route 3's held activation when the app does not believe it has focus (FocusHold.swift), before the focus.
@@ -553,6 +587,7 @@ extension Engine {
       if selectionType != .text, readback.record.check != .mismatch {
         let caret = selectionType.selection(textRange)
         finalRange = NSRange(location: caret.location, length: 0)
+        try guarding.checkInFlight()
         meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(caret)); return true }
         guard written == .success else { throw EngineError(name: "actionFailed", "The element did not accept the text selection.") }
         let placed = finalRange

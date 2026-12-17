@@ -8,7 +8,7 @@
 #   sh scripts/native-matrix/select-text-gate.sh
 set -eu
 BASE=0d5426aeee55f198a704e810924651f0d00605fa  # #214's base (main with #708)
-PHASES="${SELECT_TEXT_PHASES:-probe cells}"
+PHASES="${SELECT_TEXT_PHASES:-cells}"
 OUT="$PWD/select-text-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
 while IFS= read -r line; do

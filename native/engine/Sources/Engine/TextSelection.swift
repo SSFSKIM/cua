@@ -262,30 +262,42 @@ func rangeSpaceMatch(_ match: TextMatch, value: [UInt16], ranged: [UInt16], map:
                    text: String(utf16CodeUnits: Array(ranged[first...last]), count: last - first + 1), markdown: match.markdown)
 }
 
-/// Where select_text writes a plain match (#214): unchanged when the element's range space reads the value's own units up
-/// to the match's end, or gives no text; else moved into the range space (`rangeSpaceMatch`), or left unchanged, for the
-/// read-back to judge, when it cannot be moved. -> the match to write and whether it was moved.
-func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) -> (match: TextMatch, moved: Bool) {
+/// Where select_text writes a plain match (#214): unchanged when the element's range space reads the value's own units
+/// up to one unit past the match's end, or gives no text; else moved into the range space (`rangeSpaceMatch`), or left
+/// unchanged, for the read-back to judge, when it cannot be moved. `endsAtBreak`: the value's unit right after the
+/// match is a line break the range space does not count (the end of a Chromium rich text's paragraph or list item),
+/// where a range's end, or a caret, is the next block's start: Chromium's selection then takes the break with it and its
+/// caret lands in the next block, which no read of its ranges can tell apart (hosted run 49951531401: "beta step"
+/// selected with the break after it, AXSelectedText reading "beta step").
+func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) -> (match: TextMatch, moved: Bool, endsAtBreak: Bool) {
   let end = match.range.location + match.range.length
   let value = Array(plain.utf16)
-  guard end > 0, end <= value.count, let ranged = rangeSpacePrefix(length: end, read: read) else { return (match, false) }
+  guard end > 0, end <= value.count else { return (match, false, false) }
+  let through = min(value.count, end + 1)
+  guard let ranged = rangeSpacePrefix(length: through, read: read) else { return (match, false, false) }
   let units = Array(ranged.utf16)
-  if units.count >= end, Array(units[0..<end]) == Array(value[0..<end]) { return (match, false) }
-  let prefix = Array(value[0..<end])
-  guard let moved = rangeSpaceMatch(match, value: prefix, ranged: units, map: alignedOffsets(value: prefix, ranged: units)) else { return (match, false) }
-  return (moved, moved.range != match.range || moved.text != match.text)
+  if units.count >= through, Array(units[0..<through]) == Array(value[0..<through]) { return (match, false, false) }
+  let prefix = Array(value[0..<through])
+  let map = alignedOffsets(value: prefix, ranged: units)
+  let endsAtBreak = through > end && (prefix[end] == 0x0A || prefix[end] == 0x0D) && map[end] == nil
+    && map[end - 1] != nil
+  guard let moved = rangeSpaceMatch(match, value: prefix, ranged: units, map: map) else { return (match, false, endsAtBreak) }
+  return (moved, moved.range != match.range || moved.text != match.text, endsAtBreak)
 }
 
 // MARK: #214: the read-back after the write
 
-/// One read of the element's selection after select_text's write (`liveSelectionRead`): AXSelectedTextRange, and the
-/// text that shows what the selection holds: for a text selection AXSelectedText (or, when that reads nothing for a
-/// non-empty range, AXStringForRange of the range read); for a caret the units on the requested text's side of it, as
-/// many as the text has (AXStringForRange). `closed`: the element classified as a password field or unreadable (#405),
-/// so nothing of it was kept.
+/// One read of the element's selection after select_text's write (`liveSelectionRead`): AXSelectedTextRange; the text
+/// on it, AXSelectedText (or, when that reads nothing for a non-empty range, AXStringForRange of the range read); and
+/// where the element has text markers (WebKit, Chromium), the selected marker range's own text
+/// (AXStringForTextMarkerRange of AXSelectedTextMarkerRange). WebKit's rich text answers AXSelectedText and
+/// AXStringForRange in its value's units while its selection lands by other units; its marker text is what its DOM
+/// selects (hosted run 49951531401: "italic" written, AXSelectedText "italic", markers and the DOM "alic t").
+/// `closed`: the element classified as a password field or unreadable (#405), so nothing of it was kept.
 struct SelectionRead: Equatable {
   var range: NSRange?
   var text: String?
+  var marker: String?
   var closed = false
 }
 
@@ -299,16 +311,40 @@ enum SelectionCheck: String, Equatable {
   case unread
 }
 
-/// The read-back's rule (#214): `written` is the range select_text wrote (for a caret, empty) and `expected` the match's
-/// text (`TextMatch.text`). Confirmed only when the element reads exactly `written` and the text read is exactly
-/// `expected`, unit for unit; any other range read, or other text, is a mismatch; a read missing what it needs is unread.
-/// The range is required as well as the text, so a read taken before the app applied the write (its old selection) is
-/// never taken for the new one, even when it holds the same words elsewhere (a phrase that prefix or suffix placed).
+/// The read-back's rule (#214): `written` is the range select_text wrote and `expected` the match's text
+/// (`TextMatch.text`). Confirmed only when the element reads exactly `written` and its selected text is `expected`: the
+/// marker text where the element has one, with each run of line breaks counted as one (WebKit's markers show one break
+/// between blocks where its value shows two, and its AXSelectedText answers in other units than its selection, so
+/// there the markers alone are what it selected), else AXSelectedText exactly, unit for unit. Any other range read, or
+/// other text, is a mismatch; a read missing the range or the text is unread. The range is required as well as the
+/// text, so a read taken before the app applied the write (its old selection) is never taken for the new one, even
+/// when it holds the same words elsewhere (a phrase that prefix or suffix placed).
 func selectionCheck(_ read: SelectionRead, written: NSRange, expected: String) -> SelectionCheck {
   if read.closed { return .unread }
   if let range = read.range, range != written { return .mismatch }
-  if let text = read.text, text != expected { return .mismatch }
-  return read.range != nil && read.text != nil ? .confirmed : .unread
+  if let marker = read.marker {
+    if singleBreaks(marker) != singleBreaks(expected) { return .mismatch }
+  } else if let text = read.text, text != expected {
+    return .mismatch
+  }
+  return read.range != nil && (read.marker ?? read.text) != nil ? .confirmed : .unread
+}
+
+/// A caret's check after the text's (`selectionCheck` confirmed the text range first, so its offsets are the text's own):
+/// confirmed when the element reads the empty range written, a mismatch on any other range, unread with none.
+func caretCheck(_ read: SelectionRead, written: NSRange) -> SelectionCheck {
+  if read.closed { return .unread }
+  guard let range = read.range else { return .unread }
+  return range == written ? .confirmed : .mismatch
+}
+
+/// `text` with each run of line breaks (\n, \r) as one \n.
+func singleBreaks(_ text: String) -> String {
+  var out = "", inBreak = false
+  for scalar in text.unicodeScalars {
+    if scalar == "\n" || scalar == "\r" { if !inBreak { out.append("\n") }; inBreak = true } else { out.unicodeScalars.append(scalar); inBreak = false }
+  }
+  return out
 }
 
 /// The string of `range` in the element (AXStringForRange); nil when the element gives none.
@@ -322,12 +358,13 @@ func stringForRange(of element: AXUIElement, range: NSRange) -> String? {
   return plainText(result)
 }
 
-/// One read of the element's selection (`SelectionRead`): the range and AXSelectedText in one batch with the role and
-/// subrole, dropped whole when that reply classifies the element closed (#405's `classifiedRead`); then, for a caret or a
-/// selected text that reads nothing, AXStringForRange on the side the rule needs (`expectedLength` units).
-func liveSelectionRead(_ element: AXUIElement, type: TextSelectionType, expectedLength: Int, ax: AXOps,
-                       string: (AXUIElement, NSRange) -> String?) -> SelectionRead {
-  switch classifiedRead([kAXSelectedTextRangeAttribute, kAXSelectedTextAttribute], request: { ax.batch(element, $0) }) {
+/// One read of the element's selection (`SelectionRead`): the range, AXSelectedText and AXSelectedTextMarkerRange in one
+/// batch with the role and subrole, dropped whole when that reply classifies the element closed (#405's
+/// `classifiedRead`); then AXStringForRange of the range when AXSelectedText reads nothing for a non-empty range, and the
+/// marker range's text (`markerText`).
+func liveSelectionRead(_ element: AXUIElement, ax: AXOps, string: (AXUIElement, NSRange) -> String?,
+                       markerText: (AXUIElement, CFTypeRef) -> String?) -> SelectionRead {
+  switch classifiedRead([kAXSelectedTextRangeAttribute, kAXSelectedTextAttribute, selectedTextMarkerRangeAttribute], request: { ax.batch(element, $0) }) {
   case .closed: return SelectionRead(closed: true)
   case .failed: return SelectionRead()
   case .read(let read):
@@ -335,19 +372,21 @@ func liveSelectionRead(_ element: AXUIElement, type: TextSelectionType, expected
       guard let location = wire["location"], let length = wire["length"] else { return nil }
       return NSRange(location: location, length: length)
     }
-    guard let range else { return SelectionRead(text: type == .text ? plainText(read.values[kAXSelectedTextAttribute]) : nil) }
-    switch type {
-    case .text:
-      let selected = plainText(read.values[kAXSelectedTextAttribute])
-      if let selected, !selected.isEmpty || range.length == 0 { return SelectionRead(range: range, text: selected) }
-      return SelectionRead(range: range, text: string(element, range))
-    case .cursorBefore:
-      return SelectionRead(range: range, text: string(element, NSRange(location: range.location, length: expectedLength)))
-    case .cursorAfter:
-      guard range.location >= expectedLength else { return SelectionRead(range: range, text: nil) }
-      return SelectionRead(range: range, text: string(element, NSRange(location: range.location - expectedLength, length: expectedLength)))
-    }
+    var text = plainText(read.values[kAXSelectedTextAttribute])
+    if let range, range.length > 0, text?.isEmpty ?? true { text = string(element, range) }
+    let marker = read.values[selectedTextMarkerRangeAttribute].flatMap { markerText(element, $0) }
+    return SelectionRead(range: range, text: text, marker: marker)
   }
+}
+
+/// The selection as text markers (WebKit's, which Chromium also answers).
+let selectedTextMarkerRangeAttribute = "AXSelectedTextMarkerRange"
+
+/// The text of a marker range in the element (AXStringForTextMarkerRange); nil when it gives none.
+func stringForMarkerRange(of element: AXUIElement, range: CFTypeRef) -> String? {
+  var result: CFTypeRef?
+  guard AXUIElementCopyParameterizedAttributeValue(element, "AXStringForTextMarkerRange" as CFString, range, &result) == .success else { return nil }
+  return plainText(result)
 }
 
 /// How long select_text reads its selection back for, and how often (#214): an app applies the write in its own time
@@ -377,11 +416,11 @@ struct SelectReadbackRecord: Equatable {
   }
 }
 
-/// The read-back (#214): `read` every `selectReadbackIntervalMs` until a read is confirmed, or for at most
+/// The read-back (#214): `read` every `selectReadbackIntervalMs` until `check` confirms a read, or for at most
 /// `selectReadbackWindowMs`. Confirmed at the first confirmed read. Otherwise a mismatch once any read was one (an app
 /// that later reads nothing does not clear what it showed), else unread; reads that judge nothing end it early, after
 /// `selectReadbackUnreadReads` in a row, and a closed element at once. -> the record and the last read.
-func awaitSelection(written: NSRange, expected: String, read: () -> SelectionRead, now: () -> Double,
+func awaitSelection(written: NSRange, check judge: (SelectionRead) -> SelectionCheck, read: () -> SelectionRead, now: () -> Double,
                     sleep: (Double) -> Void) -> (record: SelectReadbackRecord, last: SelectionRead) {
   let start = now()
   var reads = 0, unreadInARow = 0, mismatched = false
@@ -390,7 +429,7 @@ func awaitSelection(written: NSRange, expected: String, read: () -> SelectionRea
   while true {
     last = read()
     reads += 1
-    let check = selectionCheck(last, written: written, expected: expected)
+    let check = judge(last)
     let elapsed = now() - start
     func done(_ check: SelectionCheck, _ shown: SelectionRead) -> (record: SelectReadbackRecord, last: SelectionRead) {
       (SelectReadbackRecord(written: written, check: check, reads: reads, ms: elapsed, lastRange: shown.range), shown)
@@ -419,31 +458,36 @@ func selectionExcerpt(_ text: String?) -> String? {
 
 /// #214's answer when the element does not read back what select_text asked for, of the "sent, effect not seen" family
 /// (`clickUnconfirmed`, `typeUnconfirmed`): the range was written and accepted, but the field reports another selection,
-/// so typing over it now would replace other text. What the field reads selected (or beside its caret) is shown when it
-/// was read; the requested text is not repeated.
-func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead, written: NSRange) -> EngineError {
-  let wanted: String
-  switch type {
-  case .text: wanted = "the requested text"
-  case .cursorBefore: wanted = "a caret right before the requested text"
-  case .cursorAfter: wanted = "a caret right after the requested text"
+/// so typing over it now would replace other text. What the field reads selected is shown when it was read; the
+/// requested text is not repeated. A caret is placed only after its text read back right (`caretStep`: it was the
+/// caret that did not show where it was written).
+func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead, written: NSRange, caretStep: Bool) -> EngineError {
+  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly."
+  if caretStep {
+    var seen = ""
+    if let range = last.range { seen = range.length > 0 ? " The field reports text selected instead." : " The field reports its caret at character \(range.location + 1)." }
+    return EngineError(name: "selectUnconfirmed",
+      "The caret could not be confirmed: the requested text read back selected in \(app)'s field, but the caret written \(type == .cursorBefore ? "before" : "after") it does not show where it was written, so typing now could go elsewhere.\(seen) Do not type yet. \(remedy)")
   }
   var seen = ""
   if let range = last.range {
-    if type == .text {
-      if let excerpt = selectionExcerpt(last.text) { seen = " The field reports \(excerpt) selected" }
-      else { seen = " The field reports characters \(range.location + 1) to \(range.location + range.length) selected" }
-    } else if range.length > 0 {
-      seen = " The field reports text selected, not a caret"
-    } else if let excerpt = selectionExcerpt(last.text) {
-      seen = " The field reports its caret \(type == .cursorBefore ? "before" : "after") \(excerpt)"
-    } else {
-      seen = " The field reports its caret at character \(range.location + 1)"
-    }
+    if let excerpt = selectionExcerpt(last.marker.flatMap { $0 == last.text ? nil : $0 } ?? last.text) { seen = " The field reports \(excerpt) selected" }
+    else { seen = " The field reports characters \(range.location + 1) to \(range.location + range.length) selected" }
     seen += range == written ? ", where the selection was written." : "."
   }
+  let placing = type == .text ? "" : ", so no caret was placed beside it"
   return EngineError(name: "selectUnconfirmed",
-    "The selection could not be confirmed: it was written to \(app)'s field and accepted, but the field does not report \(wanted) as selected, so typing now could replace other text.\(seen) Do not type over this selection. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly; where selecting it again does not help, use setValue on the whole field instead.")
+    "The selection could not be confirmed: it was written to \(app)'s field and accepted, but the field does not report the requested text as selected\(placing), and typing now could replace other text.\(seen) Do not type over this selection. \(remedy)")
+}
+
+/// #214: a selection whose end, or a caret after the text, falls where the value shows a block break its ranges do not
+/// count (`placedMatch`'s `endsAtBreak`): refused before anything is written, since the app would take the break with
+/// the selection, or put the caret in the next block, and no read of its ranges could tell.
+func selectAtBreakRefused(app: String, type: TextSelectionType) -> EngineError {
+  let what = type == .text ? "a selection cannot end there without taking the line break after it, so typing over it would join the next paragraph or list item to it"
+    : "a caret placed there lands at the start of the next paragraph or list item"
+  return EngineError(name: "selectionNotSettable",
+    "Nothing was selected: the requested text ends at the end of a paragraph or list item in \(app)'s field, where \(what). Select text that ends before the paragraph's last character, or place the caret before a character (cursor_before) instead.")
 }
 
 /// The note a select_text success carries when its selection could not be read back (#214): the element reports no
@@ -473,10 +517,13 @@ extension Engine {
       guard let found = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: searched.markdown, plain: searched.plain) else {
         throw selectTextNotFound
       }
-      // #214: a plain match moved into the element's range space where it counts other units than its value.
+      // #214: a plain match moved into the element's range space where it counts other units than its value; an end at
+      // a block break no range can hold is refused before anything is written.
       var match = found
       if !found.markdown, let plain = searched.plain {
-        match = placedMatch(found, plain: plain, read: { stringForRange(of: target.element, range: $0) }).match
+        let placed = placedMatch(found, plain: plain, read: { stringForRange(of: target.element, range: $0) })
+        if placed.endsAtBreak, selectionType != .cursorBefore { throw selectAtBreakRefused(app: app.displayName, type: selectionType) }
+        match = placed.match
       }
       // Route 3's held activation when the app does not believe it has focus (FocusHold.swift), before the focus.
       if actionRoute(for: target, app: app, connection: context.connection) == .activation {
@@ -488,29 +535,45 @@ extension Engine {
       // may land after the write and move the caret back: its range is let settle first.
       awaitPendingClick(on: target.element, pids: [appPid, target.owner], meta: &meta)
       try guarding.checkInFlight()
+      // #214: the text's own range is written first, for a caret too, and read back from the element itself (never the
+      // app's focused element, which a minimized window does not answer) until it shows exactly the match's text; a caret
+      // is then written at the text's start or end and read back at that place.
+      let textRange = match.range
       var written = AXError.failure
-      let selection = selectionType.selection(match.range)
       cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
-        meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(selection)); return true }
+        meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(CFRange(location: textRange.location, length: textRange.length))); return true }
         return written == .success
       }
       context.connection.markActed(app)
       guard written == .success else { throw EngineError(name: "actionFailed", "The element did not accept the text selection.") }
+      let read = { liveSelectionRead(target.element, ax: ax, string: stringForRange(of:range:), markerText: stringForMarkerRange(of:range:)) }
+      var readback = awaitSelection(written: textRange, check: { selectionCheck($0, written: textRange, expected: match.text) }, read: read,
+                                    now: ax.now, sleep: ax.sleep)
+      var finalRange = textRange
+      if selectionType != .text, readback.record.check != .mismatch {
+        let caret = selectionType.selection(textRange)
+        finalRange = NSRange(location: caret.location, length: 0)
+        meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(caret)); return true }
+        guard written == .success else { throw EngineError(name: "actionFailed", "The element did not accept the text selection.") }
+        let placed = finalRange
+        let caretReadback = awaitSelection(written: placed, check: { caretCheck($0, written: placed) }, read: read, now: ax.now, sleep: ax.sleep)
+        var record = caretReadback.record
+        record.reads += readback.record.reads
+        record.ms += readback.record.ms
+        // A text that read nothing leaves the caret unconfirmed too.
+        if readback.record.check == .unread, record.check == .confirmed { record.check = .unread }
+        readback = (record, caretReadback.last)
+      }
       // The range type_text right after expects to type over (#359).
-      let writtenRange = NSRange(location: selection.location, length: selection.length)
-      clickOrdering.selectionWritten(pid: appPid, range: writtenRange)
-      // #214: the selection read back from the element itself (never the app's focused element, which a minimized window
-      // does not answer), until it reads exactly what was asked for.
-      let readback = awaitSelection(written: writtenRange, expected: match.text, read: {
-        liveSelectionRead(target.element, type: selectionType, expectedLength: match.text.utf16.count, ax: ax, string: stringForRange(of:range:))
-      }, now: ax.now, sleep: ax.sleep)
+      clickOrdering.selectionWritten(pid: appPid, range: finalRange)
       var record = readback.record
       if match.range != found.range { record.valueRange = found.range }
       meta.selectReadback = record
-      switch readback.record.check {
+      switch record.check {
       case .confirmed: return ["meta": meta.wire]
       case .unread: return ["meta": meta.wire, "note": selectNotConfirmedNote]
-      case .mismatch: throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: writtenRange)
+      case .mismatch:
+        throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: record.written, caretStep: record.written != textRange)
       }
     } catch let error as EngineError {
       throw withMeta(error, meta)

@@ -75,7 +75,7 @@ test('the verdict needs main\'s wrong success, none on the branch, and no right 
 
 test('the tally and the cost', () => {
   const r = report([row({wallMs: 10}), row({wallMs: 30}), row({wallMs: 20, answer: {ok: false, errorName: 'textNotFound'}, dom: {inside: true, pm: {text: '', empty: true}}})]);
-  assert.deepEqual(cost(r), {n: 3, p50: 20, p95: 30});
+  assert.deepEqual(cost(r), {n: 3, p50: 20, p95: 30, ok: {n: 2, p50: 10, p95: 30}, byLane: {chrome: {n: 2, p50: 10, p95: 30}}});
   const t = tally(r);
   assert.equal(t.rightConfirmed, 2);
   assert.equal(t.notFound, 1);

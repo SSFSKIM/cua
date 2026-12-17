@@ -23,8 +23,26 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+// A value with every lone UTF-16 surrogate (a range read that cut a pair) replaced by U+FFFD, which JSON can carry.
+func clean(_ value: Any) -> Any {
+  if let s = value as? String {
+    let units = Array(s.utf16)
+    var out: [UInt16] = []
+    var i = 0
+    while i < units.count {
+      let u = units[i]
+      if UTF16.isLeadSurrogate(u), i + 1 < units.count, UTF16.isTrailSurrogate(units[i + 1]) { out += [u, units[i + 1]]; i += 2; continue }
+      out.append(UTF16.isLeadSurrogate(u) || UTF16.isTrailSurrogate(u) ? 0xFFFD : u)
+      i += 1
+    }
+    return String(utf16CodeUnits: out, count: out.count)
+  }
+  if let d = value as? [String: Any] { return d.mapValues(clean) }
+  if let a = value as? [Any] { return a.map(clean) }
+  return value
+}
 func emit(_ object: [String: Any]) {
-  if let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) {
+  if let data = try? JSONSerialization.data(withJSONObject: clean(object), options: [.sortedKeys]) {
     FileHandle.standardOutput.write(data + Data("\n".utf8))
   } else {
     FileHandle.standardOutput.write(Data("{\"unserializable\":true}\n".utf8))

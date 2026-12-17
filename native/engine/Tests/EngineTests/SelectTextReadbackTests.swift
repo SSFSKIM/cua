@@ -6,7 +6,7 @@ import XCTest
 
 // #214: select_text reads its selection back from the element after the write and answers success only when the
 // element reports exactly the range written holding exactly the match's text (TextSelection.swift `selectionCheck`,
-// `awaitSelection`, `liveSelectionRead`, `textMatch`). Every read here is a seam; nothing reaches a process.
+// `caretCheck`, `awaitSelection`, `liveSelectionRead`, `textMatch`, `placedMatch`). Every read here is a seam; nothing reaches a process.
 
 final class SelectTextReadbackTests: XCTestCase {
   private let written = NSRange(location: 40, length: 16)
@@ -82,7 +82,7 @@ final class SelectTextReadbackTests: XCTestCase {
     let result = withUnsafeMutablePointer(to: &calls) { placedMatch(found, plain: plain, read: reader(plain, calls: $0)) }
     XCTAssertEqual(result.match, found)
     XCTAssertFalse(result.moved)
-    XCTAssertEqual(calls, [NSRange(location: 0, length: 35)], "one read, up to the match's end")
+    XCTAssertEqual(calls, [NSRange(location: 0, length: 36)], "one read, to one unit past the match's end")
     let unread = placedMatch(found, plain: plain, read: { _ in nil })
     XCTAssertEqual(unread.match, found, "no range-space text: the read-back judges")
   }
@@ -121,13 +121,40 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertEqual(check(SelectionRead(closed: true)), .unread)
   }
 
-  func testACaretConfirmsAtTheEmptyRangeWrittenBesideTheText() {
+  func testWebKitsMarkerTextMustShowTheTextWhereItsOtherReadsAgreeWithTheWrite() {
+    // Run 49951531401, Safari: "italic" written, AXSelectedText "italic", the marker text and the DOM "alic t".
+    let italic = NSRange(location: 73, length: 6)
+    XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "alic t"), written: italic, expected: "italic"), .mismatch)
+    XCTAssertEqual(selectionCheck(SelectionRead(range: italic, text: "italic", marker: "italic"), written: italic, expected: "italic"), .confirmed)
+    // Safari's "core team": AXSelectedText " core tea", the marker text and the DOM "core team".
+    let bold = NSRange(location: 27, length: 9)
+    XCTAssertEqual(selectionCheck(SelectionRead(range: bold, text: " core tea", marker: "core team"), written: bold, expected: "core team"), .confirmed)
+    let across = NSRange(location: 133, length: 11)
+    XCTAssertEqual(selectionCheck(SelectionRead(range: across, text: "flat.\n\nThen", marker: "flat.\nThen"), written: across, expected: "flat.\n\nThen"), .confirmed,
+                   "markers show one break between blocks where the value shows two")
+    XCTAssertEqual(singleBreaks("a\r\n\nb\nc"), "a\nb\nc")
+  }
+
+  func testACaretIsCheckedByItsRangeOnceItsTextReadBackRight() {
     let caret = NSRange(location: 31, length: 0)
-    XCTAssertEqual(selectionCheck(SelectionRead(range: caret, text: "Old plans"), written: caret, expected: "Old plans"), .confirmed)
-    XCTAssertEqual(selectionCheck(SelectionRead(range: NSRange(location: 33, length: 0), text: "d plans r"), written: caret, expected: "Old plans"), .mismatch)
-    XCTAssertEqual(selectionCheck(SelectionRead(range: NSRange(location: 31, length: 9), text: "Old plans"), written: caret, expected: "Old plans"), .mismatch,
-                   "text selected, not a caret")
-    XCTAssertEqual(selectionCheck(SelectionRead(range: caret, text: nil), written: caret, expected: "Old plans"), .unread)
+    XCTAssertEqual(caretCheck(SelectionRead(range: caret), written: caret), .confirmed)
+    XCTAssertEqual(caretCheck(SelectionRead(range: NSRange(location: 33, length: 0)), written: caret), .mismatch)
+    XCTAssertEqual(caretCheck(SelectionRead(range: NSRange(location: 31, length: 9)), written: caret), .mismatch, "text selected, not a caret")
+    XCTAssertEqual(caretCheck(SelectionRead(), written: caret), .unread)
+  }
+
+  func testAnEndAtABlockBreakTheRangeSpaceDoesNotCountIsFlagged() {
+    let found = { (phrase: String) in textMatch(of: phrase, prefix: "", suffix: "", markdown: nil, plain: self.value)! }
+    for phrase in ["beta step", "line two", "\u{1F44D}\u{1F3FD} thumbs", "flat."] {
+      XCTAssertTrue(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
+    }
+    for phrase in ["beta ste", "line one", "Old plans", "ends here", "flat.\nThen", "one\nline"] {
+      XCTAssertFalse(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
+    }
+    XCTAssertFalse(placedMatch(found("beta step"), plain: value, read: reader(value)).endsAtBreak, "a range space that counts the break")
+    let refused = selectAtBreakRefused(app: "Notes", type: .text)
+    XCTAssertEqual(refused.errorName, "selectionNotSettable")
+    XCTAssertTrue(refused.message.hasPrefix("Nothing was selected: the requested text ends at the end of a paragraph or list item"), refused.message)
   }
 
   // MARK: the reads
@@ -150,34 +177,26 @@ final class SelectTextReadbackTests: XCTestCase {
     let range = axRangeValue(CFRange(location: 40, length: 16))
     var strings: [NSRange] = []
     let string: (AXUIElement, NSRange) -> String? = { _, r in strings.append(r); return "from the range" }
-    let read = liveSelectionRead(Engine.element(1), type: .text, expectedLength: 16,
-                                 ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "no new marketing" as CFString] }, string: string)
+    let read = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "no new marketing" as CFString] },
+                                 string: string, markerText: { _, _ in XCTFail("no marker range was read"); return nil })
     XCTAssertEqual(read, SelectionRead(range: written, text: "no new marketing"))
     XCTAssertTrue(strings.isEmpty)
-    let empty = liveSelectionRead(Engine.element(1), type: .text, expectedLength: 16,
-                                  ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString] }, string: string)
+    let empty = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString] }, string: string,
+                                  markerText: { _, _ in nil })
     XCTAssertEqual(empty, SelectionRead(range: written, text: "from the range"))
     XCTAssertEqual(strings, [written])
-  }
-
-  func testACaretReadsTheTextsLengthOnItsSide() {
-    let caret = axRangeValue(CFRange(location: 31, length: 0))
-    var asked: [NSRange] = []
-    let string: (AXUIElement, NSRange) -> String? = { _, r in asked.append(r); return "x" }
-    _ = liveSelectionRead(Engine.element(1), type: .cursorBefore, expectedLength: 9, ax: ops { [kAXSelectedTextRangeAttribute: caret] }, string: string)
-    _ = liveSelectionRead(Engine.element(1), type: .cursorAfter, expectedLength: 9, ax: ops { [kAXSelectedTextRangeAttribute: caret] }, string: string)
-    XCTAssertEqual(asked, [NSRange(location: 31, length: 9), NSRange(location: 22, length: 9)])
-    let start = axRangeValue(CFRange(location: 3, length: 0))
-    XCTAssertEqual(liveSelectionRead(Engine.element(1), type: .cursorAfter, expectedLength: 9, ax: ops { [kAXSelectedTextRangeAttribute: start] }, string: string),
-                   SelectionRead(range: NSRange(location: 3, length: 0), text: nil), "nothing to read before the start")
+    let marked = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "no new marketing" as CFString,
+                                                                 selectedTextMarkerRangeAttribute: "markers" as CFString] },
+                                   string: string, markerText: { _, value in (value as? String) == "markers" ? "ew marketing. Ol" : nil })
+    XCTAssertEqual(marked.marker, "ew marketing. Ol")
   }
 
   func testAPasswordFieldIsReadClosedAndNothingOfItKept() {
     var strings = 0
-    let read = liveSelectionRead(Engine.element(1), type: .text, expectedLength: 3,
+    let read = liveSelectionRead(Engine.element(1),
                                  ax: ops({ [kAXSelectedTextRangeAttribute: axRangeValue(CFRange(location: 0, length: 3)), kAXSelectedTextAttribute: "abc" as CFString] },
                                          role: kAXTextFieldRole, subrole: kAXSecureTextFieldSubrole),
-                                 string: { _, _ in strings += 1; return "abc" })
+                                 string: { _, _ in strings += 1; return "abc" }, markerText: { _, _ in strings += 1; return "abc" })
     XCTAssertEqual(read, SelectionRead(closed: true))
     XCTAssertEqual(strings, 0)
   }
@@ -186,7 +205,8 @@ final class SelectTextReadbackTests: XCTestCase {
 
   private func poll(_ reads: [SelectionRead], written: NSRange? = nil, expected: String = "no new marketing") -> (record: SelectReadbackRecord, last: SelectionRead, asked: Int) {
     var clock = 0.0, asked = 0
-    let result = awaitSelection(written: written ?? self.written, expected: expected, read: {
+    let target = written ?? self.written
+    let result = awaitSelection(written: target, check: { selectionCheck($0, written: target, expected: expected) }, read: {
       defer { asked += 1 }
       return reads[min(asked, reads.count - 1)]
     }, now: { clock }, sleep: { clock += $0 })
@@ -238,17 +258,20 @@ final class SelectTextReadbackTests: XCTestCase {
   // MARK: the answers
 
   func testTheUnconfirmedAnswerSaysWhatTheFieldReadsAndNotToTypeOverIt() {
-    let error = selectUnconfirmed(app: "Notes", type: .text, last: SelectionRead(range: written, text: "marketing. Old p"), written: written)
+    let error = selectUnconfirmed(app: "Notes", type: .text, last: SelectionRead(range: written, text: "marketing. Old p"), written: written, caretStep: false)
     XCTAssertEqual(error.errorName, "selectUnconfirmed")
     XCTAssertTrue(error.message.contains("The field reports \"marketing. Old p\" selected, where the selection was written."), error.message)
     XCTAssertTrue(error.message.contains("Do not type over this selection."))
     XCTAssertTrue(error.message.contains("never retry blindly"))
     XCTAssertFalse(error.message.contains("no new marketing"), "the requested text is not repeated")
-    let caret = selectUnconfirmed(app: "Notes", type: .cursorAfter, last: SelectionRead(range: NSRange(location: 9, length: 0), text: nil), written: NSRange(location: 8, length: 0))
-    XCTAssertTrue(caret.message.contains("a caret right after the requested text"))
+    let caret = selectUnconfirmed(app: "Notes", type: .cursorAfter, last: SelectionRead(range: NSRange(location: 9, length: 0), text: nil), written: NSRange(location: 8, length: 0), caretStep: true)
+    XCTAssertTrue(caret.message.hasPrefix("The caret could not be confirmed"), caret.message)
     XCTAssertTrue(caret.message.contains("The field reports its caret at character 10."), caret.message)
+    let caretText = selectUnconfirmed(app: "Notes", type: .cursorBefore, last: SelectionRead(range: written, text: "x", marker: "alic t"), written: written, caretStep: false)
+    XCTAssertTrue(caretText.message.contains("so no caret was placed beside it"), caretText.message)
+    XCTAssertTrue(caretText.message.contains("The field reports \"alic t\" selected"), "the marker text, where it differs, is the faithful one")
     let long = String(repeating: "word ", count: 40)
-    let cut = selectUnconfirmed(app: "Notes", type: .text, last: SelectionRead(range: NSRange(location: 0, length: 200), text: long), written: written)
+    let cut = selectUnconfirmed(app: "Notes", type: .text, last: SelectionRead(range: NSRange(location: 0, length: 200), text: long), written: written, caretStep: false)
     XCTAssertTrue(cut.message.contains("…\" selected") || cut.message.contains("\"…"), cut.message)
   }
 }

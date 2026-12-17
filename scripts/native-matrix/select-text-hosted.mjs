@@ -206,7 +206,7 @@ const checkOf = r => r.answer?.meta?.selectReadback?.check ?? null;
 // (a false unconfirmed), right rows confirmed by the read-back, and rows unread or failed by the harness.
 export function tally(report) {
   const rows = allRows(report);
-  const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0};
+  const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, refused: 0, falseRefused: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0};
   for (const r of rows) {
     if (r.problem) t.harness++;
     if (r.answer?.ok) t.ok++;
@@ -214,6 +214,7 @@ export function tally(report) {
     if (r.answer?.ok && r.verdict === 'wrong') t.wrongSuccess++;
     if (r.answer?.errorName === 'selectUnconfirmed') { t.unconfirmed++; if (r.verdict === 'right') t.falseUnconfirmed++; }
     if (r.answer?.errorName === 'textNotFound') t.notFound++;
+    if (r.answer?.errorName === 'selectionNotSettable') { t.refused++; if (r.verdict === 'right') t.falseRefused++; }
     if (r.answer?.ok && r.verdict === 'right') { if (checkOf(r) === 'confirmed') t.rightConfirmed++; else t.rightNoted++; }
   }
   return t;
@@ -239,6 +240,7 @@ export function verdict({main, branch, minReps = REPS}) {
   if (m.wrongSuccess === 0) failures.push('main answered ok over no wrong selection: the control did not show the defect');
   if (b.wrongSuccess > 0) failures.push(`the branch answered ok over ${b.wrongSuccess} wrong selections`);
   if (b.falseUnconfirmed > 0) failures.push(`the branch answered selectUnconfirmed over ${b.falseUnconfirmed} right selections`);
+  if (b.falseRefused > 0) failures.push(`the branch refused ${b.falseRefused} selections the target then held right`);
   if (b.rightNoted > 0) failures.push(`the branch confirmed ${b.rightNoted} right selections only with a note (its read-back read nothing)`);
   const mainRight = new Set(allRows(main).filter(r => r.answer?.ok && r.verdict === 'right').map(key));
   for (const r of allRows(branch)) {
@@ -248,10 +250,13 @@ export function verdict({main, branch, minReps = REPS}) {
   return {pass: failures.length === 0, failures, main: m, branch: b};
 }
 
-// select_text's wall time per call, p50 and p95, over the rows it answered (ok or an error after its write).
+// select_text's wall time per call, p50 and p95: over every row it answered, over its successes, and its successes by
+// lane (the comparable figure: an unconfirmed answer waits out the read-back's window).
 export function cost(report) {
-  const ms = allRows(report).filter(r => Number.isFinite(r.wallMs) && r.answer?.errorName !== 'harness').map(r => r.wallMs);
-  return {n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95)};
+  const timed = allRows(report).filter(r => Number.isFinite(r.wallMs) && r.answer?.errorName !== 'harness');
+  const of = rows => { const ms = rows.map(r => r.wallMs); return {n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95)}; };
+  const ok = timed.filter(r => r.answer?.ok);
+  return {...of(timed), ok: of(ok), byLane: Object.fromEntries([...new Set(ok.map(r => r.lane))].map(lane => [lane, of(ok.filter(r => r.lane === lane))]))};
 }
 
 // ---- the stage ------------------------------------------------------------------------------------------------------

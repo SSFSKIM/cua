@@ -652,15 +652,29 @@ struct StalePointVerdict<Element> {
   /// #521: the refusal is the re-created match's own label veto (`recreatedLabelVerified`): a replacement found in the
   /// node's place (#296) or taken for the recorded hit (#305) whose label never verified it. The meta's `labelUnverified`.
   var labelUnverified = false
-  /// #521: on a keep, the re-created match it rests on whose label never verified it, still to be refused once every
-  /// rule after #296's has kept the point too (`labelVetoed`), so that each refusal main makes keeps its own reason.
-  var labelVeto: StalePointLabelVeto?
+  /// #521: on a keep, the re-created matches it rests on, their labels still to be read and checked once every rule
+  /// after #296's has kept the point too (`labelVetoed`), so that main's rules read exactly what main reads and each
+  /// refusal main makes keeps its own reason.
+  var labelChecks: [StalePointLabelCheck<Element>] = []
+  /// #521: on the label veto's refusal, the keep it replaced (main's verdict), which the element route's press check
+  /// after a wait judges first (`StalePointGate.check`), so a refusal main makes there keeps its reason.
+  var labelVetoedKeep: StalePointKept<Element>?
   var refused: Bool { reason.refuses }
 }
 
-/// Which re-created match a keep's label veto falls on (#521, `StalePointVerdict.labelVeto`): #296's, of the node itself
-/// (`recreatedHandle`), or #305's, of the hit taken as a recorded node (`recordedHitMatch`).
-enum StalePointLabelVeto: Equatable { case node, hit }
+/// A re-created match a keep rests on, its label to be checked (#521, `StalePointVerdict.labelChecks`): #296's, of the
+/// node itself (`recreatedHandle`), or #305's, of the hit taken as a recorded node (`recordedHitMatch`); each the
+/// recorded node and the element taken for it.
+enum StalePointLabelCheck<Element> {
+  case node(ScreenshotNode<Element>, Element)
+  case hit(ScreenshotNode<Element>, Element)
+}
+
+/// The keep a label veto replaced (`StalePointVerdict.labelVetoedKeep`).
+final class StalePointKept<Element> {
+  let verdict: StalePointVerdict<Element>
+  init(_ verdict: StalePointVerdict<Element>) { self.verdict = verdict }
+}
 
 /// The reads the guard makes (the unit tests' seams; `.live` over the Accessibility API).
 struct StalePointReads<Element> {
@@ -1308,32 +1322,41 @@ func stalePointVerdict<Element>(at point: CGPoint, windowShift: CGVector = .zero
                                 reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
   let kept = inertLayerVerdict(at: point, windowShift: windowShift, nodes: nodes, frameless: frameless, recorded: recorded, hit: first,
                                rehit: rehit, sleep: sleep, reads: reads)
-  return labelVetoed(otherControlOnTopVerdict(kept, correctedHit: correctedHit, windowCheck: windowCheck, sleep: sleep, reads))
+  return labelVetoed(otherControlOnTopVerdict(kept, correctedHit: correctedHit, windowCheck: windowCheck, sleep: sleep, reads), reads)
 }
 
 /// #521: main's final keep turned into a refusal where it rests on a re-created match whose label never verified it
-/// (`StalePointVerdict.labelVeto`, `recreatedLabelVerified`); every refusal, main's own reasons included, passes as it
-/// came. #296's match is refused `nodeGone`, nothing named as found (as #431's veto refuses), the control beneath #433's
-/// layer still reported; #305's as `interactiveHit`, main's answer for a hit it does not take. Each is marked
-/// `labelUnverified`.
-private func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>) -> StalePointVerdict<Element> {
-  guard !verdict.refused, let veto = verdict.labelVeto else { return verdict }
-  var refused: StalePointVerdict<Element>
-  switch veto {
-  case .node:
-    refused = StalePointVerdict(reason: .nodeGone, node: verdict.node, hitRole: verdict.hitRole, hit: verdict.hit, point: verdict.point,
-                                windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
-                                webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
-    (refused.underlying, refused.underlyingIdentity) = (verdict.underlying, verdict.underlyingIdentity)
-  case .hit:
-    refused = StalePointVerdict(reason: .interactiveHit, node: verdict.node, identity: verdict.identity, current: verdict.current,
-                                hitRole: verdict.hitRole, hit: verdict.hit, gaps: verdict.gaps, point: verdict.point,
-                                windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
-                                webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
+/// (`StalePointVerdict.labelChecks`, `recreatedLabelVerified`, read here, after every rule of main's has read what it
+/// reads); every refusal, main's own reasons included, passes as it came. The checks in order, the first unverified
+/// refusing: #296's match `nodeGone`, nothing named as found (as #431's veto refuses), the control beneath #433's layer
+/// still reported; #305's as `interactiveHit`, main's answer for a hit it does not take. Each is marked
+/// `labelUnverified` and carries the keep it replaced (`labelVetoedKeep`).
+private func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
+  guard !verdict.refused, !verdict.labelChecks.isEmpty else { return verdict }
+  var kept = verdict
+  kept.labelChecks = []
+  for check in verdict.labelChecks {
+    var refused: StalePointVerdict<Element>
+    switch check {
+    case let .node(node, element):
+      if recreatedLabelVerified(node, element, reads) { continue }
+      refused = StalePointVerdict(reason: .nodeGone, node: verdict.node, hitRole: verdict.hitRole, hit: verdict.hit, point: verdict.point,
+                                  windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
+                                  webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
+      (refused.underlying, refused.underlyingIdentity) = (verdict.underlying, verdict.underlyingIdentity)
+    case let .hit(node, element):
+      if recreatedLabelVerified(node, element, reads) { continue }
+      refused = StalePointVerdict(reason: .interactiveHit, node: verdict.node, identity: verdict.identity, current: verdict.current,
+                                  hitRole: verdict.hitRole, hit: verdict.hit, gaps: verdict.gaps, point: verdict.point,
+                                  windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
+                                  webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
+    }
+    refused.hitCorrection = verdict.hitCorrection
+    refused.labelUnverified = true
+    refused.labelVetoedKeep = StalePointKept(kept)
+    return refused
   }
-  refused.hitCorrection = verdict.hitCorrection
-  refused.labelUnverified = true
-  return refused
+  return kept
 }
 
 /// `stalePointVerdict` before #442's check: #296's verdict, #443's `controlGone`, then #433's check of the control beneath
@@ -1697,11 +1720,11 @@ private func recordedNodeVerdict<Element>(at point: CGPoint, windowShift: CGVect
   /// refuses it (#330's `newElementOverPoint`, a moved frame, another control hit) keeps its reason; whatever would keep it
   /// is refused as `nodeGone` (`finished`), so a refused match never carries a pointer.
   var vetoed = false
-  /// #521: the match that `recreatedHandle` chose, its label never verifying it (`recreatedLabelVerified`); and #305's
-  /// re-created identity taken for the hit, likewise. Judged on as main judges them, a keep carrying its veto out
-  /// (`labelVetoed`): main's pick, never another candidate.
-  var labelVeto: StalePointLabelVeto?
-  var hitVetoed = false
+  /// #521: the match that `recreatedHandle` chose, and #305's re-created identity taken for the hit: judged on as main
+  /// judges them, their labels read and checked only once every rule has kept the point (`labelVetoed`). Main's picks,
+  /// never another candidate.
+  var nodeCheck: StalePointLabelCheck<Element>?
+  var hitCheck: StalePointLabelCheck<Element>?
   if let frame = nodeFrame {
     (verdict.current, verdict.identity, currentFrame) = (node.element, .handle, frame)
   } else if let hit, reads.same(hit, node.element) || isInside(hit, node.element, reads) {
@@ -1710,7 +1733,7 @@ private func recordedNodeVerdict<Element>(at point: CGPoint, windowShift: CGVect
                                                  recorded: recorded, reads) {
     (verdict.current, verdict.identity, currentFrame) = (found.element, .recreated, found.frame)
     vetoed = found.refused
-    if !found.refused, !recreatedLabelVerified(node, found.element, reads) { labelVeto = .node }
+    if !found.refused { nodeCheck = .node(node, found.element) }
   }
   guard let current = verdict.current else { return verdict }
   let gone = verdict
@@ -1718,7 +1741,7 @@ private func recordedNodeVerdict<Element>(at point: CGPoint, windowShift: CGVect
     guard !judged.refused else { return judged }
     guard vetoed else {
       var kept = judged
-      kept.labelVeto = labelVeto ?? (hitVetoed && judged.reason == .recordedHit ? .hit : nil)
+      kept.labelChecks = [nodeCheck, judged.reason == .recordedHit ? hitCheck : nil].compactMap { $0 }
       return kept
     }
     var refused = gone
@@ -1773,9 +1796,9 @@ private func recordedNodeVerdict<Element>(at point: CGPoint, windowShift: CGVect
       var kept = judged(.recordedHit)
       kept.recordedHitBy = by
       return kept
-    case .labelUnverified(let by):
-      // #521: kept as main keeps it, so the rules after this one judge it as main's; vetoed once they all keep it.
-      hitVetoed = true
+    case let .recreated(by, recordedNode):
+      // #521: kept as main keeps it, so the rules after this one judge it as main's; its label checked once they all keep it.
+      hitCheck = .hit(recordedNode, hit)
       var kept = judged(.recordedHit)
       kept.recordedHitBy = by
       return kept
@@ -1816,9 +1839,9 @@ let recordedHitAncestorShare: CGFloat = 0.25
 /// 1. it is a recorded node: its handle `CFEqual` to a recorded one; else, while that node's own handle reads no frame
 ///    (gone, as #296 takes a re-created handle only then), #296's re-created identity: its role, its frame within 2 pt of
 ///    the recorded one moved by `windowShift`, and its label agreeing (`stalePointLabelsAgree`), and, as #296's (#431's
-///    ruling 889), not refused by the record (`recreatedRefused`); and (#521) the node so taken verified by its label
-///    (`recreatedLabelVerified`), else not taken (`recordedHitMatch`, whose callers refuse main's keep through it). A hit
-///    that is a recorded handle is that node and no
+///    ruling 889), not refused by the record (`recreatedRefused`); (#521) the node so taken has its label checked by
+///    `recordedHitMatch`'s callers (`recreatedLabelVerified`: the guard once every rule has kept the point, the press gate
+///    at once), this function answering main's. A hit that is a recorded handle is that node and no
 ///    other, so a lookalike elsewhere never stands in for it;
 /// 2. it has not moved: its frame read now lies within 2 pt of the recorded one moved by the shift;
 /// 3. the point the model meant (`point` less the shift) lies in a shown frame (`ScreenshotNode.shown`, what its clipping
@@ -1831,25 +1854,27 @@ let recordedHitAncestorShare: CGFloat = 0.25
 func recordedHitAtPoint<Element>(_ element: Element, at point: CGPoint, windowShift: CGVector, nodes: [ScreenshotNode<Element>],
                                  frameless: [ScreenshotNode<Element>] = [], recorded: (Element) -> Bool? = { _ in nil },
                                  _ reads: StalePointReads<Element>) -> RecordedHitFrame? {
-  guard case .carried(let by) = recordedHitMatch(element, at: point, windowShift: windowShift, nodes: nodes, frameless: frameless,
-                                                 recorded: recorded, reads) else { return nil }
-  return by
+  switch recordedHitMatch(element, at: point, windowShift: windowShift, nodes: nodes, frameless: frameless, recorded: recorded, reads) {
+  case .carried(let by), .recreated(let by, _): return by
+  case .none: return nil
+  }
 }
 
-/// What `recordedHitMatch` found (#521): the frame that carried a recorded hit; the re-created identity main took and the
-/// frame that carried it, its label never verifying it (`recreatedLabelVerified`), so to be refused; or no recorded hit.
-enum RecordedHitMatch: Equatable {
+/// What `recordedHitMatch` found (#521): the frame that carried a recorded hit on its own handle; the frame that carried
+/// #305's re-created identity and the recorded node taken, its label for the caller to check (`recreatedLabelVerified`);
+/// or no recorded hit.
+enum RecordedHitMatch<Element> {
   case carried(RecordedHitFrame)
-  case labelUnverified(RecordedHitFrame)
+  case recreated(RecordedHitFrame, ScreenshotNode<Element>)
   case none
 }
 
-/// `recordedHitAtPoint`'s rule, and (#521) its re-created identity's label veto: the node main's loop takes (the first
-/// that passes, in the record's order, and is carried) is carried only when its label verified the element; otherwise
-/// the answer is `labelUnverified`, never the next node, so the veto refuses and never moves the identity to another node.
+/// `recordedHitAtPoint`'s rule, its re-created identity named (#521): the node main's loop takes (the first that
+/// passes, in the record's order, and is carried), never the next one, so a caller's label check refuses and never moves
+/// the identity to another node. It reads no label beyond main's.
 func recordedHitMatch<Element>(_ element: Element, at point: CGPoint, windowShift: CGVector, nodes: [ScreenshotNode<Element>],
                                frameless: [ScreenshotNode<Element>] = [], recorded: (Element) -> Bool? = { _ in nil },
-                               _ reads: StalePointReads<Element>) -> RecordedHitMatch {
+                               _ reads: StalePointReads<Element>) -> RecordedHitMatch<Element> {
   let tolerance = stalePointFrameTolerance
   func widened(_ rect: CGRect) -> CGRect { rect.insetBy(dx: -tolerance, dy: -tolerance) }
   func inPlace(_ live: CGRect?, _ node: ScreenshotNode<Element>) -> Bool {
@@ -1877,7 +1902,7 @@ func recordedHitMatch<Element>(_ element: Element, at point: CGPoint, windowShif
     && stalePointLabelsAgree(recordedTitle: node.title, recordedDescription: node.description, recordedValue: node.value, title: title,
                              description: description, value: value)
     && reads.frame(node.element) == nil && !recreatedRefused(element, of: node, nodes: nodes, frameless: frameless, recorded: recorded, reads) {
-    if let by = carried(node) { return recreatedLabelVerified(node, element, reads) ? .carried(by) : .labelUnverified(by) }
+    if let by = carried(node) { return .recreated(by, node) }
   }
   return .none
 }
@@ -2149,11 +2174,16 @@ func stalePointPressVerdict<Element>(_ pressed: Element, _ verdict: StalePointVe
       var kept = judged(.recordedHit)
       kept.recordedHitBy = by
       return kept
-    case .labelUnverified:
+    case let .recreated(by, recordedNode):
       // #521: the press gate's last rule, so main's keep is refused here, as main refuses what it does not take.
-      var refused = judged(.pressedOther)
-      refused.labelUnverified = true
-      return refused
+      guard recreatedLabelVerified(recordedNode, pressed, reads) else {
+        var refused = judged(.pressedOther)
+        refused.labelUnverified = true
+        return refused
+      }
+      var kept = judged(.recordedHit)
+      kept.recordedHitBy = by
+      return kept
     case .none:
       break
     }
@@ -2240,13 +2270,18 @@ struct StalePointGate<Element> {
   }
 
   /// The verdict on `pressed` just before the route acts on it: the first one, or after a wait the recheck's, each
-  /// judged by `stalePointPressVerdict`; its record (`rechecked` after a wait; the time and window-list reads of every
+  /// judged by `stalePointPressVerdict` (#521: a recheck the label veto refused judged on the keep it replaced, main's
+  /// press refusal standing); its record (`rechecked` after a wait; the time and window-list reads of every
   /// check so far, the first's included; the hit-test time of the last hit judged) and its refusal.
   func check(_ pressed: Element, waited: Bool, afterActivation: Bool = false, now: () -> Double,
              reads: StalePointReads<Element>) -> (record: StalePointRecord, refusal: EngineError?) {
     let started = now()
     let rechecked = waited ? recheck() : nil
-    let verdict = stalePointPressVerdict(pressed, rechecked?.verdict ?? first, reads: reads)
+    let judged = rechecked?.verdict ?? first
+    // #521: on the label veto's refusal the press is judged on the keep it replaced, main's, so a refusal main makes there
+    // (the element the route resolved before the wait gone with its remount) keeps its reason; past it, the veto's.
+    var verdict = stalePointPressVerdict(pressed, judged.labelVetoedKeep?.verdict ?? judged, reads: reads)
+    if judged.labelVetoedKeep != nil, !verdict.refused || verdict.labelUnverified { verdict = judged }
     costs.ms += now() - started
     if let rechecked {
       if let again = rechecked.windowsMs { costs.windowsMs = (costs.windowsMs ?? 0) + again }

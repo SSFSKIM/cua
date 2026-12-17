@@ -359,7 +359,7 @@ async function pageServer() {
 }
 
 // An engine answer with its meta (bounded).
-async function answerOf(fn) {
+export async function answerOf(fn) {
   try {
     const {result} = await fn();
     return {ok: true, meta: result?.meta ?? null, note: typeof result?.note === 'string' ? result.note.slice(0, 300) : null};
@@ -370,7 +370,7 @@ async function answerOf(fn) {
 
 const activate = path => execFileSync('/usr/bin/open', ['-a', path], {stdio: 'ignore', timeout: 15_000});
 
-async function setStage(home, report, scratch) {
+export async function setStage(home, report, scratch) {
   report.versions = {macOS: execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim(),
     safari: execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', `${SAFARI_APP}/Contents/Info.plist`], {encoding: 'utf8'}).trim()};
   try {
@@ -399,7 +399,7 @@ async function setStage(home, report, scratch) {
 }
 
 // The person's TextEdit showing the document as rich text (textutil's RTF of the page's HTML), in front.
-async function personsTextEdit(home) {
+export async function personsTextEdit(home) {
   const dir = process.env.RUNNER_TEMP ?? home;
   const html = join(dir, 'select-text-doc.html'), rtf = join(dir, 'select-text-doc.rtf');
   if (!fs.existsSync(rtf)) {
@@ -418,7 +418,7 @@ async function personsTextEdit(home) {
   return {pid, front, path: TEXTEDIT_APP};
 }
 
-async function launchLane(label, s, scratch, person) {
+export async function launchLane(label, s, scratch, person) {
   const url = `${s.server.url}?lane=${label}`;
   let bundleId, path, launch;
   if (label === 'chrome') {
@@ -463,14 +463,14 @@ async function launchLane(label, s, scratch, person) {
 }
 
 // A front lane's app in front again before a row (it stays there unless something took the front).
-async function laneFront(lane) {
+export async function laneFront(lane) {
   if (frontmostProcess()?.pid === lane.pid) return;
   activate(lane.path);
   await waitFor(() => frontmostProcess()?.pid === lane.pid, `${lane.label} did not come back to the front`, 10_000);
   await sleep(300);
 }
 
-async function quitLane(lane) {
+export async function quitLane(lane) {
   if (lane.bundleId === SAFARI_BUNDLE_ID) {
     try { execFileSync('/usr/bin/osascript', ['-e', 'tell application "Safari" to quit'], {stdio: 'ignore', timeout: 20_000}); } catch {}
     if (await until(() => !runningApps(lane.bundleId).some(a => a.pid === lane.pid), 15_000)) { await sleep(500); return; }
@@ -484,11 +484,11 @@ async function quitLane(lane) {
 }
 
 const nodesOf = shot => (Array.isArray(shot?.nodes) ? shot.nodes : []);
-async function observe(s, lane) {
-  const {result} = await s.client.execute('get_app_state', {app: lane.path, includeScreenshot: false});
+export async function observe(s, lane, includeScreenshot = false) {
+  const {result} = await s.client.execute('get_app_state', {app: lane.path, includeScreenshot});
   return result;
 }
-function findNode(shot, target) {
+export function findNode(shot, target) {
   const {label} = TARGETS[target];
   return nodesOf(shot).find(n => ['AXTextArea', 'AXTextField'].includes(n.role) && (!label || n.title === label || n.description === label)) ?? null;
 }

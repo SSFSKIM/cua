@@ -4,8 +4,9 @@
 # first; then the two are judged together. Main's engine is built by main's own checkout (a worktree at BASE, the commit
 # this fix branched from). The engines share one bundle id, so each approval takes over the TCC rows: they run one after
 # the other, never side by side. SELECT_TEXT_PHASES (default `cells`) adds `probe`, the root-cause reading, on this
-# checkout's engine first.
-#   sh scripts/native-matrix/select-text-gate.sh
+# checkout's engine first. `fallback` runs instead ./select-text-fallback.mjs, the agent's own sequences where select_text
+# refuses or cannot confirm, on this checkout's engine alone (gate `select-text-fallback`).
+#   sh scripts/native-matrix/select-text-gate.sh [fallback]
 set -eu
 BASE=0d5426aeee55f198a704e810924651f0d00605fa  # #214's base (main with #708)
 PHASES="${SELECT_TEXT_PHASES:-cells}"
@@ -22,10 +23,6 @@ done < "$RUNNER_TEMP/decision.env"
 npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pm" prosemirror-model@^1.24 prosemirror-state@^1.4 prosemirror-view@^1.37 prosemirror-transform@^1.10 orderedmap@^2.1 > /dev/null
 export SELECT_TEXT_PM="$RUNNER_TEMP/pm"
 
-MAIN="$RUNNER_TEMP/st-main"
-git worktree add --detach "$MAIN" "$BASE"
-ln -s "$PWD/node_modules" "$MAIN/node_modules"
-
 # The engine of checkout $1 under home $2 approved (again: the other engine's approval took its TCC rows).
 approve() {
   (cd "$1" && HOME="$2" node scripts/hosted-sittings.mjs approve) >&2 || { sh scripts/native-matrix/approve-diagnostics.sh "$2" >&2; exit 2; }
@@ -39,6 +36,16 @@ engine() {
   approve "$1" "$H"
   echo "$H"
 }
+if [ "${1:-}" = fallback ]; then
+  HB=$(engine "$PWD" branch)
+  HOME="$HB" node scripts/native-matrix/select-text-fallback.mjs --out "$PWD/select-text-fallback-out"
+  exit $?
+fi
+
+MAIN="$RUNNER_TEMP/st-main"
+git worktree add --detach "$MAIN" "$BASE"
+ln -s "$PWD/node_modules" "$MAIN/node_modules"
+
 HB=$(engine "$PWD" branch)
 case " $PHASES " in *" probe "*) HOME="$HB" node scripts/native-matrix/select-text-hosted.mjs probe --out "$OUT/probe" || true ;; esac
 HM=$(engine "$MAIN" main)

@@ -828,6 +828,18 @@ gates:
     timeout: 90
     run: sh scripts/native-matrix/select-text-gate.sh
     artifacts: ["select-text-out/**"]
+  # #214's fallbacks (scripts/native-matrix/select-text-fallback.mjs, ./select-text-gate.sh fallback): on the same stage,
+  # this checkout's engine alone, the agent's own sequence where select_text refuses or cannot confirm (Chromium's rich
+  # text at a paragraph's end, before an image, from a block break; Safari's rich text): the caret placed by select_text
+  # or a click, the selection extended by press_key, a marker typed; judged by the page's DOM selection and the editor's
+  # text after the typing, in front and behind the person's TextEdit. Dispatch only:
+  # `ci-gate <sha> --gates select-text-fallback`.
+  - name: select-text-fallback
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/native-matrix/select-text-gate.sh fallback
+    artifacts: ["select-text-fallback-out/**"]
   # #521: a control re-created in place is taken by the stale-point guard only where its label verified it
   # (scripts/native-matrix/recreated-label-hosted.mjs and recreated-label-web-hosted.mjs, ./recreated-label-gate.sh): main's
   # engine and this checkout's, each built and approved in a disposable home, in turn. `recreated-label`: an AppKit fixture

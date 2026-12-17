@@ -99,8 +99,56 @@ final class SelectTextReadbackTests: XCTestCase {
   func testAMatchThatCannotBeMovedIsLeftForTheReadBack() {
     // The range space shows other words where the match lies: nothing pairs it unbroken.
     XCTAssertEqual(placed("plans", in: "Old plans retire", ranged: "Old pl\u{FFFC}ns retire"), TextMatch(range: NSRange(location: 4, length: 5), text: "plans"))
-    XCTAssertEqual(rangeSpaceMatch(TextMatch(range: NSRange(location: 0, length: 3), text: "a b"), value: Array("a b".utf16), ranged: Array("ab".utf16),
-                                   map: [0, nil, 1]), nil, "a value unit left out that is no line break")
+    XCTAssertNil(alignedOffsets(value: Array("a b".utf16), ranged: Array("ab".utf16)), "a value unit left out that is no line break")
+    XCTAssertNil(alignedOffsets(value: Array("a\nb".utf16), ranged: Array("axb".utf16)), "a range-space character the value does not show")
+  }
+
+  /// The review of 0d5426ae..0ae90b55: paragraphs "Z", "1" and "1<br>11.00". The value breaks between the three blocks
+  /// and at the hard break; the ranges count the hard break only. "1" placed by prefix "\n" and suffix "1" is the first
+  /// digit of "11.00": the greedy walk wrote the second.
+  func testMixedBlockAndHardBreaksPairTheTextUnitForUnit() {
+    let value = "Z\n1\n1\n11.00", ranged = "Z11\n11.00"
+    let found = textMatch(of: "1", prefix: "\n", suffix: "1", markdown: nil, plain: value)!
+    XCTAssertEqual(found.range, NSRange(location: 6, length: 1))
+    let placed = placedMatch(found, plain: value, read: reader(ranged))
+    XCTAssertEqual(placed.match, TextMatch(range: NSRange(location: 4, length: 1), text: "1"))
+    XCTAssertFalse(placed.endsAtBreak)
+    XCTAssertFalse(placed.startsAtBreak)
+    let alignment = alignedOffsets(value: Array(value.utf16), ranged: Array(ranged.utf16))!
+    XCTAssertEqual(alignment.map, [0, nil, 1, nil, 2, 3, 4, 5, 6, 7, 8])
+    XCTAssertTrue(alignment.ambiguous.isEmpty)
+  }
+
+  /// A block break beside a hard break shows as two breaks in the value and one in the ranges: which one the ranges count
+  /// cannot be told, so a match whose edge is such a break, or that ends right before one, is flagged; one across it
+  /// moves whole.
+  func testAGapTheRangesShowInPartIsAmbiguousAtAnEdge() {
+    let value = "one\n\ntwo three", ranged = "one\ntwo three"
+    let alignment = alignedOffsets(value: Array(value.utf16), ranged: Array(ranged.utf16))!
+    XCTAssertEqual(alignment.ambiguous, [3, 4])
+    let found = { (phrase: String) in textMatch(of: phrase, prefix: "", suffix: "", markdown: nil, plain: value)! }
+    XCTAssertTrue(placedMatch(found("one"), plain: value, read: reader(ranged)).endsAtBreak)
+    XCTAssertTrue(placedMatch(found("\ntwo"), plain: value, read: reader(ranged)).startsAtBreak)
+    let across = placedMatch(found("one\n\ntwo"), plain: value, read: reader(ranged))
+    XCTAssertEqual(across.match, TextMatch(range: NSRange(location: 0, length: 7), text: "one\ntwo"))
+    XCTAssertFalse(across.endsAtBreak || across.startsAtBreak)
+  }
+
+  func testAPlacementReadIsClassifiedFirstAndAClosedFieldEndsIt() {
+    var strings = 0
+    let open = ops({ [:] })
+    XCTAssertEqual(try guardedStringForRange(Engine.element(1), ax: open, range: NSRange(location: 0, length: 3), string: { _, _ in strings += 1; return "abc" }), "abc")
+    let secure = ops({ [:] }, role: kAXTextFieldRole, subrole: kAXSecureTextFieldSubrole)
+    XCTAssertThrowsError(try guardedStringForRange(Engine.element(1), ax: secure, range: NSRange(location: 0, length: 3), string: { _, _ in strings += 1; return "abc" })) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "selectionNotSettable")
+    }
+    var failing = AXOps()
+    failing.batch = { _, _ in nil }
+    XCTAssertThrowsError(try guardedStringForRange(Engine.element(1), ax: failing, range: NSRange(location: 0, length: 3), string: { _, _ in strings += 1; return "abc" }),
+                         "a classification that fails is closed")
+    XCTAssertEqual(strings, 1, "nothing read of a closed field")
+    let found = textMatch(of: "Old plans", prefix: "", suffix: "", markdown: nil, plain: value)!
+    XCTAssertThrowsError(try placedMatch(found, plain: value, read: { try guardedStringForRange(Engine.element(1), ax: secure, range: $0, string: { _, _ in "x" }) }))
   }
 
   // MARK: the rule
@@ -213,6 +261,57 @@ final class SelectTextReadbackTests: XCTestCase {
     let none = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: axRangeValue(CFRange(location: NSNotFound, length: 0))] },
                                  string: string, markerText: { _, _ in nil })
     XCTAssertNil(none.range, "NSNotFound is no range")
+  }
+
+  func testAMarkerSlotThatFailsOrHoldsNullIsUnreadNotAnElementWithoutMarkers() {
+    let range = axRangeValue(CFRange(location: 40, length: 16))
+    for slot in ["unreadable", "null", "undecoded"] {
+      var failing = AXOps()
+      failing.batch = { _, names in
+        var read = AttributeRead()
+        read.values[kAXRoleAttribute] = kAXTextAreaRole as CFString
+        read.values[kAXSelectedTextRangeAttribute] = range
+        read.values[kAXSelectedTextAttribute] = "no new marketing" as CFString
+        for name in names where read.values[name] == nil && name != selectedTextMarkerRangeAttribute { read.absent.insert(name) }
+        if slot == "unreadable" { read.unreadable.insert(selectedTextMarkerRangeAttribute) } else if slot == "null" { read.null.insert(selectedTextMarkerRangeAttribute) }
+        return read
+      }
+      let read = liveSelectionRead(Engine.element(1), ax: failing, string: { _, _ in nil }, markerText: { _, _ in XCTFail("no marker range to read"); return nil })
+      XCTAssertTrue(read.markerUnread, slot)
+      XCTAssertEqual(selectionCheck(read, written: written, expected: "no new marketing"), .mismatch, slot)
+    }
+  }
+
+  func testAnElementThatShowedMarkersIsJudgedByThemInEveryRead() {
+    var known = false
+    let plain = SelectionRead(range: written, text: "no new marketing")
+    XCTAssertEqual(markerAware(plain, known: &known), plain, "an element that has shown no marker range: AXSelectedText judges")
+    let marked = SelectionRead(range: written, text: "no new marketing", marker: "ew marketing. Ol")
+    XCTAssertEqual(markerAware(marked, known: &known), marked)
+    XCTAssertTrue(known)
+    XCTAssertEqual(markerAware(plain, known: &known), SelectionRead(range: written, text: "no new marketing", markerUnread: true),
+                   "a later read without the marker text is not judged by AXSelectedText")
+    XCTAssertEqual(markerAware(SelectionRead(closed: true), known: &known), SelectionRead(closed: true))
+    // The poll: a mismatch by the markers, then reads whose marker slot failed, never confirms by AXSelectedText.
+    var seen = false
+    let reads = [marked, plain, plain, plain]
+    var asked = 0, clock = 0.0
+    let result = awaitSelection(written: written, check: { selectionCheck($0, written: self.written, expected: "no new marketing") },
+                                read: { defer { asked += 1 }; return markerAware(reads[min(asked, reads.count - 1)], known: &seen) },
+                                now: { clock }, sleep: { clock += $0 })
+    XCTAssertEqual(result.record.check, .mismatch)
+  }
+
+  func testATextThatOccursAgainIsToldApart() {
+    XCTAssertTrue(occursAgain("1", in: "Z\n1\n1\n11.00"))
+    XCTAssertTrue(occursAgain("11", in: "111"), "overlapping")
+    XCTAssertFalse(occursAgain("core team", in: "We keep the core team and ship on time."))
+    XCTAssertTrue(occursAgain("flat.\nThen", in: "flat.\n\nThen and flat.\nThen"), "each run of breaks as one")
+    XCTAssertFalse(occursAgain("", in: "abc"))
+    let error = selectIndistinct(app: "Safari", type: .text)
+    XCTAssertEqual(error.errorName, "selectUnconfirmed")
+    XCTAssertTrue(error.message.contains("occurs more than once"), error.message)
+    XCTAssertEqual(selectClosedAfterWrite(app: "Safari").errorName, "selectUnconfirmed")
   }
 
   func testAPasswordFieldIsReadClosedAndNothingOfItKept() {

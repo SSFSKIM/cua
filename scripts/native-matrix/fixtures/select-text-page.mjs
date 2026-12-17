@@ -113,14 +113,73 @@ const editorSelection = el => {
   }
   return out;
 };
+// #214's fallback rows (../select-text-fallback.mjs): the editor's text with each block's start as U+2029, a hard
+// break as \\n and an image as U+FFFC, and the DOM selection's ends as offsets into it, so a selection is judged at its
+// exact place (a caret at a paragraph's end reads apart from one at the next paragraph's start, an end before an image
+// from one after it). ProseMirror's own separator and trailing-break hacks are not text.
+const BLOCK_TAGS = new Set(['P', 'LI', 'H1', 'H2', 'H3', 'UL', 'OL', 'DIV', 'BLOCKQUOTE', 'PRE']);
+const serial = el => {
+  const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
+  const out = {text: '', start: null, end: null, images: 0, at: []};
+  const mark = (node, offset) => {
+    if (!r) return;
+    if (out.start === null && node === r.startContainer && offset === r.startOffset) out.start = out.text.length;
+    if (out.end === null && node === r.endContainer && offset === r.endOffset) out.end = out.text.length;
+  };
+  const walk = node => {
+    if (node.nodeType === 3) {
+      const base = out.text.length, length = node.nodeValue.length;
+      if (r && out.start === null && node === r.startContainer) out.start = base + Math.min(r.startOffset, length);
+      if (r && out.end === null && node === r.endContainer) out.end = base + Math.min(r.endOffset, length);
+      for (let k = 0; k < length; k++) out.at[base + k] = [node, k];
+      out.text += node.nodeValue;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (node.classList && (node.classList.contains('ProseMirror-separator') || node.classList.contains('ProseMirror-trailingBreak'))) return;
+    if (node.tagName === 'BR') { out.text += '\\n'; return; }
+    if (node.tagName === 'IMG') { out.images++; out.text += '\\ufffc'; return; }
+    if (node !== el && BLOCK_TAGS.has(node.tagName) && out.text.length) out.text += '\\u2029';
+    const kids = node.childNodes;
+    for (let k = 0; k < kids.length; k++) { mark(node, k); walk(kids[k]); }
+    mark(node, kids.length);
+  };
+  walk(el);
+  out.inside = !!r && within(el, r.startContainer) && within(el, r.endContainer);
+  return out;
+};
+const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : null);
+// Where a click lands on the first character of \`want\` (edge 'start', its left quarter) or on its last (edge 'end',
+// its right quarter), in the page's own coordinates, with the editor's box: the harness places it on the screen by the
+// editor's frame in the observation.
+const point = (which, want, edge) => {
+  const el = editorOf(which);
+  if (!el) return {error: 'no editor'};
+  const sr = serial(el), i = sr.text.indexOf(want);
+  if (i < 0 || sr.text.indexOf(want, i + 1) >= 0) return {error: 'the text is not there once'};
+  const graphemes = [...new Intl.Segmenter('en', {granularity: 'grapheme'}).segment(want)];
+  const g = edge === 'end' ? graphemes[graphemes.length - 1] : graphemes[0];
+  const from = sr.at[i + g.index], to = sr.at[i + g.index + g.segment.length - 1];
+  if (!from || !to) return {error: 'the character is no text'};
+  const range = document.createRange();
+  range.setStart(from[0], from[1]);
+  range.setEnd(to[0], to[1] + 1);
+  const rect = range.getBoundingClientRect(), box = el.getBoundingClientRect();
+  const dx = Math.min(2, rect.width / 4);
+  return {x: edge === 'end' ? rect.right - dx : rect.left + dx, y: rect.top + rect.height / 2, char: rect.toJSON(), editor: box.toJSON()};
+};
 const state = which => {
   const out = {visibility: document.visibilityState, hasFocus: document.hasFocus(), active: document.activeElement ? (document.activeElement.id || document.activeElement.tagName.toLowerCase()) : null, pmError};
   if (which === 'pm' && pm) {
     const {from, to, empty} = pm.view.state.selection, d = pm.view.state.doc;
     const between = (a, b) => d.textBetween(Math.max(0, a), Math.min(d.content.size, b), '\\n', '\\ufffc');
     Object.assign(out, editorSelection(pm.view.dom), {pm: {from, to, empty, text: between(from, to), before: between(from - 12, from), after: between(to, to + 12), focused: pm.view.hasFocus()}});
+    const {at, ...kept} = serial(pm.view.dom);
+    out.serial = kept;
   } else if (which === 'ce') {
     Object.assign(out, editorSelection(ce));
+    const {at, ...kept} = serial(ce);
+    out.serial = kept;
   } else if (which === 'input' || which === 'area') {
     const el = which === 'input' ? input : area, s = el.selectionStart, e = el.selectionEnd;
     Object.assign(out, {value: el.value, start: s, end: e, domText: el.value.slice(s, e), collapsed: s === e, inside: document.activeElement === el,
@@ -133,7 +192,7 @@ const commands = new EventSource('/commands?lane=' + encodeURIComponent(lane));
 commands.onmessage = m => {
   let c; try { c = JSON.parse(m.data); } catch { return; }
   if (c.op === 'reset') reset();
-  send('/reply', {id: c.id, op: c.op, state: state(c.which), at: Date.now()});
+  send('/reply', {id: c.id, op: c.op, state: c.op === 'point' ? point(c.which, c.want, c.edge) : state(c.which), at: Date.now()});
 };
 commands.onopen = () => send('/load', {at: Date.now(), ua: navigator.userAgent, pm: !!pm, pmError});
 </script></body></html>

@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// #214's fallback rows (ci-kit gate `select-text-fallback`, dispatch only, through ./select-text-gate.sh fallback): what
+// an agent can do instead where select_text now refuses (selectionNotSettable, Chromium's rich text at a paragraph's or
+// list item's end, before an image, from a block break) or cannot confirm (selectUnconfirmed, Safari's rich text). On
+// the stage of ./select-text-hosted.mjs (its page, Chrome for Testing, the Electron fixture, Safari, the person's
+// TextEdit as the cover), each row is the agent's own sequence through this checkout's engine:
+//
+//   1. the caret placed: select_text with cursor_before (`select`), or a click on the character (`click`, the point
+//      read from the page and placed on the screen by the editor's frame in the observation);
+//   2. the selection extended: press_key shift+Right once per character (`arrows`), or shift+End (`end`); a caret row
+//      moves the caret instead (Right, End), or takes the click's caret as it is;
+//   3. type_text of a marker.
+//
+// Each row is judged by the page's own DOM selection, through its document-bound channel, before the typing (exactly
+// the requested text, or the caret at its place, block breaks and images counted: the page's `serial`), and by the
+// editor's text after it (the requested text replaced by the marker and nothing else). Every row runs in front and
+// behind the person's TextEdit.
+//
+//   node scripts/native-matrix/select-text-fallback.mjs --out <dir> [--reps <n>]
+// Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
+import * as fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
+import {sleep, stage, stopEngine} from './focus-space-stage.mjs';
+import {answerOf, findNode, laneFront, launchLane, observe, personsTextEdit, quitLane, setStage} from './select-text-hosted.mjs';
+
+export const REPS = 3;
+export const MARKER = 'XQ';
+export const PLACEMENTS = Object.freeze(['front', 'covered']);
+export const BLOCK = '\u2029';
+
+// The rows. `want`: the requested text in the page's serial form (a block's start as U+2029), or for a caret row the
+// text the caret goes after (`caret: 'after'`) or before (`caret: 'before'`). `select`: the text select_text places the
+// caret before, and the keys that bring it to the selection's start. `click`: the text clicked and the edge.
+// `ends`: the text runs to its block's end, so shift+End can extend over it.
+export const ROWS = Object.freeze([
+  {id: 'ordered', want: 'beta step', select: {text: 'beta step'}, click: {text: 'beta step', edge: 'start'}, ends: true},
+  {id: 'surrogate', want: '\u{1F44D}\u{1F3FD} thumbs', select: {text: '\u{1F44D}\u{1F3FD} thumbs'}, click: {text: '\u{1F44D}\u{1F3FD} thumbs', edge: 'start'}, ends: true},
+  {id: 'hardBreak', want: 'line two', select: {text: 'line two'}, click: {text: 'line two', edge: 'start'}, ends: true},
+  {id: 'caretAfter', want: 'flat.', caret: 'after', select: {text: 'flat.'}, click: {text: 'flat.', edge: 'end'}, ends: true},
+  {id: 'fromBreak', want: `${BLOCK}Then`, select: {text: 'Then', keys: ['Left']}, click: {text: 'flat.', edge: 'end'}},
+  {id: 'beforeImage', want: 'Logo ', select: {text: 'Logo '}, click: {text: 'Logo', edge: 'start'}},
+  {id: 'reported', want: 'no new marketing', select: {text: 'no new marketing'}, click: {text: 'no new marketing', edge: 'start'}},
+  {id: 'italic', want: 'italic', select: {text: 'italic'}, click: {text: 'italic', edge: 'start'}},
+  {id: 'caretBefore', want: 'Old plans', caret: 'before', select: {text: 'Old plans'}, click: {text: 'Old plans', edge: 'start'}},
+]);
+// Which rows each app runs: on Chromium the rows select_text now refuses; on Safari, where it answers selectUnconfirmed
+// for almost every row, those and three it never could place (its select_text caret is not confirmed either, so only
+// the click places one there).
+export const ROWS_BY_LANE = Object.freeze({
+  chrome: ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage'],
+  electron: ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage'],
+  safari: ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage', 'reported', 'italic', 'caretBefore'],
+});
+export const PLACES_BY_LANE = Object.freeze({chrome: ['select', 'click'], electron: ['select', 'click'], safari: ['click']});
+
+const segmenter = new Intl.Segmenter('en', {granularity: 'grapheme'});
+export const graphemes = text => [...segmenter.segment(text)].length;
+
+// The variants of a row on a lane: how the caret is placed, and how the selection is extended (`none` for a caret
+// row the click places at once).
+export function variantsOf(lane, row) {
+  const out = [];
+  for (const place of PLACES_BY_LANE[lane] ?? []) {
+    if (row.caret) {
+      if (place === 'select' && row.caret === 'after') out.push({place, extend: 'arrows'}, {place, extend: 'end'});
+      else out.push({place, extend: 'none'});
+      continue;
+    }
+    out.push({place, extend: 'arrows'});
+    if (row.ends) out.push({place, extend: 'end'});
+  }
+  return out;
+}
+
+// The press_key sequence of a variant (space-separated presses, one call), or null when no key is pressed.
+export function keysOf(row, variant) {
+  const keys = [];
+  if (variant.place === 'select') keys.push(...(row.select.keys ?? []));
+  if (row.caret === 'after' && variant.place === 'select') {
+    keys.push(...(variant.extend === 'end' ? ['End'] : Array(graphemes(row.want)).fill('Right')));
+  } else if (!row.caret) {
+    keys.push(...(variant.extend === 'end' ? ['shift+End'] : Array(graphemes(row.want)).fill('shift+Right')));
+  }
+  return keys.length ? keys.join(' ') : null;
+}
+
+// Where the requested selection lies in the editor's serial text at rest. -> {start, end} or null when the text is not
+// there exactly once.
+export function expectedRange(text, row) {
+  const at = typeof text === 'string' ? text.indexOf(row.want) : -1;
+  if (at < 0 || text.indexOf(row.want, at + 1) >= 0) return null;
+  if (row.caret === 'after') return {start: at + row.want.length, end: at + row.want.length};
+  if (row.caret === 'before') return {start: at, end: at};
+  return {start: at, end: at + row.want.length};
+}
+
+// A row's verdict: 'works' when the DOM held exactly the requested selection before the typing and the editor's text
+// after it is the text at rest with that selection replaced by the marker; else the first step that failed.
+export function fallbackVerdict(row) {
+  if (row.problem) return 'harness';
+  const rest = row.rest?.serial, sel = row.selected?.serial, typed = row.typed?.serial, want = row.expected;
+  if (!rest || !want) return 'harness';
+  for (const step of ['place', 'keys']) if (row[step] && !row[step].ok) return `${step}: ${row[step].errorName ?? 'failed'}`;
+  if (!sel || !sel.inside || sel.start !== want.start || sel.end !== want.end) return 'selection wrong';
+  if (!row.type?.ok) return `type: ${row.type?.errorName ?? 'failed'}`;
+  const replaced = rest.text.slice(0, want.start) + MARKER + rest.text.slice(want.end);
+  return typed?.text === replaced ? 'works' : 'typed wrong';
+}
+
+// The table: per lane, placement, row and variant, how many of its reps worked, and the other answers seen.
+export function fallbackTable(rows) {
+  const table = {};
+  for (const r of rows) {
+    const k = `${r.lane} ${r.placement} ${r.row} ${r.variant.place}+${r.variant.extend}`;
+    const t = table[k] ??= {lane: r.lane, placement: r.placement, row: r.row, variant: `${r.variant.place}+${r.variant.extend}`, n: 0, works: 0, other: {}};
+    t.n++;
+    if (r.verdict === 'works') t.works++; else t.other[r.verdict] = (t.other[r.verdict] ?? 0) + 1;
+  }
+  return Object.values(table);
+}
+
+// The fallbacks the documents name, by lane and placement: each must work on every one of its rows and reps. Set from
+// the measuring run (`CLAIMS` empty: the gate measures and passes on a stage that read every row).
+export const CLAIMS = Object.freeze([]);
+export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS} = {}) {
+  const failures = [];
+  if (report.problem) failures.push(report.problem);
+  for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`lane ${lane} ${record.problem ?? 'did not finish'}`);
+  if ((report.reps ?? 0) < minReps) failures.push(`${report.reps ?? 0} reps, ${minReps} required`);
+  for (const r of report.rows ?? []) if (r.verdict === 'harness') failures.push(`${r.lane} ${r.placement} ${r.target} ${r.row} rep ${r.rep}: ${r.problem ?? 'not read'}`);
+  for (const c of claims) {
+    const rows = (report.rows ?? []).filter(r => r.lane === c.lane && r.placement === c.placement && (!c.rows || c.rows.includes(r.row))
+      && r.variant.place === c.place && (!c.extend || r.variant.extend === c.extend));
+    if (!rows.length) failures.push(`claim ${JSON.stringify(c)}: no rows`);
+    for (const r of rows) if (r.verdict !== 'works') failures.push(`claim ${JSON.stringify(c)}: ${r.target} ${r.row} rep ${r.rep}: ${r.verdict}`);
+  }
+  return {pass: failures.length === 0, failures};
+}
+
+// ---- the stage ------------------------------------------------------------------------------------------------------
+
+// A point of the observation's screenshot (its pixels) for a point of the page: the editor's box in the page placed on
+// its frame in the observation (screen points), then into the window's image.
+export function shotPointOf(shot, node, page) {
+  const image = shot?.screenshot, win = shot?.window?.frame, f = node?.frame;
+  if (!image || !win || !f || !page?.editor || !Number.isFinite(page.x) || !Number.isFinite(page.y)) return null;
+  const sx = f.x + (page.x - page.editor.left), sy = f.y + (page.y - page.editor.top);
+  const x = Math.floor((sx - win.x) * image.width / win.width), y = Math.floor((sy - win.y) * image.height / win.height);
+  return x >= 0 && y >= 0 && x < image.width && y < image.height ? {x, y} : null;
+}
+
+async function placeFor(s, lane, person, placement) {
+  if (placement === 'front') await laneFront(lane);
+  else await person.front();
+}
+
+async function fallbackRow(s, lane, person, row) {
+  const spec = ROWS.find(r => r.id === row.row);
+  const control = (op, args = {}) => s.server.control(lane.label, op, {which: row.target, ...args});
+  try {
+    await control('reset');
+    await sleep(300);
+    await placeFor(s, lane, person, row.placement);
+    row.rest = await control('state');
+    row.expected = expectedRange(row.rest?.serial?.text, spec);
+    const shot = await observe(s, lane, row.variant.place === 'click');
+    const node = findNode(shot, row.target);
+    if (!node) throw new Error(`the observation shows no ${row.target}`);
+    const t0 = Date.now();
+    if (row.variant.place === 'select') {
+      row.place = await answerOf(() => s.client.execute('select_text', {app: lane.path, element: node.token, text: spec.select.text, selection_type: 'cursor_before'},
+        {lineage: shot.lineage}));
+    } else {
+      const page = await control('point', {want: spec.click.text, edge: spec.click.edge});
+      const at = shotPointOf(shot, node, page);
+      if (!at) throw new Error(`no point on the screenshot for ${spec.click.text}: ${JSON.stringify(page)}`);
+      row.clickAt = at;
+      row.place = await answerOf(() => s.client.execute('click', {app: lane.path, x: at.x, y: at.y}, {lineage: shot.lineage}));
+    }
+    const keys = keysOf(spec, row.variant);
+    if (row.place.ok && keys) row.keys = await answerOf(() => s.client.execute('press_key', {app: lane.path, key: keys}));
+    await sleep(250);
+    row.selected = await control('state');
+    if (row.place.ok && (!row.keys || row.keys.ok)) row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: MARKER}));
+    row.wallMs = Date.now() - t0;
+    await sleep(250);
+    row.typed = await control('state');
+  } catch (error) {
+    row.problem = String(error.message).slice(0, 300);
+  }
+  row.verdict = fallbackVerdict(row);
+  // Only what the verdict and the report need of the page's reads.
+  for (const k of ['rest', 'selected', 'typed']) if (row[k]) row[k] = {serial: row[k].serial ?? null, active: row[k].active ?? null, hasFocus: row[k].hasFocus ?? null};
+  return row;
+}
+
+const brief = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : '-');
+const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, placement: row.placement, target: row.target, row: row.row, variant: row.variant, rep: row.rep,
+  verdict: row.verdict, place: brief(row.place), keys: brief(row.keys), type: brief(row.type), expected: row.expected ?? null,
+  selected: row.selected?.serial ? [row.selected.serial.start, row.selected.serial.end] : null, wallMs: row.wallMs ?? null, problem: row.problem ?? null})}\n`);
+
+async function run(s, scratch, person, report, reps) {
+  report.reps = reps;
+  report.rows = [];
+  report.lanes = {};
+  for (const label of Object.keys(ROWS_BY_LANE)) {
+    const record = report.lanes[label] = {};
+    let lane = null;
+    try {
+      lane = await launchLane(label, s, scratch, person);
+      Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
+      for (let rep = 0; rep < reps; rep++) {
+        for (const placement of PLACEMENTS) {
+          for (const target of ['pm', 'ce']) {
+            for (const id of ROWS_BY_LANE[label]) {
+              for (const variant of variantsOf(label, ROWS.find(r => r.id === id))) {
+                const row = await fallbackRow(s, lane, person, {lane: label, placement, target, row: id, variant, rep});
+                report.rows.push(row);
+                log(row);
+              }
+            }
+          }
+        }
+      }
+      record.done = true;
+    } catch (error) {
+      record.problem = String(error.message).slice(0, 300);
+    } finally {
+      if (lane) await quitLane(lane);
+    }
+  }
+}
+
+const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v).replace(/[\u00A0\u2028\u2029\uFFFC]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
+export function render(report) {
+  const lines = [`# select-text-fallback (#214): ${report.result}`, ''];
+  for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${q(v)}`);
+  if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
+  lines.push(`- reps: ${report.reps}, marker ${q(MARKER)}`);
+  if (report.problem) lines.push(`- problem: ${report.problem}`);
+  for (const [lane, r] of Object.entries(report.lanes ?? {})) lines.push(`- ${lane}: ${JSON.stringify(r)}`);
+  lines.push('', '## The fallbacks: rows that worked of their reps (both editors)', '', '| app | placement | row | caret + extend | works | other |', '|---|---|---|---|---|---|');
+  const merged = {};
+  for (const t of fallbackTable(report.rows ?? [])) {
+    const m = merged[`${t.lane} ${t.placement} ${t.row} ${t.variant}`] ??= {...t, n: 0, works: 0, other: {}};
+    m.n += t.n; m.works += t.works;
+    for (const [k, v] of Object.entries(t.other)) m.other[k] = (m.other[k] ?? 0) + v;
+  }
+  for (const t of Object.values(merged)) lines.push(`| ${t.lane} | ${t.placement} | ${t.row} | ${t.variant} | ${t.works}/${t.n} | ${q(t.other)} |`);
+  lines.push('', '## Rows that did not work', '');
+  for (const r of (report.rows ?? []).filter(x => x.verdict !== 'works')) {
+    lines.push(`- ${r.lane} ${r.placement} ${r.target} ${r.row} ${r.variant.place}+${r.variant.extend} rep ${r.rep}: ${r.verdict}; place ${brief(r.place)}${r.place?.message ? ` (${q(r.place.message.slice(0, 160))})` : ''}, keys ${brief(r.keys)}, type ${brief(r.type)}; expected ${q(r.expected)}, selected ${q(r.selected?.serial ? [r.selected.serial.start, r.selected.serial.end, r.selected.serial.inside] : null)}, typed ${q(r.typed?.serial?.text?.slice(Math.max(0, (r.expected?.start ?? 0) - 12), (r.expected?.start ?? 0) + 16))}${r.problem ? `; ${r.problem}` : ''}`);
+  }
+  if (report.failures?.length) lines.push('', `## Failures (${report.failures.length})`, ...report.failures.slice(0, 120).map(f => `- ${f}`));
+  return `${lines.join('\n')}\n`;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, reps: {type: 'string'}}});
+  if (!values.out) { console.error('usage: select-text-fallback.mjs --out <dir> [--reps <n>]'); return 2; }
+  assertGithubHosted(process.env, process.platform, 'the select-text-fallback gate');
+  const {scratch, home, report, finish} = stage({name: 'select-text-fallback', issue: 214, out: values.out});
+  let s = null;
+  try {
+    s = await setStage(home, report, scratch);
+    const person = await personsTextEdit(home);
+    const t0 = Date.now();
+    await run(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
+    report.elapsedMs = Date.now() - t0;
+    report.table = fallbackTable(report.rows);
+    const judged = fallbackJudge(report);
+    report.failures = judged.failures;
+    return finish(judged.pass ? 0 : 1, render);
+  } catch (error) {
+    report.problem = String(error.stack ?? error.message).slice(0, 900);
+    return finish(2, render);
+  } finally {
+    try { s?.engine.client.close(); } catch {}
+    stopEngine();
+    try { await s?.server.close(); } catch {}
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

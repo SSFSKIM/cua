@@ -816,3 +816,15 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
+  # #214: select_text never answers ok for a selection that is not the requested text
+  # (scripts/native-matrix/select-text-hosted.mjs, ./select-text-gate.sh): a loopback page holding a ProseMirror
+  # document, the same DOM in a plain contenteditable, a plain input and a textarea, in Chrome for Testing and the
+  # Electron fixture behind the person's TextEdit, which shows the same document as rich text; each row read by the
+  # harness's own Accessibility reads, the page's DOM selection through its document-bound channel and the
+  # observation's trailer. Dispatch only: `ci-gate <sha> --gates select-text`.
+  - name: select-text
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/native-matrix/select-text-gate.sh
+    artifacts: ["select-text-out/**"]

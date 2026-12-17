@@ -1,0 +1,188 @@
+// The harness's own Accessibility reads for #214's select_text cells (./select-text-hosted.mjs), outside the engine
+// under test: what a text element holds and what it reports selected, read independently of the engine's answer.
+// Hosted runners only, on the run's fixture processes. Each command prints one JSON object.
+//
+//   read <pid> <locator> [<location> <length>]
+//       The element's AXValue, AXNumberOfCharacters, its attributed string over the whole value (text and runs: each
+//       run's attribute keys, font name and family), AXSelectedTextRange, AXSelectedText, AXStringForRange of the
+//       selected range (and of the range given), AXFocused, whether AXSelectedTextRange is settable, and on a web
+//       element AXSelectedTextMarkerRange's text (AXStringForTextMarkerRange).
+//   select <pid> <locator> <location> <length> [<settle ms>]
+//       AXSelectedTextRange written (the root-cause sweep's write, never the engine's), then after the settle (100 ms
+//       by default) the element read as `read` does, with the write's AXError.
+//   focus <pid>
+//       The application's AXFocusedUIElement read as the observation's trailer reads it: the AXError, and the element's
+//       role and AXDOMIdentifier when one answered.
+//
+// <locator>: `dom:<id>`, the first element (breadth first under the app's windows, at most 6000) whose AXDOMIdentifier
+// is <id>; or `role:<AXRole>`, the first element of that role.
+import AppKit
+import ApplicationServices
+import Foundation
+
+func emit(_ object: [String: Any]) {
+  if let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) {
+    FileHandle.standardOutput.write(data + Data("\n".utf8))
+  } else {
+    FileHandle.standardOutput.write(Data("{\"unserializable\":true}\n".utf8))
+  }
+}
+let args = CommandLine.arguments
+guard args.count >= 3, ["read", "select", "focus"].contains(args[1]), let pid = Int32(args[2]),
+      args[1] == "focus" || args.count >= 4 else {
+  FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | focus <pid>\n".utf8))
+  exit(64)
+}
+if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" {
+  FileHandle.standardError.write(Data("select-text-ax: refused: it runs only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted)\n".utf8))
+  exit(3)
+}
+let FIXTURE_BUNDLES: Set<String> = ["com.apple.TextEdit", "com.google.chrome.for.testing", "io.github.ssfskim.cua.fixture.electron"]
+guard let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, FIXTURE_BUNDLES.contains(owner) else {
+  FileHandle.standardError.write(Data("select-text-ax: refused: pid \(pid) is not one of the run's fixture apps\n".utf8))
+  exit(3)
+}
+guard AXIsProcessTrusted() else { emit(["trusted": false]); exit(0) }
+let app = AXUIElementCreateApplication(pid)
+AXUIElementSetMessagingTimeout(app, 3)
+
+func copy(_ e: AXUIElement, _ attribute: String) -> (CFTypeRef?, AXError) {
+  var value: CFTypeRef?
+  let error = AXUIElementCopyAttributeValue(e, attribute as CFString, &value)
+  return (error == .success ? value : nil, error)
+}
+func read(_ e: AXUIElement, _ attribute: String) -> CFTypeRef? { copy(e, attribute).0 }
+func string(_ value: CFTypeRef?) -> String? {
+  guard let value else { return nil }
+  if CFGetTypeID(value) == CFStringGetTypeID() { return (value as! String) }
+  if CFGetTypeID(value) == CFAttributedStringGetTypeID() { return (value as! NSAttributedString).string }
+  return nil
+}
+func rangeOf(_ value: CFTypeRef?) -> CFRange? {
+  guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+  var range = CFRange()
+  return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil
+}
+func rangeWire(_ r: CFRange?) -> Any { r.map { ["location": $0.location, "length": $0.length] as [String: Any] } ?? NSNull() }
+func parameterized(_ e: AXUIElement, _ attribute: String, _ parameter: CFTypeRef) -> (CFTypeRef?, AXError) {
+  var value: CFTypeRef?
+  let error = AXUIElementCopyParameterizedAttributeValue(e, attribute as CFString, parameter, &value)
+  return (error == .success ? value : nil, error)
+}
+func axRange(_ location: Int, _ length: Int) -> AXValue {
+  var range = CFRange(location: location, length: length)
+  return AXValueCreate(.cfRange, &range)!
+}
+func utf16Length(_ s: String) -> Int { (s as NSString).length }
+func children(_ e: AXUIElement) -> [AXUIElement] { (read(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
+
+func locate(_ locator: String) -> (AXUIElement?, Int) {
+  let (kind, name) = locator.hasPrefix("dom:") ? ("dom", String(locator.dropFirst(4))) : ("role", String(locator.dropFirst(5)))
+  var queue: [AXUIElement] = (read(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+  var walked = 0
+  while !queue.isEmpty, walked < 6000 {
+    let e = queue.removeFirst()
+    walked += 1
+    if kind == "dom", string(read(e, "AXDOMIdentifier")) == name { return (e, walked) }
+    if kind == "role", string(read(e, kAXRoleAttribute)) == name { return (e, walked) }
+    queue += children(e)
+  }
+  return (nil, walked)
+}
+
+func runs(_ attributed: NSAttributedString) -> [[String: Any]] {
+  var out: [[String: Any]] = []
+  attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attributes, run, _ in
+    let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any]
+    var row: [String: Any] = ["location": run.location, "length": run.length,
+                              "keys": attributes.keys.map { $0.rawValue }.sorted()]
+    if let name = font?["AXFontName"] as? String { row["font"] = name }
+    if let family = font?["AXFontFamily"] as? String { row["family"] = family }
+    out.append(row)
+  }
+  return out
+}
+
+func describe(_ e: AXUIElement, given: CFRange?) -> [String: Any] {
+  var out: [String: Any] = ["trusted": true, "found": true]
+  out["role"] = string(read(e, kAXRoleAttribute)) ?? NSNull()
+  out["subrole"] = string(read(e, kAXSubroleAttribute)) ?? NSNull()
+  out["focused"] = (read(e, kAXFocusedAttribute) as? Bool) ?? NSNull()
+  var settable: DarwinBoolean = false
+  out["rangeSettable"] = AXUIElementIsAttributeSettable(e, kAXSelectedTextRangeAttribute as CFString, &settable) == .success ? settable.boolValue : NSNull()
+  let (rawValue, valueError) = copy(e, kAXValueAttribute)
+  let value = string(rawValue)
+  out["value"] = value ?? NSNull()
+  out["valueError"] = valueError.rawValue
+  out["valueLength"] = value.map { ($0 as NSString).length } ?? NSNull()
+  out["numberOfCharacters"] = (read(e, kAXNumberOfCharactersAttribute) as? Int) ?? NSNull()
+  if let value, utf16Length(value) > 0 {
+    let (attributed, error) = parameterized(e, kAXAttributedStringForRangeParameterizedAttribute, axRange(0, utf16Length(value)))
+    if let attributed, CFGetTypeID(attributed) == CFAttributedStringGetTypeID() {
+      let a = attributed as! NSAttributedString
+      out["attributed"] = ["string": a.string, "length": a.length, "runs": runs(a)]
+    } else {
+      out["attributed"] = NSNull()
+      out["attributedError"] = error.rawValue
+    }
+  }
+  let (rawRange, rangeError) = copy(e, kAXSelectedTextRangeAttribute)
+  let selected = rangeOf(rawRange)
+  out["selectedRange"] = rangeWire(selected)
+  out["selectedRangeError"] = rangeError.rawValue
+  let (rawText, textError) = copy(e, kAXSelectedTextAttribute)
+  out["selectedText"] = string(rawText) ?? NSNull()
+  out["selectedTextError"] = textError.rawValue
+  if let selected {
+    let (text, error) = parameterized(e, kAXStringForRangeParameterizedAttribute, axRange(selected.location, selected.length))
+    out["rangeString"] = string(text) ?? NSNull()
+    out["rangeStringError"] = error.rawValue
+    // The caret's neighbourhood: 12 units each side of the selection, in the range space.
+    let before = max(0, selected.location - 12)
+    out["rangeBefore"] = string(parameterized(e, kAXStringForRangeParameterizedAttribute, axRange(before, selected.location - before)).0) ?? NSNull()
+    out["rangeAfter"] = string(parameterized(e, kAXStringForRangeParameterizedAttribute, axRange(selected.location + selected.length, 12)).0) ?? NSNull()
+  }
+  if let given {
+    let (text, error) = parameterized(e, kAXStringForRangeParameterizedAttribute, axRange(given.location, given.length))
+    out["givenRange"] = rangeWire(given)
+    out["givenRangeString"] = string(text) ?? NSNull()
+    out["givenRangeStringError"] = error.rawValue
+  }
+  if let markers = read(e, "AXSelectedTextMarkerRange") {
+    let (text, error) = parameterized(e, "AXStringForTextMarkerRange", markers)
+    out["markerText"] = string(text) ?? NSNull()
+    out["markerTextError"] = error.rawValue
+  }
+  return out
+}
+
+switch args[1] {
+case "focus":
+  let (value, error) = copy(app, kAXFocusedUIElementAttribute)
+  var out: [String: Any] = ["trusted": true, "error": error.rawValue]
+  if let value, CFGetTypeID(value) == AXUIElementGetTypeID() {
+    let e = value as! AXUIElement
+    out["role"] = string(read(e, kAXRoleAttribute)) ?? NSNull()
+    out["dom"] = string(read(e, "AXDOMIdentifier")) ?? NSNull()
+  }
+  emit(out)
+case "read":
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  var given: CFRange?
+  if args.count >= 6, let l = Int(args[4]), let n = Int(args[5]) { given = CFRange(location: l, length: n) }
+  var out = describe(element, given: given)
+  out["walked"] = walked
+  emit(out)
+default:  // select
+  guard args.count >= 6, let l = Int(args[4]), let n = Int(args[5]) else { exit(64) }
+  let settle = args.count >= 7 ? (Int(args[6]) ?? 100) : 100
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  let written = AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, axRange(l, n))
+  usleep(useconds_t(settle * 1000))
+  var out = describe(element, given: CFRange(location: l, length: n))
+  out["walked"] = walked
+  out["written"] = written.rawValue
+  emit(out)
+}

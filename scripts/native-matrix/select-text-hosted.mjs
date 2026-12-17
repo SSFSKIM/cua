@@ -1,0 +1,612 @@
+#!/usr/bin/env node
+// #214's select_text cells on a GitHub-hosted macOS runner (ci-kit gate `select-text`, dispatch only, through
+// ./select-text-gate.sh), after an engine is built and approved in a disposable home that is $HOME here.
+//
+// The stage: the loopback page of ./fixtures/select-text-page.mjs (a ProseMirror document, the same DOM in a plain
+// contenteditable, a plain input and a textarea) in Chrome for Testing and in the Electron fixture, each behind the
+// person's TextEdit, which shows the same document as rich text (textutil's RTF of the page's HTML) and is the AppKit
+// control. Every select_text row is read four ways, each independent of the engine's answer: the harness's own
+// Accessibility read of the element (./select-text-ax.swift: AXValue, the attributed string, AXSelectedTextRange,
+// AXSelectedText, AXStringForRange of the selected range, a web element's selected text markers), the page's own DOM
+// selection through its document-bound channel, the observation's selection trailer, and the range main's search
+// would write, recomputed here from the value and runs the harness read (`engineRange`).
+//
+//   probe   the root-cause reading: every target's value, attributed string and runs at rest; one row per phrase;
+//           a sweep that writes AXSelectedTextRange (i, 1) at every offset of each editor and reads the DOM's
+//           selection; the minimized TextEdit case.
+//   cells   --label <name>: REPS rows per target and phrase, the minimized case, select_text's wall time per call.
+//   judge   the gate's verdict over the cells of main's engine and this checkout's (`verdict`).
+//
+//   node scripts/native-matrix/select-text-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]
+// Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
+import {execFileSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import * as fs from 'node:fs';
+import {createServer} from 'node:http';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
+import {TEXTEDIT_BUNDLE_ID, chromeArgs, chromePreferences} from '../repl-parity/scenes-mac.mjs';
+import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
+import {CHROME_FOR_TESTING_BUNDLE_ID, placeChromeForTesting} from './fixtures/chrome-for-testing.mjs';
+import {FIXTURE_BUNDLE_ID, FOCUS_SWITCH, buildElectronFixture} from './fixtures/electron-fixture.mjs';
+import {AREA_VALUE, DOC_HTML, INPUT_VALUE, PAGE, PM_PACKAGES} from './fixtures/select-text-page.mjs';
+import {engineFor, sleep, stage, stopEngine, typingAidsOff, until, waitFor, windowTool} from './focus-space-stage.mjs';
+import {compiled} from './matrix-device.mjs';
+
+const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
+const AX_TOOL = fileURLToPath(new URL('./select-text-ax.swift', import.meta.url));
+const CHROME_FRAME = Object.freeze({x: 0, y: 40, width: 800, height: 700});
+const ELECTRON_BOUNDS = Object.freeze({x: 20, y: 60, width: 780, height: 680});
+const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+  '--disable-search-engine-choice-screen']);
+
+export const REPS = 3;
+export const WEB_LANES = Object.freeze(['chrome', 'electron']);
+export const LANES = Object.freeze([...WEB_LANES, 'textedit']);
+
+// The phrases, by target. `type` is the selection_type (text by default); prefix and suffix as select_text takes them.
+export const DOC_PHRASES = Object.freeze([
+  {id: 'bold', text: 'core team'},
+  {id: 'italic', text: 'italic'},
+  {id: 'listItem', text: 'Second item'},
+  {id: 'callout', text: 'keep the budget flat'},
+  {id: 'reported', text: 'no new marketing'},
+  {id: 'afterCallout', text: 'Old plans retire'},
+  {id: 'ordered', text: 'beta step'},
+  {id: 'code', text: 'npm test'},
+  {id: 'ambiguous', text: 'cat', prefix: 'the ', suffix: ' ran'},
+  {id: 'nbsp', text: '100 USD'},
+  {id: 'nbspSpan', text: 'price 100'},
+  {id: 'surrogate', text: '\u{1F44D}\u{1F3FD} thumbs'},
+  {id: 'hardBreak', text: 'line two'},
+  {id: 'afterImage', text: 'after image'},
+  {id: 'nested', text: 'mixed'},
+  {id: 'acrossBold', text: 'core team and ship'},
+  {id: 'last', text: 'ends here'},
+  {id: 'caretBefore', text: 'Old plans', type: 'cursor_before'},
+  {id: 'caretAfter', text: 'flat.', type: 'cursor_after'},
+]);
+export const INPUT_PHRASES = Object.freeze([
+  {id: 'word', text: 'gamma'},
+  {id: 'ambiguous', text: 'beta', prefix: 'delta '},
+  {id: 'surrogate', text: '\u{1F600} delta'},
+  {id: 'caretBefore', text: 'gamma', type: 'cursor_before'},
+  {id: 'caretAfter', text: 'delta', type: 'cursor_after'},
+]);
+export const AREA_PHRASES = Object.freeze([
+  {id: 'line', text: 'second line'},
+  {id: 'afterSurrogate', text: 'here'},
+  {id: 'acrossLines', text: 'here\nthird'},
+  {id: 'caretBefore', text: 'third', type: 'cursor_before'},
+]);
+// The targets: what the observation names the element, the harness's locator for it, and its phrases.
+export const TARGETS = Object.freeze({
+  pm: {label: 'PM editor', locator: 'dom:pm', phrases: DOC_PHRASES},
+  ce: {label: 'CE editor', locator: 'dom:ce', phrases: DOC_PHRASES},
+  input: {label: 'Plain input', locator: 'dom:input', phrases: INPUT_PHRASES},
+  area: {label: 'Plain textarea', locator: 'dom:area', phrases: AREA_PHRASES},
+  document: {label: null, locator: 'role:AXTextArea', phrases: DOC_PHRASES},
+});
+export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area']);
+
+// ---- main's search, recomputed (native/engine TextSelection.swift as of 0d5426ae) -------------------------------------
+
+const MONO = ['menlo', 'monaco', 'courier', 'sf mono', 'sfmono', 'andale mono', 'consolas', 'source code'];
+const isSpace = ch => /\s/u.test(ch);
+// The Markdown rendering of an attributed string from its text and runs, with its source map (markdownMapped).
+export function markdownMapped(string, runs) {
+  let rendered = '', styled = false;
+  const offsets = [];
+  const source = (piece, at) => { rendered += piece; for (let i = 0; i < piece.length; i++) offsets.push(at + i); };
+  const syntax = marker => { rendered += marker; for (let i = 0; i < marker.length; i++) offsets.push(null); };
+  for (const run of runs ?? []) {
+    const piece = string.slice(run.location, run.location + run.length);
+    const name = String(run.font ?? '').toLowerCase(), family = String(run.family ?? '').toLowerCase();
+    const mono = MONO.some(m => name.includes(m) || family.includes(m));
+    const bold = !mono && ['bold', 'black', 'heavy', 'semibold'].some(w => name.includes(w));
+    const italic = !mono && (name.includes('italic') || name.includes('oblique'));
+    const marker = mono ? '`' : (bold ? '**' : '') + (italic ? '*' : '');
+    const chars = [...piece];
+    let lead = 0; while (lead < chars.length && isSpace(chars[lead])) lead++;
+    let trail = 0; while (trail < chars.length - lead && isSpace(chars[chars.length - 1 - trail])) trail++;
+    const leading = chars.slice(0, lead).join(''), core = chars.slice(lead, chars.length - trail).join(''), trailing = chars.slice(chars.length - trail).join('');
+    if (!marker || !core) { source(piece, run.location); continue; }
+    styled = true;
+    const coreAt = run.location + leading.length;
+    source(leading, run.location);
+    syntax(marker);
+    source(core, coreAt);
+    syntax([...marker].reverse().join(''));
+    source(trailing, coreAt + core.length);
+  }
+  return styled ? {text: rendered, offsets} : null;
+}
+// The one occurrence with the prefix and suffix adjacent, overlapping occurrences counted (uniqueMatch).
+export function uniqueMatch(text, haystack, prefix = '', suffix = '') {
+  if (!text || typeof haystack !== 'string') return null;
+  let found = null;
+  for (let start = 0; start < haystack.length;) {
+    const at = haystack.indexOf(text, start);
+    if (at < 0) break;
+    const end = at + text.length;
+    const prefixed = !prefix || (at >= prefix.length && haystack.slice(at - prefix.length, at) === prefix);
+    const suffixed = !suffix || haystack.slice(end, end + suffix.length) === suffix;
+    if (prefixed && suffixed) { if (found) return null; found = {location: at, length: text.length}; }
+    start = at + 1;
+  }
+  return found;
+}
+export function sourceRange(range, offsets) {
+  if (!range || range.length <= 0 || range.location + range.length > offsets.length) return null;
+  const mapped = offsets.slice(range.location, range.location + range.length).filter(o => o !== null);
+  return mapped.length ? {location: mapped[0], length: mapped.at(-1) - mapped[0] + 1} : null;
+}
+// The range main's select_text writes for a phrase, from the value and attributed runs the harness read: {range, via}.
+export function engineRange(phrase, {value, attributed, role}) {
+  const markdown = ['AXTextArea', 'AXTextField'].includes(role) && attributed?.string && value && value.length <= 2000 ? markdownMapped(attributed.string, attributed.runs) : null;
+  let match = null, via = null;
+  if (markdown) {
+    const m = uniqueMatch(phrase.text, markdown.text, phrase.prefix, phrase.suffix);
+    match = m && sourceRange(m, markdown.offsets);
+    if (match) via = 'markdown';
+  }
+  if (!match) { match = uniqueMatch(phrase.text, value, phrase.prefix, phrase.suffix); if (match) via = 'plain'; }
+  if (!match) return {range: null, via: null};
+  const type = phrase.type ?? 'text';
+  const range = type === 'text' ? match : type === 'cursor_before' ? {location: match.location, length: 0} : {location: match.location + match.length, length: 0};
+  return {range, via};
+}
+
+// ---- the judgement of one row ---------------------------------------------------------------------------------------
+
+const nbspAsSpace = s => (typeof s === 'string' ? s.replace(/ /g, ' ') : s);
+// What the target really holds selected, by its own channel: the DOM's selection on a web target, the text view's
+// value over its selected range on TextEdit. -> {text, collapsed, before, after} or null when unread.
+export function truthOf(row) {
+  if (row.lane === 'textedit') {
+    const r = row.ax?.selectedRange, v = row.ax?.value;
+    if (!r || typeof v !== 'string') return null;
+    return {text: v.slice(r.location, r.location + r.length), collapsed: r.length === 0, before: v.slice(Math.max(0, r.location - 12), r.location),
+      after: v.slice(r.location + r.length, r.location + r.length + 12)};
+  }
+  const d = row.dom;
+  if (!d || d.inside !== true) return d ? {text: null, collapsed: null, outside: true} : null;
+  if (row.target === 'pm' && d.pm) return {text: d.pm.text, collapsed: d.pm.empty, before: d.pm.before, after: d.pm.after};
+  return {text: d.domText, collapsed: d.collapsed, before: d.before, after: d.after};
+}
+// Whether the target holds exactly what the row asked: the text, or a caret right before or after it (NBSP read as a
+// space, as Chrome's accessibility value may show it). -> 'right' | 'wrong' | 'unread'.
+export function selectionVerdict(row) {
+  const truth = truthOf(row);
+  if (!truth) return 'unread';
+  if (truth.outside) return 'wrong';
+  const type = row.phrase.type ?? 'text', want = nbspAsSpace(row.phrase.text);
+  if (type === 'text') return nbspAsSpace(truth.text) === want ? 'right' : 'wrong';
+  if (!truth.collapsed) return 'wrong';
+  return (type === 'cursor_before' ? nbspAsSpace(truth.after ?? '').startsWith(want) : nbspAsSpace(truth.before ?? '').endsWith(want)) ? 'right' : 'wrong';
+}
+
+// ---- the stage ------------------------------------------------------------------------------------------------------
+
+async function pageServer() {
+  const replies = new Map(), loads = {}, streams = {};
+  const pmRoot = process.env.SELECT_TEXT_PM;
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (request.method === 'GET' && url.pathname === '/') {
+      response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
+      response.end(PAGE);
+      return;
+    }
+    const pm = /^\/pm\/([a-z-]+)\/dist\/index\.js$/.exec(url.pathname);
+    if (request.method === 'GET' && pm && PM_PACKAGES.includes(pm[1])) {
+      const file = pmRoot && join(pmRoot, 'node_modules', pm[1], 'dist', 'index.js');
+      if (!file || !fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
+      response.writeHead(200, {'content-type': 'text/javascript; charset=utf-8'});
+      response.end(fs.readFileSync(file));
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/commands') {
+      const lane = url.searchParams.get('lane');
+      response.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive'});
+      response.write(': open\n\n');
+      (streams[lane] ??= []).push(response);
+      request.on('close', () => { streams[lane] = (streams[lane] ?? []).filter(r => r !== response); });
+      return;
+    }
+    if (request.method === 'POST' && ['/reply', '/load'].includes(url.pathname)) {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', chunk => { if (body.length < 262_144) body += chunk; });
+      request.on('end', () => {
+        try {
+          const e = JSON.parse(body);
+          if (url.pathname === '/reply') replies.set(e.id, e);
+          else loads[e.lane] = e;
+        } catch {}
+        response.writeHead(204);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  // A command to the lane's page, answered only by the document the lane loaded last (its id drawn at that load).
+  const control = async (lane, op, args = {}) => {
+    const to = (streams[lane] ?? []).at(-1), bound = loads[lane]?.doc;
+    if (!to || !bound) throw new Error(`no bound document in ${lane}`);
+    const id = randomBytes(6).toString('hex');
+    to.write(`data: ${JSON.stringify({id, op, ...args})}\n\n`);
+    const reply = await waitFor(() => replies.get(id), `${lane} did not answer ${op}`, 8_000);
+    if (reply.doc !== bound) throw new Error(`${lane}'s reply came from another document than the one bound at load`);
+    return reply.state;
+  };
+  return {url: base, loads, control,
+    close: () => new Promise(resolve => { for (const list of Object.values(streams)) for (const r of list) r.end(); server.close(resolve); server.closeAllConnections(); })};
+}
+
+// An engine answer with its meta (bounded).
+async function answerOf(fn) {
+  try {
+    const {result} = await fn();
+    return {ok: true, meta: result?.meta ?? null, note: typeof result?.note === 'string' ? result.note.slice(0, 300) : null};
+  } catch (error) {
+    return {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 600), meta: error?.meta ?? null};
+  }
+}
+
+const activate = path => execFileSync('/usr/bin/open', ['-a', path], {stdio: 'ignore', timeout: 15_000});
+
+async function setStage(home, report, scratch) {
+  report.versions = {macOS: execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim()};
+  const engine = engineFor(home);
+  report.engine = {build: engine.installed.build, engineVersion: engine.installed.engineVersion};
+  const server = await pageServer();
+  try {
+    typingAidsOff();
+    const cache = name => join(process.env.RUNNER_TEMP ?? home, name);
+    const placed = await placeChromeForTesting({cacheRoot: cache('select-text-cft-cache')});
+    report.versions.chromeForTesting = placed.version;
+    const built = buildElectronFixture({cacheRoot: cache('select-text-electron-cache')});
+    report.versions.electron = built.electronVersion;
+    const ax = compiled(AX_TOOL, cache('select-text-tools'));
+    const tool = windowTool(scratch);
+    const axCall = args => JSON.parse(execFileSync(ax, args.map(String), {encoding: 'utf8', timeout: 30_000}));
+    return {engine, client: engine.client, server, chromePath: placed.appPath, electronPath: built.appPath, axCall, tool};
+  } catch (error) {
+    try { engine.client.close(); } catch {}
+    await server.close();
+    throw error;
+  }
+}
+
+// The person's TextEdit showing the document as rich text (textutil's RTF of the page's HTML), in front.
+async function personsTextEdit(home) {
+  const dir = process.env.RUNNER_TEMP ?? home;
+  const html = join(dir, 'select-text-doc.html'), rtf = join(dir, 'select-text-doc.rtf');
+  if (!fs.existsSync(rtf)) {
+    fs.writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"></head><body>${DOC_HTML}</body></html>`);
+    execFileSync('/usr/bin/textutil', ['-convert', 'rtf', '-output', rtf, html], {stdio: 'ignore', timeout: 30_000});
+  }
+  execFileSync('/usr/bin/open', ['-a', 'TextEdit', rtf], {stdio: 'ignore', timeout: 15_000});
+  const pid = await waitFor(() => { const front = frontmostProcess(); return front?.bundleId === TEXTEDIT_BUNDLE_ID && front.pid; }, 'TextEdit did not come to the front');
+  await sleep(1_500);
+  const front = async () => {
+    if (frontmostProcess()?.pid === pid) return;
+    activate(TEXTEDIT_APP);
+    await waitFor(() => frontmostProcess()?.pid === pid, 'TextEdit did not come back to the front', 10_000);
+    await sleep(400);
+  };
+  return {pid, front, path: TEXTEDIT_APP};
+}
+
+async function launchLane(label, s, scratch, person) {
+  const url = `${s.server.url}?lane=${label}`;
+  let bundleId, path, launch;
+  if (label === 'chrome') {
+    bundleId = CHROME_FOR_TESTING_BUNDLE_ID; path = s.chromePath;
+    launch = () => {
+      const dir = join(scratch, 'profile-chrome');
+      fs.mkdirSync(join(dir, 'Default'), {recursive: true, mode: 0o700});
+      fs.writeFileSync(join(dir, 'Default', 'Preferences'), JSON.stringify(chromePreferences()), {mode: 0o600});
+      const args = chromeArgs({userDataDir: dir, url, placement: CHROME_FRAME});
+      args.splice(-1, 0, ...CHROME_KEEP_RUNNING);
+      execFileSync('/usr/bin/open', ['-n', '-g', '-a', path, '--args', ...args], {stdio: 'ignore', timeout: 30_000});
+    };
+  } else {
+    bundleId = FIXTURE_BUNDLE_ID; path = s.electronPath;
+    launch = () => {
+      const dir = join(scratch, `profile-${label}`);
+      fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+      const b = ELECTRON_BOUNDS;
+      execFileSync('/usr/bin/open', ['-n', '-g', '-a', path, '--args', `--cua-fixture-user-data=${dir}`, `--cua-fixture-bounds=${b.x},${b.y},${b.width},${b.height}`,
+        `--cua-fixture-url=${url}`, FOCUS_SWITCH], {stdio: 'ignore', timeout: 30_000});
+    };
+  }
+  const before = new Set(runningApps(bundleId).map(a => a.pid));
+  delete s.server.loads[label];
+  launch();
+  const load = await waitFor(() => s.server.loads[label], `the page did not load in ${label}`, 180_000);
+  const pid = await waitFor(() => runningApps(bundleId).map(a => a.pid).find(p => !before.has(p)) ?? runningApps(bundleId)[0]?.pid, `${label} did not register`);
+  activate(path);
+  await waitFor(() => frontmostProcess()?.pid === pid, `${label} did not come to the front once`, 15_000);
+  await sleep(1_000);
+  await person.front();
+  const lane = {label, path, pid, bundleId, web: true, pm: load.pm === true, pmError: load.pmError ?? null};
+  const warm = await answerOf(() => s.client.execute('get_app_state', {app: path, includeScreenshot: false}));
+  lane.warm = warm.ok ? 'ok' : `${warm.errorName}: ${warm.message}`;
+  await sleep(1_000);
+  return lane;
+}
+
+async function quitLane(lane) {
+  try { process.kill(lane.pid, 'SIGTERM'); } catch {}
+  if (!await until(() => !runningApps(lane.bundleId).some(a => a.pid === lane.pid), 20_000)) {
+    try { process.kill(lane.pid, 'SIGKILL'); } catch {}
+    await until(() => !runningApps(lane.bundleId).some(a => a.pid === lane.pid), 10_000);
+  }
+  await sleep(500);
+}
+
+const nodesOf = shot => (Array.isArray(shot?.nodes) ? shot.nodes : []);
+async function observe(s, lane) {
+  const {result} = await s.client.execute('get_app_state', {app: lane.path, includeScreenshot: false});
+  return result;
+}
+function findNode(shot, target) {
+  const {label} = TARGETS[target];
+  return nodesOf(shot).find(n => ['AXTextArea', 'AXTextField'].includes(n.role) && (!label || n.title === label || n.description === label)) ?? null;
+}
+const trailerOf = shot => ({selectedText: shot?.selectedText ?? null, focused: shot?.focused ?? null, focusRead: shot?.timings?.focusRead ?? null});
+
+// One select_text row: the page reset (a web lane), the element observed, select_text, then the four readings.
+async function selectRow(s, lane, row, {person}) {
+  try {
+    if (lane.web) { await s.server.control(lane.label, 'reset', {which: row.target}); await sleep(300); }
+    if (person) await person.front();
+    const shot = await observe(s, lane);
+    const node = findNode(shot, row.target);
+    if (!node) throw new Error(`the observation shows no ${row.target}`);
+    row.observedRole = node.role;
+    const p = row.phrase, args = {app: lane.path, element: node.token, text: p.text};
+    if (p.prefix) args.prefix = p.prefix;
+    if (p.suffix) args.suffix = p.suffix;
+    if (p.type) args.selection_type = p.type;
+    const t0 = Date.now();
+    row.answer = await answerOf(() => s.client.execute('select_text', args, {lineage: shot.lineage}));
+    row.wallMs = Date.now() - t0;
+    await sleep(250);
+    row.ax = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
+    if (lane.web) row.dom = await s.server.control(lane.label, 'state', {which: row.target});
+    row.trailer = trailerOf(await observe(s, lane));
+    row.engineRange = engineRange(p, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
+    row.verdict = selectionVerdict(row);
+  } catch (error) {
+    row.problem = String(error.message).slice(0, 300);
+    row.verdict ??= 'unread';
+    row.answer ??= {ok: false, errorName: 'harness'};
+  }
+  return row;
+}
+
+// The root-cause sweep: AXSelectedTextRange (i, 1) written by the harness at every offset of the target's value, and
+// what the DOM then holds selected, beside the value's own unit there.
+async function sweep(s, lane, target) {
+  await s.server.control(lane.label, 'reset', {which: target});
+  await sleep(300);
+  const rest = s.axCall(['read', lane.pid, TARGETS[target].locator]);
+  const value = rest.value ?? '';
+  const points = [];
+  for (let i = 0; i < value.length; i++) {
+    const ax = s.axCall(['select', lane.pid, TARGETS[target].locator, i, 1, 60]);
+    const dom = await s.server.control(lane.label, 'state', {which: target});
+    const t = target === 'pm' && dom.pm ? dom.pm.text : dom.domText;
+    points.push({i, unit: value[i], axText: ax.selectedText ?? null, rangeString: ax.rangeString ?? null, readRange: ax.selectedRange ?? null, dom: t ?? null,
+      domOffset: dom.offset ?? null, pmFrom: dom.pm?.from ?? null, written: ax.written});
+  }
+  return {lane: lane.label, target, valueLength: value.length, points};
+}
+
+// The minimized case (#194's): TextEdit's window minimized, select_text by a token taken before, the element's own
+// selection read by the harness, the application's focused element read as the trailer reads it, and the trailer.
+async function minimizedRows(s, person, report, reps) {
+  const lane = {label: 'textedit', path: TEXTEDIT_APP, pid: person.pid, web: false};
+  const out = [];
+  for (let rep = 0; rep < reps; rep++) {
+    for (const phrase of [DOC_PHRASES.find(p => p.id === 'reported'), DOC_PHRASES.find(p => p.id === 'afterCallout')]) {
+      const row = {lane: 'textedit-minimized', target: 'document', phrase, rep};
+      try {
+        await person.front();
+        const shot = await observe(s, lane);
+        const node = findNode(shot, 'document');
+        if (!node) throw new Error('TextEdit shows no AXTextArea');
+        row.minimize = s.tool.call(['minimize', person.pid, 'true']);
+        await until(() => (s.tool.call(['info', person.pid]).windows ?? []).some(w => w.minimized), 8_000);
+        await sleep(600);
+        const args = {app: TEXTEDIT_APP, element: node.token, text: phrase.text};
+        const t0 = Date.now();
+        row.answer = await answerOf(() => s.client.execute('select_text', args, {lineage: shot.lineage}));
+        row.wallMs = Date.now() - t0;
+        await sleep(250);
+        row.ax = s.axCall(['read', person.pid, 'role:AXTextArea']);
+        row.focus = s.axCall(['focus', person.pid]);
+        row.trailer = trailerOf(await observe(s, lane));
+        row.engineRange = engineRange(phrase, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
+        row.verdict = selectionVerdict({...row, lane: 'textedit'});
+      } catch (error) {
+        row.problem = String(error.message).slice(0, 300);
+        row.verdict ??= 'unread';
+        row.answer ??= {ok: false, errorName: 'harness'};
+      } finally {
+        try { s.tool.call(['minimize', person.pid, 'false']); } catch {}
+        await sleep(800);
+      }
+      out.push(row);
+      log(row);
+    }
+  }
+  return out;
+}
+
+const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, target: row.target, id: row.phrase?.id, rep: row.rep, verdict: row.verdict, ok: row.answer?.ok,
+  error: row.answer?.errorName ?? null, wallMs: row.wallMs ?? null, axSelected: row.ax?.selectedText ?? null, range: row.ax?.selectedRange ?? null,
+  engineRange: row.engineRange ?? null, dom: row.dom?.pm?.text ?? row.dom?.domText ?? null, problem: row.problem ?? null})}\n`);
+
+// Runs `each(lane)` for every lane, one web app at a time.
+async function eachLane(s, scratch, person, report, each) {
+  report.lanes = {};
+  for (const label of LANES) {
+    const record = report.lanes[label] = {};
+    let lane = null;
+    try {
+      lane = label === 'textedit' ? {label, path: TEXTEDIT_APP, pid: person.pid, bundleId: TEXTEDIT_BUNDLE_ID, web: false} : await launchLane(label, s, scratch, person);
+      Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
+      await each(lane, record);
+    } catch (error) {
+      record.problem = String(error.message).slice(0, 300);
+    } finally {
+      if (lane?.web) await quitLane(lane);
+    }
+  }
+}
+
+async function rows(s, lane, person, reps, into) {
+  for (let rep = 0; rep < reps; rep++) {
+    for (const target of targetsOf(lane.label)) {
+      for (const phrase of TARGETS[target].phrases) {
+        const row = await selectRow(s, lane, {lane: lane.label, target, phrase, rep}, {person: lane.web ? person : null});
+        into.push(row);
+        log(row);
+      }
+    }
+  }
+}
+
+async function probe(s, scratch, person, report) {
+  report.rows = [];
+  report.rest = [];
+  report.sweeps = [];
+  await eachLane(s, scratch, person, report, async (lane, record) => {
+    for (const target of targetsOf(lane.label)) {
+      if (lane.web) { await s.server.control(lane.label, 'reset', {which: target}); await sleep(300); }
+      const ax = s.axCall(['read', lane.pid, TARGETS[target].locator]);
+      const dom = lane.web ? await s.server.control(lane.label, 'state', {which: target}) : null;
+      report.rest.push({lane: lane.label, target, ax, dom});
+    }
+    await rows(s, lane, person, 1, report.rows);
+    if (lane.web) for (const target of ['pm', 'ce']) report.sweeps.push(await sweep(s, lane, target));
+    record.done = true;
+  });
+  report.minimized = await minimizedRows(s, person, report, 1);
+}
+
+async function cells(s, scratch, person, report, reps) {
+  report.reps = reps;
+  report.rows = [];
+  await eachLane(s, scratch, person, report, async (lane, record) => { await rows(s, lane, person, reps, report.rows); record.done = true; });
+  report.minimized = await minimizedRows(s, person, report, reps);
+}
+
+// ---- the report -----------------------------------------------------------------------------------------------------
+
+const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v));
+export const percentile = (list, p) => {
+  const sorted = list.filter(Number.isFinite).sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] : null;
+};
+
+// Where the value, the attributed string and the DOM's text part: the first unit at which each pair differs.
+export function firstDifference(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return null;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i === a.length && i === b.length ? null : {at: i, a: a.slice(Math.max(0, i - 8), i + 12), b: b.slice(Math.max(0, i - 8), i + 12), lengths: [a.length, b.length]};
+}
+
+export function render(report) {
+  const lines = [`# select-text (#214): ${report.result}`, ''];
+  for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${v}`);
+  if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
+  if (report.label) lines.push(`- label: ${report.label}`);
+  if (report.problem) lines.push(`- problem: ${report.problem}`);
+  for (const [lane, r] of Object.entries(report.lanes ?? {})) lines.push(`- ${lane}: ${JSON.stringify(r)}`);
+  for (const r of report.rest ?? []) {
+    lines.push('', `## At rest: ${r.lane}/${r.target}`, '');
+    lines.push(`- role ${q(r.ax?.role)}, value length ${q(r.ax?.valueLength)}, AXNumberOfCharacters ${q(r.ax?.numberOfCharacters)}, attributed length ${q(r.ax?.attributed?.length)}, attributed error ${q(r.ax?.attributedError)}`);
+    lines.push(`- value: ${q(r.ax?.value)}`);
+    lines.push(`- attributed: ${q(r.ax?.attributed?.string)}`);
+    lines.push(`- value vs attributed: ${q(firstDifference(r.ax?.value, r.ax?.attributed?.string))}`);
+    lines.push(`- runs: ${q((r.ax?.attributed?.runs ?? []).map(x => `${x.location}+${x.length} ${x.font ?? ''}${x.keys.includes('AXAttachment') ? ' attachment' : ''}`))}`);
+    const md = r.ax?.attributed ? markdownMapped(r.ax.attributed.string, r.ax.attributed.runs) : null;
+    lines.push(`- markdown: ${q(md?.text ?? null)}`);
+    if (r.dom?.pm) lines.push(`- dom: ${q(r.dom)}`);
+  }
+  const all = [...(report.rows ?? []), ...(report.minimized ?? [])];
+  if (all.length) {
+    lines.push('', '## Rows', '', '| lane | target | phrase | rep | answer | verdict | ms | engine range (via) | AXSelectedTextRange | AXSelectedText | AXStringForRange | marker | DOM | trailer |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const r of all) {
+      const er = r.engineRange?.range ? `${r.engineRange.range.location}+${r.engineRange.range.length} (${r.engineRange.via})` : '-';
+      const sr = r.ax?.selectedRange ? `${r.ax.selectedRange.location}+${r.ax.selectedRange.length}` : '-';
+      const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) : '-';
+      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
+    }
+    const wrongOk = all.filter(r => r.answer?.ok && r.verdict === 'wrong');
+    lines.push('', `## Wrong successes: ${wrongOk.length} of ${all.filter(r => r.answer?.ok).length} successes`);
+    for (const r of wrongOk) lines.push(`- ${r.lane}/${r.target} ${r.phrase.id} rep ${r.rep}: truth ${q(truthOf(r.lane === 'textedit-minimized' ? {...r, lane: 'textedit'} : r))}`);
+    lines.push('', `## Problems`);
+    for (const r of all.filter(x => x.problem)) lines.push(`- ${r.lane}/${r.target} ${r.phrase?.id} rep ${r.rep}: ${r.problem}`);
+    for (const r of all.filter(x => !x.answer?.ok && x.answer?.message)) lines.push(`- ${r.lane}/${r.target} ${r.phrase?.id} rep ${r.rep}: ${r.answer.errorName}: ${r.answer.message}`);
+    const ms = all.filter(r => Number.isFinite(r.wallMs)).map(r => r.wallMs);
+    lines.push('', `## select_text wall time: n ${ms.length}, p50 ${q(percentile(ms, 50))} ms, p95 ${q(percentile(ms, 95))} ms`);
+  }
+  for (const sw of report.sweeps ?? []) {
+    const off = sw.points.filter(p => p.dom !== p.unit);
+    lines.push('', `## Sweep ${sw.lane}/${sw.target}: ${sw.valueLength} offsets, ${off.length} where the DOM's selected text is not the value's unit there`, '');
+    lines.push(`- ${sw.points.map(p => `${p.i}:${q(p.unit)}>${q(p.dom)}${p.axText !== p.unit ? `/ax${q(p.axText)}` : ''}${p.readRange && p.readRange.location !== p.i ? `/r${p.readRange.location}` : ''}`).join(' ')}`);
+  }
+  if (report.failures?.length) {
+    lines.push('', `## Verdict failures (${report.failures.length})`);
+    for (const f of report.failures.slice(0, 120)) lines.push(`- ${f}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function phase(mode, values) {
+  assertGithubHosted(process.env, process.platform, 'the select-text gate');
+  const {scratch, home, report, finish} = stage({name: `select-text-${mode}${values.label ? `-${values.label}` : ''}`, issue: 214, out: values.out});
+  report.label = values.label ?? null;
+  let s = null;
+  try {
+    s = await setStage(home, report, scratch);
+    const person = await personsTextEdit(home);
+    const t0 = Date.now();
+    if (mode === 'probe') await probe(s, scratch, person, report);
+    else await cells(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
+    report.elapsedMs = Date.now() - t0;
+    return finish(0, render);
+  } catch (error) {
+    report.problem = String(error.stack ?? error.message).slice(0, 900);
+    return finish(2, render);
+  } finally {
+    try { s?.engine.client.close(); } catch {}
+    stopEngine();
+    try { await s?.server.close(); } catch {}
+  }
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}}});
+  const mode = positionals[0];
+  if (!['probe', 'cells'].includes(mode) || !values.out) {
+    console.error('usage: select-text-hosted.mjs probe|cells --out <dir> [--label <name>] [--reps <n>]');
+    return 2;
+  }
+  return phase(mode, values);
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

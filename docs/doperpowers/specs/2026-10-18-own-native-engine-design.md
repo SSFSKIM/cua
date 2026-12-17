@@ -10810,14 +10810,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   #296's match in `recordedNodeVerdict` (`nodeGone`). It falls only on main's final keep: the match is judged on as main
   judges it, through #330's, #431's, #443's, #433's and #442's rules, its label read and checked only once they have
   kept the point (`labelChecks`, `labelVetoed`), so main's rules read exactly what main reads and every refusal main
-  makes keeps its own reason and sentence; on the element route after a wait the press is judged on the keep a veto
-  replaced, main's press refusal standing (`StalePointGate.check`). Never a filter on `recreatedHandle`'s
+  makes keeps its own reason and sentence; on the element route after a wait the recheck's label checks wait past the
+  press check, which judges main's verdict, and run only on a final keep (`StalePointGate.check`, the task-local
+  `StalePointLabelChecks.deferred`), so every read the veto makes comes after every read main makes in that check. Never
+  a filter on `recreatedHandle`'s
   candidates or its `refused` flag, so no other candidate is ever taken in its place; #431's `recreatedRefused`, its
   twin search and `recreatedLabelsAgree` are main's. #298's edited-in-place exemption is kept: a text re-created in its
   recorded editable region (`editedInPlace`) with no title or description on either side is vouched for by its region,
   its value set aside; each label part is read once.** Engine 0.4.17, plugin 0.33.24. `StalePoint.swift`
   (`recreatedLabelCheck`, `recreatedLabelVerified`, `labelVetoed`, `RecordedHitMatch`, `StalePointVerdict.labelChecks`,
-  `labelVetoedKeep`, `labelUnverified`).
+  `StalePointLabelChecks`, `labelUnverified`).
   - What it fixes: main's label rule (`stalePointLabelsAgree`) lets a label only refuse, so a replacement it could not
     tell apart was taken on its role, its frame and the record alone, pressed, and answered ok. The spike (branch
     spike/521-unverified-replacement, runs 49881077648 to 49887150822) pressed the replacement in every row of the
@@ -10832,17 +10834,23 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     the node is gone; `interactiveHit`, `pressedOther`: the point no longer reaches it) and its instruction to take a new
     screenshot and give the coordinates in its pixels, so recovery is one step. No new error name; the meta's
     `stalePoint.labelUnverified: true` marks the veto's refusals.
+  - Left open, found in the final round: the first check's label checks run at the end of the guard (`stalePointGuard`),
+    before the reads a route makes after it (the element route's press check without a wait, the menu-item and pop-up
+    routes), so under a fault on one of those reads the veto's refusal can stand where main refused for another reason.
+    Closing it would carry the pending checks to every route's action point, and a route missed would press an
+    unverified replacement; both answers refuse with the same error and instruction.
   - Left as main has them: #433's `underlyingRefusal`, which takes the control beneath an inert layer by main's lenient
     rule (the known third door, #709, after #214), and #442's named branch (`movedOverPoint` takes only a recorded
     handle). A replacement made through the legacy accessibility protocol answers as the original's own handle and is
     never reached by this match (#710). In a window with close and minimize buttons #431's `recreatedRefused` refuses
     every re-created match, a verified one included (#711), so the live cells use windows without them.
   - Unit proof: `RecreatedLabelVerifiedTests`, the ticket's repro on both paths (its exact sentence and wire), and a
-    per-line differential over 23,950 label shapes in eleven scenes (the direct match, a shifted window, #305's hit
+    per-line differential over 23,994 label shapes in twelve scenes (the direct match, a shifted window, #305's hit
     over an overlay, the press gate with #433's beneath path, a static text's value, the edited-in-place exemption; #431
     refusing a re-created group while #305 would take the button in it; a re-created inert layer over a button kept in
     place, and moved away; the element route pressing the original after a remount; the edited text with its n-th
-    parent read failing) against main's verdicts frozen in `Fixtures/recreated-label-main.txt` (recorded by the test with
+    parent read failing; the element route pressing a field resized around its remounted text, the n-th parent read
+    failing) against main's verdicts frozen in `Fixtures/recreated-label-main.txt` (recorded by the test with
     1dbcf4ee's `StalePoint.swift` and `StalePointTests.swift` in place, the press taken through `StalePointGate.check` as
     the route takes it; each re-recording left the earlier scenes' lines byte for byte, and every scene's lines are
     required): every changed line is a re-created keep of main's own node turned into a refusal in an unverified class,
@@ -10859,10 +10867,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     replaced a refusal of main's: on the element route after a wait, main's press refusal of the original, gone with its
     remount, became `nodeGone` (the gate now judges the press on the keep a veto replaced); the label checks ran when the
     match was found, the region walk reading before #316's, so a transient read failure fell elsewhere than on main (they
-    now read after every rule of main's); and the differential skipped a scene missing from its fixture.
+    now read after every rule of main's); and the differential skipped a scene missing from its fixture. The final
+    review of 72bf9ab34..8c1e165b5 found one more of the same class: on the element route after a wait the recheck's
+    label checks still read before the press check's, so with the replacement's n-th parent read failing a press main
+    kept became `pressedOther` without the flag; the recheck's label checks now run after the press check.
   - Hosted proof, main = 1dbcf4eee (engine 0.4.16) against this engine in the same job, on the engine as final
-    (e43c397b2; run 49947767249, GREEN; the engine before the high review's round, 672c2674b in run 49917620045, and
-    before the medium review's, runs 49892788069 and 49893047511, answered alike). `recreated-label` (an AppKit control behind TextEdit, replaced in place in a window without close and
+    (71a49fe70; run 49961973882, GREEN; the engines before the final review's round, e43c397b2 in run 49947767249, before
+    the high review's, 672c2674b in run 49917620045, and before the medium review's, runs 49892788069 and 49893047511,
+    answered alike). `recreated-label` (an AppKit control behind TextEdit, replaced in place in a window without close and
     minimize buttons): with no label on either side or a title on one side only, by #296's path and #305's, a checkbox
     among them, main pressed the replacement in 40 of 40 rows and this engine refused all 40, each `labelUnverified`;
     the same title kept and pressed on both, 16 of 16; another title refused by both, none by the veto.
@@ -10870,18 +10882,17 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     to aria-label, or dropped, pressed by main in 16 of 16 rows, refused here in 16, each by the veto; the same text,
     the same aria-label on a lone icon button, and a label arriving 30 ms after mount kept on both, 24 of 24; another
     text refused by both. #431's keep set (`qual-431-keep-cft`, `-safari`, `-electron`, the probe/431-qual kit's
-    genuine re-renders, 156 rows a lane): every row kept and landed as main's, none refused (one Safari row voided by
-    the kit's activation witness, 155 pairs there), ten of its 13 units kept through the re-created match on both
-    engines in CfT and Safari and nine in Electron.
+    genuine re-renders, 156 rows a lane): every row of the 468 pairs kept and landed as main's, none refused, ten of
+    its 13 units (348 rows) kept through the re-created match on both engines in CfT and Safari and nine in Electron.
   - The none rule's cost, measured: a nameless icon button re-rendered as itself, alone on the page, main pressed 8 of
     8 and this engine refuses 8 of 8; among labelled siblings main already refused it (#431's twin search). A label
     arriving 2.5 s after the button mounts, clicked before it lands, main pressed 8 of 8, refused here 8 of 8 (one
     side carries the label). Each is one re-observation.
-  - #192 (run 49947767249, 30 rows a cell): the plain click p50 175.7 ms against main's 175.4, its guard 0.8 | 0.8 ms.
-    On the path the veto reads on, a verified swap: by #296's match the guard (`stalePoint.ms`, the verdict whole) p50
-    3.5 ms against main's 3.7 and the click 188.5 | 188.5; by #305's 3.0 | 3.2 and 188.9 | 188.5 (run 49917620045, the
-    checks read at once: 3.2 | 2.7 and 3.2 | 3.0). #431's lanes, guard p50: CfT 15.1 | 14.9, Safari 5.3 | 5.2,
-    Electron 5.3 | 5.0 ms. The engines run one after the other, so a re-created cell's click p50 is reported and its
+  - #192 (run 49961973882, 30 rows a cell): the plain click p50 178.6 ms against main's 176.2, its guard 1.1 | 0.9 ms
+    (run 49947767249: 175.7 | 175.4 and 0.8 | 0.8). On the path the veto reads on, a verified swap: by #296's match the
+    guard (`stalePoint.ms`, the verdict whole) p50 3.2 ms against main's 3.7 and the click 190.3 | 188.5; by #305's
+    3.6 | 3.3 and 187.1 | 187.2 (run 49917620045, the checks read at once: 3.2 | 2.7 and 3.2 | 3.0). #431's lanes,
+    guard p50: CfT 15.2 | 15.4, Safari 4.9 | 4.9, Electron 5.2 | 4.9 ms. The engines run one after the other, so a re-created cell's click p50 is reported and its
     guard p50 judged: in run 49900766964 the same verified swap's click p50 was 9.5 ms slower than main's in one cell
     (its guard 0.9 ms) and 9.1 ms faster in another.
   Date/Author: 2026-12-16, cursor235's builder for #521.

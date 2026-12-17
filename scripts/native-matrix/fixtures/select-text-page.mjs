@@ -19,7 +19,7 @@ export const DOC_HTML = [
   '<ol><li><p>alpha step</p></li><li><p>beta step</p></li></ol>',
   '<p>Run <code>npm test</code> before the \u{1F680} launch.</p>',
   '<p>the cat sat; the cat ran; the dog sat.</p>',
-  '<p>price 100 USD and emoji \u{1F44D}\u{1F3FD} thumbs</p>',
+  '<p>price\u00A0100 USD and emoji \u{1F44D}\u{1F3FD} thumbs</p>',
   '<p>line one<br>line two</p>',
   '<p>Logo <img alt="logo" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23c33%22/%3E%3C/svg%3E"> after image.</p>',
   '<p>A <strong>bold <em>mixed</em> run</strong> ends here.</p>',
@@ -35,16 +35,17 @@ export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-stat
 export const PAGE = `<!doctype html>
 <html lang="en" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>select text</title>
 <script type="importmap">${JSON.stringify({imports: Object.fromEntries(PM_PACKAGES.map(p => [p, `/pm/${p}/dist/index.js`]))})}</script>
-<style>body{font:15px -apple-system,sans-serif;margin:10px;background:#f6f6f6}label{display:block;margin:6px 0 2px;font-weight:600}
-.ed{width:620px;background:#fff;border:1px solid #888;padding:4px 8px;white-space:pre-wrap;word-wrap:break-word;font:14px -apple-system,sans-serif}
-.ed h2{font-size:16px;margin:4px 0}.ed p{margin:2px 0}.ed ul,.ed ol{margin:2px 0;padding-left:22px}
-.callout{display:flex;gap:6px;background:#eef;border-radius:4px;padding:2px 6px;margin:2px 0}.callout-body{flex:1}
-input,textarea{width:620px;font:14px -apple-system,sans-serif;box-sizing:border-box}textarea{height:56px}</style>
+<style>body{font:12px -apple-system,sans-serif;margin:6px;background:#f6f6f6}label{display:block;margin:3px 0 1px;font-weight:600}
+.cols{display:flex;gap:8px;align-items:flex-start}.col{width:350px}
+.ed{background:#fff;border:1px solid #888;padding:2px 6px;white-space:pre-wrap;word-wrap:break-word;font:12px/1.25 -apple-system,sans-serif}
+.ed h2{font-size:13px;margin:2px 0}.ed p{margin:1px 0}.ed ul,.ed ol{margin:1px 0;padding-left:20px}
+.callout{display:flex;gap:4px;background:#eef;border-radius:4px;padding:1px 4px;margin:1px 0}.callout-body{flex:1}
+input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}</style>
 </head><body>
-<label>PM editor</label><div id="pmMount"></div>
-<label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div>
 <label for="input">Plain input</label><input id="input" type="text" aria-label="Plain input" autocomplete="off" spellcheck="false">
 <label for="area">Plain textarea</label><textarea id="area" aria-label="Plain textarea" spellcheck="false"></textarea>
+<div class="cols"><div class="col"><label>PM editor</label><div id="pmMount"></div></div>
+<div class="col"><label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div></div></div>
 <script type="module">
 const DOC_HTML = ${JSON.stringify(DOC_HTML)};
 const INPUT_VALUE = ${JSON.stringify(INPUT_VALUE)};

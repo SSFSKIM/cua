@@ -36,6 +36,8 @@ import {engineFor, sleep, stage, stopEngine, typingAidsOff, until, waitFor, wind
 import {compiled} from './matrix-device.mjs';
 
 const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
+const SAFARI_APP = '/Applications/Safari.app';
+const SAFARI_BUNDLE_ID = 'com.apple.Safari';
 const AX_TOOL = fileURLToPath(new URL('./select-text-ax.swift', import.meta.url));
 const CHROME_FRAME = Object.freeze({x: 0, y: 40, width: 800, height: 700});
 const ELECTRON_BOUNDS = Object.freeze({x: 20, y: 60, width: 780, height: 680});
@@ -43,7 +45,11 @@ const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttlin
   '--disable-search-engine-choice-screen']);
 
 export const REPS = 3;
-export const WEB_LANES = Object.freeze(['chrome', 'electron']);
+export const WEB_LANES = Object.freeze(['chrome', 'electron', 'safari']);
+// The lanes whose app is brought to the front for select_text: a background Chrome for Testing page takes no focus
+// fallback click (backgroundClickRefused, run 49947033918), and Safari is kept alike; the Electron fixture stays behind
+// the person's TextEdit, as the reported app was.
+export const FRONT_LANES = Object.freeze(['chrome', 'safari']);
 export const LANES = Object.freeze([...WEB_LANES, 'textedit']);
 
 // The phrases, by target. `type` is the selection_type (text by default); prefix and suffix as select_text takes them.
@@ -58,13 +64,14 @@ export const DOC_PHRASES = Object.freeze([
   {id: 'code', text: 'npm test'},
   {id: 'ambiguous', text: 'cat', prefix: 'the ', suffix: ' ran'},
   {id: 'nbsp', text: '100 USD'},
-  {id: 'nbspSpan', text: 'price 100'},
+  {id: 'nbspSpan', text: 'price\u00A0100'},
   {id: 'surrogate', text: '\u{1F44D}\u{1F3FD} thumbs'},
   {id: 'hardBreak', text: 'line two'},
   {id: 'afterImage', text: 'after image'},
   {id: 'nested', text: 'mixed'},
   {id: 'acrossBold', text: 'core team and ship'},
   {id: 'last', text: 'ends here'},
+  {id: 'acrossBlocks', text: 'flat.\nThen'},
   {id: 'caretBefore', text: 'Old plans', type: 'cursor_before'},
   {id: 'caretAfter', text: 'flat.', type: 'cursor_after'},
 ]);
@@ -161,7 +168,9 @@ export function engineRange(phrase, {value, attributed, role}) {
 
 // ---- the judgement of one row ---------------------------------------------------------------------------------------
 
-const nbspAsSpace = s => (typeof s === 'string' ? s.replace(/ /g, ' ') : s);
+// A no-break space read as a space, as Chrome's accessibility value may show it, and a run of line breaks as one (the
+// DOM's own text puts two between a callout's blocks, ProseMirror's one).
+const nbspAsSpace = s => (typeof s === 'string' ? s.replace(/\u00A0/g, ' ').replace(/\n+/g, '\n') : s);
 // What the target really holds selected, by its own channel: the DOM's selection on a web target, the text view's
 // value over its selected range on TextEdit. -> {text, collapsed, before, after} or null when unread.
 export function truthOf(row) {
@@ -186,6 +195,63 @@ export function selectionVerdict(row) {
   if (type === 'text') return nbspAsSpace(truth.text) === want ? 'right' : 'wrong';
   if (!truth.collapsed) return 'wrong';
   return (type === 'cursor_before' ? nbspAsSpace(truth.after ?? '').startsWith(want) : nbspAsSpace(truth.before ?? '').endsWith(want)) ? 'right' : 'wrong';
+}
+
+// ---- the verdict ----------------------------------------------------------------------------------------------------
+
+export const allRows = report => [...(report?.rows ?? []), ...(report?.minimized ?? [])];
+const key = r => `${r.lane}/${r.target}/${r.phrase?.id}`;
+const checkOf = r => r.answer?.meta?.selectReadback?.check ?? null;
+// One engine's rows tallied: answered ok over a wrong selection (a wrong success), selectUnconfirmed over a right one
+// (a false unconfirmed), right rows confirmed by the read-back, and rows unread or failed by the harness.
+export function tally(report) {
+  const rows = allRows(report);
+  const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0};
+  for (const r of rows) {
+    if (r.problem) t.harness++;
+    if (r.answer?.ok) t.ok++;
+    if (r.verdict === 'right') t.right++; else if (r.verdict === 'wrong') t.wrong++; else t.unread++;
+    if (r.answer?.ok && r.verdict === 'wrong') t.wrongSuccess++;
+    if (r.answer?.errorName === 'selectUnconfirmed') { t.unconfirmed++; if (r.verdict === 'right') t.falseUnconfirmed++; }
+    if (r.answer?.errorName === 'textNotFound') t.notFound++;
+    if (r.answer?.ok && r.verdict === 'right') { if (checkOf(r) === 'confirmed') t.rightConfirmed++; else t.rightNoted++; }
+  }
+  return t;
+}
+
+// The gate's verdict over main's cells (the control) and this checkout's: main must answer ok over a wrong selection
+// at least once (the defect the gate exists for, shown on the same runner); the branch never: each row it answers ok
+// holds exactly the requested text or caret, confirmed by its read-back; it answers selectUnconfirmed over no right
+// selection; every row main answered ok over a right selection the branch answers ok too; and the harness read every
+// row of both. -> {pass, failures}.
+export function verdict({main, branch, minReps = REPS}) {
+  const failures = [];
+  if (!main) failures.push('main\'s cells did not report');
+  if (!branch) failures.push('the branch\'s cells did not report');
+  if (!main || !branch) return {pass: false, failures};
+  for (const [name, report] of [['main', main], ['branch', branch]]) {
+    if (report.problem) failures.push(`${name}: ${report.problem}`);
+    for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`${name}: lane ${lane} ${record.problem ?? 'did not finish'}`);
+    for (const r of allRows(report)) if (r.problem || r.verdict === 'unread') failures.push(`${name}: ${key(r)} rep ${r.rep}: ${r.problem ?? 'the selection could not be read'}`);
+  }
+  if ((branch.reps ?? 0) < minReps) failures.push(`the branch ran ${branch.reps ?? 0} reps, ${minReps} required`);
+  const m = tally(main), b = tally(branch);
+  if (m.wrongSuccess === 0) failures.push('main answered ok over no wrong selection: the control did not show the defect');
+  if (b.wrongSuccess > 0) failures.push(`the branch answered ok over ${b.wrongSuccess} wrong selections`);
+  if (b.falseUnconfirmed > 0) failures.push(`the branch answered selectUnconfirmed over ${b.falseUnconfirmed} right selections`);
+  if (b.rightNoted > 0) failures.push(`the branch confirmed ${b.rightNoted} right selections only with a note (its read-back read nothing)`);
+  const mainRight = new Set(allRows(main).filter(r => r.answer?.ok && r.verdict === 'right').map(key));
+  for (const r of allRows(branch)) {
+    if (mainRight.has(key(r)) && !r.answer?.ok) failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.errorName} where main selected it right`);
+    if (r.answer?.ok && r.verdict === 'right' && checkOf(r) !== 'confirmed') failures.push(`branch: ${key(r)} rep ${r.rep} ok without a confirmed read-back`);
+  }
+  return {pass: failures.length === 0, failures, main: m, branch: b};
+}
+
+// select_text's wall time per call, p50 and p95, over the rows it answered (ok or an error after its write).
+export function cost(report) {
+  const ms = allRows(report).filter(r => Number.isFinite(r.wallMs) && r.answer?.errorName !== 'harness').map(r => r.wallMs);
+  return {n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95)};
 }
 
 // ---- the stage ------------------------------------------------------------------------------------------------------
@@ -263,7 +329,12 @@ async function answerOf(fn) {
 const activate = path => execFileSync('/usr/bin/open', ['-a', path], {stdio: 'ignore', timeout: 15_000});
 
 async function setStage(home, report, scratch) {
-  report.versions = {macOS: execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim()};
+  report.versions = {macOS: execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim(),
+    safari: execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', `${SAFARI_APP}/Contents/Info.plist`], {encoding: 'utf8'}).trim()};
+  try {
+    const pm = process.env.SELECT_TEXT_PM;
+    if (pm) report.versions.prosemirror = Object.fromEntries(PM_PACKAGES.map(name => [name, JSON.parse(fs.readFileSync(join(pm, 'node_modules', name, 'package.json'), 'utf8')).version]));
+  } catch {}
   const engine = engineFor(home);
   report.engine = {build: engine.installed.build, engineVersion: engine.installed.engineVersion};
   const server = await pageServer();
@@ -318,6 +389,10 @@ async function launchLane(label, s, scratch, person) {
       args.splice(-1, 0, ...CHROME_KEEP_RUNNING);
       execFileSync('/usr/bin/open', ['-n', '-g', '-a', path, '--args', ...args], {stdio: 'ignore', timeout: 30_000});
     };
+  } else if (label === 'safari') {
+    // The engine binds an app by its bundle's real path: /Applications/Safari.app is a link into the cryptex.
+    bundleId = SAFARI_BUNDLE_ID; path = fs.realpathSync(SAFARI_APP);
+    launch = () => execFileSync('/usr/bin/open', ['-g', '-a', SAFARI_APP, url], {stdio: 'ignore', timeout: 30_000});
   } else {
     bundleId = FIXTURE_BUNDLE_ID; path = s.electronPath;
     launch = () => {
@@ -336,15 +411,28 @@ async function launchLane(label, s, scratch, person) {
   activate(path);
   await waitFor(() => frontmostProcess()?.pid === pid, `${label} did not come to the front once`, 15_000);
   await sleep(1_000);
-  await person.front();
-  const lane = {label, path, pid, bundleId, web: true, pm: load.pm === true, pmError: load.pmError ?? null};
+  const front = FRONT_LANES.includes(label);
+  if (!front) await person.front();
+  const lane = {label, path, pid, bundleId, web: true, front, pm: load.pm === true, pmError: load.pmError ?? null};
   const warm = await answerOf(() => s.client.execute('get_app_state', {app: path, includeScreenshot: false}));
   lane.warm = warm.ok ? 'ok' : `${warm.errorName}: ${warm.message}`;
   await sleep(1_000);
   return lane;
 }
 
+// A front lane's app in front again before a row (it stays there unless something took the front).
+async function laneFront(lane) {
+  if (frontmostProcess()?.pid === lane.pid) return;
+  activate(lane.path);
+  await waitFor(() => frontmostProcess()?.pid === lane.pid, `${lane.label} did not come back to the front`, 10_000);
+  await sleep(300);
+}
+
 async function quitLane(lane) {
+  if (lane.bundleId === SAFARI_BUNDLE_ID) {
+    try { execFileSync('/usr/bin/osascript', ['-e', 'tell application "Safari" to quit'], {stdio: 'ignore', timeout: 20_000}); } catch {}
+    if (await until(() => !runningApps(lane.bundleId).some(a => a.pid === lane.pid), 15_000)) { await sleep(500); return; }
+  }
   try { process.kill(lane.pid, 'SIGTERM'); } catch {}
   if (!await until(() => !runningApps(lane.bundleId).some(a => a.pid === lane.pid), 20_000)) {
     try { process.kill(lane.pid, 'SIGKILL'); } catch {}
@@ -368,7 +456,7 @@ const trailerOf = shot => ({selectedText: shot?.selectedText ?? null, focused: s
 async function selectRow(s, lane, row, {person}) {
   try {
     if (lane.web) { await s.server.control(lane.label, 'reset', {which: row.target}); await sleep(300); }
-    if (person) await person.front();
+    if (lane.front) await laneFront(lane); else if (person) await person.front();
     const shot = await observe(s, lane);
     const node = findNode(shot, row.target);
     if (!node) throw new Error(`the observation shows no ${row.target}`);
@@ -495,8 +583,9 @@ async function probe(s, scratch, person, report) {
     for (const target of targetsOf(lane.label)) {
       if (lane.web) { await s.server.control(lane.label, 'reset', {which: target}); await sleep(300); }
       const ax = s.axCall(['read', lane.pid, TARGETS[target].locator]);
+      const ranged = s.axCall(['ranged', lane.pid, TARGETS[target].locator]);
       const dom = lane.web ? await s.server.control(lane.label, 'state', {which: target}) : null;
-      report.rest.push({lane: lane.label, target, ax, dom});
+      report.rest.push({lane: lane.label, target, ax, ranged, dom});
     }
     await rows(s, lane, person, 1, report.rows);
     if (lane.web) for (const target of ['pm', 'ce']) report.sweeps.push(await sweep(s, lane, target));
@@ -514,7 +603,8 @@ async function cells(s, scratch, person, report, reps) {
 
 // ---- the report -----------------------------------------------------------------------------------------------------
 
-const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v));
+// A value for the report, its no-break spaces, object characters and other invisible units escaped.
+const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v).replace(/[\u00A0\u200B-\u200F\u2028\u2029\uFEFF\uFFFC]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 export const percentile = (list, p) => {
   const sorted = list.filter(Number.isFinite).sort((a, b) => a - b);
   return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] : null;
@@ -542,6 +632,9 @@ export function render(report) {
     lines.push(`- attributed: ${q(r.ax?.attributed?.string)}`);
     lines.push(`- value vs attributed: ${q(firstDifference(r.ax?.value, r.ax?.attributed?.string))}`);
     lines.push(`- runs: ${q((r.ax?.attributed?.runs ?? []).map(x => `${x.location}+${x.length} ${x.font ?? ''}${x.keys.includes('AXAttachment') ? ' attachment' : ''}`))}`);
+    lines.push(`- range space: AXStringForRange (0, value length) error ${q(r.ranged?.wholeError)}, its longest prefix ${q(r.ranged?.length)} units, AXVisibleCharacterRange ${q(r.ranged?.visible)}`);
+    lines.push(`- range-space text: ${q(r.ranged?.text)}`);
+    lines.push(`- value vs range space: ${q(firstDifference(r.ax?.value, r.ranged?.text))}`);
     const md = r.ax?.attributed ? markdownMapped(r.ax.attributed.string, r.ax.attributed.runs) : null;
     lines.push(`- markdown: ${q(md?.text ?? null)}`);
     if (r.dom?.pm) lines.push(`- dom: ${q(r.dom)}`);
@@ -553,7 +646,8 @@ export function render(report) {
       const er = r.engineRange?.range ? `${r.engineRange.range.location}+${r.engineRange.range.length} (${r.engineRange.via})` : '-';
       const sr = r.ax?.selectedRange ? `${r.ax.selectedRange.location}+${r.ax.selectedRange.length}` : '-';
       const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) : '-';
-      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
+      const rb = r.answer?.meta?.selectReadback;
+      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${rb ? ` ${rb.check} ${rb.written.location}+${rb.written.length}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''} ${rb.reads}r ${rb.ms}ms` : ''} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
     }
     const wrongOk = all.filter(r => r.answer?.ok && r.verdict === 'wrong');
     lines.push('', `## Wrong successes: ${wrongOk.length} of ${all.filter(r => r.answer?.ok).length} successes`);
@@ -599,13 +693,35 @@ async function phase(mode, values) {
   }
 }
 
+// The cells of main's engine and this checkout's, judged (`verdict`), with select_text's cost on each.
+function judge(out) {
+  const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
+  const main = read('cells-main'), branch = read('cells-branch');
+  const judged = verdict({main, branch});
+  const report = {cell: 'select-text', issue: 214, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
+    reps: {main: main?.reps ?? null, branch: branch?.reps ?? null}, tally: {main: main ? tally(main) : null, branch: branch ? tally(branch) : null},
+    cost: {main: main ? cost(main) : null, branch: branch ? cost(branch) : null}, failures: judged.failures,
+    rows: allRows(branch), mainWrongSuccesses: allRows(main).filter(r => r.answer?.ok && r.verdict === 'wrong').map(r => ({key: key(r), rep: r.rep, truth: truthOf(r.lane === 'textedit-minimized' ? {...r, lane: 'textedit'} : r)}))};
+  report.result = judged.pass ? 'PASS' : 'FAIL';
+  fs.mkdirSync(out, {recursive: true});
+  fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  const lines = [`# select-text (#214) verdict: ${report.result}`, '', `- main engine: ${q(main?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}`,
+    `- main: ${q(report.tally.main)}`, `- branch: ${q(report.tally.branch)}`, `- select_text wall ms, main: ${q(report.cost.main)}`, `- select_text wall ms, branch: ${q(report.cost.branch)}`,
+    '', `## main's wrong successes (${report.mainWrongSuccesses.length})`, ...report.mainWrongSuccesses.slice(0, 60).map(w => `- ${w.key} rep ${w.rep}: ${q(w.truth)}`),
+    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), ''];
+  fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
+  process.stdout.write(lines.join('\n'));
+  return judged.pass ? 0 : 1;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}}});
   const mode = positionals[0];
-  if (!['probe', 'cells'].includes(mode) || !values.out) {
-    console.error('usage: select-text-hosted.mjs probe|cells --out <dir> [--label <name>] [--reps <n>]');
+  if (!['probe', 'cells', 'judge'].includes(mode) || !values.out) {
+    console.error('usage: select-text-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]');
     return 2;
   }
+  if (mode === 'judge') return judge(values.out);
   return phase(mode, values);
 }
 

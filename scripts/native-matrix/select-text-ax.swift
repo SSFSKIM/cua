@@ -10,6 +10,9 @@
 //   select <pid> <locator> <location> <length> [<settle ms>]
 //       AXSelectedTextRange written (the root-cause sweep's write, never the engine's), then after the settle (100 ms
 //       by default) the element read as `read` does, with the write's AXError.
+//   ranged <pid> <locator>
+//       The element's text in its own range space: AXStringForRange of (0, its value's length) and that read's AXError,
+//       else the longest prefix it gives (halving), and AXVisibleCharacterRange.
 //   focus <pid>
 //       The application's AXFocusedUIElement read as the observation's trailer reads it: the AXError, and the element's
 //       role and AXDOMIdentifier when one answered.
@@ -28,7 +31,7 @@ func emit(_ object: [String: Any]) {
   }
 }
 let args = CommandLine.arguments
-guard args.count >= 3, ["read", "select", "focus"].contains(args[1]), let pid = Int32(args[2]),
+guard args.count >= 3, ["read", "select", "focus", "ranged"].contains(args[1]), let pid = Int32(args[2]),
       args[1] == "focus" || args.count >= 4 else {
   FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | focus <pid>\n".utf8))
   exit(64)
@@ -37,7 +40,7 @@ if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" 
   FileHandle.standardError.write(Data("select-text-ax: refused: it runs only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted)\n".utf8))
   exit(3)
 }
-let FIXTURE_BUNDLES: Set<String> = ["com.apple.TextEdit", "com.google.chrome.for.testing", "io.github.ssfskim.cua.fixture.electron"]
+let FIXTURE_BUNDLES: Set<String> = ["com.apple.TextEdit", "com.google.chrome.for.testing", "io.github.ssfskim.cua.fixture.electron", "com.apple.Safari"]
 guard let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, FIXTURE_BUNDLES.contains(owner) else {
   FileHandle.standardError.write(Data("select-text-ax: refused: pid \(pid) is not one of the run's fixture apps\n".utf8))
   exit(3)
@@ -165,6 +168,22 @@ case "focus":
     out["role"] = string(read(e, kAXRoleAttribute)) ?? NSNull()
     out["dom"] = string(read(e, "AXDOMIdentifier")) ?? NSNull()
   }
+  emit(out)
+case "ranged":
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  let length = string(read(element, kAXValueAttribute)).map(utf16Length) ?? 0
+  func prefix(_ n: Int) -> (String?, AXError) { let (v, e) = parameterized(element, kAXStringForRangeParameterizedAttribute, axRange(0, n)); return (string(v), e) }
+  var out: [String: Any] = ["trusted": true, "found": true, "valueLength": length, "visible": rangeWire(rangeOf(read(element, "AXVisibleCharacterRange")))]
+  let (whole, wholeError) = prefix(length)
+  out["wholeError"] = wholeError.rawValue
+  var text = whole
+  if text == nil {
+    var given = 0, refused = length
+    while refused - given > 1 { let middle = (given + refused) / 2; if let t = prefix(middle).0 { given = middle; text = t } else { refused = middle } }
+  }
+  out["text"] = text ?? NSNull()
+  out["length"] = text.map(utf16Length) ?? NSNull()
   emit(out)
 case "read":
   let (element, walked) = locate(args[3])

@@ -158,7 +158,7 @@ const PER_CALL = {
   'cua/pointerEstablish': null, 'cua/stalePoint': null, 'cua/scroll': null, 'cua/typeReadback': null, 'cua/keyEffect': null, 'cua/menu': null,
   'cua/overlayClick': null, 'cua/pointerRefusal': null, 'cua/approval': null, 'cua/permission': null, 'cua/keyTargetCutOff': null,
   'cua/foregroundReason': null, 'cua/foregroundRestored': null, 'cua/foregroundPressedInFront': null, 'cua/focusSettle': null,
-  'cua/targetGone': null,
+  'cua/targetGone': null, 'cua/selectReadback': null,
 };
 // The grants a permissionsPending names in `meta.permission`, carried as cua/permission.
 const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
@@ -166,8 +166,9 @@ const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
 // background web page's text field that focused it instead, #283; a scroll whose content was already at its end, #328;
 // a keyed type_text into a password field confirmed by its length alone, #414; keys whose remote-view panel check was
 // cut off at its time budget, on press_key, type_text and paste, #582; a literal type_text into a focused element that
-// is not a text field, whose text could not be read back, #587), and its bound.
-const NOTED_METHODS = new Set(['paste', 'type_text', 'press_key', 'click', 'scroll']);
+// is not a text field, whose text could not be read back, #587; a select_text whose field reports no selection to read
+// back, #214), and its bound.
+const NOTED_METHODS = new Set(['paste', 'type_text', 'press_key', 'click', 'scroll', 'select_text']);
 const NOTE_CHARS = 500;
 // The engine's optional input meta keys, carried under cua/<key> when it sends them (`paste`: the paste route's
 // value-free diagnostics, #187; `elementClick`: an element click's plan, the ladder's reason and the hit-test's answer,
@@ -190,10 +191,12 @@ const NOTE_CHARS = 500;
 // `pressRoute`: "axpress", a background page's click carried by Chromium's own AXPress, `pressRouteDeclined` why that
 // press was not taken, `pressSinceEnablementMs` the time from the engine's enablement write to its decision, #654 phase 2(b);
 // `targetGone`: "removed" or "replaced", on a clickUnconfirmed or valueUnconfirmed whose control or field was seen gone
-// just after the action, often the action's own effect, #665).
+// just after the action, often the action's own effect, #665; `selectReadback`: select_text's read-back of its selection
+// from the element, {written {location, length}, check "confirmed" | "mismatch" | "unread", reads, ms, lastRange?},
+// ranges only, never a text, #214).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
   'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
-  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle', 'pressRoute', 'pressRouteDeclined', 'pressSinceEnablementMs', 'targetGone'];
+  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle', 'pressRoute', 'pressRouteDeclined', 'pressSinceEnablementMs', 'targetGone', 'selectReadback'];
 
 // The Skyshot timings the native matrix keeps per call (scripts/native-matrix/lane.mjs engineMetaOf), so a row on a
 // web-shaped app shows how its observations went: whether the app is web-shaped and Chromium's, the application

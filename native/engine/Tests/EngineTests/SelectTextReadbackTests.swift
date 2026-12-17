@@ -35,14 +35,14 @@ final class SelectTextReadbackTests: XCTestCase {
   // MARK: the range space (#214's probe, run 49947033918)
 
   /// The probe's document as Chromium's rich text shows it: its value breaks the line between blocks and shows the
-  /// inline image as two breaks; its ranges count no break between blocks and the image as one U+FFFC. List markers,
-  /// the hard break and the no-break space count in both.
+  /// inline image as two breaks; its ranges (AXStringForRange) count neither (run 49963962332: "  after i" over the
+  /// image's neighbourhood). List markers, the hard break and the no-break space count in both.
   private let blocks = ["Quarterly plan", "We keep the core team and ship on time.", "\u{2022} First item with italic text", "\u{2022} Second item \u{1F600} emoji",
                         "\u{1F4A1}", "Note: keep the budget flat.", "Then we ship no new marketing. Old plans retire.", "1. alpha step", "2. beta step",
                         "Run npm test before the \u{1F680} launch.", "the cat sat; the cat ran; the dog sat.", "price\u{A0}100 USD and emoji \u{1F44D}\u{1F3FD} thumbs",
                         "line one\nline two", "Logo \n\n after image.", "A bold mixed run ends here."]
   private var value: String { blocks.joined(separator: "\n") }
-  private var ranged: String { blocks.map { $0.replacingOccurrences(of: " \n\n ", with: " \u{FFFC} ") }.joined() }
+  private var ranged: String { blocks.map { $0.replacingOccurrences(of: " \n\n ", with: "  ") }.joined() }
   /// AXStringForRange over the range space: nil past its end, as Chromium answers.
   private func reader(_ text: String, calls: UnsafeMutablePointer<[NSRange]>? = nil) -> (NSRange) -> String? {
     { range in
@@ -71,7 +71,7 @@ final class SelectTextReadbackTests: XCTestCase {
   func testAMatchAcrossBlocksOrAnObjectExpectsTheRangeSpacesOwnText() {
     let r = ranged as NSString
     XCTAssertEqual(placed("flat.\nThen"), TextMatch(range: r.range(of: "flat.Then"), text: "flat.Then"))
-    XCTAssertEqual(placed("Logo \n\n after"), TextMatch(range: r.range(of: "Logo \u{FFFC} after"), text: "Logo \u{FFFC} after"))
+    XCTAssertEqual(placed("Logo \n\n after"), TextMatch(range: r.range(of: "Logo  after"), text: "Logo  after"))
     XCTAssertEqual(placed("one\nline"), TextMatch(range: r.range(of: "one\nline"), text: "one\nline"), "the hard break counts in both")
   }
 
@@ -82,7 +82,7 @@ final class SelectTextReadbackTests: XCTestCase {
     let result = withUnsafeMutablePointer(to: &calls) { placedMatch(found, plain: plain, read: reader(plain, calls: $0)) }
     XCTAssertEqual(result.match, found)
     XCTAssertFalse(result.moved)
-    XCTAssertEqual(calls, [NSRange(location: 0, length: 38)], "one read, to three units past the match's end")
+    XCTAssertEqual(calls, [NSRange(location: 0, length: 36)], "one read, to one unit past the match's end")
     let unread = placedMatch(found, plain: plain, read: { _ in nil })
     XCTAssertEqual(unread.match, found, "no range-space text: the read-back judges")
   }
@@ -148,16 +148,12 @@ final class SelectTextReadbackTests: XCTestCase {
 
   func testAnEndAtABlockBreakTheRangeSpaceDoesNotCountIsFlagged() {
     let found = { (phrase: String) in textMatch(of: phrase, prefix: "", suffix: "", markdown: nil, plain: self.value)! }
-    for phrase in ["beta step", "line two", "\u{1F44D}\u{1F3FD} thumbs", "flat."] {
+    for phrase in ["beta step", "line two", "\u{1F44D}\u{1F3FD} thumbs", "flat.", "Logo "] {
       XCTAssertTrue(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
     }
-    for phrase in ["beta ste", "line one", "Old plans", "ends here", "flat.\nThen", "one\nline", "Logo ", "Logo \n"] {
+    for phrase in ["beta ste", "line one", "Old plans", "ends here", "flat.\nThen", "one\nline", "Logo"] {
       XCTAssertFalse(placedMatch(found(phrase), plain: value, read: reader(ranged)).endsAtBreak, phrase)
     }
-    // An image after the match is no block's end; a block that ends before one still is.
-    let imageAfterBreak = "end.\n\n\nnext"
-    XCTAssertTrue(placedMatch(textMatch(of: "end.", prefix: "", suffix: "", markdown: nil, plain: imageAfterBreak)!, plain: imageAfterBreak,
-                              read: reader("end.\u{FFFC}next")).endsAtBreak)
     XCTAssertFalse(placedMatch(found("beta step"), plain: value, read: reader(value)).endsAtBreak, "a range space that counts the break")
     let refused = selectAtBreakRefused(app: "Notes", type: .text)
     XCTAssertEqual(refused.errorName, "selectionNotSettable")

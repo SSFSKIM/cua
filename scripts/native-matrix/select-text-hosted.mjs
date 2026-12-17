@@ -204,12 +204,12 @@ export function selectionVerdict(row) {
 
 // What the branch must answer where #214's design fixes it, on Chromium's rich text (Chrome for Testing and the
 // Electron fixture, the ProseMirror and contenteditable editors): the rows its range space can hold, selected and
-// confirmed by the read-back; the rows that end, or start, at a block break its ranges do not count, refused
-// (selectionNotSettable) before anything is written.
+// confirmed by the read-back; the rows that end, or start, at a block break its ranges do not count, or end right
+// before an inline image (no unit in its ranges either), refused (selectionNotSettable) before anything is written.
 export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: ['pm', 'ce']});
 export const CONFIRMED_IDS = Object.freeze(['bold', 'italic', 'listItem', 'callout', 'reported', 'afterCallout', 'code', 'ambiguous', 'nbsp', 'nbspSpan',
-  'afterImage', 'beforeImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore']);
-export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak']);
+  'afterImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore']);
+export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage']);
 export function expectedOf(row) {
   if (!CHROMIUM_RICH.lanes.includes(row.lane) || !CHROMIUM_RICH.targets.includes(row.target)) return null;
   if (CONFIRMED_IDS.includes(row.phrase?.id)) return 'confirmed';

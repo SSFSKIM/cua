@@ -198,8 +198,9 @@ func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps
 
 // An element's AXValue and the space its ranges count in (AXSelectedTextRange, AXStringForRange) can differ. Chromium's
 // rich text (a contenteditable, ProseMirror's editor among them) shows a line break in its value between blocks
-// (paragraphs, list items, headings) that its ranges do not count, and an inline object (an image) as two breaks that
-// its ranges count as one U+FFFC; its list markers count in both. A plain match in the value is therefore moved into the
+// (paragraphs, list items, headings) that its ranges do not count, and an inline object (an image) as two breaks its
+// ranges do not count either (AXStringForRange shows nothing for it, AXSelectedText and the marker text U+FFFC); its
+// list markers count in both. A plain match in the value is therefore moved into the
 // range space before the write, by pairing the value's units with the text the element's own ranges give, up to the
 // match's end (#214's hosted probe, run 49947033918: main's ranges landed one unit later per block before the match).
 
@@ -270,8 +271,9 @@ struct PlacedMatch: Equatable {
   /// The value's unit right after the match is a line break the range space does not count (the end of a Chromium rich
   /// text's paragraph or list item), where a range's end, or a caret, is the next block's start: Chromium's selection
   /// then takes the break with it and its caret lands in the next block, which no read of its ranges can tell apart
-  /// (hosted run 49951531401: "beta step" selected with the break after it, AXSelectedText reading "beta step"). An
-  /// inline object right after the match (two breaks in the value, one U+FFFC in the range space) is no block's end.
+  /// (hosted run 49951531401: "beta step" selected with the break after it, AXSelectedText reading "beta step"). The
+  /// breaks an inline image shows are flagged alike: the range space has no unit for the image either, so an end there
+  /// may take the image with it (run 49963962332: "Logo " before an image).
   var endsAtBreak = false
   /// The match's first unit is such a break ("\nThen"): the range space has no place before it but the next block's
   /// start, so the selection would leave the break out, and a caret before it would land after it.
@@ -279,23 +281,21 @@ struct PlacedMatch: Equatable {
 }
 
 /// Where select_text writes a plain match (#214): unchanged when the element's range space reads the value's own units
-/// up to the match's end and a little past it, or gives no text; else moved into the range space (`rangeSpaceMatch`), or
+/// up to one unit past the match's end, or gives no text; else moved into the range space (`rangeSpaceMatch`), or
 /// left unchanged, for the read-back to judge, when it cannot be moved; with the block breaks at its edges.
 func placedMatch(_ match: TextMatch, plain: String, read: (NSRange) -> String?) -> PlacedMatch {
   let start = match.range.location, end = start + match.range.length
   let value = Array(plain.utf16)
   guard match.range.length > 0, start >= 0, end <= value.count else { return PlacedMatch(match: match) }
-  // Three units past the end tell a block's end (one break) from an inline object (two, then text).
-  let through = min(value.count, end + 3)
+  let through = min(value.count, end + 1)
   guard let ranged = rangeSpacePrefix(length: through, read: read) else { return PlacedMatch(match: match) }
   let units = Array(ranged.utf16)
   if units.count >= through, Array(units[0..<through]) == Array(value[0..<through]) { return PlacedMatch(match: match) }
   let prefix = Array(value[0..<through])
   let map = alignedOffsets(value: prefix, ranged: units)
   let isBreak = { (i: Int) in i < prefix.count && (prefix[i] == 0x0A || prefix[i] == 0x0D) }
-  let objectAfter = map[end - 1].map { $0 + 1 < units.count && units[$0 + 1] == 0xFFFC } == true && isBreak(end + 1) && !isBreak(end + 2)
   var placed = PlacedMatch(match: match)
-  placed.endsAtBreak = isBreak(end) && map[end] == nil && map[end - 1] != nil && !objectAfter
+  placed.endsAtBreak = isBreak(end) && map[end] == nil && map[end - 1] != nil
   placed.startsAtBreak = isBreak(start) && map[start] == nil
   guard let moved = rangeSpaceMatch(match, value: prefix, ranged: units, map: map) else { return placed }
   placed.match = moved
@@ -517,10 +517,10 @@ func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = 
     return EngineError(name: "selectionNotSettable",
       "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). Leave the line break out of the requested text, or select text that starts after it.")
   }
-  let what = type == .text ? "a selection cannot end there without taking the line break after it, so typing over it would join the next paragraph or list item to it"
-    : "a caret placed there lands at the start of the next paragraph or list item"
+  let what = type == .text ? "a selection cannot end there without taking the line break or image after it, so typing over it could join the next paragraph or list item to it or delete the image"
+    : "a caret placed there lands after the line break or image, at the start of the next paragraph or list item or past the image"
   return EngineError(name: "selectionNotSettable",
-    "Nothing was selected: the requested text ends at the end of a paragraph or list item in \(app)'s field, where \(what). Select text that ends before the paragraph's last character, or place the caret before a character (cursor_before) instead.")
+    "Nothing was selected: the requested text ends at the end of a paragraph or list item, or right before an inline image, in \(app)'s field, where \(what). Select text that ends a character earlier, or place the caret before a character (cursor_before) instead.")
 }
 
 /// The note a select_text success carries when its selection could not be read back (#214): the element reports no

@@ -460,13 +460,16 @@ func markerAware(_ read: SelectionRead, known: inout Bool) -> SelectionRead {
 /// Whether a WebKit rich text's selection written at `location` (value units) could have landed on the same text at
 /// another place (#214, the review of 0d5426ae..0ae90b55): its setter counts one break per block where its value shows
 /// two, so a range written by value offsets lands later by up to the breaks before it, never earlier. So: a line break
-/// before `location`, and `text` again after it. A plain field (no break before) lands where written.
+/// before `location`, and `text` again from the match's end on. A plain field (no break before) lands where written.
+/// From the end, not the next unit: a match found through the Markdown map counts the attributed string's units, which
+/// WebKit's rich text can show a unit off the value's (run 49988018867: "core team" found at 27, the value's at 28).
 func shiftCouldRepeat(_ text: String, at location: Int, in value: String) -> Bool {
   let hay = value as NSString, needle = text as NSString
   guard needle.length > 0, location >= 0, location < hay.length else { return false }
   let breaks = hay.substring(to: location).unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
-  guard breaks, location + 1 < hay.length else { return false }
-  return hay.range(of: text, options: .literal, range: NSRange(location: location + 1, length: hay.length - location - 1)).location != NSNotFound
+  let from = location + needle.length
+  guard breaks, from < hay.length else { return false }
+  return hay.range(of: text, options: .literal, range: NSRange(location: from, length: hay.length - from)).location != NSNotFound
 }
 
 /// The text of a marker range in the element (AXStringForTextMarkerRange); nil when it gives none.
@@ -549,7 +552,7 @@ func selectionExcerpt(_ text: String?) -> String? {
 /// requested text is not repeated. A caret is placed only after its text read back right (`caretStep`: it was the
 /// caret that did not show where it was written).
 func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead, written: NSRange, caretStep: Bool) -> EngineError {
-  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly."
+  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type))"
   if caretStep {
     var seen = ""
     if let range = last.range { seen = range.length > 0 ? " The field reports text selected instead." : " The field reports its caret at character \(range.location + 1)." }
@@ -569,13 +572,27 @@ func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead
     "The selection could not be confirmed: it was written to \(app)'s field and accepted, but the field does not report the requested text as selected\(placing), and typing now could replace other text.\(seen) Do not type over this selection. \(remedy)")
 }
 
+/// What works where select_text refuses or cannot confirm (#214; gate `select-text-fallback`, run 49988018867: every
+/// row, in front and behind a cover, on Chromium's and Safari's rich text, but a Chrome page behind another window): the
+/// caret placed by a click, then moved or extended by keys. One sentence, for the answers' ends.
+func selectByKeys(_ type: TextSelectionType) -> String {
+  switch type {
+  case .text:
+    return "To select the text another way, click just before its first character, then press pressKey(\"shift+Right\") once per character (or pressKey(\"super+shift+Right\") to the end of the line), and observe the selection before typing over it."
+  case .cursorBefore:
+    return "To place the caret another way, click just before the text's first character."
+  case .cursorAfter:
+    return "To place the caret another way, click just after the text's last character."
+  }
+}
+
 /// #214's answer when a non-Chromium web text (Safari's) reads back the requested text by its marker text alone and the
 /// text occurs again in the field (`SelectionCheck.indistinct`): its range reads back as written wherever it selected,
 /// so which occurrence holds the selection is not known.
 func selectIndistinct(app: String, type: TextSelectionType) -> EngineError {
   let placing = type == .text ? "" : ", so no caret was placed beside it"
   return EngineError(name: "selectUnconfirmed",
-    "The selection could not be confirmed: the requested text occurs more than once in \(app)'s field, and the field reports that text selected but not which occurrence\(placing), so typing now could replace the other one. Do not type over this selection. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly.")
+    "The selection could not be confirmed: the requested text occurs more than once in \(app)'s field, and the field reports that text selected but not which occurrence\(placing), so typing now could replace the other one. Do not type over this selection. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type))")
 }
 
 /// #214's answer when the field classifies closed (#405: a password field, or one whose kind cannot be read) while its
@@ -593,13 +610,19 @@ func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = 
   if atStart {
     let what = type == .text ? "a selection cannot start at that break: it would leave the break out, so typing over it would not join the two"
       : "a caret placed before that break lands after it, at the start of the next paragraph or list item"
+    let instead = type == .text
+      ? "Leave the line break out of the requested text; or, to take it too, place the caret before the text after it with selectText and selectionType \"cursor_before\", press pressKey(\"Left\"), then pressKey(\"shift+Right\") once per character, the line break counting as one."
+      : "Place the caret before the text after the break with selectText and selectionType \"cursor_before\", then press pressKey(\"Left\")."
     return EngineError(name: "selectionNotSettable",
-      "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). Leave the line break out of the requested text, or select text that starts after it.")
+      "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). \(instead)")
   }
   let what = type == .text ? "a selection cannot end there without taking the line break or image after it, so typing over it could join the next paragraph or list item to it or delete the image"
     : "a caret placed there lands after the line break or image, at the start of the next paragraph or list item or past the image"
+  let instead = type == .text
+    ? "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"shift+Right\") once per character, or pressKey(\"super+shift+Right\") to the end of the line, and type over that selection."
+    : "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"Right\") once per character, or pressKey(\"super+Right\") to the end of the line; or click just after its last character."
   return EngineError(name: "selectionNotSettable",
-    "Nothing was selected: the requested text ends at the end of a paragraph or list item, or right before an inline image, in \(app)'s field, where \(what). Select text that ends a character earlier, or place the caret before a character (cursor_before) instead.")
+    "Nothing was selected: the requested text ends at the end of a paragraph or list item, or right before an inline image, in \(app)'s field, where \(what). \(instead)")
 }
 
 /// The note a select_text success carries when its selection could not be read back (#214): the element reports no

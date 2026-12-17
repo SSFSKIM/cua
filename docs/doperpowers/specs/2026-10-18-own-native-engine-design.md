@@ -11144,8 +11144,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     selected); only its selected text-marker range's text (AXStringForTextMarkerRange of AXSelectedTextMarkerRange)
     shows what it selected.
   - The rules. (1) Placement: a plain match is moved into the element's range space by pairing AXValue's units with
-    the element's own AXStringForRange text up to just past the match (a greedy alignment that passes over the
-    value's block breaks and an image's); the text expected back is the range space's own
+    the element's own AXStringForRange text up to just past the match and the gap after it (the range space read as
+    the value with gap units, line breaks and U+FFFC, left out: text pairs unit for unit, and a gap the range space
+    shows only in part is ambiguous, refused at the match's edge; *amended 2026-12-17 from a greedy walk, below*);
+    each of those reads classified just before it (#405); the text expected back is the range space's own
     over the moved range. Where the ranges read the value's own units (inputs, AppKit, WebKit) nothing moves. (2)
     Refusal before the write: on Chromium an offset at a block boundary is the next block's start, so a selection
     ending at a paragraph's or list item's end takes the break with it, a caret after its last character lands in the
@@ -11200,10 +11202,37 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     selection and the next, 15 ms later, the new one; the placement reads the range space once, or a few times by
     halving. A `selectUnconfirmed` waits out the 500 ms window (p50 542 ms); a refusal costs 3 ms.
   - Logged (tech-debt-tracker): Safari's rich text answers `selectUnconfirmed` for nearly every request (no mapping
-    to its setter's units), and there a selection shifted onto the same words elsewhere would confirm; Chromium's
-    paragraph ends refused; a `type_text` after `selectUnconfirmed` still types over whatever is selected; no Markdown
-    map on Chromium's rich text; Firefox and the mini's native-mac `select_text` cells not run against the departure.
-  Date/Author: 2026-12-16, cursor235's builder for #214.
+    to its setter's units); Chromium's paragraph ends refused; a `type_text` after `selectUnconfirmed` still types
+    over whatever is selected; `type_text`'s own read-back answers `typeUnconfirmed` over right text in Chromium's
+    rich text past the first block (the same two units, in its method); no Markdown map on Chromium's rich text;
+    Firefox and the mini's native-mac `select_text` cells not run against the departure.
+  - *Amended 2026-12-17 (the independent medium review of 0d5426ae..0ae90b55; the coordinator's ruling on its four
+    findings).* (a) The greedy alignment could pass over a range-space character: paragraphs "Z", "1", "1<br>11.00",
+    "1" placed by prefix "\n" and suffix "1" (the first digit of "11.00") was written at the second and confirmed. The
+    alignment is now gap-only (rule 1). (b) A marker slot that fails, holds null or does not decode is unread, never
+    taken for an element without markers, and an element that showed a selected marker range once in the call (before
+    the write, or in any read) is judged by its marker text in every read. (c) WebKit reads its range back as written
+    wherever it selected, so a confirmation by marker text alone answers `selectUnconfirmed` (the occurrence named)
+    where the same text occurs again later in the value past a line break: its write lands later by up to the breaks
+    before it, never earlier, and a plain field (no break before) does not shift (run 49981702721: a first rule, any
+    repeat, refused Safari's input row "beta" placed by prefix; run 49988018867: a Markdown match one unit off the
+    value's, "core team", read as a repeat until the search ran from the match's end). (d) #405: each AXStringForRange
+    of the placement is classified just before it, a closed field refuses, and a field that classifies closed during
+    the read-back is written no further (no caret), answered `selectUnconfirmed`.
+  - *Amended 2026-12-17 (the coordinator's ruling: the new answers point at what works today).* `selectionNotSettable`
+    and `selectUnconfirmed` name a fallback the dispatch gate `select-text-fallback`
+    (`scripts/native-matrix/select-text-fallback.mjs`) measures: the agent's own sequence on the same page, the caret
+    placed by `select_text` cursor_before or by a click on the character, then extended by `press_key` shift+Right per
+    character or shift+Command+Right to the line's end (macOS's End key goes to the document's end), or moved by Right
+    or Command+Right for a caret, then `type_text` of a marker; judged by the page's DOM selection, block breaks and
+    images counted, and by the editor's text after the typing, in front and behind the person's TextEdit. Run
+    49988018867 (77a31ec8, N = 3 per editor): Chromium's rich text, in front and in the Electron fixture behind the
+    cover, every row by `select_text`'s caret (but text right before an image, whose text range takes the image:
+    `selectUnconfirmed`) and by a click; Safari's, in front and behind the cover, every row by a click; a Chrome for
+    Testing page behind the cover took neither (`backgroundClickRefused`; the click placed no caret), so the documents
+    send the agent to the person or another way there. `type_text` answered `typeUnconfirmed` over every right row (its
+    read-back, logged above), so the documents tell the agent to observe then. FALLBACK_RUN.
+  Date/Author: 2026-12-16, cursor235's builder for #214; amended 2026-12-17.
 
 ## Outcomes & Retrospective
 

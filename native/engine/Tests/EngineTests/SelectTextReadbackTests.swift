@@ -206,6 +206,8 @@ final class SelectTextReadbackTests: XCTestCase {
     let refused = selectAtBreakRefused(app: "Notes", type: .text)
     XCTAssertEqual(refused.errorName, "selectionNotSettable")
     XCTAssertTrue(refused.message.hasPrefix("Nothing was selected: the requested text ends at the end of a paragraph or list item"), refused.message)
+    XCTAssertTrue(refused.message.contains("selectionType \"cursor_before\"") && refused.message.contains("pressKey(\"shift+Right\") once per character"), refused.message)
+    XCTAssertTrue(selectAtBreakRefused(app: "Notes", type: .cursorAfter).message.contains("pressKey(\"super+Right\")"))
   }
 
   func testAStartAtABlockBreakTheRangeSpaceDoesNotCountIsFlagged() {
@@ -219,6 +221,7 @@ final class SelectTextReadbackTests: XCTestCase {
     let refused = selectAtBreakRefused(app: "Notes", type: .text, atStart: true)
     XCTAssertEqual(refused.errorName, "selectionNotSettable")
     XCTAssertTrue(refused.message.hasPrefix("Nothing was selected: the requested text starts with the line break between two paragraphs"), refused.message)
+    XCTAssertTrue(refused.message.contains("pressKey(\"Left\")"), refused.message)
   }
 
   // MARK: the reads
@@ -309,6 +312,8 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertFalse(shiftCouldRepeat("beta", at: 6, in: "alpha beta gamma \u{1F600} delta beta"), "no break before")
     XCTAssertTrue(shiftCouldRepeat("cat", at: 7, in: "x\n\nthe cat sat; the cat ran"))
     XCTAssertFalse(shiftCouldRepeat("core team", at: 28, in: "Quarterly plan\n\nWe keep the core team and ship on time."))
+    XCTAssertFalse(shiftCouldRepeat("core team", at: 27, in: "Quarterly plan\n\nWe keep the core team and ship on time."),
+                   "a Markdown match a unit off the value's is not taken for another occurrence")
     XCTAssertFalse(shiftCouldRepeat("", at: 0, in: "abc"))
     let error = selectIndistinct(app: "Safari", type: .text)
     XCTAssertEqual(error.errorName, "selectUnconfirmed")
@@ -398,6 +403,7 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertTrue(error.message.contains("Do not type over this selection."))
     XCTAssertTrue(error.message.contains("never retry blindly"))
     XCTAssertFalse(error.message.contains("no new marketing"), "the requested text is not repeated")
+    XCTAssertTrue(error.message.hasSuffix("click just before its first character, then press pressKey(\"shift+Right\") once per character (or pressKey(\"super+shift+Right\") to the end of the line), and observe the selection before typing over it."), error.message)
     let caret = selectUnconfirmed(app: "Notes", type: .cursorAfter, last: SelectionRead(range: NSRange(location: 9, length: 0), text: nil), written: NSRange(location: 8, length: 0), caretStep: true)
     XCTAssertTrue(caret.message.hasPrefix("The caret could not be confirmed"), caret.message)
     XCTAssertTrue(caret.message.contains("The field reports its caret at character 10."), caret.message)

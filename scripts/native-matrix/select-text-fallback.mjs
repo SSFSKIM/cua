@@ -125,9 +125,20 @@ export function fallbackTable(rows) {
   return Object.values(table);
 }
 
-// The fallbacks the documents name, by lane and placement: each must work on every one of its rows and reps. Set from
-// the measuring run (`CLAIMS` empty: the gate measures and passes on a stage that read every row).
-export const CLAIMS = Object.freeze([]);
+// The fallbacks the documents and select_text's answers name, by lane and placement: each must work on every one of its
+// rows and reps. From the measuring run 49988018867: on Chromium's rich text the caret by select_text's cursor_before
+// (not on text right before an image, whose text range takes the image: selectUnconfirmed) or by a click, in front and,
+// in the Electron fixture, behind the cover; on Safari's by a click, in front and behind it. A Chrome for Testing page
+// behind the cover took neither (select_text: backgroundClickRefused; a click placed no caret), and no claim names it.
+const SELECT_ROWS = ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak'];
+export const CLAIMS = Object.freeze([
+  ...[['chrome', 'front'], ['electron', 'front'], ['electron', 'covered']].flatMap(([lane, placement]) => [
+    {lane, placement, place: 'select', rows: SELECT_ROWS},
+    {lane, placement, place: 'click'},
+  ]),
+  {lane: 'safari', placement: 'front', place: 'click'},
+  {lane: 'safari', placement: 'covered', place: 'click'},
+]);
 export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS} = {}) {
   const failures = [];
   if (report.problem) failures.push(report.problem);

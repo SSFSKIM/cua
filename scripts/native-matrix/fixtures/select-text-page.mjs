@@ -149,9 +149,10 @@ const serial = el => {
   return out;
 };
 const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : null);
-// Where a click lands on the first character of \`want\` (edge 'start', its left quarter) or on its last (edge 'end',
-// its right quarter), in the page's own coordinates, with the editor's box: the harness places it on the screen by the
-// editor's frame in the observation.
+// Where a click lands just before the first character of \`want\` (edge 'start': in that character's left quarter) or
+// just after its last (edge 'end': 3 px right of it; inside the narrow last character, as a period, the click fell
+// before it in run 49988018867), in the page's own coordinates, with the editor's box: the harness places it on the
+// screen by the editor's frame in the observation.
 const point = (which, want, edge) => {
   const el = editorOf(which);
   if (!el) return {error: 'no editor'};
@@ -166,7 +167,7 @@ const point = (which, want, edge) => {
   range.setEnd(to[0], to[1] + 1);
   const rect = range.getBoundingClientRect(), box = el.getBoundingClientRect();
   const dx = Math.min(2, rect.width / 4);
-  return {x: edge === 'end' ? rect.right - dx : rect.left + dx, y: rect.top + rect.height / 2, char: rect.toJSON(), editor: box.toJSON()};
+  return {x: edge === 'end' ? rect.right + 3 : rect.left + dx, y: rect.top + rect.height / 2, char: rect.toJSON(), editor: box.toJSON()};
 };
 const state = which => {
   const out = {visibility: document.visibilityState, hasFocus: document.hasFocus(), active: document.activeElement ? (document.activeElement.id || document.activeElement.tagName.toLowerCase()) : null, pmError};

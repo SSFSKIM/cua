@@ -273,8 +273,8 @@ final class StalePointTests: XCTestCase {
   }
 
   /// The design session's amendment, both ways: a re-created control whose label changed ('Like (12)' to 'Like (13)', a
-  /// React re-render of a counter) is not the node, so the click is refused (the safe direction); a label either side
-  /// cannot read never counts against the match.
+  /// React re-render of a counter) is not the node, so the click is refused (the safe direction). #521: nor is one whose
+  /// label never verified it, a title on one side only (RecreatedLabelVerifiedTests).
   func testAReCreatedControlWithAChangedLabelIsRefusedAndAnUnreadableLabelDoesNotCountAgainstIt() {
     func recreate(was: (title: String?, description: String?), now: (title: String?, description: String?)) -> StalePointVerdict<Node> {
       let window = Node("AXWindow", CGRect(x: 0, y: 0, width: 400, height: 400))
@@ -291,11 +291,11 @@ final class StalePointTests: XCTestCase {
     XCTAssertEqual(stalePointOutcome(changed, ms: 0, reads: reads).refusal?.message,
                    "The screen changed since the screenshot: the AXButton \"Like (12)\" it showed at this point is gone; AXButton \"Like (13)\" is there now. Nothing was sent. Call getScreenshot for a new screenshot, then give the coordinates in its pixels.")
     XCTAssertEqual(recreate(was: ("Like (12)", nil), now: ("Like (12)", nil)).reason, .sameElement)
-    XCTAssertEqual(recreate(was: (nil, nil), now: ("Like (13)", nil)).reason, .sameElement, "the recorded title unread")
-    XCTAssertEqual(recreate(was: ("Like (12)", nil), now: (nil, nil)).reason, .sameElement, "the title unread now")
+    XCTAssertEqual(recreate(was: (nil, nil), now: ("Like (13)", nil)).reason, .nodeGone, "no recorded title: never verified (#521)")
+    XCTAssertEqual(recreate(was: ("Like (12)", nil), now: (nil, nil)).reason, .nodeGone, "no title now: never verified (#521)")
     XCTAssertEqual(recreate(was: ("", "Like"), now: (nil, "Like")).reason, .sameElement, "an empty title is none: descriptions agree")
     XCTAssertEqual(recreate(was: (nil, "Like 12"), now: (nil, "Like 13")).reason, .nodeGone, "no titles: the descriptions decide")
-    XCTAssertEqual(recreate(was: ("Like", "a"), now: (nil, "b")).reason, .sameElement, "a title on one side only: nothing to compare")
+    XCTAssertEqual(recreate(was: ("Like", "a"), now: (nil, "b")).reason, .nodeGone, "a title on one side only: never verified (#521)")
   }
 
   /// #296's limit (ii), closed by #298's rule `relabelled` (RelabelledGuardTests): a handle that survives and is
@@ -2503,7 +2503,7 @@ final class RelabelledGuardTests: XCTestCase {
     let kept = recreate("Like (12)", "Like (13)")
     XCTAssertEqual(kept.identity, .recreated, "linklike")
     XCTAssertEqual(kept.reason, .hitAboveNode)
-    XCTAssertEqual(recreate("Save", nil).identity, .recreated, "the value unread now")
+    XCTAssertEqual(recreate("Save", nil).reason, .nodeGone, "no value now: never verified (#521)")
     // #305's re-created identity of a recorded hit compares the same way.
     let window = Node("AXWindow", CGRect(x: 0, y: 0, width: 600, height: 400))
     let text = Node("AXStaticText", CGRect(x: 20, y: 100, width: 120, height: 40), value: "Save")
@@ -3572,6 +3572,7 @@ final class RecreatedIdentityTests: XCTestCase {
       return judged(thread, at: atLink) { thread in
         let again = thread.rerenderA().link
         again.description = "first"
+        again.null = [.title]  // like with like now too, so the description verifies it (#521)
         return again
       }
     }
@@ -3674,11 +3675,12 @@ final class RecreatedIdentityTests: XCTestCase {
   func testTheNodesOwnControlIsNoTwin() {
     let row = Node("AXGroup", CGRect(x: 20, y: 100, width: 200, height: 30), title: "Reply")
     row.actions = ["AXPress"]
-    let inner = Node("AXGroup", CGRect(x: 30, y: 105, width: 60, height: 20))
+    // Described on both sides, so its label verifies the re-created group (#521); the row's title still agrees with it.
+    let inner = Node("AXGroup", CGRect(x: 30, y: 105, width: 60, height: 20), description: "Icon")
     row.add(inner)
     XCTAssertEqual(page([row], at: atText) { _ in
       inner.destroy()
-      let again = Node("AXGroup", CGRect(x: 30, y: 105, width: 60, height: 20))
+      let again = Node("AXGroup", CGRect(x: 30, y: 105, width: 60, height: 20), description: "Icon")
       row.add(again)
       return again
     }.identity, .recreated)
@@ -4834,20 +4836,29 @@ final class OverlayTargetTests: XCTestCase {
     }
     XCTAssertEqual(kept.reason, .sameElement)
     XCTAssertNil(kept.underlying)
-    // The overlay re-created in place, the new one acting: read as found now, not on the destroyed handle.
-    let again = Page(twin: "Archive")
-    again.overlay.actionsUnread = true
-    let recreated = judged(again) { page in
-      page.overlay.destroy()
-      let fresh = Node("AXGroup", CGRect(x: 20, y: 100, width: 200, height: 30))
-      fresh.actions = ["AXPress"]
-      page.list.add(fresh)
-      page.slide(webkit: false)
-      return fresh
+    // The overlay re-created in place, the new one acting: read as found now, not on the destroyed handle. Described on
+    // both sides, so its label verifies it (#521); undescribed, it is refused.
+    for described in [true, false] {
+      let again = Page(twin: "Archive")
+      again.overlay.actionsUnread = true
+      if described { again.overlay.description = "Veil" }
+      let recreated = judged(again) { page in
+        page.overlay.destroy()
+        let fresh = Node("AXGroup", CGRect(x: 20, y: 100, width: 200, height: 30), description: described ? "Veil" : nil)
+        fresh.actions = ["AXPress"]
+        page.list.add(fresh)
+        page.slide(webkit: false)
+        return fresh
+      }
+      if !described {
+        XCTAssertEqual(recreated.reason, .nodeGone, "no label on either side (#521)")
+        XCTAssertTrue(recreated.labelUnverified)
+        continue
+      }
+      XCTAssertEqual(recreated.identity, .recreated)
+      XCTAssertEqual(recreated.reason, .sameElement)
+      XCTAssertNil(recreated.underlying)
     }
-    XCTAssertEqual(recreated.identity, .recreated)
-    XCTAssertEqual(recreated.reason, .sameElement)
-    XCTAssertNil(recreated.underlying)
   }
 
   /// The review of 17942ad7, item 1: the hit is a clickable group (AXPress, no listed role) beneath the overlay, in place,
@@ -5186,7 +5197,8 @@ final class OtherControlOnTopTests: XCTestCase {
     XCTAssertFalse(pressable.verdict.refused, "an inert group that gained AXPress: \(pressable.verdict.reason)")
 
     let scrim = Page(flat: true)
-    let fresh = Node("AXGroup", CGRect(x: 20, y: 100, width: 200, height: 30))
+    scrim.veil.description = "Scrim"  // described on both sides, so its label verifies the re-created scrim (#521)
+    let fresh = Node("AXGroup", CGRect(x: 20, y: 100, width: 200, height: 30), description: "Scrim")
     let recreated = judged(scrim, at: atLink, corrected: { _ in fresh }) { page in
       page.veil.destroy()
       page.list.add(fresh)

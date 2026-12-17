@@ -11020,6 +11020,93 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     suite not yet run against the departure above.
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
+- Decision (#214, 2026-12-16; ticket #214 and the coordinator's brief): **`select_text` answers ok only when the field
+  reads back the requested text selected, or its caret where it was written; otherwise it answers `selectUnconfirmed`,
+  saying what the field reports selected, or `selectionNotSettable` before writing anything where no range the field
+  takes can hold the request. Where the field reports no selection at all, it keeps the vendor's answer, ok, and the
+  result's note says the selection could not be confirmed.** A declared departure: the vendor writes
+  AXSelectedTextRange and answers ok without reading anything back (the "M2a vendor reading" entry, item 5, adopted it so).
+  Engine 0.4.18, plugin 0.33.25. `TextSelection.swift` (`placedMatch`, `alignedOffsets`, `selectionCheck`,
+  `caretCheck`, `liveSelectionRead`, `awaitSelection`, `selectUnconfirmed`, `selectAtBreakRefused`), `Input.swift`
+  (`selectReadback` in the input meta), the service (`cua/selectReadback`, `select_text` among the noted methods),
+  `selectUnconfirmed` among the error names and the matrix's unconfirmed answers, `macos/typing.md`.
+  - The failure (#214): `select_text` on a ProseMirror editor in an Electron app answered ok over other words ("no new
+    marketing" requested, "marketing. Old" selected), so the `type_text` after it replaced the wrong text. Root cause,
+    measured on the hosted runners (gate `select-text`, run 49947033918, main's engine): Chromium's rich text (any
+    contenteditable root, ProseMirror's included) shows a line break in AXValue between blocks (paragraph, list item,
+    heading, a callout's parts) and two for an inline image, while its range space (AXSelectedTextRange written and
+    read, AXStringForRange) counts nothing for either (AXSelectedText and the marker text show the image as U+FFFC); list
+    markers count in both. Main found the text in AXValue and wrote those offsets into the range space: one unit late
+    per block before the match. Its attributed read over AXValue's length runs past the range space's end and fails
+    (kAXErrorNoValue), so no Markdown map applied either. A sweep writing (i, 1) at every offset and reading the DOM's
+    selection confirmed it unit by unit on Chrome for Testing 155 and Electron 44. Inputs, textareas and AppKit text
+    (TextEdit, minimized too) read both spaces alike and were right. Safari's rich text is wrong another way: its
+    setter counts one break per block where its AXValue, AXStringForRange and AXSelectedText show two, so its own
+    reads report the text written while its DOM holds other text ("italic" written and read back, "alic t"
+    selected); only its selected text-marker range's text (AXStringForTextMarkerRange of AXSelectedTextMarkerRange)
+    shows what it selected.
+  - The rules. (1) Placement: a plain match is moved into the element's range space by pairing AXValue's units with
+    the element's own AXStringForRange text up to just past the match (a greedy alignment that passes over the
+    value's block breaks and an image's); the text expected back is the range space's own
+    over the moved range. Where the ranges read the value's own units (inputs, AppKit, WebKit) nothing moves. (2)
+    Refusal before the write: on Chromium an offset at a block boundary is the next block's start, so a selection
+    ending at a paragraph's or list item's end takes the break with it, a caret after its last character lands in the
+    next block, and a selection starting with the break leaves it out; no read of the ranges tells these apart (run
+    49951531401: "beta step" selected with its break, AXSelectedText "beta step"). Such a request is refused as
+    `selectionNotSettable`, saying what to select instead, and so is an end right before an inline image, which has no
+    unit in the ranges either (run 49963962332: "Logo " before the image). (3)
+    Read-back: the element's own selection, read every 15 ms for at most 500 ms, until it reads exactly the range
+    written and on it exactly the expected text: the selected marker range's text where the element answers one
+    (WebKit, Chromium; each run of line breaks counted as one, since WebKit's markers show one break where its value
+    shows two), else AXSelectedText unit for unit. A caret is written only after its text range read back right, then
+    read back at its own offset. Any other range or text: `selectUnconfirmed` (written and accepted; do not type over
+    it; observe before any retry), and so is a marker range whose text the field does not give, since AXSelectedText
+    cannot confirm WebKit's selection (the medium review of 943a631f..a5f8b6ef). A read with no range or no text
+    judges nothing; three in a row end the read-back early: ok with the note. The range is required as well as the text, so the old
+    selection, read before the app applied the write, never confirms the new one.
+  - Why the element and not the trailer. The observation's trailer reads the app's focused element, which a
+    minimized window does not answer (AXError -25212, TextEdit minimized, run 49947033918) while the element holds
+    the range; the element itself answered on every target measured.
+  - **Stated limit: the observation's trailer keeps vendor parity.** It reads the focused element only, so after a
+    `select_text` into a minimized window it shows no selection although the read-back confirmed one, and on
+    Safari's rich text it shows AXSelectedText, which can name the requested words while others are selected (run
+    49960904110: "italic" in the trailer, "alic t" in the DOM; `select_text` answered `selectUnconfirmed`). The
+    trailer is the vendor's surface; `select_text`'s own answer is what to act on, as `macos/typing.md` says.
+  - Proof: gate `select-text` (dispatch only; `scripts/native-matrix/select-text-hosted.mjs`): one loopback page
+    holding a ProseMirror document and the same DOM in a plain contenteditable (lists, a callout with a
+    non-editable icon, bold, italic, code, an image, a `<br>`, surrogate pairs, a no-break space, a phrase placed by
+    prefix and suffix), a plain input and a textarea, in Chrome for Testing and Safari in front and the Electron
+    fixture behind the person's TextEdit, which shows the same document as rich text, plus rows on TextEdit
+    minimized; each row judged by the page's DOM selection (the text view's value on TextEdit), never by the
+    engine's answer; main's engine at 0d5426ae run first on the same runner as the control. Runs: 49947033918
+    (probe on main's engine: the reproduction); 49951531401 (9b12e5f1, placement and AXSelectedText only: FAIL, 66
+    wrong successes at Chromium's block ends and on Safari, and 6 false unconfirmed where Safari's AXSelectedText
+    disagreed with its DOM, which rules (2) and the marker text answer); 49960904110 (943a631f: PASS); 49963962332
+    (423987e9: FAIL on its new "Logo " row only, refused where the gate expected a confirmed selection: the image has
+    no unit, now refused by rule (2)); 49969864369 (a5f8b6ef) and 49970357534 (e3efd10b, the final engine): PASS. In
+    the last, main's engine answered ok over the wrong selection in 130 of 183 rows (every Chromium rich-text row, 21
+    of 22 per Safari editor); the branch's 549 rows (3 reps) answered 351 ok, each holding exactly the requested text
+    or caret and confirmed by the read-back, 126 `selectUnconfirmed` (Safari's rich text, each over a wrong
+    selection) and 72 `selectionNotSettable` (six Chromium rows per editor and app: block ends, a start at a break,
+    an end before the image), each leaving the editor's selection as it was: 0 wrong successes, 0 false
+    unconfirmed, 0 false refusals, no note. The gate also requires a confirmed answer on every Chromium rich-text row
+    the rules hold and the refusal on every row they refuse, and judges a selection at the occurrence its prefix and
+    suffix place. Tests: `native/engine/Tests/EngineTests/SelectTextReadbackTests.swift` (placement on the probe's
+    measured units, the edge flags, the rule, the poll, the live reads' seams, the answers' words),
+    `test/native-matrix/select-text-hosted.test.mjs` (the gate's judge).
+  - Cost, select_text wall time, p50 / p95 ms, main's every row of a kind (main answered all ok, mostly over the
+    wrong text) against the branch's ok rows (run 49969864369; run 49960904110 within a few ms): Chromium rich text
+    101 / 130 against 120 / 140 (Chrome for Testing) and 222 / 239 against 245 / 265 (Electron); Chromium inputs
+    106 / 109 against 116 / 152 and 223 / 240 against 244 / 278; TextEdit 9 / 22 against 16 / 37; Safari's
+    controls 11 / 38 against 8 / 22. About 20 ms on Chromium: its first read after the write still shows the old
+    selection and the next, 15 ms later, the new one; the placement reads the range space once, or a few times by
+    halving. A `selectUnconfirmed` waits out the 500 ms window (p50 542 ms); a refusal costs 3 ms.
+  - Logged (tech-debt-tracker): Safari's rich text answers `selectUnconfirmed` for nearly every request (no mapping
+    to its setter's units), and there a selection shifted onto the same words elsewhere would confirm; Chromium's
+    paragraph ends refused; a `type_text` after `selectUnconfirmed` still types over whatever is selected; no Markdown
+    map on Chromium's rich text; Firefox and the mini's native-mac `select_text` cells not run against the departure.
+  Date/Author: 2026-12-16, cursor235's builder for #214.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

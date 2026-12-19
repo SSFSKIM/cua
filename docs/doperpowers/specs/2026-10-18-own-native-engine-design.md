@@ -11239,7 +11239,56 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     false unconfirmed and 0 false refusals over 351 right rows (3 reps), main's engine 130 wrong successes of 183;
     runs 49981702721 (76daf04e) and 49988018867 (77a31ec8) answered `selectUnconfirmed` over 3 and 6 right Safari
     rows (of 549) until the occurrence rule (c) took its final form.
-  Date/Author: 2026-12-16, cursor235's builder for #214; amended 2026-12-17.
+  - *Amended 2026-12-19 (#214's final review; the coordinator's brief: its five findings fixed, no further review, the
+    gates the proof).* (e) Rule (c) searched for the text from the match's end, so it missed a repeat overlapping the
+    match within the write's shift: in Safari's "Z", "111.00", "11" placed by its suffix "1.00" at 3 landed a unit late
+    on the overlapping "11" at 4, which reads the same, and was answered ok over the last two digits (the attribute
+    probe on the head before this round, run 50503541279: 3 of 3). The selection is now in doubt when another
+    occurrence, overlapping ones included, starts within as many units after the match as there are line breaks before
+    it, the most the write can land later; for a Markdown match, whose offset counts the attributed string's units, when
+    two start from its offset to that bound. An occurrence past the bound is out of the write's reach, which keeps the
+    first form's false unconfirmed away. (f) The rule ran in every non-Chromium web field with a marker range, Safari's
+    text area included, whose write lands where written ("cat" before " sat" in "header", "the cat sat; the cat ran"
+    answered selectUnconfirmed over the right word, run 50503541279: 3 of 3). It now runs only where the field's
+    text-marker space differs from its value (`webTextMayShift`: AXLengthForTextMarkerRange of the element's own marker
+    range against AXValue's length, each of the two reads classified just before it, a field that closes or does not
+    answer taken for one that may shift). That is the one reading the probes found to tell Safari's text area from its
+    contenteditable: both are AXTextArea with no subrole and answer the same 51 attributes with the same role
+    description and editable ancestors (run 50503541279), while the lengths are equal in text areas and inputs (48, 31,
+    30) and differ in every rich editor (380 against 393, 8 against 9), at rest and with a selection in the field (run
+    50504835988). The record says which (`shiftGuard`). (g) `super+shift+Right` and `super+Right` run past an inline
+    image and the text after it, where the fallback gate had measured single arrows only; the answers and
+    `macos/typing.md` name them only where the requested text ends the line, and every fallback says to check the
+    selection before typing: in a screenshot where the answer is `selectUnconfirmed`, Safari's path, since its
+    AXSelectedText, what getAXState() shows, misread a selection made by keys ("Logo " selected, "ne\nli" reported,
+    run 50505993142, 12 of 12); by getAXState() too in Chromium's refusals, where it read every right selection and
+    every overrun. (h) In a Chrome page behind another window neither fallback took (0 of 114), yet the answers named
+    them; a Chrome browser's page (principal class BrowserCrApplication) with the app not in front now gets the person
+    or another way instead (`FallbackReach`); the Electron fixture behind the same cover took both and keeps them. (i)
+    #405: a non-empty range with an empty AXSelectedText and a marker range read AXStringForRange and then
+    AXStringForTextMarkerRange, the batch's classification before the first only; the marker text is now the read where
+    a marker range is answered, the range's string only where none is, so one parameterized read follows each
+    classification. Logged (tech-debt-tracker): a mismatch followed by a closed read answers the mismatch; the shift
+    bound counts line breaks only, while WebKit's setter also leaves out non-editable text. Proof, run 50511414414
+    (94e684d9): gate `select-text`, 594 rows over 3 reps, 384 ok, each right and confirmed, 129 `selectUnconfirmed`,
+    each over a wrong selection, 72 `selectionNotSettable`, each leaving the selection as it was: 0 wrong successes, 0
+    false unconfirmed, 0 false refusals, main's engine 133 ok over the wrong selection of its 198 rows. The round's rows:
+    Safari's "11" `selectUnconfirmed` 3 of 3, read rich and in doubt (main ok over the last two digits); the second
+    text area's three words, "so" within the rule's reach among them, confirmed 3 of 3 each on every web lane, Safari's
+    read plain; the turning input, which the page makes a password field as it takes focus, so at select_text's own
+    focus step after its search, refused as a password field 9 of 9 with none of its text quoted (main wrote a
+    selection into it); Safari's reading plain on every input and text area row and rich on every editor row it judged.
+    Gate `select-text-fallback`: select_text's own answer before each row's fallbacks, 252 answers, in Chrome behind the
+    cover all 36 naming neither a click nor select_text's caret but the person, the other 216 naming their fallback with
+    the line's end qualified and the check; the text before the image, a click and shift+Right per character, checked
+    as the advice says, typed over exactly it 30 of 30 (Chrome in front, the Electron fixture in front and covered,
+    Safari in front and covered), the withheld line's end ran past the image on every row it was pressed (39) and was
+    held back by the check, and no row typed over other text; every claimed fallback held on every row and rep. The run
+    before it (50505993142, 56643ee2) passed `select-text` and failed the fallback gate on Safari's check alone (above). Tests:
+    `SelectTextReadbackTests` (the overlapping occurrence, the text area's repeats, the marker-length reading and its
+    classifications, the one parameterized read, the advice's wording and reach), the gates' judges in
+    `test/native-matrix/`.
+  Date/Author: 2026-12-16, cursor235's builder for #214; amended 2026-12-17 and 2026-12-19.
 
 ## Outcomes & Retrospective
 

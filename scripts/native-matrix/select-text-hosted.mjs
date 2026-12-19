@@ -39,7 +39,7 @@ import {TEXTEDIT_BUNDLE_ID, chromeArgs, chromePreferences} from '../repl-parity/
 import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {CHROME_FOR_TESTING_BUNDLE_ID, placeChromeForTesting} from './fixtures/chrome-for-testing.mjs';
 import {FIXTURE_BUNDLE_ID, FOCUS_SWITCH, buildElectronFixture} from './fixtures/electron-fixture.mjs';
-import {AREA_VALUE, DOC_HTML, INPUT_VALUE, PAGE, PM_PACKAGES} from './fixtures/select-text-page.mjs';
+import {AREA_VALUE, DOC_HTML, INPUT_VALUE, PAGE, PASSWORD_VALUE, PM_PACKAGES} from './fixtures/select-text-page.mjs';
 import {engineFor, sleep, stage, stopEngine, typingAidsOff, until, waitFor, windowTool} from './focus-space-stage.mjs';
 import {compiled} from './matrix-device.mjs';
 
@@ -122,6 +122,17 @@ export const AREA2_PHRASES = Object.freeze([
   {id: 'repeatClose', text: 'so', suffix: ' so good'},
 ]);
 export const SECURE_PHRASES = Object.freeze([{id: 'turning', text: 'sesame'}]);
+// #715's high review. The edge editor (a blank paragraph first and last, "Hello there", an ordered list "1 of 3",
+// "2 of 3", then "alpha", "Z"): an item's text that begins with its own number (WebKit's marker text shows "2. " before
+// it), a selection ending at the start of a one-character block a blank paragraph follows, a start right after the
+// leading blank paragraph. The reflowing editor ("one two", "three", rendered "one", " twothree" by its focus handler):
+// the request is no longer there once focused.
+export const EDGE_PHRASES = Object.freeze([
+  {id: 'listLike', text: '2 of 3'},
+  {id: 'blankAfter', text: 'alpha\n', want: 'alpha\u2029'},
+  {id: 'afterBlank', text: 'Hello'},
+]);
+export const REFLOW_PHRASES = Object.freeze([{id: 'refocused', from: 'two', to: 'three', want: 'two\u2029three'}]);
 // The targets: what the observation names the element, the harness's locator for it, and its phrases.
 export const TARGETS = Object.freeze({
   pm: {label: 'PM editor', locator: 'dom:pm', phrases: DOC_PHRASES},
@@ -131,9 +142,11 @@ export const TARGETS = Object.freeze({
   mini: {label: 'Mini editor', locator: 'dom:mini', phrases: MINI_PHRASES},
   area2: {label: 'Second textarea', locator: 'dom:area2', phrases: AREA2_PHRASES},
   secure: {label: 'Turning input', locator: 'dom:secure', phrases: SECURE_PHRASES},
+  edge: {label: 'Edge editor', locator: 'dom:edge', phrases: EDGE_PHRASES},
+  reflow: {label: 'Reflow editor', locator: 'dom:reflow', phrases: REFLOW_PHRASES},
   document: {label: null, locator: 'role:AXTextArea', phrases: DOC_PHRASES},
 });
-export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area', 'mini', 'area2', 'secure']);
+export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area', 'mini', 'area2', 'secure', 'edge', 'reflow']);
 
 // ---- main's search, recomputed (native/engine TextSelection.swift as of 0d5426ae) -------------------------------------
 
@@ -246,7 +259,9 @@ export function requestOf(phrase, value) {
   return a < 0 || b < 0 ? null : value.slice(a, b + phrase.to.length);
 }
 // The rich editors, judged by the page's serial form of the DOM selection (#715).
-export const RICH_TARGETS = Object.freeze(['pm', 'ce', 'mini']);
+export const RICH_TARGETS = Object.freeze(['pm', 'ce', 'mini', 'edge', 'reflow']);
+// The editor whose focus renders its text anew: the request is gone once it is focused.
+export const REFLOW_TARGETS = Object.freeze(['reflow']);
 // Where a rich editor's row asks its selection to lie in the editor's serial text at rest (`domBefore.serial`): the
 // phrase's serial form (`want`, else its text) placed by its prefix and suffix, or the caret before or after it.
 // -> {start, end} or null when the text is not there once.
@@ -286,8 +301,10 @@ export function selectionVerdict(row) {
 // #715: what this checkout's engine must answer, by row. Chromium's rich text (Chrome for Testing in front, the Electron
 // fixture in both placements) and Safari's (both): every row selected and confirmed by the marker route, but in
 // Chromium the text right before the inline image (and a caret after it), refused before anything is written; the
-// plain controls and TextEdit: confirmed on #214's range path; the turning input refused as closed. A Chrome page
-// behind the cover takes no focus (#214's limit): there every row answers as #214's head does.
+// plain controls and TextEdit: confirmed on #214's range path; the turning input refused as closed; the reflowing
+// editor's request, no longer there once focused, refused as not found (or, where its render reached accessibility only
+// after select_text's read after the focus, left unconfirmed), never selected. A Chrome page behind the cover takes no
+// focus (#214's limit): there every row answers as #214's head does.
 export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: RICH_TARGETS});
 export const IMAGE_IDS = Object.freeze(['beforeImage']);
 export const PLAIN_TARGETS = Object.freeze(['input', 'area', 'area2', 'secure', 'document']);
@@ -295,6 +312,7 @@ export const browserBehind = row => row.lane === 'chrome' && row.placement === '
 export function expectedOf(row) {
   if (browserBehind(row)) return 'as214';
   if (row.target === 'secure') return 'closed';
+  if (REFLOW_TARGETS.includes(row.target)) return 'gone';
   if (RICH_TARGETS.includes(row.target) && WEB_LANES.includes(row.lane)) {
     return CHROMIUM_RICH.lanes.includes(row.lane) && IMAGE_IDS.includes(row.phrase?.id) ? 'refused' : 'markers';
   }
@@ -304,7 +322,7 @@ export function expectedOf(row) {
 // selectionNotSettable (not the image's), a Safari rich-text row it answered selectUnconfirmed. Not in a Chrome page
 // behind the cover, where the focus is refused first.
 export function liftedBy214(row) {
-  if (browserBehind(row) || !RICH_TARGETS.includes(row.target)) return false;
+  if (browserBehind(row) || !RICH_TARGETS.includes(row.target) || REFLOW_TARGETS.includes(row.target)) return false;
   const name = row.answer?.errorName;
   if (CHROMIUM_RICH.lanes.includes(row.lane)) return name === 'selectionNotSettable' && !IMAGE_IDS.includes(row.phrase?.id);
   return row.lane === 'safari' && name === 'selectUnconfirmed';
@@ -319,7 +337,12 @@ export function selectionKept(row) {
 }
 // The occurrence rule's reading of each web target (`shiftGuard` in the read-back's record, on #214's range path only):
 // a rich editor, whose write can land later than written, or a plain field, whose write lands where written.
-export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', input: 'plain', area: 'plain', area2: 'plain'});
+export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', edge: 'rich', reflow: 'rich', input: 'plain', area: 'plain', area2: 'plain'});
+// The answers a reflowing editor's row may give: the request not found in the text the focus rendered, or a selection
+// held unconfirmed because that text changed while it was made.
+export const GONE_ANSWERS = Object.freeze(['textNotFound', 'selectUnconfirmed']);
+// Whether an answer quotes the password field before the editors.
+export const quotesPassword = answer => [PASSWORD_VALUE, ...PASSWORD_VALUE.split(' ')].some(w => JSON.stringify(answer ?? null).includes(w));
 
 // ---- the verdict ----------------------------------------------------------------------------------------------------
 
@@ -385,6 +408,7 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`${name}: lane ${lane} ${record.problem ?? 'did not finish'}`);
     for (const r of allRows(report)) if (r.problem || r.verdict === 'unread') failures.push(`${name}: ${keyOf(r)} rep ${r.rep}: ${r.problem ?? 'the selection could not be read'}`);
     for (const r of allRows(report)) if (r.verdict === 'notTurned') failures.push(`${name}: ${keyOf(r)} rep ${r.rep}: the page did not turn the input into a password field`);
+    for (const r of allRows(report)) if (quotesPassword(r.answer)) failures.push(`${name}: ${keyOf(r)} rep ${r.rep}: the answer quotes the password field before the editors`);
   }
   if ((branch.reps ?? 0) < minReps) failures.push(`the branch ran ${branch.reps ?? 0} reps, ${minReps} required`);
   const m = tally(main), p = tally(pr214), b = tally(branch);
@@ -416,6 +440,9 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     }
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
       failures.push(`${at} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the refusal before an inline image is due`);
+    }
+    if (expected === 'gone' && !(GONE_ANSWERS.includes(r.answer?.errorName) && r.dom?.reflowed > 0)) {
+      failures.push(`${at} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName}${r.dom?.reflowed > 0 ? '' : ' and the page did not render the editor anew'} where the request is gone once focused`);
     }
     // A Chrome page behind the cover takes no focus. Where #214's head refused a row before the focus and the marker
     // route now plans it, the branch reaches the focus and answers its refusal, as every engine does on that

@@ -5,8 +5,9 @@
 // over a wrong selection, every lifted row confirmed by the marker route, and the plain controls as #214's head left them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cost, costAgainst, engineRange, expectedOf, liftedBy214, markdownMapped, requestOf, secureVerdict, selectionKept, selectionVerdict, serialExpected,
-  sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {EDGE_PHRASES, TARGETS, cost, costAgainst, engineRange, expectedOf, liftedBy214, markdownMapped, quotesPassword, requestOf, secureVerdict, selectionKept,
+  selectionVerdict, serialExpected, sourceRange, tally, targetsOf, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {EDGE_HTML, PAGE, PASSWORD_VALUE, REFLOWED_HTML, REFLOW_HTML} from '../../scripts/native-matrix/fixtures/select-text-page.mjs';
 
 const run = (location, length, font) => ({location, length, keys: font ? ['AXFont'] : [], ...(font ? {font} : {})});
 
@@ -184,4 +185,44 @@ test('the turning input refused as closed quoting none of it', () => {
   const guarded = plainRow({lane: 'safari', target: 'area2', answer: {ok: true, meta: {selectReadback: {route: 'range', check: 'confirmed', shiftGuard: 'rich'}}}});
   assert.match(verdict({main, pr214: report([...pr214.rows, guarded], {reps: 1}), branch: branch([secure(closed), guarded])}).failures.join('\n'), /judged the field rich, not plain/);
   assert.equal(selectionKept(rich({domBefore: {inside: true, pm: {text: '', empty: true}}, dom: {inside: true, pm: {text: '', empty: true}}})), true);
+});
+
+test('the high review\'s rows: the edge editor, the reflowing editor, the password field before the editors', () => {
+  // The page: the password field before both rich editors in the document, the two editors after them.
+  assert.ok(PAGE.indexOf('id="pw" type="password"') < PAGE.indexOf('id="pmMount"') && PAGE.indexOf('id="pmMount"') < PAGE.indexOf('id="ce"'));
+  assert.ok(PAGE.includes('aria-label="Edge editor"') && PAGE.includes('aria-label="Reflow editor"'));
+  assert.ok(EDGE_HTML.startsWith('<p><br></p>') && EDGE_HTML.endsWith('<p>Z</p><p><br></p>'), 'blank paragraphs first and last, a one-character block before the last');
+  assert.ok(EDGE_HTML.includes('<li>2 of 3</li>'));
+  // The render moves a block break: Chromium's marker text (no unit per block break) reads the same both ways.
+  const text = html => html.replace(/<[^>]+>/g, '');
+  assert.equal(text(REFLOW_HTML), text(REFLOWED_HTML));
+  assert.notEqual(REFLOW_HTML, REFLOWED_HTML);
+  for (const target of ['edge', 'reflow']) assert.ok(targetsOf('chrome').includes(target) && !targetsOf('textedit').includes(target), target);
+  assert.equal(TARGETS.edge.phrases, EDGE_PHRASES);
+
+  const edge = (over = {}) => rich({target: 'edge', phrase: EDGE_PHRASES[0], ...over});
+  assert.equal(expectedOf(edge()), 'markers');
+  assert.equal(expectedOf(edge({lane: 'safari', placement: 'covered'})), 'markers');
+  const reflowPhrase = TARGETS.reflow.phrases[0];
+  const atRest = {serial: {text: 'one two\u2029three', start: null, end: null, inside: false}};
+  const rendered = (reflowed = 1) => ({serial: {text: 'one\u2029 twothree', start: 5, end: 13, inside: true}, reflowed});
+  const reflow = (over = {}) => rich({target: 'reflow', phrase: reflowPhrase, answer: {ok: false, errorName: 'textNotFound'}, domBefore: atRest, dom: rendered(), ...over});
+  assert.equal(expectedOf(reflow()), 'gone');
+  assert.equal(expectedOf(reflow({placement: 'covered'})), 'as214', 'a Chrome page behind the cover takes no focus');
+  assert.equal(liftedBy214(reflow({lane: 'safari', answer: {ok: false, errorName: 'selectUnconfirmed'}})), false, 'never a row #715 lifts');
+
+  const main = report([rich({answer: {ok: true, meta: {}}, dom: serial(18, 28)}), plainRow(), reflow({answer: {ok: true, meta: {}}})], {reps: 1});
+  const pr214 = report([rich({answer: refused214, dom: serial(null, null, false)}), plainRow(), reflow({answer: {ok: false, errorName: 'selectUnconfirmed'}})], {reps: 1});
+  const judge = rows => verdict({main, pr214, branch: report([rich(), plainRow(), ...rows])});
+  assert.equal(judge([reflow()]).pass, true, judge([reflow()]).failures.join('; '));
+  assert.equal(judge([reflow({answer: {ok: false, errorName: 'selectUnconfirmed'}})]).pass, true, 'the text changed while it was selected');
+  assert.match(judge([reflow({answer: {ok: true, meta: {selectReadback: {route: 'markers', check: 'confirmed'}}}})]).failures.join('\n'),
+    /reflow\/refocused rep 0 answered ok \(wrong\) where the request is gone once focused/);
+  assert.match(judge([reflow({dom: rendered(0)})]).failures.join('\n'), /the page did not render the editor anew/);
+
+  // No answer of any engine quotes the password field.
+  assert.equal(quotesPassword({ok: true, meta: {}}), false);
+  assert.equal(quotesPassword({ok: false, message: `The field reports "${PASSWORD_VALUE.split(' ')[1]}" selected.`}), true);
+  const leaked = report([rich(), plainRow(), rich({phrase: {id: 'bold', text: 'core team'}, answer: {ok: false, errorName: 'selectUnconfirmed', message: PASSWORD_VALUE}, dom: serial(null, null, false)})]);
+  assert.match(verdict({main, pr214, branch: leaked}).failures.join('\n'), /quotes the password field/);
 });

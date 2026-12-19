@@ -36,6 +36,14 @@ export const AREA_VALUE = 'first line\nsecond line with \u{1F44D}\u{1F3FD} here\
 export const MINI_HTML = '<p>Z</p><p>111.00</p>';
 export const AREA2_VALUE = 'header\nthe cat sat; the cat ran\n\nso so good';
 export const SECURE_VALUE = 'open sesame words';
+// #715's high review: a password field right before the rich editors in the document, which no marker read may reach;
+// an editor with blank paragraphs at its start and end, a one-character block before the last, and an ordered list
+// whose item text begins with its own number; and an editor whose focus handler renders its blocks anew, moving a block
+// break so that Chromium's marker text (no unit per block break) reads the same before and after.
+export const PASSWORD_VALUE = 'hunter2 swordfish';
+export const EDGE_HTML = '<p><br></p><p>Hello there</p><ol><li>1 of 3</li><li>2 of 3</li></ol><p>alpha</p><p>Z</p><p><br></p>';
+export const REFLOW_HTML = '<p>one two</p><p>three</p>';
+export const REFLOWED_HTML = '<p>one</p><p> twothree</p>';
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);
@@ -49,15 +57,19 @@ export const PAGE = `<!doctype html>
 .ed h2{font-size:13px;margin:2px 0}.ed p{margin:1px 0}.ed ul,.ed ol{margin:1px 0;padding-left:20px}
 .callout{display:flex;gap:4px;background:#eef;border-radius:4px;padding:1px 4px;margin:1px 0}.callout-body{flex:1}
 input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}
-.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:300px;height:34px}.row #secure{width:200px}</style>
+.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:300px;height:34px}.row #secure{width:200px}
+.row #edge,.row #reflow{width:200px}#pw{display:block;width:200px;margin:3px 0}</style>
 </head><body>
 <label for="input">Plain input</label><input id="input" type="text" aria-label="Plain input" autocomplete="off" spellcheck="false">
 <label for="area">Plain textarea</label><textarea id="area" aria-label="Plain textarea" spellcheck="false"></textarea>
+<input id="pw" type="password" aria-label="Password" autocomplete="off">
 <div class="cols"><div class="col"><label>PM editor</label><div id="pmMount"></div></div>
 <div class="col"><label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div></div></div>
 <div class="row"><div id="mini" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mini editor" spellcheck="false"></div>
 <textarea id="area2" aria-label="Second textarea" spellcheck="false"></textarea>
 <input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false"></div>
+<div class="row"><div id="edge" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Edge editor" spellcheck="false"></div>
+<div id="reflow" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Reflow editor" spellcheck="false"></div></div>
 <script type="module">
 const DOC_HTML = ${JSON.stringify(DOC_HTML)};
 const INPUT_VALUE = ${JSON.stringify(INPUT_VALUE)};
@@ -65,11 +77,19 @@ const AREA_VALUE = ${JSON.stringify(AREA_VALUE)};
 const MINI_HTML = ${JSON.stringify(MINI_HTML)};
 const AREA2_VALUE = ${JSON.stringify(AREA2_VALUE)};
 const SECURE_VALUE = ${JSON.stringify(SECURE_VALUE)};
+const PASSWORD_VALUE = ${JSON.stringify(PASSWORD_VALUE)};
+const EDGE_HTML = ${JSON.stringify(EDGE_HTML)};
+const REFLOW_HTML = ${JSON.stringify(REFLOW_HTML)};
+const REFLOWED_HTML = ${JSON.stringify(REFLOWED_HTML)};
 const lane = new URLSearchParams(location.search).get('lane') || '?';
 const doc = crypto.randomUUID();
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({lane, doc, ...body}));
 const ce = document.getElementById('ce'), input = document.getElementById('input'), area = document.getElementById('area');
 const mini = document.getElementById('mini'), area2 = document.getElementById('area2'), secure = document.getElementById('secure');
+const pw = document.getElementById('pw'), edge = document.getElementById('edge'), reflow = document.getElementById('reflow');
+// The reflowing editor: rendered anew once, in its own focus handler, after each reset.
+let reflowed = 0;
+reflow.addEventListener('focus', () => { if (!reflowed) { reflow.innerHTML = REFLOWED_HTML; reflowed++; } });
 // The turning input: a password field from the moment it takes focus (its type switched in the focus handler itself).
 let turned = 0;
 secure.addEventListener('focus', () => { if (secure.type !== 'password') { secure.type = 'password'; turned++; } });
@@ -159,6 +179,10 @@ const reset = mode => {
   secure.type = 'text';
   secure.value = SECURE_VALUE;
   turned = 0;
+  pw.value = PASSWORD_VALUE;
+  edge.innerHTML = EDGE_HTML;
+  reflow.innerHTML = REFLOW_HTML;
+  reflowed = 0;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   getSelection().removeAllRanges();
 };
@@ -262,7 +286,8 @@ const select = (which, from, to) => {
   getSelection().setBaseAndExtent(a[0], a[1], b[0], b[1]);
   return null;
 };
-const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : which === 'mini' ? mini : null);
+const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : which === 'mini' ? mini : which === 'edge' ? edge
+  : which === 'reflow' ? reflow : null);
 // Where a click lands just before the first character of \`want\` (edge 'start': in that character's left quarter) or
 // just after its last (edge 'end': 3 px right of it; inside the narrow last character, as a period, the click fell
 // before it in run 49988018867), in the page's own coordinates, with the editor's box: the harness places it on the
@@ -291,11 +316,12 @@ const state = which => {
     Object.assign(out, editorSelection(pm.view.dom), {pm: {from, to, empty, text: between(from, to), before: between(from - 12, from), after: between(to, to + 12), focused: pm.view.hasFocus()}});
     const {at, ...kept} = serial(pm.view.dom);
     out.serial = kept;
-  } else if (which === 'ce' || which === 'mini') {
-    const el = which === 'ce' ? ce : mini;
+  } else if (['ce', 'mini', 'edge', 'reflow'].includes(which)) {
+    const el = editorOf(which);
     Object.assign(out, editorSelection(el));
     const {at, ...kept} = serial(el);
     out.serial = kept;
+    if (which === 'reflow') out.reflowed = reflowed;
   } else if (which === 'input' || which === 'area' || which === 'area2') {
     const el = which === 'input' ? input : which === 'area' ? area : area2, s = el.selectionStart, e = el.selectionEnd;
     Object.assign(out, {value: el.value, start: s, end: e, domText: el.value.slice(s, e), collapsed: s === e, inside: document.activeElement === el,

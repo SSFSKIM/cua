@@ -658,18 +658,20 @@ func fallbackOutOfReach(_ app: String) -> String {
 
 /// What works where select_text refuses or cannot confirm (#214; gate `select-text-fallback`, runs 49988018867 and
 /// 50046734893: every row, in front and behind a cover, on Chromium's and Safari's rich text, but a Chrome page behind
-/// another window): the caret placed by a click, then moved or extended by keys, and the selection checked before
-/// typing. The line's end only where the text ends the line: super+shift+Right runs past an inline image and the text
-/// after it (the final review of #214). One sentence, for the answers' ends.
+/// another window): the caret placed by a click, then moved or extended by keys, and the selection checked in a
+/// screenshot before typing. The line's end only where the text ends the line: super+shift+Right runs past an inline
+/// image and the text after it (the final review of #214). A screenshot, not getAXState(): these answers come mostly from
+/// Safari's rich text, whose AXSelectedText misreads a selection made by keys (run 50505993142: "Logo " selected, "ne\nli"
+/// reported). One sentence, for the answers' ends.
 func selectByKeys(_ type: TextSelectionType, app: String = "the app", reach: FallbackReach = .inReach) -> String {
   if reach == .browserBehind { return fallbackOutOfReach(app) }
   switch type {
   case .text:
-    return "To select the text another way, click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection (take a screenshot or call getAXState()) before typing over it."
+    return "To select the text another way, click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection in a screenshot before typing over it (in rich text, the selected text getAXState() reports can be other text than is selected)."
   case .cursorBefore:
-    return "To place the caret another way, click just before the text's first character, and check where the caret is (take a screenshot or call getAXState()) before typing."
+    return "To place the caret another way, click just before the text's first character, and check where the caret is in a screenshot before typing."
   case .cursorAfter:
-    return "To place the caret another way, click just after the text's last character, and check where the caret is (take a screenshot or call getAXState()) before typing."
+    return "To place the caret another way, click just after the text's last character, and check where the caret is in a screenshot before typing."
   }
 }
 

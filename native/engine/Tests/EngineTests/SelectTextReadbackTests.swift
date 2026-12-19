@@ -514,7 +514,7 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertTrue(error.message.contains("Do not type over this selection."))
     XCTAssertTrue(error.message.contains("never retry blindly"))
     XCTAssertFalse(error.message.contains("no new marketing"), "the requested text is not repeated")
-    XCTAssertTrue(error.message.hasSuffix("click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection (take a screenshot or call getAXState()) before typing over it."), error.message)
+    XCTAssertTrue(error.message.hasSuffix("click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection in a screenshot before typing over it (in rich text, the selected text getAXState() reports can be other text than is selected)."), error.message)
     let caret = selectUnconfirmed(app: "Notes", type: .cursorAfter, last: SelectionRead(range: NSRange(location: 9, length: 0), text: nil), written: NSRange(location: 8, length: 0), caretStep: true)
     XCTAssertTrue(caret.message.hasPrefix("The caret could not be confirmed"), caret.message)
     XCTAssertTrue(caret.message.contains("The field reports its caret at character 10."), caret.message)

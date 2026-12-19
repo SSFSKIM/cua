@@ -15,7 +15,7 @@
 // (native/engine/Sources/Engine: EngineError names).
 export const REFUSAL_NAMES = Object.freeze(['backgroundClickRefused', 'concealedInputUnavailable', 'screenChangedSinceScreenshot', 'appWindowOverPoint',
   'windowOnAnotherSpace', 'desktopGateClosed', 'elementAmbiguousBeforeRefetch', 'elementAmbiguousAfterRefetch', 'cannotClickOffscreenElement']);
-export const UNCONFIRMED_NAMES = Object.freeze(['clickUnconfirmed', 'typeUnconfirmed', 'valueUnconfirmed', 'pasteUnconfirmed', 'scrollUnconfirmed', 'menuUnconfirmed']);
+export const UNCONFIRMED_NAMES = Object.freeze(['clickUnconfirmed', 'typeUnconfirmed', 'valueUnconfirmed', 'pasteUnconfirmed', 'scrollUnconfirmed', 'menuUnconfirmed', 'selectUnconfirmed']);
 export const kindOfName = name => (REFUSAL_NAMES.includes(name) ? 'refused' : UNCONFIRMED_NAMES.includes(name) ? 'unconfirmed' : null);
 
 const PREFIX = /^Computer Use server error -?\d+: /;

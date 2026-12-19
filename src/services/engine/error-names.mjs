@@ -21,7 +21,7 @@ export const ENGINE_ERROR_NAMES = Object.freeze([
   'internalError', 'invalidArguments', 'invalidDate', 'invalidKey', 'invalidNumber', 'invalidScrollPages', 'invalidSecondaryAction',
   'keyboardLayoutUnavailable', 'launchFailed', 'menuActivationLapsed', 'menuBarItemUnsupported', 'menuUnconfirmed', 'noCapturableWindow',
   'noScreenshotForCoordinates', 'noWindowsAvailable', 'pasteUnconfirmed', 'pointOutsideScreenshot', 'responseTooLarge', 'screenCaptureFailed',
-  'screenChangedSinceScreenshot', 'scrollUnconfirmed', 'selectionNotSettable', 'textNotFound', 'timeoutReached', 'typeUnconfirmed', 'unknownMethod',
+  'screenChangedSinceScreenshot', 'scrollUnconfirmed', 'selectUnconfirmed', 'selectionNotSettable', 'textNotFound', 'timeoutReached', 'typeUnconfirmed', 'unknownMethod',
   'unsupportedValueType', 'valueNotSettable', 'valueUnconfirmed', 'windowOnAnotherSpace',
   // Minimized.swift windowMinimizedReason
   'windowMinimized',

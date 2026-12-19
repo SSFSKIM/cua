@@ -211,6 +211,9 @@ struct InputMeta {
   /// #390's read-back of a set_value written without the focus fallback (ValueWithoutFocus.swift): its result, reads and
   /// time, never the value.
   var unfocusedValue: UnfocusedValueReadback?
+  /// #214's read-back of select_text's selection after its write (TextSelection.swift): the range written, the answer,
+  /// the reads and their time, never a text.
+  var selectReadback: SelectReadbackRecord?
   /// With detection on, the milliseconds from the app's last attributed user event to the request's receipt (null when
   /// none was attributed while the app was driven); with detection off, the machine-wide HID idle time at receipt.
   var hidIdleMs: Int?
@@ -306,6 +309,7 @@ struct InputMeta {
     if let overlayClick { wire["overlayClick"] = overlayClick.wire }
     if let pendingClick { wire["pendingClick"] = pendingClick.wire }
     if let unfocusedValue { wire["unfocusedValue"] = unfocusedValue.wire }
+    if let selectReadback { wire["selectReadback"] = selectReadback.wire }
     if let afterActionRepairs = context.connection.afterAction.wire { wire["afterActionRepairs"] = afterActionRepairs }
     return wire
   }

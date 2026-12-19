@@ -11346,6 +11346,71 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
   Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715.
 
+- Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
+  WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
+  selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
+  0.4.19, plugin 0.33.26. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
+  `rangeBecause` and `unbuilt`), `macos/typing.md`.
+  - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's
+    are out), the field's AXSelectedTextMarkerRange is settable, and its marker text (AXStringForTextMarkerRange of
+    AXTextMarkerRangeForUIElement) is not its value (an input's and a text area's are: the range path). The match,
+    found as before in the value or the attributed string, is aligned with the marker text (ruling 1708's third
+    point): breaks and U+FFFC pair with nothing, text unit for unit, and at a block's start the list marker WebKit's
+    marker text shows and its value does not is passed over; the value's alignment says where those are when the
+    match was found in the attributed string, which shows them. A match whose edge takes part of a run of breaks is
+    not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
+  - The build, after the focus, from the field's own markers only (the ruling's second point): each edge is the
+    marker AXTextMarkerForIndex gives nearest its offset, searched by the document's marker-text length up to each
+    index's marker (at most 48 probes), then walked by AXNextTextMarkerForTextMarker (at most 32 steps), each held to
+    its offset by the field's marker text up to it. An edge at a block break is the end of
+    AXParagraphTextMarkerRangeForTextMarker, else AXNextLineEndTextMarkerForTextMarker, of the marker before its
+    unit, when that is exactly the offset, and never a step where the break has no unit (Chromium: a step there is
+    the next block's start). A start that no marker holds (a WebKit list item's first character) is one step back
+    from past that character. The built range's text must be the plan's, or the plan's with the item's marker before
+    it, which WebKit's range from an item's start reads, before anything is written.
+  - The read-back (the spike's rule): the field's AXSelectedTextMarkerRange, in one classified batch every 15 ms for
+    at most 500 ms. Its text must be the built text; then its ends are the markers written (CFEqual: WebKit gives
+    them back), or the same places by a zero AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers
+    between each pair, with each edge beside a break on the line it must read on, by position (the ruling's third
+    point: AXLineTextMarkerRangeForTextMarker's ends compared the same way; Chromium gives fresh markers, and a
+    block's end and the next block's start are zero units apart). A caret is the collapsed range, written once its
+    text confirmed and read back the same way. Anything else is `selectUnconfirmed`; never ok with a note.
+  - Kept: in Chromium, text ending right before an inline image, and a caret right after it, are refused as
+    `selectionNotSettable` before anything is written (no marker holds the place; the answer names a click and
+    shift+Right per character, checked). A request planned but not built takes #214's range path, with its
+    placement and refusals, after the focus; the record says why (`unbuilt.miss`). Privacy: the entry above.
+  - Proof, run 50538670699 (585cdfd0). Gates `select-text-chrome` (TextEdit's rows with it), `select-text-electron`
+    and `select-text-safari`, each running #214's base (main before #717), #214's head (cd3dc5fd) and this engine on
+    the same runner, in front and behind the person's TextEdit, each row judged by the page's DOM selection in a
+    serial form that tells a block's end from the break after it: 1311 rows over 3 reps (Chrome 408, TextEdit 87,
+    Electron 408, Safari 408), 0 oks over a wrong selection, 0 `selectUnconfirmed` over a right one, 0 refusals of a
+    selection then held right, 0 refusals where none is due. Every row #214's head refused (other than before the
+    image, and in a Chrome page behind the cover, below) or, in Safari, left unconfirmed was selected exactly and
+    confirmed by markers: 160 requests, 480 rows
+    (Chrome in front 18 and 54, Electron in front and covered 36 and 108, Safari in front and covered 106 and 318,
+    Safari's 402 rows all ok). The plain controls and TextEdit answered as #214's head did; the image's refusal held
+    on its 24 rows; #214's base answered ok over the wrong selection on 272 of its 437 rows. In a Chrome page behind
+    the cover the focus refuses every request on every engine (backgroundClickRefused); the rows #214 refused before
+    it now meet that refusal (tech-debt-tracker). Cost against #214's head on rows both answered ok, p50/p95 ms:
+    Chrome 134/175 and 133/160, Electron in front 127/153 and 129/149, covered 252/270 and 256/291, Safari 18/92
+    and 18/55 in front, 20/150 and 17/122 covered, TextEdit 10/30 and 10/37; the lifted rows took 145/173 (Chrome),
+    138/169 and 263/298 (Electron), 56/75 and 56/79 (Safari), where #214's head refused in 7/13 or answered
+    unconfirmed in 554/572. Gate `select-text-fallback`: a `type_text` right after select_text's own selection (the
+    `direct` rows) typed over exactly the requested text on all 198 rows select_text selected (Chrome in front 30,
+    Electron in front and covered 60, Safari in front and covered 108), `type_text` answering `typeUnconfirmed` on
+    each (#716's); select_text's own answers in the advice step, judged by the DOM where ok, 198 ok and right, the
+    rest the image's refusal and, in Chrome behind the cover, the focus's; every claimed fallback held. The rounds
+    before it: run 50523488017 (Safari's requests at a list item's first
+    character built nothing; behind the cover the judge held the branch to #214's early refusal; one late press,
+    tech-debt-tracker), the medium review of 3a745f14..62c445a6 (a match taking part of a run of breaks was
+    planned past it, a one-unit Chromium block read its line from the next block, the pending-click wait's secure
+    read did not stop the route: all fixed), run 50534641463 (the list items again, the match found in the
+    attributed string). Tests: `SelectTextReadbackTests` (the alignment, the plan, the walk and its bounds, the
+    block-end rule, WebKit's list items, the read-back's rules, the one-unit block, the privacy tests above), the
+    judges in `test/native-matrix/`.
+  Date/Author: 2026-12-19, cursor235's builder for #715.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

@@ -22,8 +22,8 @@
 // ends the line and the selection checked before typing, and in a Chrome page behind the cover no click and no
 // cursor_before named at all (neither took there). And the text right before the image (`beforeImage`, which does not
 // end its line) also runs the line's end its advice now withholds, with the check the advice names before the typing:
-// an observation whose selected text must be the requested text, else nothing is typed (`declined`). No image row may
-// type over other text.
+// the selection, checked as the row's own advice says (`checkBy`), must be the requested text, else nothing is typed
+// (`declined`). No image row may type over other text, and the check may hold back no right selection.
 //
 //   node scripts/native-matrix/select-text-fallback.mjs --out <dir> [--reps <n>]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
@@ -103,6 +103,11 @@ const advised = answer => !answer?.ok && ['selectionNotSettable', 'selectUnconfi
 // The observation's check before typing on a checked row: the selection the agent reads (the trailer's selected text,
 // a no-break space read as a space) is exactly the requested text.
 export const checkPasses = (selectedText, want) => typeof selectedText === 'string' && selectedText.replace(/\u00A0/g, ' ') === want.replace(/\u00A0/g, ' ');
+// How the row's advice says to check before typing: in a screenshot (select_text's unconfirmed answers, Safari's: its
+// AXSelectedText misread a selection made by keys, run 50505993142), stood in for here by the page's own selection, which
+// is what a screenshot shows; else by getAXState()'s selected text, the trailer, as the refusals in Chromium's rich text
+// allow (it read every right selection and every overrun there, run 50505993142).
+export const checkBy = adviceText => (/check (the selection|where the caret is) in a screenshot/.test(String(adviceText ?? '')) ? 'screenshot' : 'getAXState');
 
 // The press_key sequence of a variant (space-separated presses, one call), or null when no key is pressed.
 export function keysOf(row, variant) {
@@ -225,7 +230,7 @@ async function placeFor(s, lane, person, placement) {
   else await person.front();
 }
 
-async function fallbackRow(s, lane, person, row, screenshots) {
+async function fallbackRow(s, lane, person, row, screenshots, adviceText = null) {
   const spec = ROWS.find(r => r.id === row.row);
   const control = (op, args = {}) => s.server.control(lane.label, op, {which: row.target, ...args});
   try {
@@ -254,8 +259,9 @@ async function fallbackRow(s, lane, person, row, screenshots) {
     row.selected = await control('state');
     // The check the advice names before typing, on a checked row: what the observation reports selected.
     if (spec.checked && row.place.ok && (!row.keys || row.keys.ok)) {
-      const seen = await observe(s, lane);
-      row.check = {selectedText: seen?.selectedText ?? null, pass: checkPasses(seen?.selectedText, spec.want)};
+      const seen = await observe(s, lane), by = checkBy(adviceText), sel = row.selected?.serial, want = row.expected;
+      const shown = !!sel && !!want && sel.inside && sel.start === want.start && sel.end === want.end;
+      row.check = {by, selectedText: seen?.selectedText ?? null, pass: by === 'screenshot' ? shown : checkPasses(seen?.selectedText, spec.want)};
     }
     if (row.place.ok && (!row.keys || row.keys.ok) && (!row.check || row.check.pass)) row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: MARKER}));
     if (row.place.ok && !row.type) row.type = null;
@@ -345,7 +351,7 @@ async function run(s, scratch, person, report, reps) {
               report.advice.push(advice);
               logAdvice(advice);
               for (const variant of variantsOf(label, ROWS.find(r => r.id === id))) {
-                const row = await fallbackRow(s, lane, person, {lane: label, placement, target, row: id, variant, rep}, screenshots);
+                const row = await fallbackRow(s, lane, person, {lane: label, placement, target, row: id, variant, rep}, screenshots, advice.answer?.message);
                 report.rows.push(row);
                 log(row);
               }

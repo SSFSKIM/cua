@@ -2,7 +2,7 @@
 // selection lies, and the judge. The stage runs only on a hosted runner (the gate select-text-fallback).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {BLOCK, MARKER, ROWS, adviceJudge, adviceOf, checkPasses, expectedRange, fallbackJudge, fallbackTable, fallbackVerdict, graphemes, imageTally, keysOf, requestOf, shotPointOf,
+import {BLOCK, MARKER, ROWS, adviceJudge, adviceOf, checkBy, checkPasses, expectedRange, fallbackJudge, fallbackTable, fallbackVerdict, graphemes, imageTally, keysOf, requestOf, shotPointOf,
   variantsOf} from '../../scripts/native-matrix/select-text-fallback.mjs';
 
 const row = id => ROWS.find(r => r.id === id);
@@ -39,6 +39,9 @@ test('the advice: a fallback named, the line\'s end only where the text ends it,
   assert.equal(checkPasses('Logo ', 'Logo '), true);
   assert.equal(checkPasses('Logo \uFFFC after image.', 'Logo '), false);
   assert.equal(checkPasses(null, 'Logo '), false);
+  assert.equal(checkBy(inReach), 'getAXState', 'a refusal in Chromium\'s rich text names getAXState too');
+  assert.equal(checkBy('..., and check the selection in a screenshot before typing over it (in rich text, ...).'), 'screenshot');
+  assert.equal(checkBy(null), 'getAXState');
 });
 
 test('the requested selection in the serial text: a block break, an image and a caret each at their exact place', () => {

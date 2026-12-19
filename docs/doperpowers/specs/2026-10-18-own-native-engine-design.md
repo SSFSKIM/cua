@@ -11319,6 +11319,76 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     two reads classified first; closed before either, nothing read). Condition 4 is tested with #715.
   Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708).
 
+- Decision (#716, 2026-12-19; ticket #716 and the coordinator's brief): **`type_text`'s read-back places the field's
+  selected range in its value's units before it builds the expected value, so text typed into a Chromium-based app's
+  rich text past its first block answers ok when the field reads it exactly at a place the range can be, and
+  `typeUnconfirmed` when it does not or when a wrong result would read the same; in Safari's rich text past its first
+  block, whose range counts other units again and whose units nothing type_text may read tells, a mismatch that reads
+  as the text typed a little later answers `typeUnconfirmed` with reason `selectionUnplaced` and no excerpt.** Engine
+  0.4.19, plugin 0.33.26. `TypeReadbackPlacement.swift` (`readbackPlacement`, `readbackOffsets`,
+  `readbackCollidingCandidates`, `readbackTypedLater`, `readbackPlacedCarets`, `readbackClosest`), `TypeReadback.swift`
+  (the snapshot's placement, `ReadbackReads.rangedString` and `rangeCountsLikeMarkers`, the poll's candidates, the
+  reason and `TypeReadbackUnplaced`, the record's `placements`, `placement`, `unplaced`), `macos/typing.md`.
+  - The failure (#716): #214's fallback gate (runs 49988018867, 50046734893, 50511414414) answered `typeUnconfirmed`
+    over every right row in all three apps, 512 of 527 type_text answers in the last; the 15 ok were Chrome pages behind
+    the cover, where the caret stayed at the document's start. Root cause, measured by the dispatch gate `type-rich`'s
+    probe (run 50520748852, Chrome for Testing, the Electron fixture and Safari in front, 19 places in each rich
+    editor, the DOM selection set by the page): the expected value replaced AXSelectedTextRange's offsets in AXValue,
+    but Chromium's range omits every block break AXValue shows (one per block, two for the image), so past the first
+    block main replaced as many units early as there were breaks before (6 at "no new|", 16 at the document's end),
+    and the end of one block and the start of the next read as the same offset ("plan|" and "|We keep" both 14). Its
+    AXStringForRange counts as its range does (the hard break in both). Safari's range counts one break per block where
+    its AXValue and AXStringForRange show two ("|We keep" 15 against 16), and its value has no list markers. Typed text
+    lands where the DOM's caret is in all three; ProseMirror without a keymap drops a Return; Safari's value shows a
+    typed Return's new block as two breaks.
+  - The rules. (1) Placement, at the snapshot after the settle and #359's checks: where the value holds a gap unit
+    (#214's `isGapUnit`: a line break or U+FFFC) before the range's end or right at it, the range space is read from 0
+    through the range's end, as many units as the longest gap in the value from there on, and one more, since the range
+    space's gap at its offset lies at that offset or later in the value and is no longer than the value's (where
+    refused, the range's own end and then the few units after it by halving); each read only once R1 classifies the
+    field as the snapshot's (#405), a field that closes there refused and latched, nothing typed. A read that equals the
+    value's units that far, or none at all, leaves the range as it was (`same`): inputs, text areas, AppKit text and
+    Chromium's first block read exactly as before. Otherwise #214's gap-only alignment (`alignedOffsets`) pairs the
+    value with the range space's text and each edge is placed: every value offset between the last unit paired before
+    it and the first at or after it, so an edge at a block break is either side of it and one at the image before,
+    inside or after it (a gap the ranges show in part keeps the units they show on their side). A caret is each such
+    place; a selection each start before each end. A failed alignment, an edge with no place, or more than 16 places
+    (`typeReadbackPlacements`, a bound on the poll's work) is unplaced, and an unplaced range confirms nothing. (2)
+    Confirmation: the field must read one candidate's expected value exactly, unit for unit, as before; the caret
+    evidence where it is needed (an expected value equal to the snapshot's, every concealed request) is read in the
+    range space, right after the text with a typed Return counted as one unit or as none; an ending Return's
+    placeholder line and #665's empty line are a `same` range's only. (3) No candidate a wrong result reads as well
+    confirms (`readbackCollidingCandidates`): candidates differ only in the gap units at the range's edges, so where
+    the typed text starts or ends with a gap unit (a Return), one candidate's expected value can be another's with that
+    Return dropped or doubled, or the field partway through it. Such a read keeps the poll going and, last, answers
+    `selectionUnplaced` (`unplaced: "ambiguous"`); a concealed request answers its mismatch, as before. A caret's
+    candidates are all one length and never collide. (4) Safari (`rangeCountsLikeMarkers`, its bundle): its
+    AXStringForRange reads the value's units, so its range stays `same`; no text marker is read (ruling 1ea561bc:824
+    binds type_text's Safari route unchanged; ruling 1708 narrowed it for select_text only). A plain mismatch where a gap
+    lies before the range's end that reads as the text typed in place of a range later than the snapshot's by no more
+    than the gap units before each edge (`readbackTypedLater`) answers `selectionUnplaced` (`unplaced: "later"`, "the
+    field may count its selection in other units than its text, so whether the text went where the selection was could
+    not be checked"); any other mismatch keeps its excerpt. (5) A mismatch's excerpt shows the candidate that reads most
+    like the field from either end. The record names the candidates' count, which one a confirmed read matched where
+    there were several, and why an answer was `selectionUnplaced` (`range`, `ambiguous`, `later`), a plain request's
+    only.
+  - **Stated limit: the two sides of a gap at an edge.** The field reports one offset for the end of a block and the
+    start of the next, and for either side of an inline image, so text the app put on the other side of such a break
+    from its caret reads as a candidate and confirms. No editor measured does that: typed text lands at the DOM's caret
+    in every probe row and gate row. The `type-rich` gate runs it deliberately (the page's `otherSide` mode) and reports
+    it; only an upstream/downstream reading of the caret would tell, which Chromium answers only through its selected
+    text marker (AXBoundsForTextMarkerRange told "flat.|" from "|Then" in the probe; AXBoundsForRange, AXLineForIndex
+    and AXInsertionPointLineNumber did not), past ruling 824's conditions for type_text. Logged.
+  - **Stated cost: an edge Return over a selection at a gap.** Text that starts or ends with a Return, typed over a
+    selection whose edge lies at a block break or an image, answers `selectionUnplaced` whatever the field did (rule 3:
+    "b" selected and "X" Return typed reads alike for the break kept and typed right, and the break taken and the Return
+    doubled), so it costs an observation. The text without its Return, then the Return at the caret, confirms. Logged.
+  - Proof: PENDING.
+  - Cost: PENDING.
+  - Logged (tech-debt-tracker): the two sides of a gap; an edge Return over a selection at a gap; Safari's rich text
+    past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text).
+  Date/Author: 2026-12-19, cursor235's builder for #716.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

@@ -177,9 +177,11 @@ let selectTextSecure = EngineError(name: "selectionNotSettable",
 /// with the role and subrole (`classifiedRead`), and the attributed read, which no batch can carry, only after a
 /// classification just before it; a password field, or one whose role or subrole cannot be read, at either point, or a
 /// classification that fails before the attributed read, is refused with nothing more of it read and nothing searched,
-/// so no search can tell what it holds. A value read that fails searches nothing.
+/// so no search can tell what it holds. A value read that fails searches nothing. With the Markdown, the attributed
+/// string's own text, the units its source offsets count in (#715's marker route aligns a Markdown match by it).
 func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps,
-                         attributed: (AXUIElement, Int) -> NSAttributedString?) throws -> (plain: String?, markdown: (text: String, offsets: [Int?])?) {
+                         attributed: (AXUIElement, Int) -> NSAttributedString?) throws
+  -> (plain: String?, markdown: (text: String, offsets: [Int?])?, attributedText: String?) {
   let plain: String?
   switch classifiedRead([kAXValueAttribute], request: { ax.batch(element, $0) }) {
   case .closed: throw selectTextSecure
@@ -187,11 +189,12 @@ func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps
   case .read(let read): plain = plainText(read.values[kAXValueAttribute])
   }
   let length = plain?.utf16.count ?? 0
-  guard markdownRoles.contains(observedRole), length > 0, length <= markdownMaxLength else { return (plain, nil) }
+  guard markdownRoles.contains(observedRole), length > 0, length <= markdownMaxLength else { return (plain, nil, nil) }
   guard let classification = ax.batch(element, classifyingAttributes), !valueReadClosed(classification) else { throw selectTextSecure }
   // #525: open, but no longer a text role in this reply (a group's subrole does not close it): no attributed read.
-  guard markdownEligible(classification) else { return (plain, nil) }
-  return (plain, attributed(element, length).flatMap(markdownMapped))
+  guard markdownEligible(classification) else { return (plain, nil, nil) }
+  guard let string = attributed(element, length), let markdown = markdownMapped(string) else { return (plain, nil, nil) }
+  return (plain, markdown, string.string)
 }
 
 // MARK: #214: the value's offsets moved into the element's range space
@@ -545,9 +548,11 @@ let selectReadbackIntervalMs: Double = 15
 let selectReadbackUnreadReads = 3
 
 /// The read-back's record (the meta's `selectReadback`): the range written, the answer, the reads and their time; the
-/// range the element last read when it was not the one written. Never a text.
+/// range the element last read when it was not the one written. Never a text. #715: the route, `markers` where the
+/// selection was written as a text-marker range (no range written then: `markers` holds its offsets in the field's
+/// marker text and how it was built and confirmed), else `range`, with why (`rangeBecause`).
 struct SelectReadbackRecord: Equatable {
-  var written: NSRange
+  var written: NSRange?
   var check: SelectionCheck
   var reads: Int
   var ms: Double
@@ -558,13 +563,19 @@ struct SelectReadbackRecord: Equatable {
   /// rich editor, whose setter can count other units than its value: the occurrence rule ran), `plain` (a page's
   /// text area or input, whose write lands where written: it did not). Nil where no such judgement was made.
   var shiftGuard: String? = nil
+  /// #715: the marker route's record, nil on the range path.
+  var markers: MarkerSelectRecord? = nil
+  /// #715: why the range path was taken.
+  var rangeBecause: MarkerRouteAbsence? = nil
 
   var wire: [String: Any] {
-    var wire: [String: Any] = ["written": ["location": written.location, "length": written.length], "check": check.rawValue, "reads": reads,
-                               "ms": (ms * 10).rounded() / 10]
+    var wire: [String: Any] = ["route": markers == nil ? "range" : "markers", "check": check.rawValue, "reads": reads, "ms": (ms * 10).rounded() / 10]
+    if let written { wire["written"] = ["location": written.location, "length": written.length] }
     if let lastRange, lastRange != written { wire["lastRange"] = ["location": lastRange.location, "length": lastRange.length] }
     if let valueRange { wire["valueRange"] = ["location": valueRange.location, "length": valueRange.length] }
     if let shiftGuard { wire["shiftGuard"] = shiftGuard }
+    if let markers { wire["markers"] = markers.wire }
+    if let rangeBecause { wire["rangeBecause"] = rangeBecause.rawValue }
     return wire
   }
 }
@@ -694,15 +705,17 @@ func selectClosedAfterWrite(app: String) -> EngineError {
 /// #214: a selection whose end, or a caret after the text, falls where the value shows a block break its ranges do not
 /// count (`placedMatch`'s `endsAtBreak`), or a selection or a caret before the text that starts with one
 /// (`startsAtBreak`, `atStart`): refused before anything is written, since the app would take the break with
-/// the selection, or put the caret in the next block, and no read of its ranges could tell. The fallback it names:
+/// the selection, or put the caret in the next block, and no read of its ranges could tell. Since #715 only on the range
+/// path: where the field's text markers could not place the edge (`MarkerRouteAbsence`), which in Chromium's and
+/// WebKit's rich text as measured they always could. The fallback it names:
 /// the caret by select_text's cursor_before or a click, keys one character at a time (the line's end only where the
 /// text ends the line: it runs past an inline image and the text after it), and the selection checked before typing;
 /// none where `reach` puts them out of reach (a Chrome page behind another window).
 func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = false, reach: FallbackReach = .inReach) -> EngineError {
   let check = "check the selection (take a screenshot or call getAXState()) before typing over it"
   if atStart {
-    let what = type == .text ? "a selection cannot start at that break: it would leave the break out, so typing over it would not join the two"
-      : "a caret placed before that break lands after it, at the start of the next paragraph or list item"
+    let what = type == .text ? "neither its text markers nor its character ranges could start a selection at that break: the ranges would leave the break out, so typing over it would not join the two"
+      : "neither its text markers nor its character ranges could place a caret before that break: the ranges put it after the break, at the start of the next paragraph or list item"
     let instead: String
     if reach == .browserBehind {
       instead = (type == .text ? "Leave the line break out of the requested text; or, to take it too: " : "") + fallbackOutOfReach(app)
@@ -714,8 +727,8 @@ func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = 
     return EngineError(name: "selectionNotSettable",
       "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). \(instead)")
   }
-  let what = type == .text ? "a selection cannot end there without taking the line break or image after it, so typing over it could join the next paragraph or list item to it or delete the image"
-    : "a caret placed there lands after the line break or image, at the start of the next paragraph or list item or past the image"
+  let what = type == .text ? "its text markers could not place the selection's end there, and its character ranges cannot end a selection there without taking the line break or image after it, so typing over it could join the next paragraph or list item to it or delete the image"
+    : "its text markers could not place the caret there, and by its character ranges a caret there lands after the line break or image, at the start of the next paragraph or list item or past the image"
   let instead: String
   if reach == .browserBehind {
     instead = fallbackOutOfReach(app)
@@ -761,10 +774,19 @@ extension Engine {
         let info = (NSDictionary(contentsOfFile: app.appPath + "/Contents/Info.plist") as? [String: Any]) ?? [:]
         return fallbackReach(info: info, frontmost: frontmostIsTarget(frontmostPid(), pid: target.owner, appPid: appPid))
       }
+      // #715: in a Chromium app's or a WebKit page's rich text, the selection goes by the field's own text markers
+      // (MarkerSelect.swift), planned here from reads alone; a Chromium end right before an inline image is refused.
+      let symbols = SelectMarkerSymbols.live
+      let planned = try markerRoutePlan(engine: webAccessibility.pageEngine(app.appPath), symbols: symbols,
+                                        settable: { ax.isSettable(target.element, selectedTextMarkerRangeAttribute) },
+                                        field: { symbols.map { MarkerField(.live(target.element, ax: ax, symbols: $0)) } }, found: found,
+                                        plain: searched.plain, attributed: searched.attributedText, type: selectionType,
+                                        refuseBeforeObject: { selectBeforeObjectRefused(app: app.displayName, type: selectionType, reach: reach()) })
       // #214: a plain match moved into the element's range space where it counts other units than its value; an end at
       // a block break no range can hold, or a start at one, is refused before anything is written.
       var match = found
-      if !found.markdown, let plain = searched.plain {
+      let place = { () throws -> Void in
+        guard !found.markdown, let plain = searched.plain else { return }
         let placed = try placedMatch(found, plain: plain, read: { try guardedStringForRange(target.element, ax: ax, range: $0, string: stringForRange(of:range:)) })
         if placed.endsAtBreak, selectionType != .cursorBefore { throw selectAtBreakRefused(app: app.displayName, type: selectionType, reach: reach()) }
         if placed.startsAtBreak, selectionType != .cursorAfter {
@@ -772,6 +794,7 @@ extension Engine {
         }
         match = placed.match
       }
+      if planned.route == nil { try place() }
       // Route 3's held activation when the app does not believe it has focus (FocusHold.swift), before the focus.
       if actionRoute(for: target, app: app, connection: context.connection) == .activation {
         try holdElementFocus(target, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
@@ -782,6 +805,16 @@ extension Engine {
       // may land after the write and move the caret back: its range is let settle first.
       awaitPendingClick(on: target.element, pids: [appPid, target.owner], meta: &meta)
       try guarding.checkInFlight()
+      var rangeBecause = planned.absence
+      if let route = planned.route {
+        if let answer = try markerSelect(route, type: selectionType, target: target, app: app, appPid: appPid, guarding: guarding, context: context,
+                                         reach: reach, meta: &meta) {
+          return answer
+        }
+        // Planned, but not built after the focus: #214's range path, with its placement and refusals now.
+        rangeBecause = .unbuilt
+        try place()
+      }
       // #214: the text's own range is written first, for a caret too, and read back from the element itself (never the
       // app's focused element, which a minimized window does not answer) until it shows exactly the match's text; a caret
       // is then written at the text's start or end and read back at that place.
@@ -839,12 +872,13 @@ extension Engine {
       clickOrdering.selectionWritten(pid: appPid, range: finalRange)
       var record = readback.record
       if match.range != found.range { record.valueRange = found.range }
+      record.rangeBecause = rangeBecause
       meta.selectReadback = record
       switch record.check {
       case .confirmed: return ["meta": meta.wire]
       case .unread: return ["meta": meta.wire, "note": selectNotConfirmedNote]
       case .mismatch:
-        throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: record.written, caretStep: record.written != textRange,
+        throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: record.written ?? textRange, caretStep: record.written != textRange,
                                 reach: reach())
       case .indistinct:
         throw selectIndistinct(app: app.displayName, type: selectionType, reach: reach())

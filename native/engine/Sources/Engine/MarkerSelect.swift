@@ -1,0 +1,808 @@
+import ApplicationServices
+import Foundation
+
+// #715: select_text in Chromium's and WebKit's rich text writes its selection as a text-marker range
+// (AXSelectedTextMarkerRange) built from the field's own markers, and reads it back by them. #214 placed a rich text's
+// match in the field's character ranges, which have no place for a block's end in Chromium (an end at a paragraph's end
+// takes the break, so #214 refuses it) and land elsewhere in WebKit (its setter counts one break per block where its
+// value shows two, so #214 mostly answers selectUnconfirmed). Text markers are the page's own positions. The spike
+// (hosted runs 50504631007, 50508425335, 50514445235) measured the rules kept here; the coordinator's rulings of
+// 2026-12-19 (the native engine spec's Decision Log, the #715 entry) set them:
+// - Scope (`markerRoutePlan`): a field of a Chromium app or a WebKit page that answers a selected marker range and whose
+//   marker text is not its value: contenteditable and ProseMirror roots. Inputs, text areas and AppKit text, whose marker
+//   text is their value, stay on #214's range path, as does any request the route cannot plan or build. Gecko is out.
+// - The plan, before the focus, from reads alone (`markerPlan`): the match aligned with the field's marker text
+//   (`markerAlignment`; for a Markdown match its source, the attributed string), its edges there, and which lie beside a
+//   break. In Chromium an end right before an inline object (an image) stays refused: no marker holds it.
+// - The build, after the focus (`buildMarkers`): each edge from the field's own markers, located by a bounded walk from
+//   the index's nearest marker (`MarkerLocator`); an end at a break at the paragraph's or the line's end when its
+//   marker-text length is exactly there, never one step on, which in Chromium is the next block's start; the built
+//   range's text read before the write and held to the match's.
+// - The read-back (`judgeMarkerRead`): the selected marker range's text the built range's, and its ends the markers
+//   written (WebKit gives them back), else the same places by zero length, with an edge beside a break on its line by
+//   position (Chromium gives other markers for the same places, and a block's end and the next block's start are zero
+//   apart). Anything else answers selectUnconfirmed: never ok over a selection not shown to be the request.
+// - Privacy (ruling 1ea561bc:824 as the #715 entry narrows it): the field is classified (#405's `classifyingAttributes`
+//   and `valueClassification`) just before every marker call, and a field that classifies closed ends the route at once,
+//   with no further marker call (`MarkerField`, sticky); a closed field never reaches it, since the search refuses one
+//   first. Markers are compared with CFEqual and passed only to the walk, index, text, length, paragraph and line
+//   attributes; no marker's bytes or length are read (no such symbol is resolved), and none is emitted, logged or kept
+//   past the call: the record carries marker-text offsets, kinds and counts.
+
+/// The marker functions HIServices exports, resolved with dlsym (nil when one is absent: the route is then never
+/// taken): the two type identifiers, which check what a reply holds before it is used, a range made of two markers, and
+/// a range's two ends. Nothing that reads a marker's bytes or length is resolved.
+struct SelectMarkerSymbols: @unchecked Sendable {  // immutable; the live closures call C functions
+  let markerTypeID: CFTypeID
+  let rangeTypeID: CFTypeID
+  let create: (CFTypeRef, CFTypeRef) -> CFTypeRef?
+  let start: (CFTypeRef) -> CFTypeRef?
+  let end: (CFTypeRef) -> CFTypeRef?
+
+  private typealias TypeID = @convention(c) () -> CFTypeID
+  private typealias Create = @convention(c) (CFAllocator?, CFTypeRef, CFTypeRef) -> Unmanaged<CFTypeRef>?
+  private typealias Copy = @convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?
+
+  static let live: SelectMarkerSymbols? = {
+    let process = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT: HIServices is loaded with ApplicationServices
+    guard let m = dlsym(process, "AXTextMarkerGetTypeID"), let r = dlsym(process, "AXTextMarkerRangeGetTypeID"),
+          let c = dlsym(process, "AXTextMarkerRangeCreate"), let s = dlsym(process, "AXTextMarkerRangeCopyStartMarker"),
+          let e = dlsym(process, "AXTextMarkerRangeCopyEndMarker") else { return nil }
+    let markerType = unsafeBitCast(m, to: TypeID.self)(), rangeType = unsafeBitCast(r, to: TypeID.self)()
+    guard markerType != 0, rangeType != 0, markerType != rangeType else { return nil }
+    let create = unsafeBitCast(c, to: Create.self), start = unsafeBitCast(s, to: Copy.self), end = unsafeBitCast(e, to: Copy.self)
+    return SelectMarkerSymbols(markerTypeID: markerType, rangeTypeID: rangeType, create: { create(kCFAllocatorDefault, $0, $1)?.takeRetainedValue() },
+                               start: { start($0)?.takeRetainedValue() }, end: { end($0)?.takeRetainedValue() })
+  }()
+}
+
+/// The Accessibility calls the route makes on its field, live (`live`) or a stub in the tests: the classification-only
+/// batch, a parameterized read, a batched read, and the symbols. The write is the caller's (`MarkerField.write`).
+struct MarkerAX {
+  /// The field, as the parameter AXTextMarkerRangeForUIElement takes.
+  var element: CFTypeRef
+  var classify: () -> AttributeRead?
+  var parameterized: (String, CFTypeRef) -> CFTypeRef?
+  var batch: ([String]) -> AttributeRead?
+  var symbols: SelectMarkerSymbols
+
+  static func live(_ element: AXUIElement, ax: AXOps, symbols: SelectMarkerSymbols) -> MarkerAX {
+    MarkerAX(element: element, classify: { ax.batch(element, classifyingAttributes) }, parameterized: { name, parameter in
+      var value: CFTypeRef?
+      return AXUIElementCopyParameterizedAttributeValue(element, name as CFString, parameter, &value) == .success ? value : nil
+    }, batch: { ax.batch(element, $0) }, symbols: symbols)
+  }
+}
+
+/// A marker call found the field closed just before it (#405): the route ends at once.
+struct MarkerFieldClosed: Error, Equatable {}
+
+/// The route's field: every marker call goes through here, after a classification of its own just before it. A field
+/// that classifies as a password field, or whose kind cannot be read (`valueReadClosed`), is closed for good: that call
+/// and every later one throw `MarkerFieldClosed` without reaching the field.
+final class MarkerField {
+  let ax: MarkerAX
+  /// The field classified closed: nothing more is asked of it.
+  private(set) var closed = false
+  /// The marker calls that reached the field (each after its classification).
+  private(set) var calls = 0
+
+  init(_ ax: MarkerAX) { self.ax = ax }
+
+  var symbols: SelectMarkerSymbols { ax.symbols }
+
+  /// The classification just before a marker call: open, or closed for good.
+  private func open() -> Bool {
+    guard !closed else { return false }
+    guard let read = ax.classify(), !valueReadClosed(read) else { closed = true; return false }
+    return true
+  }
+
+  /// A parameterized read of the field, classified just before it.
+  func read(_ name: String, _ parameter: CFTypeRef) throws -> CFTypeRef? {
+    guard open() else { throw MarkerFieldClosed() }
+    calls += 1
+    return ax.parameterized(name, parameter)
+  }
+
+  /// A batched read, classified just before it like any marker call and again by the role and subrole in its own reply
+  /// (#405's `classifiedRead`, whose closed reply is dropped whole): nil when it fails.
+  func batch(_ names: [String]) throws -> AttributeRead? {
+    guard open() else { throw MarkerFieldClosed() }
+    switch classifiedRead(names, request: ax.batch) {
+    case .closed: closed = true; throw MarkerFieldClosed()
+    case .failed: return nil
+    case .read(let read): calls += 1; return read
+    }
+  }
+
+  /// The write `perform` makes, classified just before it; nil, and nothing written, when the field is closed.
+  func write(_ perform: () throws -> AXError) rethrows -> AXError? {
+    guard open() else { return nil }
+    calls += 1
+    return try perform()
+  }
+
+  func marker(_ value: CFTypeRef?) -> CFTypeRef? {
+    guard let value, CFGetTypeID(value) == symbols.markerTypeID else { return nil }
+    return value
+  }
+  func range(_ value: CFTypeRef?) -> CFTypeRef? {
+    guard let value, CFGetTypeID(value) == symbols.rangeTypeID else { return nil }
+    return value
+  }
+
+  /// The field's own marker range (AXTextMarkerRangeForUIElement).
+  func fieldRange() throws -> CFTypeRef? { range(try read("AXTextMarkerRangeForUIElement", ax.element)) }
+  /// The document's first marker (AXStartTextMarker), read in a classified batch.
+  func documentStart() throws -> CFTypeRef? { marker(try batch(["AXStartTextMarker"])?.values["AXStartTextMarker"]) }
+  /// A range's text (AXStringForTextMarkerRange).
+  func text(_ range: CFTypeRef) throws -> String? { plainText(try read("AXStringForTextMarkerRange", range)) }
+  /// The text from one marker to another, "" for the same marker.
+  func text(from a: CFTypeRef, to b: CFTypeRef) throws -> String? {
+    if CFEqual(a, b) { return "" }
+    guard let range = symbols.create(a, b) else { return nil }
+    return try text(range)
+  }
+  func next(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXNextTextMarkerForTextMarker", marker)) }
+  func previous(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXPreviousTextMarkerForTextMarker", marker)) }
+  func marker(forIndex index: Int) throws -> CFTypeRef? { marker(try read("AXTextMarkerForIndex", NSNumber(value: index))) }
+  func paragraphRange(_ marker: CFTypeRef) throws -> CFTypeRef? { range(try read("AXParagraphTextMarkerRangeForTextMarker", marker)) }
+  func lineRange(_ marker: CFTypeRef) throws -> CFTypeRef? { range(try read("AXLineTextMarkerRangeForTextMarker", marker)) }
+  func nextLineEnd(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXNextLineEndTextMarkerForTextMarker", marker)) }
+
+  /// Whether two markers are the same place: CFEqual, else the range between them (AXTextMarkerRangeForUnorderedTextMarkers)
+  /// has no length (AXLengthForTextMarkerRange); nil when that cannot be read.
+  func samePlace(_ a: CFTypeRef, _ b: CFTypeRef) throws -> Bool? {
+    if CFEqual(a, b) { return true }
+    guard let between = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)),
+          let length = try read("AXLengthForTextMarkerRange", between), CFGetTypeID(length) == CFNumberGetTypeID() else { return nil }
+    return (length as! NSNumber).intValue == 0
+  }
+
+  /// Whether `marker` lies on the line `line` is (by position: the line ranges' starts and ends the same places, never
+  /// their text, so two lines that read alike are told apart).
+  func onLine(_ marker: CFTypeRef, _ line: CFTypeRef) throws -> Bool {
+    guard let own = try lineRange(marker), let a = symbols.start(own), let b = symbols.end(own),
+          let c = symbols.start(line), let d = symbols.end(line) else { return false }
+    return try samePlace(a, c) == true && samePlace(b, d) == true
+  }
+}
+
+// MARK: the plan: the match in the field's marker text
+
+/// The longest list marker the alignment passes over (`markerAlignment`): "viii. " and "100. " fit.
+let markerAlignListMax = 8
+
+/// A source's units (the value, or the attributed string a Markdown match counts in) against the field's marker text.
+struct MarkerAlignment: Equatable {
+  /// Each source unit's marker-text unit; nil for a gap unit (`isGapUnit`).
+  var map: [Int?]
+  /// The marker-text runs passed over: list markers the marker text shows and the source does not (WebKit's "1. ").
+  var passed: [Range<Int>]
+}
+
+/// The source aligned with the field's marker text on the differences Chromium's and WebKit's rich text show (the
+/// spike's probe, run 50508425335): gap units on either side pair with nothing (Chromium's marker text has no unit
+/// for a block break where its value shows one, an image as U+FFFC where the value shows two breaks; WebKit's shows one
+/// break where its value shows two, and U+FFFC where its value shows nothing); text pairs unit for unit, a no-break space
+/// as a space; and at a block's start (the field's start, or after a gap) the marker text may show a list item's
+/// marker the source does not, which is passed over when the source's text up to its next gap follows it exactly, no
+/// more than `markerAlignListMax` units of no gap. Both sides are consumed whole. Nil where they differ otherwise.
+func markerAlignment(source v: [UInt16], marker m: [UInt16]) -> MarkerAlignment? {
+  func same(_ a: UInt16, _ b: UInt16) -> Bool { a == b || (a == 0xA0 && b == 0x20) || (a == 0x20 && b == 0xA0) }
+  var out = MarkerAlignment(map: [Int?](repeating: nil, count: v.count), passed: [])
+  var i = 0, j = 0, boundary = true
+  while true {
+    let gi = i, gj = j
+    while i < v.count, isGapUnit(v[i]) { i += 1 }
+    while j < m.count, isGapUnit(m[j]) { j += 1 }
+    guard i < v.count else { return j == m.count ? out : nil }
+    guard j < m.count else { return nil }
+    if boundary || i > gi || j > gj, !same(v[i], m[j]) {
+      var stop = i
+      while stop < v.count, !isGapUnit(v[stop]) { stop += 1 }
+      let text = v[i..<stop]
+      guard let skip = (1...markerAlignListMax).first(where: { skip in
+        j + skip + text.count <= m.count && !m[j..<(j + skip)].contains(where: isGapUnit)
+          && zip(text, m[(j + skip)..<(j + skip + text.count)]).allSatisfy { same($0, $1) }
+      }) else { return nil }
+      out.passed.append(j..<(j + skip))
+      j += skip
+    }
+    boundary = false
+    guard same(v[i], m[j]) else { return nil }
+    out.map[i] = j
+    i += 1
+    j += 1
+  }
+}
+
+/// Where select_text's match lies in the field's marker text, and what its edges sit beside (`markerPlan`).
+struct MarkerPlan: Equatable {
+  /// The selection's edges as marker-text offsets.
+  var start: Int
+  var end: Int
+  /// The start lies right after a text unit: the match begins with a break (its first text unit is later).
+  var startAfter: Bool
+  /// The end lies right after the match's last text unit (else right before the text unit after it: the match ends
+  /// with a break).
+  var endAfter: Bool
+  /// An edge at the field's start or end, or beside a break or an object, in the source or the marker text: its place
+  /// is judged with its line, since a block's end and the next block's start can be zero units apart.
+  var startBeside: Bool
+  var endBeside: Bool
+  /// The source shows a break at the edge that the marker text has no unit for (a Chromium block's end): a step lands in
+  /// the next block, so only the paragraph's or the line's end can hold the edge.
+  var startAtUncountedBreak: Bool
+  var endAtUncountedBreak: Bool
+  /// The marker-text units of a list marker passed over right before `start` (0 when none): WebKit's text of a range
+  /// that starts at the item shows it.
+  var listMarker: Int
+  /// The end lies right before an object replacement (an inline image) in the marker text.
+  var beforeObject: Bool
+  /// The field's marker text.
+  var marker: [UInt16]
+
+  /// The marker text the selection holds.
+  var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
+  /// `wanted` with the list marker before it, the text WebKit gives a range that starts at the item.
+  var listed: String? {
+    guard listMarker > 0, start >= listMarker else { return nil }
+    return String(utf16CodeUnits: Array(marker[(start - listMarker)..<end]), count: end - start + listMarker)
+  }
+}
+
+/// The match (a range of `source`'s units) placed in the field's marker text: its start right before its first text
+/// unit (or, when it begins with a break, right after the text unit before it), its end right after its last text unit
+/// (or, when it ends with a break, right before the text unit after it), with what each edge sits beside. Nil when the
+/// source and the marker text do not align, or the match holds no text unit.
+func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16]) -> MarkerPlan? {
+  guard let alignment = markerAlignment(source: v, marker: m) else { return nil }
+  let map = alignment.map
+  let s = match.location, e = match.location + match.length
+  guard match.length > 0, s >= 0, e <= v.count, (s..<e).contains(where: { map[$0] != nil }) else { return nil }
+  var start = 0, startAfter = false, end = m.count, endAfter = false
+  if let first = map[s] {
+    start = first
+  } else if let previous = (0..<s).reversed().first(where: { map[$0] != nil }), let at = map[previous] {
+    start = at + 1
+    startAfter = true
+  }
+  if let last = map[e - 1] {
+    end = last + 1
+    endAfter = true
+  } else if let following = (e..<v.count).first(where: { map[$0] != nil }), let at = map[following] {
+    end = at
+  }
+  guard start < end else { return nil }
+  func gap(_ units: [UInt16], _ k: Int) -> Bool { k >= 0 && k < units.count && isGapUnit(units[k]) }
+  let startBeside = s == 0 || gap(v, s) || gap(v, s - 1) || start == 0 || gap(m, start) || gap(m, start - 1)
+  let endBeside = e >= v.count || gap(v, e - 1) || gap(v, e) || end >= m.count || gap(m, end - 1) || gap(m, end)
+  return MarkerPlan(start: start, end: end, startAfter: startAfter, endAfter: endAfter, startBeside: startBeside, endBeside: endBeside,
+                    startAtUncountedBreak: startAfter && gap(v, s) && !gap(m, start),
+                    endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end) && end < m.count,
+                    listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
+                    beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m)
+}
+
+// MARK: the build: the field's own markers at the plan's offsets
+
+/// The route could not place a marker within its bounds: the request goes back to #214's range path.
+struct MarkerNotLocated: Error, Equatable {}
+
+/// Markers of the field found by their offset in its marker text (ruling 2 of the #715 entry): the index's nearest
+/// marker (AXTextMarkerForIndex, which counts from the document's start in both engines, in other units in each: so it
+/// is searched by the length of the document's marker text up to each index's marker, galloping from the field's own
+/// offset), then a bounded walk by AXNextTextMarkerForTextMarker, each step's text length read; every marker it gives is
+/// held to its offset by the field's marker text up to it. Index search alone drifts in Chromium (a unit between
+/// fields, and no marker found at some offsets in the spike's run 4); the walk alone is linear in the offset.
+final class MarkerLocator {
+  let field: MarkerField
+  let documentStart: CFTypeRef
+  let fieldStart: CFTypeRef
+  let fieldEnd: CFTypeRef
+  /// The length of the document's marker text before the field's start.
+  let base: Int
+  /// The field's marker-text length.
+  let count: Int
+  static let probeLimit = 48
+  static let stepLimit = 32
+  private(set) var probes = 0
+  private(set) var steps = 0
+  private var probed: [Int: (marker: CFTypeRef, offset: Int)] = [:]
+  private var missing: Set<Int> = []
+
+  init?(field: MarkerField, documentStart: CFTypeRef, fieldRange: CFTypeRef, count: Int) throws {
+    guard let start = field.symbols.start(fieldRange), let end = field.symbols.end(fieldRange),
+          let before = try field.text(from: documentStart, to: start) else { return nil }
+    self.field = field
+    self.documentStart = documentStart
+    fieldStart = start
+    fieldEnd = end
+    base = before.utf16.count
+    self.count = count
+  }
+
+  /// A marker's offset in the field's marker text, read as the length of that text up to it.
+  func fieldOffset(_ marker: CFTypeRef) throws -> Int? {
+    if CFEqual(marker, fieldStart) { return 0 }
+    return try field.text(from: fieldStart, to: marker)?.utf16.count
+  }
+
+  /// Index `i`'s marker and its offset from the field's start, by the document's marker text up to it (which orders the
+  /// markers before the field too); nil where the index gives none (past the document's end).
+  private func probe(_ i: Int) throws -> (marker: CFTypeRef, offset: Int)? {
+    if let known = probed[i] { return known }
+    if missing.contains(i) { return nil }
+    guard probes < Self.probeLimit else { throw MarkerNotLocated() }
+    probes += 1
+    guard let marker = try field.marker(forIndex: i), let before = try field.text(from: documentStart, to: marker) else {
+      missing.insert(i)
+      return nil
+    }
+    let found = (marker: marker, offset: before.utf16.count - base)
+    probed[i] = found
+    return found
+  }
+
+  /// The index's marker with the greatest offset not past `t`: galloping from the field's base plus `t` (the index counts
+  /// marker-text units in Chromium, give or take a unit; fewer in WebKit, whose list markers it does not count), then
+  /// halving.
+  func floor(_ t: Int) throws -> (marker: CFTypeRef, offset: Int)? {
+    func within(_ i: Int) throws -> Bool { try probe(i).map { $0.offset <= t } ?? false }
+    let guess = max(0, base + t)
+    var low: Int, high: Int
+    if try within(guess) {
+      low = guess
+      var step = 1
+      while true {
+        let next = low + step
+        if try within(next) { low = next; step *= 2 } else { high = next; break }
+      }
+    } else {
+      high = guess
+      var step = 1
+      while true {
+        let next = max(0, high - step)
+        if try within(next) { low = next; break }
+        guard next > 0 else { return nil }
+        high = next
+        step *= 2
+      }
+    }
+    while high - low > 1 {
+      let middle = (low + high) / 2
+      if try within(middle) { low = middle } else { high = middle }
+    }
+    return try probe(low)
+  }
+
+  /// The marker reached at exactly offset `t` walking on from `from`, each step's length read; nil when a step passes `t`.
+  private func walk(from: (marker: CFTypeRef, offset: Int), to t: Int) throws -> CFTypeRef? {
+    var (marker, offset) = from
+    while offset < t {
+      guard steps < Self.stepLimit else { throw MarkerNotLocated() }
+      steps += 1
+      guard let next = try field.next(marker), !CFEqual(next, marker), let step = try field.text(from: marker, to: next)?.utf16.count else { return nil }
+      offset += step
+      marker = next
+    }
+    return offset == t ? marker : nil
+  }
+
+  /// `marker` when the field's marker text up to it is exactly `t` units long.
+  private func held(_ marker: CFTypeRef?, at t: Int) throws -> CFTypeRef? {
+    guard let marker, try fieldOffset(marker) == t else { return nil }
+    return marker
+  }
+
+  /// A marker at offset `t` as a walk reaches it from before (`after` a unit): the floor of `t - 1` walked on.
+  func reach(_ t: Int) throws -> CFTypeRef? {
+    guard t > 0 else { return t == 0 ? fieldStart : nil }
+    guard t <= count, let floor = try floor(t - 1) else { return nil }
+    return try held(walk(from: floor, to: t), at: t)
+  }
+
+  /// A marker at offset `t` as the index gives it (`before` a unit), else as the walk reaches it.
+  func at(_ t: Int) throws -> CFTypeRef? {
+    guard t > 0 else { return t == 0 ? fieldStart : nil }
+    guard t <= count, let floor = try floor(t) else { return nil }
+    if floor.offset == t { return try held(floor.marker, at: t) }
+    return try held(walk(from: floor, to: t), at: t)
+  }
+}
+
+/// How an edge was built (the record's `startBuilt` and `endBuilt`).
+enum MarkerEdgeKind: String, Equatable {
+  /// The field's own start or end marker.
+  case field
+  /// Found at its offset (`MarkerLocator.at` or `reach`).
+  case located
+  /// One step back from the marker after the edge's first unit (WebKit: a list item's start, whose text shows its marker).
+  case stepBack
+  /// The end of the paragraph range, or the next line end, of the marker before the unit, at exactly the edge's offset.
+  case paragraphEnd, lineEnd
+}
+
+/// The selection the route writes: its two ends (the field's own markers), its range, the text that range holds, the
+/// lines an edge beside a break must read back on (nil where none was read: only the markers written then confirm it).
+struct BuiltMarkers {
+  var start: CFTypeRef
+  var end: CFTypeRef
+  var range: CFTypeRef
+  var text: String
+  var startLine: CFTypeRef?
+  var endLine: CFTypeRef?
+  var startKind: MarkerEdgeKind
+  var endKind: MarkerEdgeKind
+}
+
+/// The plan's edges built from the field's own markers (the spike's rules): a start right before a text unit is the
+/// marker at its offset, else one step back from the marker after that unit; an edge right after a text unit, where it
+/// lies at a break, is the end of the paragraph range or the next line end of the marker before that unit, when the
+/// field's marker text up to it is exactly the edge's offset, and otherwise the marker a walk reaches at the offset, but
+/// never where the break has no marker-text unit (Chromium: that is the next block's start). The built range's text must
+/// be the plan's (`MarkerPlan.wanted`), or, for a start stepped back to a list item's start, that text with the item's
+/// marker before it. Nil when an edge cannot be built so.
+func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator) throws -> BuiltMarkers? {
+  let field = locator.field, m = plan.marker
+  func unitAt(_ k: Int) -> Int { k + 1 < m.count && UTF16.isLeadSurrogate(m[k]) && UTF16.isTrailSurrogate(m[k + 1]) ? 2 : 1 }
+  func unitBefore(_ k: Int) -> Int { k >= 2 && UTF16.isTrailSurrogate(m[k - 1]) && UTF16.isLeadSurrogate(m[k - 2]) ? 2 : 1 }
+  func before(_ k: Int) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
+    if k == 0 { return (locator.fieldStart, .field) }
+    if let at = try locator.at(k) { return (at, .located) }
+    guard k < m.count, let after = try locator.reach(k + unitAt(k)), let back = try field.previous(after) else { return nil }
+    return (back, .stepBack)
+  }
+  func after(_ k: Int, atBreak: Bool, uncounted: Bool) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
+    if atBreak, k > 0, let inside = try before(k - unitBefore(k))?.marker {
+      if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k {
+        return (end, .paragraphEnd)
+      }
+      if let end = try field.nextLineEnd(inside), try locator.fieldOffset(end) == k { return (end, .lineEnd) }
+    }
+    if uncounted { return nil }
+    return try locator.reach(k).map { ($0, .located) }
+  }
+  let startBuilt = plan.startAfter ? try after(plan.start, atBreak: true, uncounted: plan.startAtUncountedBreak) : try before(plan.start)
+  let endBuilt: (marker: CFTypeRef, kind: MarkerEdgeKind)?
+  if plan.endAfter {
+    endBuilt = try after(plan.end, atBreak: plan.endBeside, uncounted: plan.endAtUncountedBreak)
+  } else {
+    endBuilt = plan.end >= m.count ? (locator.fieldEnd, .field) : try before(plan.end)
+  }
+  guard let startBuilt, let endBuilt, let range = field.symbols.create(startBuilt.marker, endBuilt.marker), let text = try field.text(range),
+        text == plan.wanted || (startBuilt.kind == .stepBack && text == plan.listed) else { return nil }
+  // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
+  // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side.
+  func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
+  var startLine: CFTypeRef?, endLine: CFTypeRef?
+  if plan.startBeside {
+    startLine = try line(plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try locator.reach(min(m.count, plan.start + unitAt(plan.start))))
+  }
+  if plan.endBeside {
+    endLine = try line(plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try locator.reach(min(m.count, plan.end + unitAt(plan.end))))
+  }
+  return BuiltMarkers(start: startBuilt.marker, end: endBuilt.marker, range: range, text: text, startLine: startLine, endLine: endLine,
+                      startKind: startBuilt.kind, endKind: endBuilt.kind)
+}
+
+// MARK: the read-back
+
+/// One read of the field's selection after the marker write: AXSelectedTextRange (what type_text's #359 wait compares,
+/// never judged here) and the selected marker range's ends, in one batch with the role and subrole (`MarkerField.batch`).
+/// `absent`: the field said outright it has no selected marker range.
+struct MarkerSelectionRead {
+  var range: NSRange?
+  var selection: CFTypeRef?
+  var start: CFTypeRef?
+  var end: CFTypeRef?
+  var absent = false
+}
+
+/// What one marker read showed, and the selected text read for it (shown in an unconfirmed answer).
+struct MarkerJudgement {
+  var check: SelectionCheck
+  var by: MarkerConfirmation?
+  var text: String?
+  /// The text read was the expected one, but the place was not.
+  var elsewhere = false
+}
+
+/// How a confirmed marker read was confirmed (the record's `confirmedBy`).
+enum MarkerConfirmation: String, Equatable {
+  /// Its ends are the markers written (WebKit).
+  case identity
+  /// Its ends are the places written, by zero length (Chromium).
+  case zero
+  /// And each edge beside a break on its line.
+  case zeroLine = "zero+line"
+}
+
+/// The field's selection, read in one classified batch.
+func markerSelectionRead(_ field: MarkerField) throws -> MarkerSelectionRead {
+  guard let read = try field.batch([kAXSelectedTextRangeAttribute, selectedTextMarkerRangeAttribute]) else { return MarkerSelectionRead() }
+  var out = MarkerSelectionRead()
+  out.range = rangeWire(read.values[kAXSelectedTextRangeAttribute]).flatMap { wire -> NSRange? in
+    guard let location = wire["location"], let length = wire["length"], location >= 0, length >= 0,
+          location <= readbackLengthLimit, length <= readbackLengthLimit - location else { return nil }
+    return NSRange(location: location, length: length)
+  }
+  if let selection = field.range(read.values[selectedTextMarkerRangeAttribute]) {
+    out.selection = selection
+    out.start = field.symbols.start(selection)
+    out.end = field.symbols.end(selection)
+  }
+  out.absent = read.absent.contains(selectedTextMarkerRangeAttribute)
+  return out
+}
+
+/// The read-back's rule for the marker route (the spike's, run 50514445235): a read with no selected marker range judges
+/// nothing (a mismatch where the field said it has none); then the selected range's text must be `expected` (a caret's
+/// is not read); then its ends are the markers written (`start`, `end`), or the same places by zero length, with an edge
+/// beside a break on the line it must read on (`startLine`, `endLine`; with none read there, only the markers written
+/// confirm that edge). Anything else is a mismatch.
+func judgeMarkerRead(_ read: MarkerSelectionRead, start: CFTypeRef, end: CFTypeRef, expected: String?, startBeside: Bool, endBeside: Bool,
+                     startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField) throws -> MarkerJudgement {
+  guard let selection = read.selection, let s = read.start, let e = read.end else { return MarkerJudgement(check: read.absent ? .mismatch : .unread) }
+  var text: String?
+  if let expected {
+    text = try field.text(selection)
+    guard text == expected else { return MarkerJudgement(check: .mismatch, text: text) }
+  }
+  if CFEqual(s, start), CFEqual(e, end) { return MarkerJudgement(check: .confirmed, by: .identity, text: text) }
+  let elsewhere = MarkerJudgement(check: .mismatch, text: text, elsewhere: true)
+  guard try field.samePlace(s, start) == true, try field.samePlace(e, end) == true else { return elsewhere }
+  if startBeside { guard let startLine, try field.onLine(s, startLine) else { return elsewhere } }
+  if endBeside { guard let endLine, try field.onLine(e, endLine) else { return elsewhere } }
+  return MarkerJudgement(check: .confirmed, by: startBeside || endBeside ? .zeroLine : .zero, text: text)
+}
+
+/// The marker route's read-back: `read` every `selectReadbackIntervalMs` for at most `selectReadbackWindowMs` until a
+/// read is confirmed, as #214's `awaitSelection` reads (an app applies the write in its own time: Chromium's first read
+/// still shows the old selection). A read that judges nothing ends it early after `selectReadbackUnreadReads` in a row
+/// with none mismatched. -> the judgement (the last mismatch's when no read confirmed and one mismatched), the last read,
+/// the reads and their time. Throws `MarkerFieldClosed` the moment the field classifies closed.
+func awaitMarkerSelection(judge: (MarkerSelectionRead) throws -> MarkerJudgement, read: () throws -> MarkerSelectionRead, now: () -> Double,
+                          sleep: (Double) -> Void) throws -> (judgement: MarkerJudgement, last: MarkerSelectionRead, reads: Int, ms: Double) {
+  let started = now()
+  var reads = 0, unreadInARow = 0
+  var mismatch: (MarkerJudgement, MarkerSelectionRead)?
+  while true {
+    let last = try read()
+    reads += 1
+    let judged = try judge(last)
+    let elapsed = now() - started
+    if judged.check == .confirmed { return (judged, last, reads, elapsed) }
+    if judged.check == .mismatch { mismatch = (judged, last); unreadInARow = 0 } else { unreadInARow += 1 }
+    if elapsed >= selectReadbackWindowMs || (mismatch == nil && unreadInARow >= selectReadbackUnreadReads) {
+      if let mismatch { return (mismatch.0, mismatch.1, reads, elapsed) }
+      return (judged, last, reads, elapsed)
+    }
+    sleep(min(selectReadbackIntervalMs, selectReadbackWindowMs - elapsed))
+  }
+}
+
+// MARK: the route, end to end
+
+/// The marker route's record (the read-back record's `markers`): offsets in the field's marker text, how each edge was
+/// built, how the read-back confirmed, and the route's counts and time. Never a marker, never a text.
+struct MarkerSelectRecord: Equatable {
+  var start: Int
+  var end: Int
+  var startBuilt: MarkerEdgeKind?
+  var endBuilt: MarkerEdgeKind?
+  var beside: (start: Bool, end: Bool)
+  var confirmedBy: MarkerConfirmation?
+  var caretBy: MarkerConfirmation?
+  var probes = 0
+  var steps = 0
+  var calls = 0
+  var buildMs: Double = 0
+
+  static func == (a: MarkerSelectRecord, b: MarkerSelectRecord) -> Bool {
+    a.start == b.start && a.end == b.end && a.startBuilt == b.startBuilt && a.endBuilt == b.endBuilt && a.beside == b.beside
+      && a.confirmedBy == b.confirmedBy && a.caretBy == b.caretBy && a.probes == b.probes && a.steps == b.steps && a.calls == b.calls && a.buildMs == b.buildMs
+  }
+
+  var wire: [String: Any] {
+    var wire: [String: Any] = ["start": start, "end": end, "beside": ["start": beside.start, "end": beside.end], "probes": probes, "steps": steps,
+                               "calls": calls, "buildMs": (buildMs * 10).rounded() / 10]
+    if let startBuilt { wire["startBuilt"] = startBuilt.rawValue }
+    if let endBuilt { wire["endBuilt"] = endBuilt.rawValue }
+    if let confirmedBy { wire["confirmedBy"] = confirmedBy.rawValue }
+    if let caretBy { wire["caretBy"] = caretBy.rawValue }
+    return wire
+  }
+}
+
+/// What the route ended with (`runMarkerRoute`).
+enum MarkerRouteOutcome {
+  /// Nothing was written: an edge could not be built within the bounds, or the built range did not hold the match's text.
+  case unbuilt(MarkerSelectRecord)
+  /// The write was refused: nothing selected.
+  case writeRefused(MarkerSelectRecord)
+  /// Written and read back. `caretStep`: the text read back confirmed and the caret written after it did not.
+  case answered(check: SelectionCheck, record: MarkerSelectRecord, judgement: MarkerJudgement, last: MarkerSelectionRead, reads: Int, ms: Double,
+                caretStep: Bool)
+}
+
+/// The marker route after the focus (`MarkerPlan` made before it): the field's own range and marker text read again (a
+/// field whose marker text changed is not built), the document's start, the edges built (`buildMarkers`), the range
+/// written as AXSelectedTextMarkerRange (`write`, classified just before it), then read back; for a caret, the collapsed
+/// range at the start or the end written after the text confirmed and read back at its place. Throws `MarkerFieldClosed`
+/// the moment the field classifies closed, whatever the step, with no marker call after it.
+func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerField, write: (CFTypeRef) throws -> AXError, now: () -> Double,
+                    sleep: (Double) -> Void) throws -> MarkerRouteOutcome {
+  let started = now()
+  var record = MarkerSelectRecord(start: plan.start, end: plan.end, beside: (plan.startBeside, plan.endBeside))
+  func finish() -> MarkerSelectRecord { record.calls = field.calls; return record }
+  guard let fieldRange = try field.fieldRange(), let text = try field.text(fieldRange), Array(text.utf16) == plan.marker,
+        let documentStart = try field.documentStart(),
+        let locator = try MarkerLocator(field: field, documentStart: documentStart, fieldRange: fieldRange, count: plan.marker.count) else {
+    record.buildMs = now() - started
+    return .unbuilt(finish())
+  }
+  let built: BuiltMarkers?
+  do { built = try buildMarkers(plan, locator: locator) } catch is MarkerNotLocated { built = nil }
+  record.probes = locator.probes
+  record.steps = locator.steps
+  record.buildMs = now() - started
+  guard let built else { return .unbuilt(finish()) }
+  record.startBuilt = built.startKind
+  record.endBuilt = built.endKind
+  guard let written = try field.write({ try write(built.range) }) else { throw MarkerFieldClosed() }
+  guard written == .success else { return .writeRefused(finish()) }
+  var result = try awaitMarkerSelection(judge: {
+    try judgeMarkerRead($0, start: built.start, end: built.end, expected: built.text, startBeside: plan.startBeside, endBeside: plan.endBeside,
+                        startLine: built.startLine, endLine: built.endLine, field: field)
+  }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
+  record.confirmedBy = result.judgement.by
+  guard type != .text, result.judgement.check == .confirmed else {
+    return .answered(check: result.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement, last: result.last,
+                     reads: result.reads, ms: result.ms, caretStep: false)
+  }
+  // The caret, at the text's start or end, after the text read back right.
+  let caret = type == .cursorBefore ? built.start : built.end
+  let beside = type == .cursorBefore ? plan.startBeside : plan.endBeside
+  let line = type == .cursorBefore ? built.startLine : built.endLine
+  guard let collapsed = field.symbols.create(caret, caret) else { return .writeRefused(finish()) }
+  guard let caretWritten = try field.write({ try write(collapsed) }) else { throw MarkerFieldClosed() }
+  guard caretWritten == .success else { return .writeRefused(finish()) }
+  let caretResult = try awaitMarkerSelection(judge: {
+    try judgeMarkerRead($0, start: caret, end: caret, expected: nil, startBeside: beside, endBeside: beside, startLine: line, endLine: line, field: field)
+  }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
+  record.caretBy = caretResult.judgement.by
+  result = (caretResult.judgement, caretResult.last, result.reads + caretResult.reads, result.ms + caretResult.ms)
+  return .answered(check: caretResult.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement,
+                   last: result.last, reads: result.reads, ms: result.ms, caretStep: caretResult.judgement.check != .confirmed)
+}
+
+// MARK: the route's place in select_text
+
+/// What the route planned before the focus, for `runMarkerRoute` after it.
+struct MarkerRoute {
+  var plan: MarkerPlan
+  var symbols: SelectMarkerSymbols
+}
+
+/// Why a request stays on #214's range path (the read-back record's `rangeBecause`).
+enum MarkerRouteAbsence: String, Equatable {
+  /// The app's pages are Gecko's (Firefox), out of the route's scope, or the marker functions are not exported.
+  case outOfScope
+  /// The field's AXSelectedTextMarkerRange is not settable (AppKit text, among others).
+  case noMarkers
+  /// The field's marker text is its value: an input, a text area, AppKit text, a contenteditable of one plain paragraph.
+  case plain
+  /// The field gives no marker text, or the match could not be placed in it.
+  case unplanned
+  /// Planned, but after the focus an edge could not be built, or the field's marker text had changed.
+  case unbuilt
+}
+
+/// #715's decision before the focus, from reads alone, each classified (#405): the route (a field of a Chromium app or a
+/// WebKit page whose AXSelectedTextMarkerRange is settable (`settable`, read before: no value), whose marker text is not
+/// its value, with the match placed in that text: `markerPlan` over the plain value, or for a Markdown match over the
+/// attributed string its offsets count in), or why not. A Chromium end right before an inline object is refused here,
+/// before anything is written or focused (`selectBeforeObjectRefused`), unless only a caret before the text is asked. A
+/// field that classifies closed throws `selectTextSecure`.
+func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable: () -> Bool, field: () -> MarkerField?, found: TextMatch, plain: String?,
+                     attributed: String?, type: TextSelectionType, refuseBeforeObject: () -> EngineError) throws -> (route: MarkerRoute?, absence: MarkerRouteAbsence?) {
+  guard engine != .gecko, let symbols, let field = field() else { return (nil, .outOfScope) }
+  guard settable() else { return (nil, .noMarkers) }
+  do {
+    guard let range = try field.fieldRange(), let text = try field.text(range) else { return (nil, .unplanned) }
+    let marker = Array(text.utf16)
+    guard let plain, marker != Array(plain.utf16) else { return (nil, plain == nil ? .unplanned : .plain) }
+    let source = found.markdown ? attributed : plain
+    guard let source, let plan = markerPlan(found.range, source: Array(source.utf16), marker: marker) else { return (nil, .unplanned) }
+    if engine == .chromium, plan.beforeObject, type != .cursorBefore { throw refuseBeforeObject() }
+    return (MarkerRoute(plan: plan, symbols: symbols), nil)
+  } catch is MarkerFieldClosed {
+    throw selectTextSecure
+  }
+}
+
+/// #715's kept refusal: in a Chromium app's rich text, a selection ending right before an inline object (an image), or a
+/// caret right after such text: no marker holds that place (the spike: ProseMirror's atom image read back past it), so
+/// nothing is selected. The fallback #214's gate `select-text-fallback` measured for it, a click and a character at a
+/// time (the line's end does not end there: shift+Command+Right runs past the image), with the check before typing; none
+/// where `reach` puts it out of reach (a Chrome page behind another window).
+func selectBeforeObjectRefused(app: String, type: TextSelectionType, reach: FallbackReach = .inReach) -> EngineError {
+  let what = type == .text ? "a selection cannot end there without taking the image with it, so typing over it could delete the image"
+    : "a caret placed there lands past the image"
+  let instead: String
+  if reach == .browserBehind {
+    instead = fallbackOutOfReach(app)
+  } else if type == .text {
+    instead = "Instead, click just before the text's first character, then press pressKey(\"shift+Right\") once per character, and check the selection (take a screenshot or call getAXState()) before typing over it."
+  } else {
+    instead = "Instead, click just before the text's first character, then press pressKey(\"Right\") once per character, and check where the caret is (take a screenshot or call getAXState()) before typing."
+  }
+  return EngineError(name: "selectionNotSettable", "Nothing was selected: the requested text ends right before an inline image in \(app)'s field, where \(what). \(instead)")
+}
+
+/// #715's answer when the marker route's read-back did not show the request (`runMarkerRoute`'s mismatch), of #214's
+/// `selectUnconfirmed` family: the selection was written and accepted, but the field reports other text selected, the
+/// requested text at another place (an edge on another line, past a paragraph's end), or no text for it. A caret is
+/// placed only after its text read back right (`caretStep`: it was the caret that did not show).
+func selectMarkersUnconfirmed(app: String, type: TextSelectionType, judgement: MarkerJudgement, caretStep: Bool, reach: FallbackReach = .inReach) -> EngineError {
+  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type, app: app, reach: reach))"
+  if caretStep {
+    return EngineError(name: "selectUnconfirmed",
+      "The caret could not be confirmed: the requested text read back selected in \(app)'s field, but the caret written \(type == .cursorBefore ? "before" : "after") it does not show where it was written, so typing now could go elsewhere. Do not type yet. \(remedy)")
+  }
+  var seen = ""
+  if judgement.elsewhere { seen = " The field reports the requested text selected, but not at its place: an edge of the selection is elsewhere, such as past the end of a paragraph." }
+  else if let excerpt = selectionExcerpt(judgement.text) { seen = " The field reports \(excerpt) selected." }
+  else if judgement.check == .mismatch { seen = " The field reports a selection elsewhere, or none." }
+  let placing = type == .text ? "" : ", so no caret was placed beside it"
+  return EngineError(name: "selectUnconfirmed",
+    "The selection could not be confirmed: it was written to \(app)'s field and accepted, but the field does not report the requested text as selected\(placing), and typing now could replace other text.\(seen) Do not type over this selection. \(remedy)")
+}
+
+extension Engine {
+  /// #715: the marker route after the focus (`runMarkerRoute`), with select_text's write (the cursor's hook, the post
+  /// noted, the app marked acted on) and answers: ok when the field read back the request; `selectUnconfirmed` when it
+  /// did not (never ok with a note: a field that answered markers and then shows none is not confirmed), and when the
+  /// field classified closed after the write; `selectTextSecure` when it did before. Nil when the route built nothing
+  /// (the caller's range path then runs). The range type_text right after expects (#359) is the field's own, as it reads
+  /// once the selection is confirmed.
+  func markerSelect(_ route: MarkerRoute, type: TextSelectionType, target: ElementTarget, app: ResolvedApp, appPid: pid_t,
+                    guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta) throws -> Any? {
+    let ax = AXOps.live
+    let field = MarkerField(.live(target.element, ax: ax, symbols: route.symbols))
+    var wrote = false
+    let outcome: MarkerRouteOutcome
+    do {
+      outcome = try runMarkerRoute(route.plan, type: type, field: field, write: { range in
+        try guarding.checkInFlight()
+        var written = AXError.failure
+        cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
+          meta.posting { written = ax.write(target.element, selectedTextMarkerRangeAttribute, range); return true }
+          return written == .success
+        }
+        wrote = true
+        return written
+      }, now: ax.now, sleep: ax.sleep)
+    } catch is MarkerFieldClosed {
+      if wrote { context.connection.markActed(app); throw selectClosedAfterWrite(app: app.displayName) }
+      throw selectTextSecure
+    }
+    if wrote { context.connection.markActed(app) }
+    switch outcome {
+    case .unbuilt: return nil
+    case .writeRefused(let record):
+      meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, markers: record)
+      throw EngineError(name: "actionFailed", "The element did not accept the text selection.")
+    case let .answered(check, record, judgement, last, reads, ms, caretStep):
+      meta.selectReadback = SelectReadbackRecord(written: nil, check: check, reads: reads, ms: ms, lastRange: last.range, markers: record)
+      guard check == .confirmed else {
+        throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: caretStep, reach: reach())
+      }
+      if let range = last.range { clickOrdering.selectionWritten(pid: appPid, range: range) }
+      return ["meta": meta.wire]
+    }
+  }
+}

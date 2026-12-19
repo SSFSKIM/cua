@@ -71,7 +71,9 @@ test('a rich editor\'s row is judged by the serial form, so a block\'s end reads
   assert.equal(selectionVerdict(rich({phrase: {id: 'caretAfter', text: 'retire.', type: 'cursor_after'}, dom: serial(17, 17)})), 'right');
   assert.equal(selectionVerdict(rich({phrase: {id: 'caretAfter', text: 'retire.', type: 'cursor_after'}, dom: serial(18, 18)})), 'wrong', 'the next block\'s start');
   assert.equal(selectionVerdict(rich({phrase: {id: 'step', text: 'step', prefix: 'beta '}, dom: serial(23, 27)})), 'right');
-  assert.equal(selectionVerdict(rich({domBefore: null})), 'right', 'without the serial reads, the DOM\'s text as #214 judged');
+  assert.equal(selectionVerdict(rich({domBefore: null, dom: {...serial(18, 27), inside: true, domText: 'beta step', collapsed: false, before: '', after: ''}})), 'right',
+    'without the serial reads, the DOM\'s text as #214 judged');
+  assert.equal(selectionVerdict(rich({domBefore: null, dom: {...serial(18, 28), inside: true, domText: 'beta step\n', collapsed: false}})), 'wrong');
   assert.equal(requestOf({from: 'flat.', to: 'Then'}, 'keep it flat.\n\nThen we'), 'flat.\n\nThen');
   assert.equal(requestOf({from: 'flat.', to: 'Then'}, 'nothing'), null);
   assert.equal(requestOf({text: 'x', from: 'a'}, 'a'), 'x');
@@ -135,6 +137,16 @@ test('the verdict: main\'s wrong success, #214\'s refusals lifted to confirmed m
   assert.equal(verdict({main, pr214: covered214, branch: report([rich(), plainRow(), rich(behind)])}).pass, true);
   assert.match(verdict({main, pr214: covered214, branch: report([rich(), plainRow(), rich({...behind, answer: refused214})])}).failures.join('\n'),
     /answered selectionNotSettable where #214's head answered backgroundClickRefused \(a Chrome page behind the cover\)/);
+  // A row #214's head refused before the focus, now planned by the route: the focus's own refusal there, the editor
+  // focused with nothing selected in it, as every engine leaves that placement's other rows.
+  const paraEnd = {id: 'paraEnd', text: 'Old plans retire.'};
+  const planned214 = report([...pr214.rows, rich({placement: 'covered', phrase: paraEnd, answer: refused214, dom: serial(null, null, false)})], {reps: 1});
+  const caretAtStart = {...serial(0, 0), inside: true, collapsed: true, domText: ''};
+  const focusRefused = report([rich(), plainRow(), rich({...behind, phrase: paraEnd, dom: caretAtStart})]);
+  assert.equal(verdict({main, pr214: planned214, branch: focusRefused}).pass, true, verdict({main, pr214: planned214, branch: focusRefused}).failures.join('; '));
+  const selected = report([rich(), plainRow(), rich({...behind, phrase: paraEnd, dom: {...serial(0, 17), inside: true, collapsed: false, domText: 'Old plans retire.'}})]);
+  assert.match(verdict({main, pr214: planned214, branch: selected}).failures.join('\n'),
+    /covered\/pm\/paraEnd rep 0 answered backgroundClickRefused where #214's head answered selectionNotSettable/);
 });
 
 test('the tally and the cost, against #214\'s head', () => {

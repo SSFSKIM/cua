@@ -417,7 +417,14 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
       failures.push(`${at} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the refusal before an inline image is due`);
     }
-    if (expected === 'as214' && control && answerName(r.answer) !== answerName(control.answer)) {
+    // A Chrome page behind the cover takes no focus. Where #214's head refused a row before the focus and the marker
+    // route now plans it, the branch reaches the focus and answers its refusal, as every engine does on that
+    // placement's other rows, and leaves what that refusal leaves there: the editor focused, nothing selected in it
+    // (run 50523488017, every engine's every such row).
+    const after = truthOf(r);
+    const focusRefused = answerName(r.answer) === 'backgroundClickRefused' && control?.answer?.errorName === 'selectionNotSettable'
+      && after != null && (after.outside === true || after.collapsed === true);
+    if (expected === 'as214' && control && answerName(r.answer) !== answerName(control.answer) && !focusRefused) {
       failures.push(`${at} answered ${answerName(r.answer)} where #214's head answered ${answerName(control.answer)} (a Chrome page behind the cover)`);
     }
     // The plain controls and TextEdit unchanged: as #214's head answered, holding what it held.

@@ -135,9 +135,10 @@ func readbackPlacement(value: [UInt16], range: NSRange, read: (NSRange) throws -
       let middle = (given + refused) / 2
       if let longer = try read(NSRange(location: 0, length: middle)) { given = middle; text = longer } else { refused = middle }
     }
+    if given == 0 { return .same }  // nothing read at all: as before (an empty reply the field gave is placed, below)
     rangedEnded = true
   }
-  guard let text, !text.isEmpty else { return .same }
+  guard let text else { return .same }
   var ranged = Array(text.utf16)
   // A cut half only where the read reached the length asked (one that answers less, whole, keeps its last unit).
   if cut, ranged.count >= asked, let last = ranged.last, (0xD800...0xDBFF).contains(last) || last == 0xFFFD { ranged.removeLast() }

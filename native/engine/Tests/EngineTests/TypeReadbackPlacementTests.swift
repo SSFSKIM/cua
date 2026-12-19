@@ -219,6 +219,13 @@ final class TypeReadbackPlacementTests: XCTestCase {
                    .placed([NSRange(location: 0, length: 0), NSRange(location: 1, length: 0)]))
   }
 
+  func testAnEmptyReplyIsNoEvidenceTheRangeIsTheValues() {
+    // The review of ad247f632..ac3164a12: an element that answers "" where it should give text leaves the range unplaced,
+    // never the value's own; one that answers nothing at all, as before.
+    XCTAssertEqual(readbackPlacement(value: Array("a\nb".utf16), range: NSRange(location: 1, length: 1), read: { _ in "" }), .unplaced)
+    XCTAssertEqual(readbackPlacement(value: Array("\nab".utf16), range: NSRange(location: 0, length: 0), read: { _ in nil }), .same)
+  }
+
   func testAReadThatAnswersLessThanAskedKeepsItsLastUnit() {
     // The review of 1adb05b77..ad247f632: a field that answers its whole text for a longer range, ending in U+FFFD.
     let area = Array("a\nb\u{FFFD}".utf16)

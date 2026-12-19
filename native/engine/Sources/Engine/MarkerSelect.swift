@@ -27,7 +27,9 @@ import Foundation
 //   with no further marker call (`MarkerField`, sticky); a closed field never reaches it, since the search refuses one
 //   first. Markers are compared with CFEqual and passed only to the walk, index, text, length, paragraph and line
 //   attributes; no marker's bytes or length are read (no such symbol is resolved), and none is emitted, logged or kept
-//   past the call: the record carries marker-text offsets, kinds and counts.
+//   past the call: the record carries marker-text offsets, kinds and counts. Every marker a read passes or spans is
+//   first held inside the field's own span of the index space (`MarkerField.inside`), so no read reaches or spans
+//   another element, a password field before the editor included.
 
 /// The marker functions HIServices exports, resolved with dlsym (nil when one is absent: the route is then never
 /// taken): the two type identifiers, which check what a reply holds before it is used, a range made of two markers, and
@@ -86,6 +88,14 @@ final class MarkerField {
   private(set) var closed = false
   /// The marker calls that reached the field (each after its classification).
   private(set) var calls = 0
+  /// The field's own range's ends (AXTextMarkerRangeForUIElement), once read, and their span in the index space
+  /// (AXIndexForTextMarker of each), once established: every marker a read passes or spans is first held inside it, so
+  /// no read reaches or spans another element's text, which only the field's classification would not keep from a
+  /// password field before the editor (the high review of 3a745f14..3eb958a7; WebKit reads a secure field's masked text
+  /// at its length, the #395 probe).
+  private(set) var ends: (start: CFTypeRef, end: CFTypeRef)?
+  private(set) var span: ClosedRange<Int>?
+  private var insideKnown: [CFTypeRef] = []
 
   init(_ ax: MarkerAX) { self.ax = ax }
 
@@ -132,30 +142,67 @@ final class MarkerField {
     return value
   }
 
-  /// The field's own marker range (AXTextMarkerRangeForUIElement).
-  func fieldRange() throws -> CFTypeRef? { range(try read("AXTextMarkerRangeForUIElement", ax.element)) }
-  /// The document's first marker (AXStartTextMarker), read in a classified batch.
-  func documentStart() throws -> CFTypeRef? { marker(try batch(["AXStartTextMarker"])?.values["AXStartTextMarker"]) }
-  /// A range's text (AXStringForTextMarkerRange).
-  func text(_ range: CFTypeRef) throws -> String? { plainText(try read("AXStringForTextMarkerRange", range)) }
+  /// The field's own marker range (AXTextMarkerRangeForUIElement), its ends kept.
+  func fieldRange() throws -> CFTypeRef? {
+    guard let range = range(try read("AXTextMarkerRangeForUIElement", ax.element)), let a = symbols.start(range), let b = symbols.end(range) else { return nil }
+    ends = (a, b)
+    return range
+  }
+  /// A marker's place in the index space (AXIndexForTextMarker): a number, no text.
+  func index(_ marker: CFTypeRef) throws -> Int? {
+    guard let value = try read("AXIndexForTextMarker", marker), CFGetTypeID(value) == CFNumberGetTypeID() else { return nil }
+    return (value as! NSNumber).intValue
+  }
+  /// The span of the field's ends in the index space; false where it cannot be read, and nothing then reads beyond the
+  /// field's own range.
+  func establishSpan() throws -> Bool {
+    guard let ends, let a = try index(ends.start), let b = try index(ends.end), a <= b else { return false }
+    span = a...b
+    return true
+  }
+  /// Whether `marker` lies inside the field: one of its ends, or its index inside their span.
+  func inside(_ marker: CFTypeRef) throws -> Bool {
+    if let ends, CFEqual(marker, ends.start) || CFEqual(marker, ends.end) { return true }
+    if insideKnown.contains(where: { CFEqual($0, marker) }) { return true }
+    guard let span, let i = try index(marker), span.contains(i) else { return false }
+    insideKnown.append(marker)
+    return true
+  }
+  /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise.
+  func text(_ range: CFTypeRef) throws -> String? {
+    guard let a = symbols.start(range), let b = symbols.end(range), try inside(a), try inside(b) else { return nil }
+    return plainText(try read("AXStringForTextMarkerRange", range))
+  }
   /// The text from one marker to another, "" for the same marker.
   func text(from a: CFTypeRef, to b: CFTypeRef) throws -> String? {
     if CFEqual(a, b) { return "" }
     guard let range = symbols.create(a, b) else { return nil }
     return try text(range)
   }
-  func next(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXNextTextMarkerForTextMarker", marker)) }
-  func previous(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXPreviousTextMarkerForTextMarker", marker)) }
-  func marker(forIndex index: Int) throws -> CFTypeRef? { marker(try read("AXTextMarkerForIndex", NSNumber(value: index))) }
-  func paragraphRange(_ marker: CFTypeRef) throws -> CFTypeRef? { range(try read("AXParagraphTextMarkerRangeForTextMarker", marker)) }
-  func lineRange(_ marker: CFTypeRef) throws -> CFTypeRef? { range(try read("AXLineTextMarkerRangeForTextMarker", marker)) }
-  func nextLineEnd(_ marker: CFTypeRef) throws -> CFTypeRef? { self.marker(try read("AXNextLineEndTextMarkerForTextMarker", marker)) }
+  // Each read below passes a marker only from inside the field (nil otherwise); what it gives back is held inside before
+  // any read passes it on. No step leaves the field by its own ends.
+  func next(_ marker: CFTypeRef) throws -> CFTypeRef? {
+    if let ends, CFEqual(marker, ends.end) { return nil }
+    return try inside(marker) ? self.marker(try read("AXNextTextMarkerForTextMarker", marker)) : nil
+  }
+  func previous(_ marker: CFTypeRef) throws -> CFTypeRef? {
+    if let ends, CFEqual(marker, ends.start) { return nil }
+    return try inside(marker) ? self.marker(try read("AXPreviousTextMarkerForTextMarker", marker)) : nil
+  }
+  /// Index `index`'s marker, only inside the field's span.
+  func marker(forIndex index: Int) throws -> CFTypeRef? {
+    guard span?.contains(index) == true else { return nil }
+    return marker(try read("AXTextMarkerForIndex", NSNumber(value: index)))
+  }
+  func paragraphRange(_ marker: CFTypeRef) throws -> CFTypeRef? { try inside(marker) ? range(try read("AXParagraphTextMarkerRangeForTextMarker", marker)) : nil }
+  func lineRange(_ marker: CFTypeRef) throws -> CFTypeRef? { try inside(marker) ? range(try read("AXLineTextMarkerRangeForTextMarker", marker)) : nil }
+  func nextLineEnd(_ marker: CFTypeRef) throws -> CFTypeRef? { try inside(marker) ? self.marker(try read("AXNextLineEndTextMarkerForTextMarker", marker)) : nil }
 
   /// Whether two markers are the same place: CFEqual, else the range between them (AXTextMarkerRangeForUnorderedTextMarkers)
-  /// has no length (AXLengthForTextMarkerRange); nil when that cannot be read.
+  /// has no length (AXLengthForTextMarkerRange); nil when that cannot be read, or either lies outside the field.
   func samePlace(_ a: CFTypeRef, _ b: CFTypeRef) throws -> Bool? {
     if CFEqual(a, b) { return true }
-    guard let between = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)),
+    guard try inside(a), try inside(b), let between = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)),
           let length = try read("AXLengthForTextMarkerRange", between), CFGetTypeID(length) == CFNumberGetTypeID() else { return nil }
     return (length as! NSNumber).intValue == 0
   }
@@ -182,15 +229,36 @@ struct MarkerAlignment: Equatable {
   var passed: [Range<Int>]
 }
 
+/// Two units the same text: a no-break space as a space.
+func markerSame(_ a: UInt16, _ b: UInt16) -> Bool { a == b || (a == 0xA0 && b == 0x20) || (a == 0x20 && b == 0xA0) }
+
+/// A list item's marker as WebKit's marker text shows it before the item's text (the spike: "• ", "1. "): a bullet, or
+/// digits or up to four Latin letters (a letter, a roman numeral) and "." or ")", then a space. Its length, at most
+/// `markerAlignListMax`, or nil.
+func webKitListMarkerLength(_ m: [UInt16], at j: Int) -> Int? {
+  let spaces: Set<UInt16> = [0x20, 0xA0, 0x09]
+  let bullets: Set<UInt16> = [0x2022, 0x25E6, 0x25AA, 0x25AB, 0x25A0, 0x25A1, 0x25CF, 0x25CB, 0x2023, 0x2043, 0x2013, 0x2014, 0x2D, 0x2A]
+  guard j < m.count else { return nil }
+  if bullets.contains(m[j]) { return j + 1 < m.count && spaces.contains(m[j + 1]) ? 2 : nil }
+  func digit(_ u: UInt16) -> Bool { (0x30...0x39).contains(u) }
+  func letter(_ u: UInt16) -> Bool { (0x41...0x5A).contains(u) || (0x61...0x7A).contains(u) }
+  var k = j
+  if digit(m[j]) { while k < m.count, digit(m[k]) { k += 1 } } else { while k < m.count, k - j < 4, letter(m[k]) { k += 1 } }
+  guard k > j, k + 1 < m.count, m[k] == 0x2E || m[k] == 0x29, spaces.contains(m[k + 1]), k + 2 - j <= markerAlignListMax else { return nil }
+  return k + 2 - j
+}
+
 /// The source aligned with the field's marker text on the differences Chromium's and WebKit's rich text show (the
-/// spike's probe, run 50508425335): gap units on either side pair with nothing (Chromium's marker text has no unit
-/// for a block break where its value shows one, an image as U+FFFC where the value shows two breaks; WebKit's shows one
-/// break where its value shows two, and U+FFFC where its value shows nothing); text pairs unit for unit, a no-break space
-/// as a space; and at a block's start (the field's start, or after a gap) the marker text may show a list item's
-/// marker the source does not, which is passed over when the source's text up to its next gap follows it exactly, no
-/// more than `markerAlignListMax` units of no gap. Both sides are consumed whole. Nil where they differ otherwise.
-func markerAlignment(source v: [UInt16], marker m: [UInt16]) -> MarkerAlignment? {
-  func same(_ a: UInt16, _ b: UInt16) -> Bool { a == b || (a == 0xA0 && b == 0x20) || (a == 0x20 && b == 0xA0) }
+/// spike's probe, run 50508425335), and on no other: gap units on either side pair with nothing (Chromium's marker text
+/// has no unit for a block break where its value shows one, an image as U+FFFC where the value shows two breaks;
+/// WebKit's shows one break where its value shows two, and U+FFFC where its value shows nothing); text pairs unit for
+/// unit, a no-break space as a space; and, in WebKit only, at a block's start (the field's start, or after a gap) the
+/// marker text shows a list item's marker (`webKitListMarkerLength`) its value does not, passed over when the whole
+/// item, the source's text up to its next gap, is the marker text's after it up to its next gap, whatever the item's
+/// first character (the high review of 3a745f14..3eb958a7: "2. " before "2 of 3"; any other text the marker text shows
+/// is a difference no rule explains). Both sides are consumed whole. Nil where they differ otherwise.
+func markerAlignment(source v: [UInt16], marker m: [UInt16], engine: PageEngine) -> MarkerAlignment? {
+  let same = markerSame
   var out = MarkerAlignment(map: [Int?](repeating: nil, count: v.count), passed: [])
   var i = 0, j = 0, boundary = true
   while true {
@@ -199,16 +267,13 @@ func markerAlignment(source v: [UInt16], marker m: [UInt16]) -> MarkerAlignment?
     while j < m.count, isGapUnit(m[j]) { j += 1 }
     guard i < v.count else { return j == m.count ? out : nil }
     guard j < m.count else { return nil }
-    if boundary || i > gi || j > gj, !same(v[i], m[j]) {
-      var stop = i
-      while stop < v.count, !isGapUnit(v[stop]) { stop += 1 }
-      let text = v[i..<stop]
-      guard let skip = (1...markerAlignListMax).first(where: { skip in
-        j + skip + text.count <= m.count && !m[j..<(j + skip)].contains(where: isGapUnit)
-          && zip(text, m[(j + skip)..<(j + skip + text.count)]).allSatisfy { same($0, $1) }
-      }) else { return nil }
-      out.passed.append(j..<(j + skip))
-      j += skip
+    if engine == .other, boundary || i > gi || j > gj, let p = webKitListMarkerLength(m, at: j) {
+      let itemEnd = (i..<v.count).first { isGapUnit(v[$0]) } ?? v.count
+      let shownEnd = ((j + p)..<m.count).first { isGapUnit(m[$0]) } ?? m.count
+      if itemEnd - i == shownEnd - (j + p), zip(v[i..<itemEnd], m[(j + p)..<shownEnd]).allSatisfy({ same($0, $1) }) {
+        out.passed.append(j..<(j + p))
+        j += p
+      }
     }
     boundary = false
     guard same(v[i], m[j]) else { return nil }
@@ -247,6 +312,13 @@ struct MarkerPlan: Equatable {
   /// the marker text has no unit for (Chromium): the edge's line is read one step back from past it.
   var startUnitEndsBlock = false
   var endUnitEndsBlock = false
+  /// The source shows breaks before its first text unit that the marker text has no unit for (a blank paragraph at a
+  /// Chromium field's start): offset 0 is then both the field's start, in the blank paragraph, and its first text's, so
+  /// the field's start marker holds only a start the match itself puts at the source's start (the high review of
+  /// 3a745f14..3eb958a7).
+  var leadingBreaks = false
+  /// The match begins at the source's start.
+  var startAtSourceStart = false
 
   /// The marker text the selection holds.
   var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
@@ -265,7 +337,7 @@ struct MarkerPlan: Equatable {
 /// block break, whose two breaks in the source are one in its marker text. Nil when the source and the marker text do
 /// not align, or the match holds no text unit.
 func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine: PageEngine) -> MarkerPlan? {
-  guard let alignment = markerAlignment(source: v, marker: m) else { return nil }
+  guard let alignment = markerAlignment(source: v, marker: m, engine: engine) else { return nil }
   let map = alignment.map
   let s = match.location, e = match.location + match.length
   guard match.length > 0, s >= 0, e <= v.count, (s..<e).contains(where: { map[$0] != nil }) else { return nil }
@@ -303,20 +375,28 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
     end = at
   }
   guard start < end else { return nil }
+  // The selection's text against the request's own, not against itself (the high review of 3a745f14..3eb958a7): the
+  // match's text units are the marker text's over the selection, but for its breaks and the list markers passed over.
+  let requested = v[s..<e].filter { !isGapUnit($0) }
+  let selected = (start..<end).filter { k in !isGapUnit(m[k]) && !alignment.passed.contains { $0.contains(k) } }.map { m[$0] }
+  guard requested.count == selected.count, zip(requested, selected).allSatisfy({ markerSame($0, $1) }) else { return nil }
   // The text unit an edge's line is read from (`buildMarkers`), when the source ends its block right after it with a
   // break the marker text has no unit for (a one-unit block in Chromium): a step past it is the next block's start.
   func unit(_ units: [UInt16], _ k: Int) -> Int { k + 1 < units.count && UTF16.isLeadSurrogate(units[k]) && UTF16.isTrailSurrogate(units[k + 1]) ? 2 : 1 }
-  func endsBlock(source i: Int, marker k: Int) -> Bool { k + unit(m, k) < m.count && gap(v, i + unit(v, i)) && !gap(m, k + unit(m, k)) }
+  func endsBlock(source i: Int, marker k: Int) -> Bool { gap(v, i + unit(v, i)) && (k + unit(m, k) >= m.count || !gap(m, k + unit(m, k))) }
   let following = (e..<v.count).first { map[$0] != nil }
+  let firstText = map.firstIndex { $0 != nil } ?? 0
+  let leadingBreaks = firstText > 0 && !(0..<(map[firstText] ?? 0)).contains { isGapUnit(m[$0]) }
   let startBeside = s == 0 || gap(v, s) || gap(v, s - 1) || start == 0 || gap(m, start) || gap(m, start - 1)
   let endBeside = e >= v.count || gap(v, e - 1) || gap(v, e) || end >= m.count || gap(m, end - 1) || gap(m, end)
   return MarkerPlan(start: start, end: end, startAfter: startAfter, endAfter: endAfter, startBeside: startBeside, endBeside: endBeside,
                     startAtUncountedBreak: startAfter && gap(v, s) && !gap(m, start),
-                    endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end) && end < m.count,
+                    endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end),
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
                     beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
                     startUnitEndsBlock: !startAfter && endsBlock(source: s, marker: start),
-                    endUnitEndsBlock: !endAfter && following.map { endsBlock(source: $0, marker: end) } ?? false)
+                    endUnitEndsBlock: !endAfter && following.map { endsBlock(source: $0, marker: end) } ?? false,
+                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0)
 }
 
 // MARK: the build: the field's own markers at the plan's offsets
@@ -326,17 +406,18 @@ struct MarkerNotLocated: Error, Equatable {}
 
 /// Markers of the field found by their offset in its marker text (ruling 2 of the #715 entry): the index's nearest
 /// marker (AXTextMarkerForIndex, which counts from the document's start in both engines, in other units in each: so it
-/// is searched by the length of the document's marker text up to each index's marker, galloping from the field's own
-/// offset), then a bounded walk by AXNextTextMarkerForTextMarker, each step's text length read; every marker it gives is
-/// held to its offset by the field's marker text up to it. Index search alone drifts in Chromium (a unit between
-/// fields, and no marker found at some offsets in the spike's run 4); the walk alone is linear in the offset.
+/// is searched by the length of the field's marker text up to each index's marker, galloping from the field's own
+/// index, inside the field's span only), then a bounded walk by AXNextTextMarkerForTextMarker, each step's text length
+/// read; every marker it gives is held to its offset by the field's marker text up to it. No read reaches before the
+/// field's start (the high review of 3a745f14..3eb958a7: it read the document from its start). Index search alone
+/// drifts in Chromium (a unit between fields, and no marker found at some offsets in the spike's run 4); the walk alone
+/// is linear in the offset.
 final class MarkerLocator {
   let field: MarkerField
-  let documentStart: CFTypeRef
   let fieldStart: CFTypeRef
   let fieldEnd: CFTypeRef
-  /// The length of the document's marker text before the field's start.
-  let base: Int
+  /// The field's span in the index space (`MarkerField.establishSpan`).
+  let span: ClosedRange<Int>
   /// The field's marker-text length.
   let count: Int
   static let probeLimit = 48
@@ -346,60 +427,62 @@ final class MarkerLocator {
   private var probed: [Int: (marker: CFTypeRef, offset: Int)] = [:]
   private var missing: Set<Int> = []
 
-  init?(field: MarkerField, documentStart: CFTypeRef, fieldRange: CFTypeRef, count: Int) throws {
-    guard let start = field.symbols.start(fieldRange), let end = field.symbols.end(fieldRange),
-          let before = try field.text(from: documentStart, to: start) else { return nil }
+  /// Nil until the field's ends and span are read (`MarkerField.fieldRange`, `establishSpan`).
+  init?(field: MarkerField, count: Int) {
+    guard let ends = field.ends, let span = field.span else { return nil }
     self.field = field
-    self.documentStart = documentStart
-    fieldStart = start
-    fieldEnd = end
-    base = before.utf16.count
+    fieldStart = ends.start
+    fieldEnd = ends.end
+    self.span = span
     self.count = count
   }
 
-  /// A marker's offset in the field's marker text, read as the length of that text up to it.
+  /// A marker's offset in the field's marker text, read as the length of that text up to it; nil for a marker outside
+  /// the field (`MarkerField.text` reads no range that leaves it).
   func fieldOffset(_ marker: CFTypeRef) throws -> Int? {
     if CFEqual(marker, fieldStart) { return 0 }
     return try field.text(from: fieldStart, to: marker)?.utf16.count
   }
 
-  /// Index `i`'s marker and its offset from the field's start, by the document's marker text up to it (which orders the
-  /// markers before the field too); nil where the index gives none (past the document's end).
+  /// Index `i`'s marker and its offset from the field's start, by the field's marker text up to it; nil outside the
+  /// field's span, or where the index gives no marker inside the field.
   private func probe(_ i: Int) throws -> (marker: CFTypeRef, offset: Int)? {
     if let known = probed[i] { return known }
-    if missing.contains(i) { return nil }
+    if missing.contains(i) || !span.contains(i) { return nil }
     guard probes < Self.probeLimit else { throw MarkerNotLocated() }
     probes += 1
-    guard let marker = try field.marker(forIndex: i), let before = try field.text(from: documentStart, to: marker) else {
+    guard let marker = try field.marker(forIndex: i), let offset = try fieldOffset(marker) else {
       missing.insert(i)
       return nil
     }
-    let found = (marker: marker, offset: before.utf16.count - base)
+    let found = (marker: marker, offset: offset)
     probed[i] = found
     return found
   }
 
-  /// The index's marker with the greatest offset not past `t`: galloping from the field's base plus `t` (the index counts
-  /// marker-text units in Chromium, give or take a unit; fewer in WebKit, whose list markers it does not count), then
-  /// halving.
+  /// The index's marker with the greatest offset not past `t`: galloping from the field's own index plus `t` (the index
+  /// counts marker-text units in Chromium, give or take a unit; fewer in WebKit, whose list markers it does not count),
+  /// then halving, inside the field's span; the field's start when no index there is at or before `t`.
   func floor(_ t: Int) throws -> (marker: CFTypeRef, offset: Int)? {
     func within(_ i: Int) throws -> Bool { try probe(i).map { $0.offset <= t } ?? false }
-    let guess = max(0, base + t)
+    let lowest = span.lowerBound, highest = span.upperBound
+    let guess = min(highest, lowest + max(0, t))
     var low: Int, high: Int
     if try within(guess) {
       low = guess
       var step = 1
       while true {
         let next = low + step
+        guard next <= highest else { high = highest + 1; break }
         if try within(next) { low = next; step *= 2 } else { high = next; break }
       }
     } else {
       high = guess
       var step = 1
       while true {
-        let next = max(0, high - step)
+        let next = max(lowest, high - step)
         if try within(next) { low = next; break }
-        guard next > 0 else { return nil }
+        guard next > lowest else { return (fieldStart, 0) }
         high = next
         step *= 2
       }
@@ -483,8 +566,10 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   func unitAt(_ k: Int) -> Int { k + 1 < m.count && UTF16.isLeadSurrogate(m[k]) && UTF16.isTrailSurrogate(m[k + 1]) ? 2 : 1 }
   func unitBefore(_ k: Int) -> Int { k >= 2 && UTF16.isTrailSurrogate(m[k - 1]) && UTF16.isLeadSurrogate(m[k - 2]) ? 2 : 1 }
   func before(_ k: Int) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
-    if k == 0 { return (locator.fieldStart, .field) }
-    if let at = try locator.at(k) { return (at, .located) }
+    // Offset 0 past blank paragraphs the marker text does not count is the first text's start, one step back from past
+    // its first unit, never the field's own start, which lies in the blank paragraph.
+    if k == 0, !plan.leadingBreaks { return (locator.fieldStart, .field) }
+    if k > 0, let at = try locator.at(k) { return (at, .located) }
     guard k < m.count, let after = try locator.reach(k + unitAt(k)), let back = try field.previous(after) else { return nil }
     return (back, .stepBack)
   }
@@ -498,7 +583,8 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     if uncounted { return nil }
     return try locator.reach(k).map { ($0, .located) }
   }
-  let startBuilt = plan.startAfter ? try after(plan.start, atBreak: true, uncounted: plan.startAtUncountedBreak) : try before(plan.start)
+  let startBuilt = plan.startAfter ? try after(plan.start, atBreak: true, uncounted: plan.startAtUncountedBreak)
+    : plan.start == 0 && plan.startAtSourceStart ? (locator.fieldStart, .field) : try before(plan.start)
   let endBuilt: (marker: CFTypeRef, kind: MarkerEdgeKind)?
   if plan.endAfter {
     endBuilt = try after(plan.end, atBreak: plan.endBeside, uncounted: plan.endAtUncountedBreak)
@@ -521,11 +607,15 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     return endsBlock ? try field.previous(past) : past
   }
   var startLine: CFTypeRef?, endLine: CFTypeRef?
+  // An edge that is the field's own start or end reads its own line: a blank paragraph there is where it lies, past a
+  // break the marker text may not count (the high review of 3a745f14..3eb958a7).
   if plan.startBeside {
-    startLine = try line(plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try past(plan.start, endsBlock: plan.startUnitEndsBlock))
+    startLine = try line(startBuilt.kind == .field ? startBuilt.marker
+      : plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try past(plan.start, endsBlock: plan.startUnitEndsBlock))
   }
   if plan.endBeside {
-    endLine = try line(plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try past(plan.end, endsBlock: plan.endUnitEndsBlock))
+    endLine = try line(endBuilt.kind == .field ? endBuilt.marker
+      : plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try past(plan.end, endsBlock: plan.endUnitEndsBlock))
   }
   return BuiltMarkers(start: startBuilt.marker, end: endBuilt.marker, range: range, text: text, startLine: startLine, endLine: endLine,
                       startKind: startBuilt.kind, endKind: endBuilt.kind)
@@ -664,8 +754,8 @@ struct MarkerSelectRecord: Equatable {
   }
 }
 
-/// Why the route built nothing (the record's `miss`): the field's marker text was not the plan's, or its start or the
-/// document's could not be read (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
+/// Why the route built nothing (the record's `miss`): the field's marker text was not the plan's, or its range or its
+/// span in the index space could not be read (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
 /// be built (`start`, `end`); no range of the two, or no text of it, was read (`range`); its text was not the plan's
 /// (`text`).
 enum MarkerBuildMiss: Equatable {
@@ -697,7 +787,7 @@ enum MarkerRouteOutcome {
 }
 
 /// The marker route after the focus (`MarkerPlan` made before it): the field's own range and marker text read again (a
-/// field whose marker text changed is not built), the document's start, the edges built (`buildMarkers`), the range
+/// field whose marker text changed is not built), the field's span in the index space, the edges built (`buildMarkers`), the range
 /// written as AXSelectedTextMarkerRange (`write`, classified just before it), then read back; for a caret, the collapsed
 /// range at the start or the end written after the text confirmed and read back at its place. Throws `MarkerFieldClosed`
 /// the moment the field classifies closed, whatever the step, with no marker call after it.
@@ -707,8 +797,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   var record = MarkerSelectRecord(start: plan.start, end: plan.end, beside: (plan.startBeside, plan.endBeside))
   func finish() -> MarkerSelectRecord { record.calls = field.calls; return record }
   guard let fieldRange = try field.fieldRange(), let text = try field.text(fieldRange), Array(text.utf16) == plan.marker,
-        let documentStart = try field.documentStart(),
-        let locator = try MarkerLocator(field: field, documentStart: documentStart, fieldRange: fieldRange, count: plan.marker.count) else {
+        try field.establishSpan(), let locator = MarkerLocator(field: field, count: plan.marker.count) else {
     record.buildMs = now() - started
     record.miss = .field
     return .unbuilt(finish())
@@ -793,7 +882,7 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
     // A list item's marker, which WebKit's value does not show and its attributed string, where a match is found first,
     // does: the value's alignment says where they are, since a range from an item's start shows its marker (run
     // 50534641463: every request at an item's first character found in the attributed string built nothing).
-    if found.markdown, !plan.startAfter, plan.listMarker == 0, let listed = markerAlignment(source: Array(plain.utf16), marker: marker) {
+    if found.markdown, !plan.startAfter, plan.listMarker == 0, let listed = markerAlignment(source: Array(plain.utf16), marker: marker, engine: engine) {
       plan.listMarker = listed.passed.first { $0.upperBound == plan.start }?.count ?? 0
     }
     if engine == .chromium, plan.beforeObject, type != .cursorBefore { throw refuseBeforeObject() }
@@ -801,6 +890,22 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
   } catch is MarkerFieldClosed {
     throw selectTextSecure
   }
+}
+
+/// A range no field reads: type_text, holding the caret to it, types nothing (`typingExpectation`).
+let selectionUnestablished = NSRange(location: NSNotFound, length: 0)
+
+/// The range a type_text right after must find selected (#359's `selectionWritten`): the confirmed read's
+/// AXSelectedTextRange, else that range read again, up to `attempts` times, else `selectionUnestablished`, so the typing
+/// guard holds closed (the high review of 3a745f14..3eb958a7: markers confirm a selection without the range, and with
+/// none recorded a late click could move the caret the text then goes to; #214 always records the range it wrote).
+func typingExpectation(_ confirmed: NSRange?, reread: () throws -> NSRange?, attempts: Int = 3, sleep: (Double) -> Void) rethrows -> NSRange {
+  if let confirmed { return confirmed }
+  for _ in 0..<attempts {
+    sleep(selectReadbackIntervalMs)
+    if let range = try reread() { return range }
+  }
+  return selectionUnestablished
 }
 
 /// #715's kept refusal: in a Chromium app's rich text, a selection ending right before an inline object (an image), or a
@@ -851,10 +956,12 @@ extension Engine {
   /// once the selection is confirmed.
   func markerSelect(_ route: MarkerRoute, type: TextSelectionType, target: ElementTarget, app: ResolvedApp, appPid: pid_t,
                     guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta,
-                    unbuilt: inout MarkerSelectRecord?) throws -> Any? {
+                    replanned: Bool = false, unbuilt: inout MarkerSelectRecord?) throws -> Any? {
     let ax = AXOps.live
     let field = route.field
     var wrote = false
+    // Once anything is written, the observation settles after it however the route ends (the high review's item 8).
+    defer { if wrote { context.connection.markActed(app) } }
     let outcome: MarkerRouteOutcome
     do {
       outcome = try runMarkerRoute(route.plan, type: type, field: field, write: { range in
@@ -868,21 +975,24 @@ extension Engine {
         return written
       }, now: ax.now, sleep: ax.sleep)
     } catch is MarkerFieldClosed {
-      if wrote { context.connection.markActed(app); throw selectClosedAfterWrite(app: app.displayName) }
+      if wrote { throw selectClosedAfterWrite(app: app.displayName) }
       throw selectTextSecure
     }
-    if wrote { context.connection.markActed(app) }
     switch outcome {
     case .unbuilt(let record): unbuilt = record; return nil
     case .writeRefused(let record):
-      meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, markers: record)
+      meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, markers: record, replanned: replanned)
       throw EngineError(name: "actionFailed", "The element did not accept the text selection.")
     case let .answered(check, record, judgement, last, reads, ms, caretStep):
-      meta.selectReadback = SelectReadbackRecord(written: nil, check: check, reads: reads, ms: ms, lastRange: last.range, markers: record)
+      meta.selectReadback = SelectReadbackRecord(written: nil, check: check, reads: reads, ms: ms, lastRange: last.range, markers: record, replanned: replanned)
       guard check == .confirmed else {
         throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: caretStep, reach: reach())
       }
-      if let range = last.range { clickOrdering.selectionWritten(pid: appPid, range: range) }
+      do {
+        clickOrdering.selectionWritten(pid: appPid, range: try typingExpectation(last.range, reread: { try markerSelectionRead(field).range }, sleep: ax.sleep))
+      } catch is MarkerFieldClosed {
+        throw selectClosedAfterWrite(app: app.displayName)
+      }
       return ["meta": meta.wire]
     }
   }

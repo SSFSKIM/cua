@@ -179,9 +179,21 @@ let selectTextSecure = EngineError(name: "selectionNotSettable",
 /// classification that fails before the attributed read, is refused with nothing more of it read and nothing searched,
 /// so no search can tell what it holds. A value read that fails searches nothing. With the Markdown, the attributed
 /// string's own text, the units its source offsets count in (#715's marker route aligns a Markdown match by it).
+/// The text select_text finds a request in: the value, and for a rich text the Markdown its attributed string maps to.
+typealias SelectionSearchText = (plain: String?, markdown: (text: String, offsets: [Int?])?, attributedText: String?)
+
+/// #715: the request against the field's text as read again after the focus (`now`), where it differs from the text it
+/// was found in before (`then`): found again there, nil where the text is the same, `selectTextNotFound` where it is no
+/// longer found (the high review of 3a745f14..3eb958a7: a plan judged against text the focus rendered anew writes a
+/// selection of other text that its own reads confirm).
+func refound(_ text: String, prefix: String, suffix: String, then: SelectionSearchText, now: SelectionSearchText) throws -> TextMatch? {
+  guard now.plain != then.plain || now.attributedText != then.attributedText else { return nil }
+  guard let again = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: now.markdown, plain: now.plain) else { throw selectTextNotFound }
+  return again
+}
+
 func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps,
-                         attributed: (AXUIElement, Int) -> NSAttributedString?) throws
-  -> (plain: String?, markdown: (text: String, offsets: [Int?])?, attributedText: String?) {
+                         attributed: (AXUIElement, Int) -> NSAttributedString?) throws -> SelectionSearchText {
   let plain: String?
   switch classifiedRead([kAXValueAttribute], request: { ax.batch(element, $0) }) {
   case .closed: throw selectTextSecure
@@ -577,6 +589,8 @@ struct SelectReadbackRecord: Equatable {
   var rangeBecause: MarkerRouteAbsence? = nil
   /// #715: the marker route's record where it was planned but built nothing (its `miss` says why).
   var unbuilt: MarkerSelectRecord? = nil
+  /// #715: the field's text changed under the focus, so the request was found and planned again in it.
+  var replanned = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["route": markers == nil ? "range" : "markers", "check": check.rawValue, "reads": reads, "ms": (ms * 10).rounded() / 10]
@@ -587,6 +601,7 @@ struct SelectReadbackRecord: Equatable {
     if let markers { wire["markers"] = markers.wire }
     if let rangeBecause { wire["rangeBecause"] = rangeBecause.rawValue }
     if let unbuilt { wire["unbuilt"] = unbuilt.wire }
+    if replanned { wire["replanned"] = true }
     return wire
   }
 }
@@ -774,9 +789,9 @@ extension Engine {
       meta.inputRoute = .action
       let ax = AXOps.live
       let checkAfterFocus = try selectionSettableBeforeFocus(target.element, ax: ax)
-      let searched = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax,
+      var searched = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax,
                                              attributed: attributedValue(of:length:))
-      guard let found = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: searched.markdown, plain: searched.plain) else {
+      guard var found = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: searched.markdown, plain: searched.plain) else {
         throw selectTextNotFound
       }
       // #214: the answers' fallbacks are out of reach in a Chrome page behind another window (`FallbackReach`), read
@@ -788,11 +803,15 @@ extension Engine {
       // #715: in a Chromium app's or a WebKit page's rich text, the selection goes by the field's own text markers
       // (MarkerSelect.swift), planned here from reads alone; a Chromium end right before an inline image is refused.
       let symbols = SelectMarkerSymbols.live
-      let planned = try markerRoutePlan(engine: webAccessibility.pageEngine(app.appPath), symbols: symbols,
-                                        settable: { ax.isSettable(target.element, selectedTextMarkerRangeAttribute) },
-                                        field: { symbols.map { MarkerField(.live(target.element, ax: ax, symbols: $0)) } }, found: found,
-                                        plain: searched.plain, attributed: searched.attributedText, type: selectionType,
-                                        refuseBeforeObject: { selectBeforeObjectRefused(app: app.displayName, type: selectionType, reach: reach()) })
+      let engine = webAccessibility.pageEngine(app.appPath)
+      let plan = {
+        try markerRoutePlan(engine: engine, symbols: symbols,
+                            settable: { ax.isSettable(target.element, selectedTextMarkerRangeAttribute) },
+                            field: { symbols.map { MarkerField(.live(target.element, ax: ax, symbols: $0)) } }, found: found,
+                            plain: searched.plain, attributed: searched.attributedText, type: selectionType,
+                            refuseBeforeObject: { selectBeforeObjectRefused(app: app.displayName, type: selectionType, reach: reach()) })
+      }
+      var planned = try plan()
       // #214: a plain match moved into the element's range space where it counts other units than its value; an end at
       // a block break no range can hold, or a start at one, is refused before anything is written.
       var match = found
@@ -818,12 +837,27 @@ extension Engine {
       // #715 (ruling 1708, condition 4): a field the wait read as a password field is asked nothing more, on either path,
       // even if it reads open again (the medium review of 3a745f14..62c445a6).
       if meta.pendingClick?.wait?.closed == true { throw selectTextSecure }
+      // #715: a request is judged against the text its write is made in (the high review of 3a745f14..3eb958a7). The
+      // field's text is read again after the focus, whose handlers can render it anew (Chromium's marker text shows no
+      // block break, so a break that moved leaves it as it was, and a range placed in the old text selects other text, or
+      // the same text at another place); where it changed, the request is found, planned and placed again in it, and one
+      // no longer found is refused with nothing written.
+      var replanned = false
+      let now = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax, attributed: attributedValue(of:length:))
+      if let again = try refound(text, prefix: prefix, suffix: suffix, then: searched, now: now) {
+        searched = now
+        found = again
+        match = again
+        planned = try plan()
+        replanned = true
+        if planned.route == nil { try place() }
+      }
       try guarding.checkInFlight()
       var rangeBecause = planned.absence
       var unbuilt: MarkerSelectRecord?
       if let route = planned.route {
         if let answer = try markerSelect(route, type: selectionType, target: target, app: app, appPid: appPid, guarding: guarding, context: context,
-                                         reach: reach, meta: &meta, unbuilt: &unbuilt) {
+                                         reach: reach, meta: &meta, replanned: replanned, unbuilt: &unbuilt) {
           return answer
         }
         // Planned, but not built after the focus: #214's range path, with its placement and refusals now.
@@ -843,6 +877,9 @@ extension Engine {
       case .read(let read): markersKnown = !read.absent.contains(selectedTextMarkerRangeAttribute)
       }
       var written = AXError.failure
+      // The person's intervention checked again right before the write: a marker build that came to nothing, and the
+      // placement after it, read the field for a while (the high review of 3a745f14..3eb958a7).
+      try guarding.checkInFlight()
       cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
         meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(CFRange(location: textRange.location, length: textRange.length))); return true }
         return written == .success
@@ -891,6 +928,7 @@ extension Engine {
       if match.range != found.range { record.valueRange = found.range }
       record.rangeBecause = rangeBecause
       record.unbuilt = unbuilt
+      record.replanned = replanned
       meta.selectReadback = record
       switch record.check {
       case .confirmed: return ["meta": meta.wire]

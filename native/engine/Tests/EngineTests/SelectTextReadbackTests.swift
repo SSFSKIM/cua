@@ -544,7 +544,8 @@ final class SelectTextReadbackTests: XCTestCase {
 /// units apart, and a step over a block's last character lands at the next block's start; its reads give fresh markers
 /// for the places written. WebKit's marker text shows one break between blocks, and its reads give back the markers
 /// written. Every marker call is counted, and the field can turn into a password field after a number of
-/// classifications (`closeAfter`).
+/// classifications (`closeAfter`). Every call that takes or gives a place in block 0 is logged (`reachedBefore`): block 0
+/// stands for a password field before the editor in the same document.
 final class FakeMarkerText {
   enum Kind { case chromium, webkit }
   /// `deep`: an item's first character given past its list marker (`deepItemStarts`).
@@ -555,6 +556,8 @@ final class FakeMarkerText {
   var drift = 0
   /// AXTextMarkerForIndex gives a marker only every `stride` units (WebKit's index skips a list marker's units).
   var stride = 1
+  /// AXIndexForTextMarker answers.
+  var indexes = true
   /// AXParagraphTextMarkerRangeForTextMarker and AXNextLineEndTextMarkerForTextMarker answer.
   var paragraphs = true
   var lineEnds = true
@@ -571,6 +574,8 @@ final class FakeMarkerText {
   /// The marker calls (parameterized names, batches of markers, writes) that reached the field; those made while it read
   /// as a password field; those not right after a classification-only request of their own.
   private(set) var asked: [String] = []
+  /// The calls that took a place in block 0, or a range with an end there, or gave one back.
+  private(set) var reachedBefore: [String] = []
   private(set) var askedClosed = 0
   private(set) var askedUnclassified = 0
   private var justClassified = false
@@ -604,9 +609,12 @@ final class FakeMarkerText {
   }
   /// Where a range from `p` starts reading: an item's start, list marker and all, for a deep place.
   private func textStart(_ p: Place) -> Int { p.deep ? offset(Place(block: p.block, offset: 0)) : offset(p) }
+  /// Block `b`'s start in the index's space (no list markers).
+  private func start(_ b: Int) -> Int { (0..<b).reduce(0) { $0 + blocks[$1].count + (kind == .webkit ? 1 : 0) } }
+  /// A place's index (AXIndexForTextMarker): AXTextMarkerForIndex's inverse, without its drift.
+  func index(of p: Place) -> Int { start(p.block) + p.offset }
   /// The place at index `g`, in the index's space (no list markers); at a block boundary in Chromium the next block's start.
   func place(at g: Int) -> Place? {
-    func start(_ b: Int) -> Int { (0..<b).reduce(0) { $0 + blocks[$1].count + (kind == .webkit ? 1 : 0) } }
     guard g >= 0, g <= start(blocks.count - 1) + blocks[blocks.count - 1].count else { return nil }
     for b in blocks.indices.reversed() where start(b) <= g {
       let o = min(g - start(b), blocks[b].count)
@@ -670,8 +678,19 @@ final class FakeMarkerText {
     if !justClassified { askedUnclassified += 1 }
     justClassified = false
   }
+  private func before(_ value: CFTypeRef?) -> Bool {
+    guard let value else { return false }
+    if let p = place(value) { return p.block == 0 }
+    if let (a, b) = ends(value) { return a.block == 0 || b.block == 0 }
+    return false
+  }
   func parameterized(_ name: String, _ parameter: CFTypeRef) -> CFTypeRef? {
     note(name)
+    let answer = answer(name, parameter)
+    if before(parameter) || before(answer) { reachedBefore.append(name) }
+    return answer
+  }
+  private func answer(_ name: String, _ parameter: CFTypeRef) -> CFTypeRef? {
     let fieldEnd = Place(block: blocks.count - 1, offset: blocks[blocks.count - 1].count)
     switch name {
     case "AXTextMarkerRangeForUIElement": return [marker(Place(block: 1, offset: 0)), marker(fieldEnd)] as CFArray
@@ -679,6 +698,7 @@ final class FakeMarkerText {
     case "AXNextTextMarkerForTextMarker": return place(parameter).flatMap(next).map(marker)
     case "AXPreviousTextMarkerForTextMarker": return place(parameter).flatMap(previous).map(marker)
     case "AXTextMarkerForIndex": return (parameter as? NSNumber).flatMap { place(at: ($0.intValue + drift) / stride * stride) }.map(marker)
+    case "AXIndexForTextMarker": return indexes ? place(parameter).map { NSNumber(value: index(of: $0)) } : nil
     case "AXParagraphTextMarkerRangeForTextMarker", "AXLineTextMarkerRangeForTextMarker":
       guard name == "AXLineTextMarkerRangeForTextMarker" || paragraphs, let p = place(parameter) else { return nil }
       return [marker(Place(block: p.block, offset: 0)), marker(Place(block: p.block, offset: blocks[p.block].count))] as CFArray
@@ -698,7 +718,6 @@ final class FakeMarkerText {
     if names.contains(where: { !classifyingAttributes.contains($0) }), !closed { note("batch") }
     for name in names where !classifyingAttributes.contains(name) {
       switch name {
-      case "AXStartTextMarker": read.values[name] = marker(Place(block: 0, offset: 0))
       case selectedTextMarkerRangeAttribute:
         guard let (a, b) = selected else { read.absent.insert(name); continue }
         if kind == .webkit, let writtenMarkers { read.values[name] = [writtenMarkers.0, writtenMarkers.1] as CFArray; continue }
@@ -766,19 +785,33 @@ extension SelectTextReadbackTests {
     // Chromium (run 50508425335): no unit between blocks in the marker text, an image as U+FFFC where the value shows two
     // breaks, list markers in both.
     let value = "plan\n1. beta step\nLogo \n\n after", marker = "plan1. beta stepLogo \u{FFFC} after"
-    let alignment = markerAlignment(source: Array(value.utf16), marker: Array(marker.utf16))!
+    let alignment = markerAlignment(source: Array(value.utf16), marker: Array(marker.utf16), engine: .chromium)!
     XCTAssertEqual(alignment.map[5], 4, "the list item's first unit, past the uncounted break")
     XCTAssertTrue(alignment.passed.isEmpty)
     XCTAssertEqual(alignment.map[value.utf16.count - 5], marker.utf16.count - 5, "after the image")
     // WebKit: one break where the value shows two, list markers the value does not show, an image the value does not show.
     let wk = "plan\n\nbeta step\n\nLogo  after", wkMarker = "plan\n2. beta step\nLogo \u{FFFC} after"
-    let w = markerAlignment(source: Array(wk.utf16), marker: Array(wkMarker.utf16))!
+    let w = markerAlignment(source: Array(wk.utf16), marker: Array(wkMarker.utf16), engine: .other)!
     XCTAssertEqual(w.passed, [5..<8], "\"2. \" passed over")
     XCTAssertEqual(w.map[6], 8)
-    XCTAssertNil(markerAlignment(source: Array("plan\n\nbeta".utf16), marker: Array("plan\nbeta x".utf16)), "both sides consumed whole")
-    XCTAssertNil(markerAlignment(source: Array("a b".utf16), marker: Array("ab".utf16)), "a text unit the marker text does not show")
-    XCTAssertNil(markerAlignment(source: Array("ab\ncd".utf16), marker: Array("ab\nxxxxxxxxxcd".utf16)), "no more than a list marker's length")
-    XCTAssertNotNil(markerAlignment(source: Array("100 USD".utf16), marker: Array("100\u{A0}USD".utf16)), "a no-break space as a space")
+    func aligned(_ v: String, _ m: String, _ engine: PageEngine) -> MarkerAlignment? { markerAlignment(source: Array(v.utf16), marker: Array(m.utf16), engine: engine) }
+    for engine in [PageEngine.chromium, .other] {
+      XCTAssertNil(aligned("plan\n\nbeta", "plan\nbeta x", engine), "both sides consumed whole")
+      XCTAssertNil(aligned("a b", "ab", engine), "a text unit the marker text does not show")
+      XCTAssertNil(aligned("ab\ncd", "ab\nxxxxxxxxxcd", engine), "no more than a list marker's length")
+      XCTAssertNotNil(aligned("100 USD", "100\u{A0}USD", engine), "a no-break space as a space")
+      // Words the marker text shows and the value does not are no list marker (the high review of 3a745f14..3eb958a7).
+      XCTAssertNil(aligned("x\n\nB", "x\nnot B", engine), "\"not \" is no list marker")
+      XCTAssertNil(aligned("x\nB", "xnot B", engine))
+      XCTAssertNil(aligned("x\n\nB", "x\n1. C", engine), "a list marker before other text")
+    }
+    // Only WebKit's lists show a marker the value does not, at an item's start, and the whole item must follow it.
+    XCTAssertNil(aligned("x\n2 of 3", "x2. 2 of 3", .chromium), "Chromium's value shows its list markers: none passed over")
+    XCTAssertEqual(aligned("x\n\n2 of 3", "x\n2. 2 of 3", .other)?.passed, [2..<5], "\"2. \" before \"2 of 3\", whatever the item's first character")
+    XCTAssertEqual(aligned("x\n\n2. Foo", "x\n2. 2. Foo", .other)?.passed, [2..<5], "an item whose own text begins like a list marker")
+    XCTAssertEqual(aligned("x\n\n1. Foo", "x\n1. Foo", .other)?.passed, [], "a paragraph that begins so, with no list")
+    XCTAssertNil(aligned("ab", "a1. b", .other), "never inside a block")
+    XCTAssertNil(aligned("x\n\n2 of 3 more", "x\n2. 2 of 3", .other), "the item's text, whole")
   }
 
   func testThePlanPlacesTheEdgesAndWhatTheySitBeside() {
@@ -856,9 +889,10 @@ extension SelectTextReadbackTests {
       let fake = FakeMarkerText(.chromium, field: markerDoc)
       fake.drift = drift
       let field = MarkerField(fake.ax)
-      let locator = try MarkerLocator(field: field, documentStart: fake.marker(Place(block: 0, offset: 0)), fieldRange: try field.fieldRange()!,
-                                      count: fake.markerText.utf16.count)!
-      XCTAssertEqual(locator.base, 5, "\"Title\" before the field")
+      XCTAssertNotNil(try field.fieldRange())
+      XCTAssertTrue(try field.establishSpan())
+      let locator = try XCTUnwrap(MarkerLocator(field: field, count: fake.markerText.utf16.count))
+      XCTAssertEqual(locator.span.lowerBound, 5, "\"Title\" before the field")
       let k = (fake.markerText as NSString).range(of: "core team").location
       let at = try locator.at(k)
       XCTAssertEqual(fake.place(at), Place(block: 2, offset: 12), "drift \(drift)")
@@ -873,14 +907,16 @@ extension SelectTextReadbackTests {
   func testAWalkOrSearchPastItsBoundGivesUp() throws {
     let locator = { (fake: FakeMarkerText) throws -> MarkerLocator in
       let field = MarkerField(fake.ax)
-      return try MarkerLocator(field: field, documentStart: fake.marker(Place(block: 0, offset: 0)), fieldRange: try field.fieldRange()!,
-                               count: fake.markerText.utf16.count)!
+      _ = try field.fieldRange()
+      _ = try field.establishSpan()
+      return try XCTUnwrap(MarkerLocator(field: field, count: fake.markerText.utf16.count))
     }
-    // Every index past the document's end: the search halves down to nothing within its bound.
+    // Every index past the document's end: the search halves down to the field's start within its bound, and the walk
+    // from there passes its own.
     let past = FakeMarkerText(.chromium, field: markerDoc)
     past.drift = 10_000
     let searched = try locator(past)
-    XCTAssertNil(try searched.at(120))
+    XCTAssertThrowsError(try searched.at(120)) { XCTAssertTrue($0 is MarkerNotLocated) }
     XCTAssertLessThanOrEqual(searched.probes, 12)
     // An index with a marker only every 64 units: the walk from its nearest marker would pass its bound.
     let sparse = FakeMarkerText(.chromium, field: markerDoc)
@@ -1020,6 +1056,8 @@ extension SelectTextReadbackTests {
   func testTheReadBackJudgesTextThenPlace() throws {
     let fake = FakeMarkerText(.chromium, field: markerDoc)
     let field = MarkerField(fake.ax)
+    _ = try field.fieldRange()
+    XCTAssertTrue(try field.establishSpan())
     let a = fake.marker(Place(block: 2, offset: 12)), b = fake.marker(Place(block: 2, offset: 21))
     // Chromium's reads: other markers ("m|block|offset|99") for the places.
     let fresh = { (p: Place) in "m|\(p.block)|\(p.offset)|99" as CFString }
@@ -1091,6 +1129,136 @@ extension SelectTextReadbackTests {
     XCTAssertFalse(wire.contains("m|"), wire)
     XCTAssertFalse(wire.contains("marketing"), wire)
     XCTAssertTrue(wire.contains("markers"), wire)
+  }
+
+  // The high review of 3a745f14..3eb958a7.
+
+  func testARequestIsFoundAgainInTheTextTheFocusRendered() throws {
+    // The focus rendered the blocks anew: Chromium's marker text shows no block break, so "XAB", "B" and "XA", "BB" both
+    // read "XABB", and the route's own check of its marker text cannot tell them apart; the value can.
+    let old = FakeMarkerText(.chromium, field: ["XAB", "B"]), new = FakeMarkerText(.chromium, field: ["XA", "BB"])
+    XCTAssertEqual(old.markerText, new.markerText)
+    let then: SelectionSearchText = (old.value, nil, nil)
+    XCTAssertNil(try refound("B\nB", prefix: "", suffix: "", then: then, now: then), "the same text: the plan stands")
+    XCTAssertThrowsError(try refound("B\nB", prefix: "", suffix: "", then: then, now: (new.value, nil, nil))) {
+      XCTAssertEqual(($0 as? EngineError)?.message, selectTextNotFound.message, "no longer there: nothing is written")
+    }
+    // Still there, at another place: found, planned and built again in the text as it now is.
+    let moved = FakeMarkerText(.chromium, field: ["Z", "XAB", "B"])
+    let again = try XCTUnwrap(try refound("B\nB", prefix: "", suffix: "", then: then, now: (moved.value, nil, nil)))
+    XCTAssertEqual(again.range, NSRange(location: 4, length: 3))
+    XCTAssertEqual(check(try route(moved, "B\nB")), .confirmed)
+    XCTAssertEqual(moved.selected.map { [$0.0, $0.1] }, [Place(block: 2, offset: 2), Place(block: 3, offset: 1)])
+    XCTAssertNotNil(try refound("B", prefix: "", suffix: "", then: ("XAB", nil, "XAB"), now: ("XAB", nil, "XAB ")), "the attributed string counts too")
+  }
+
+  func testOnlyAListItemsOwnMarkerIsPassedOver() throws {
+    // WebKit's "2. " before an item whose text begins "2": the item's text, whole, follows its marker.
+    for text in ["2 of 3", "2", "of 3"] {
+      let fake = FakeMarkerText(.webkit, field: ["Steps", "1 of 3", "2 of 3"])
+      fake.listMarkers = [2: Array("1. ".utf16), 3: Array("2. ".utf16)]
+      let outcome = try route(fake, text, prefix: text == "of 3" ? "2 " : "")
+      XCTAssertEqual(check(outcome), .confirmed, "\(text): \(String(describing: record(outcome)))")
+      XCTAssertEqual(fake.selected?.0.block, 3, text)
+      XCTAssertEqual(fake.selected?.0.offset, text == "of 3" ? 2 : 0, text)
+    }
+    // Chromium's value shows its list markers: the texts align unit for unit.
+    let chromium = FakeMarkerText(.chromium, field: ["Steps", "1. 1 of 3", "2. 2 of 3"])
+    XCTAssertEqual(check(try route(chromium, "2 of 3")), .confirmed)
+    XCTAssertEqual(chromium.selected.map { [$0.0, $0.1] }, [Place(block: 3, offset: 3), Place(block: 3, offset: 9)])
+    // Words the marker text shows that no list explains: nothing is planned.
+    let words = FakeMarkerText(.webkit, field: ["Steps", "B"])
+    words.listMarkers = [2: Array("not ".utf16)]
+    XCTAssertNil(try route(words, "B"))
+    XCTAssertEqual(words.writes, 0)
+  }
+
+  func testNoMarkerReadReachesAPasswordFieldBeforeTheEditor() throws {
+    // Block 0 stands for a password field above the editor in the same document: no read takes a place in it or a range
+    // with an end there, and no walk, paragraph or line read starts there. Only the index, where it drifts, gives a place
+    // there, which its own index read holds outside (a number, no text) and nothing is passed.
+    let positionOnly: Set<String> = ["AXTextMarkerForIndex", "AXIndexForTextMarker"]
+    for kind in [FakeMarkerText.Kind.chromium, .webkit] {
+      for drift in [0, 1, -1, -6] {
+        for (text, type) in [("Quarterly", TextSelectionType.text), ("Quarterly plan", .text), ("Quarterly", .cursorBefore), ("core team", .text),
+                             ("\nThen", .text), ("thumbs", .cursorAfter)] {
+          let fake = FakeMarkerText(kind, field: markerDoc, before: "hunter2 secret")
+          fake.drift = drift
+          let at = "\(kind), drift \(drift): \(text) (\(type))"
+          let outcome = try route(fake, text, type: type)
+          XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
+          XCTAssertEqual(fake.reachedBefore.filter { !positionOnly.contains($0) }, [], at)
+          if drift >= 0 { XCTAssertEqual(fake.reachedBefore, [], at) }
+        }
+      }
+    }
+    // The field's own reads: none of a range that leaves it, no step out of it.
+    let fake = FakeMarkerText(.chromium, field: markerDoc, before: "hunter2 secret")
+    let field = MarkerField(fake.ax)
+    _ = try field.fieldRange()
+    XCTAssertTrue(try field.establishSpan())
+    let secret = fake.marker(Place(block: 0, offset: 2)), start = try XCTUnwrap(field.ends?.start), end = try XCTUnwrap(field.ends?.end)
+    let asked = fake.asked.count
+    XCTAssertNil(try field.text(from: secret, to: start))
+    XCTAssertNil(try field.text(from: secret, to: end), "nor one that spans the field")
+    XCTAssertNil(try field.previous(start))
+    XCTAssertNil(try field.next(end))
+    XCTAssertNil(try field.samePlace(secret, start))
+    XCTAssertNil(try field.lineRange(secret))
+    XCTAssertNil(try field.marker(forIndex: 2))
+    XCTAssertEqual(fake.asked[asked...].filter { $0 != "AXIndexForTextMarker" }, [], "only the index reads that hold it outside")
+    XCTAssertFalse(fake.reachedBefore.isEmpty, "the log sees them")
+    XCTAssertTrue(fake.reachedBefore.allSatisfy(positionOnly.contains))
+    // A field whose index cannot be read builds nothing and writes nothing.
+    let unindexed = FakeMarkerText(.chromium, field: markerDoc)
+    unindexed.indexes = false
+    let outcome = try route(unindexed, "beta step")
+    guard case .unbuilt = outcome else { return XCTFail("\(String(describing: outcome))") }
+    XCTAssertEqual(record(outcome)?.miss, .field)
+    XCTAssertEqual(unindexed.writes, 0)
+  }
+
+  func testTheTypingGuardHoldsWhenNoRangeReadsBack() {
+    let range = NSRange(location: 3, length: 4)
+    var sleeps = 0
+    XCTAssertEqual(typingExpectation(range, reread: { XCTFail("read again"); return nil }, sleep: { _ in sleeps += 1 }), range)
+    XCTAssertEqual(sleeps, 0)
+    var answers: [NSRange?] = [nil, range]
+    XCTAssertEqual(typingExpectation(nil, reread: { answers.removeFirst() }, sleep: { _ in sleeps += 1 }), range, "read again")
+    XCTAssertEqual(sleeps, 2)
+    var reads = 0
+    let none = typingExpectation(nil, reread: { reads += 1; return nil }, sleep: { _ in })
+    XCTAssertEqual(none, selectionUnestablished)
+    XCTAssertEqual(reads, 3)
+    // type_text then waits for a range no field reads, types nothing and answers typeUnconfirmed (selectionChanged).
+    XCTAssertEqual(baselineWait(selection: none, pointerPending: false), .selection(none))
+    var clock = 0.0
+    let wait = awaitRange(.equals(none), read: { .sample(NSRange(location: 3, length: 4)) }, now: { clock }, sleep: { clock += $0 })
+    XCTAssertFalse(wait.met)
+  }
+
+  func testBlankParagraphsAtTheFieldsEdgesAreWhereTheyLie() throws {
+    // Chromium's marker text counts no break for a blank paragraph at the field's start or end: an edge there is the
+    // field's own start or end only where the request takes the break.
+    let rows: [([String], String, TextSelectionType, Place, Place)] = [
+      (["A", "B", ""], "A\n", .text, Place(block: 1, offset: 0), Place(block: 2, offset: 0)),
+      (["A", "B", ""], "B", .text, Place(block: 2, offset: 0), Place(block: 2, offset: 1)),
+      (["A", "B", ""], "B\n", .text, Place(block: 2, offset: 0), Place(block: 3, offset: 0)),
+      (["", "Hello"], "\nHello", .text, Place(block: 1, offset: 0), Place(block: 2, offset: 5)),
+      (["", "Hello"], "Hello", .text, Place(block: 2, offset: 0), Place(block: 2, offset: 5)),
+      (["", "Hello"], "Hello", .cursorBefore, Place(block: 2, offset: 0), Place(block: 2, offset: 0)),
+      (["Hello", ""], "Hello\n", .text, Place(block: 1, offset: 0), Place(block: 2, offset: 0)),
+      (["Hello", ""], "Hello", .cursorAfter, Place(block: 1, offset: 5), Place(block: 1, offset: 5)),
+    ]
+    for kind in [FakeMarkerText.Kind.chromium, .webkit] {
+      for (field, text, type, start, end) in rows {
+        let fake = FakeMarkerText(kind, field: field)
+        let at = "\(kind): \(text.debugDescription) (\(type)) in \(field)"
+        let outcome = try route(fake, text, type: type)
+        XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
+        XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [start, end], at)
+      }
+    }
   }
 
   // The answers.

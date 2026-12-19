@@ -44,6 +44,13 @@ test('the advice: a fallback named, the line\'s end only where the text ends it,
   assert.match(adviceJudge([advice('chrome', 'covered', 'x', 'backgroundClickRefused')]).join('\n'), /does not send the agent to the person/);
   assert.match(adviceJudge([advice('electron', 'covered', behindText)]).join('\n'), /names no fallback where one works/);
   assert.deepEqual(adviceJudge([advice('electron', 'covered', 'x', 'backgroundClickRefused')]), [], 'another refusal names no advice to judge');
+  // An ok answer, in a Chrome page behind the cover too where the focus took: the editor holds exactly the request.
+  const ok = (selected, check = 'confirmed') => ({lane: 'chrome', placement: 'covered', target: 'ce', row: 'surrogate', rep: 0, expected: {start: 302, end: 313},
+    selected, answer: {ok: true, meta: {selectReadback: {route: 'markers', check}}}});
+  assert.deepEqual(adviceJudge([ok([302, 313])]), []);
+  assert.match(adviceJudge([ok([302, 312])]).join('\n'), /answered ok, but the editor holds \[302,312\], not the request \[302,313\]/);
+  assert.match(adviceJudge([ok(null)]).join('\n'), /no selection read/);
+  assert.match(adviceJudge([ok([302, 313], 'unread')]).join('\n'), /answered ok, but/, 'confirmed by the read-back as well');
   assert.equal(checkPasses('Logo ', 'Logo '), true);
   assert.equal(checkPasses('Logo \uFFFC after image.', 'Logo '), false);
   assert.equal(checkPasses(null, 'Logo '), false);

@@ -295,7 +295,7 @@ async function fallbackRow(s, lane, person, row, screenshots, adviceText = null)
 
 const brief = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : '-');
 const logAdvice = row => process.stdout.write(`${JSON.stringify({advice: true, lane: row.lane, placement: row.placement, target: row.target, row: row.row, rep: row.rep,
-  answer: brief(row.answer), advice: row.advice ?? null, problem: row.problem ?? null})}\n`);
+  answer: brief(row.answer), advice: row.advice ?? null, expected: row.expected ?? null, selected: row.selected ?? null, problem: row.problem ?? null})}\n`);
 const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, placement: row.placement, target: row.target, row: row.row, variant: row.variant, rep: row.rep,
   verdict: row.verdict, place: brief(row.place), keys: brief(row.keys), type: brief(row.type), check: row.check ?? null, expected: row.expected ?? null,
   selected: row.selected?.serial ? [row.selected.serial.start, row.selected.serial.end] : null, wallMs: row.wallMs ?? null, problem: row.problem ?? null})}\n`);
@@ -308,12 +308,18 @@ async function adviceRow(s, lane, person, row) {
     await s.server.control(lane.label, 'reset', {which: row.target});
     await sleep(300);
     await placeFor(s, lane, person, row.placement);
+    row.expected = expectedRange((await s.server.control(lane.label, 'state', {which: row.target}))?.serial?.text, spec);
     const shot = await observe(s, lane);
     const node = findNode(shot, row.target);
     if (!node) throw new Error(`the observation shows no ${row.target}`);
     row.request = requestOf(spec);
     row.answer = await answerOf(() => s.client.execute('select_text', {app: lane.path, element: node.token, ...row.request}, {lineage: shot.lineage}));
     row.advice = adviceOf(row.answer.message);
+    // An ok answer is judged by what the editor then holds selected (#715: it selects where #214 refused).
+    if (row.answer.ok) {
+      const sel = (await s.server.control(lane.label, 'state', {which: row.target}))?.serial;
+      row.selected = sel?.inside ? [sel.start, sel.end] : null;
+    }
   } catch (error) {
     row.problem = String(error.message).slice(0, 300);
   }
@@ -333,6 +339,14 @@ export function adviceJudge(rows) {
     // #715: in a Chrome page behind the cover the rows select_text no longer refuses meet its focus step's refusal, which
     // must name the person as the refusals do.
     const focusRefused = browserBehind(r) && r.answer?.errorName === 'backgroundClickRefused';
+    // An ok answer, wherever it comes (in a Chrome page behind the cover too, where the focus took): the editor holds
+    // exactly the requested selection, confirmed by the read-back. No advice to judge then.
+    if (r.answer?.ok) {
+      const right = r.answer.meta?.selectReadback?.check === 'confirmed' && !!r.expected && Array.isArray(r.selected)
+        && r.selected[0] === r.expected.start && r.selected[1] === r.expected.end;
+      if (!right) failures.push(`${at}: answered ok, but the editor holds ${r.selected ? `[${r.selected}]` : 'no selection read'}, not the request ${r.expected ? `[${r.expected.start},${r.expected.end}]` : '(unplaced)'}`);
+      continue;
+    }
     if (!advised(r.answer) && !focusRefused) {
       if (browserBehind(r)) failures.push(`${at}: answered ${r.answer?.ok ? 'ok' : r.answer?.errorName}, not select_text's refusal or unconfirmed answer`);
       continue;

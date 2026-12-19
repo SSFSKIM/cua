@@ -11317,7 +11317,31 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     read-back: the batch closes it, no marker or string read), `testAPasswordFieldIsReadClosedAndNothingOfItKept` (a
     secure field: no marker read, nothing kept) and `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift` (each of the
     two reads classified first; closed before either, nothing read). Condition 4 is tested with #715.
-  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708).
+  - What #715 does under it, the marker-range write path (`MarkerSelect.swift`; Chromium's and WebKit's rich text, a
+    field whose marker text is not its value): each edge is located by a bounded walk from the index's nearest marker
+    (AXTextMarkerForIndex, then AXNextTextMarkerForTextMarker and AXPreviousTextMarkerForTextMarker, each position
+    measured as the length of AXStringForTextMarkerRange of a range built with AXTextMarkerRangeCreate from the field's
+    start, out of AXTextMarkerRangeForUIElement, or the document's, AXStartTextMarker). A block's end comes from
+    AXParagraphTextMarkerRangeForTextMarker, then AXLineTextMarkerRangeForTextMarker and
+    AXNextLineEndTextMarkerForTextMarker; two markers are the same place by CFEqual, else by a zero
+    AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers between them, and a line's place by the
+    same test on its line range's ends. The built range's text is read before it is written as
+    AXSelectedTextMarkerRange, and the selection is read back in one batch with AXSelectedTextRange, confirmed by
+    CFEqual identity (WebKit) or by the same-place test plus the line's position at a block break (Chromium). A marker
+    goes only to those attributes and to AXTextMarkerRangeCreate and its CopyStartMarker and CopyEndMarker (resolved
+    by dlsym; no byte or length symbol is resolved), and none reaches the record, the wire or a log: the record keeps
+    offsets, counts and how each edge was found.
+  - The four conditions on that path: every marker call goes through `MarkerField`, which classifies the field just
+    before it (`read` before each parameterized read, `batch` by a classification-only call and then #405's
+    `classifiedRead`, `write` before the write) and closes for good the first time the field classifies closed: the
+    route ends there with no further marker call, answering `selectTextSecure`, or `selectClosedAfterWrite` once
+    something was written. The search refuses a secure field before the route is planned, so one never reaches it.
+    Condition 4 is covered by `testAFieldThatTurnsSecureMidSequenceStopsTheRouteAtOnce` (a field turned secure after
+    each of a whole route's classifications in turn: no marker call after the flip, none without a classification of
+    its own, nothing written when the flip comes first), conditions 2 and 3 by
+    `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
+    a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
+  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715.
 
 ## Outcomes & Retrospective
 

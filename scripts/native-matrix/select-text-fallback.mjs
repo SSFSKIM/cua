@@ -17,6 +17,10 @@
 // editor's text after it (the requested text replaced by the marker and nothing else). Every row runs in front and
 // behind the person's TextEdit.
 //
+// #715 adds a third way, select_text's own selection (`direct`: the row's own request, its text or its caret, by the
+// field's text markers), then type_text of the marker: the typed text must come out exactly right in the DOM (type_text's
+// own ok or unconfirmed answer is #716's, counted apart).
+//
 // #214's final review adds two things. Before each row's fallbacks, select_text with the row's own request, as the
 // agent first tries it (`advice`): its answer's fallback sentence is judged, the line's end named only where the text
 // ends the line and the selection checked before typing, and in a Chrome page behind the cover no click and no
@@ -62,7 +66,7 @@ export const ROWS_BY_LANE = Object.freeze({
   electron: ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage'],
   safari: ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage', 'reported', 'italic', 'caretBefore'],
 });
-export const PLACES_BY_LANE = Object.freeze({chrome: ['select', 'click'], electron: ['select', 'click'], safari: ['click']});
+export const PLACES_BY_LANE = Object.freeze({chrome: ['select', 'click', 'direct'], electron: ['select', 'click', 'direct'], safari: ['click', 'direct']});
 
 const segmenter = new Intl.Segmenter('en', {granularity: 'grapheme'});
 export const graphemes = text => [...segmenter.segment(text)].length;
@@ -73,6 +77,7 @@ export const graphemes = text => [...segmenter.segment(text)].length;
 export function variantsOf(lane, row) {
   const out = [];
   for (const place of PLACES_BY_LANE[lane] ?? []) {
+    if (place === 'direct') { out.push({place, extend: 'none'}); continue; }
     if (row.caret) {
       if (place === 'select' && row.caret === 'after') out.push({place, extend: 'arrows'}, {place, extend: 'lineEnd'});
       else out.push({place, extend: 'none'});
@@ -107,10 +112,14 @@ export const checkPasses = (selectedText, want) => typeof selectedText === 'stri
 // AXSelectedText misread a selection made by keys, run 50505993142), stood in for here by the page's own selection, which
 // is what a screenshot shows; else by getAXState()'s selected text, the trailer, as the refusals in Chromium's rich text
 // allow (it read every right selection and every overrun there, run 50505993142).
-export const checkBy = adviceText => (/check (the selection|where the caret is) in a screenshot/.test(String(adviceText ?? '')) ? 'screenshot' : 'getAXState');
+// #715: a row whose select_text answered ok names no check; there `macos/typing.md`'s own rule holds, a screenshot where
+// the field is Safari's.
+export const checkBy = (adviceText, lane = null) => (/check (the selection|where the caret is) in a screenshot/.test(String(adviceText ?? ''))
+  || (!adviceText && lane === 'safari') ? 'screenshot' : 'getAXState');
 
 // The press_key sequence of a variant (space-separated presses, one call), or null when no key is pressed.
 export function keysOf(row, variant) {
+  if (variant.place === 'direct') return null;
   const keys = [];
   if (variant.place === 'select') keys.push(...(row.select.keys ?? []));
   if (row.caret === 'after' && variant.place === 'select') {
@@ -167,14 +176,19 @@ export function fallbackTable(rows) {
 // (not on text right before an image, whose text range takes the image: selectUnconfirmed) or by a click, in front and,
 // in the Electron fixture, behind the cover; on Safari's by a click, in front and behind it. A Chrome for Testing page
 // behind the cover took neither (select_text: backgroundClickRefused; a click placed no caret), and no claim names it.
+// #715: select_text's own selection on every row but, in Chromium, the text right before the image (still refused), and
+// a Chrome for Testing page behind the cover (its focus refused).
 const SELECT_ROWS = ['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak'];
 export const CLAIMS = Object.freeze([
   ...[['chrome', 'front'], ['electron', 'front'], ['electron', 'covered']].flatMap(([lane, placement]) => [
     {lane, placement, place: 'select', rows: SELECT_ROWS},
     {lane, placement, place: 'click'},
+    {lane, placement, place: 'direct', rows: SELECT_ROWS},
   ]),
   {lane: 'safari', placement: 'front', place: 'click'},
   {lane: 'safari', placement: 'covered', place: 'click'},
+  {lane: 'safari', placement: 'front', place: 'direct'},
+  {lane: 'safari', placement: 'covered', place: 'direct'},
 ]);
 export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS, adviceRows = true} = {}) {
   const failures = [];
@@ -243,7 +257,9 @@ async function fallbackRow(s, lane, person, row, screenshots, adviceText = null)
     const node = findNode(shot, row.target);
     if (!node) throw new Error(`the observation shows no ${row.target}`);
     const t0 = Date.now();
-    if (row.variant.place === 'select') {
+    if (row.variant.place === 'direct') {
+      row.place = await answerOf(() => s.client.execute('select_text', {app: lane.path, element: node.token, ...requestOf(spec)}, {lineage: shot.lineage}));
+    } else if (row.variant.place === 'select') {
       row.place = await answerOf(() => s.client.execute('select_text', {app: lane.path, element: node.token, text: spec.select.text, selection_type: 'cursor_before'},
         {lineage: shot.lineage}));
     } else {
@@ -258,8 +274,8 @@ async function fallbackRow(s, lane, person, row, screenshots, adviceText = null)
     await sleep(250);
     row.selected = await control('state');
     // The check the advice names before typing, on a checked row: what the observation reports selected.
-    if (spec.checked && row.place.ok && (!row.keys || row.keys.ok)) {
-      const seen = await observe(s, lane), by = checkBy(adviceText), sel = row.selected?.serial, want = row.expected;
+    if (spec.checked && row.variant.place !== 'direct' && row.place.ok && (!row.keys || row.keys.ok)) {
+      const seen = await observe(s, lane), by = checkBy(adviceText, row.lane), sel = row.selected?.serial, want = row.expected;
       const shown = !!sel && !!want && sel.inside && sel.start === want.start && sel.end === want.end;
       row.check = {by, selectedText: seen?.selectedText ?? null, pass: by === 'screenshot' ? shown : checkPasses(seen?.selectedText, spec.want)};
     }
@@ -314,7 +330,10 @@ export function adviceJudge(rows) {
   for (const r of rows) {
     const at = `advice ${r.lane} ${r.placement} ${r.target} ${r.row} rep ${r.rep}`;
     if (r.problem) { failures.push(`${at}: ${r.problem}`); continue; }
-    if (!advised(r.answer)) {
+    // #715: in a Chrome page behind the cover the rows select_text no longer refuses meet its focus step's refusal, which
+    // must name the person as the refusals do.
+    const focusRefused = browserBehind(r) && r.answer?.errorName === 'backgroundClickRefused';
+    if (!advised(r.answer) && !focusRefused) {
       if (browserBehind(r)) failures.push(`${at}: answered ${r.answer?.ok ? 'ok' : r.answer?.errorName}, not select_text's refusal or unconfirmed answer`);
       continue;
     }
@@ -370,7 +389,7 @@ async function run(s, scratch, person, report, reps) {
 
 const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v).replace(/[\u00A0\u2028\u2029\uFFFC]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 export function render(report) {
-  const lines = [`# select-text-fallback (#214): ${report.result}`, ''];
+  const lines = [`# select-text-fallback (#214, #715): ${report.result}`, ''];
   for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${q(v)}`);
   if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
   lines.push(`- reps: ${report.reps}, marker ${q(MARKER)}`);

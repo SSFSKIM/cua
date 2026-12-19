@@ -1,10 +1,12 @@
-// The select-text gate's reading and judge (scripts/native-matrix/select-text-hosted.mjs; #214): its port of main's
-// search gives the ranges the engine's own tests pin (native/engine ElementMethodTests.swift, TextSelectionTests), a
-// row is judged by what the target itself holds selected, and the verdict needs main's wrong success, the branch's
-// none, and no right selection answered selectUnconfirmed.
+// The select-text gates' reading and judge (scripts/native-matrix/select-text-hosted.mjs; #214, #715): its port of
+// main's search gives the ranges the engine's own tests pin (native/engine ElementMethodTests.swift, TextSelectionTests),
+// a row is judged by what the target itself holds selected (a rich editor's by the page's serial form, block breaks
+// counted), and the verdict needs main's wrong success, #214's head's refusals to lift, this checkout's engine's none
+// over a wrong selection, every lifted row confirmed by the marker route, and the plain controls as #214's head left them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cost, engineRange, expectedOf, markdownMapped, secureVerdict, selectionKept, selectionVerdict, sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {cost, costAgainst, engineRange, expectedOf, liftedBy214, markdownMapped, requestOf, secureVerdict, selectionKept, selectionVerdict, serialExpected,
+  sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
 
 const run = (location, length, font) => ({location, length, keys: font ? ['AXFont'] : [], ...(font ? {font} : {})});
 
@@ -53,55 +55,104 @@ test('a row is judged by what the target holds selected, never by the engine\'s 
     'the same words at another occurrence than prefix and suffix place');
 });
 
-const report = (rows, extra = {}) => ({reps: 3, lanes: {chrome: {done: true}}, rows: rows.map(r => ({...r, verdict: selectionVerdict(r)})), minimized: [], ...extra});
-const wrongDom = {inside: true, pm: {text: 'marketing. Old', empty: false}};
+// A rich editor's serial reads (#715): the editor's text with each block's start as U+2029, and the selection's ends.
+const SERIAL = 'Old plans retire.\u2029beta step\u2029Then\u2029Logo \uFFFC after';
+const serial = (start, end, inside = true) => ({serial: {text: SERIAL, start, end, inside}});
+const rich = (over = {}) => ({lane: 'chrome', placement: 'front', target: 'pm', phrase: {id: 'ordered', text: 'beta step'}, rep: 0,
+  answer: {ok: true, meta: {selectReadback: {route: 'markers', check: 'confirmed'}}}, domBefore: serial(null, null, false), dom: serial(18, 27), ...over});
 
-test('the verdict needs main\'s wrong success, none on the branch, and no right selection refused', () => {
-  const main = report([row({wallMs: 40}), row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: true, meta: {}}, wallMs: 50})]);
-  const branch = report([row({wallMs: 45}), row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}, wallMs: 540})]);
-  const judged = verdict({main, branch});
-  assert.equal(judged.pass, true, judged.failures.join('; '));
-  assert.equal(judged.main.wrongSuccess, 1);
-  assert.equal(judged.branch.unconfirmed, 1);
-  assert.equal(judged.branch.falseUnconfirmed, 0);
-
-  const falseRefusal = report([row({answer: {ok: false, errorName: 'selectUnconfirmed'}}), branch.rows[1]]);
-  assert.match(verdict({main, branch: falseRefusal}).failures.join('\n'), /selectUnconfirmed over 1 right/);
-  const wrongOk = report([row(), row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom})]);
-  assert.match(verdict({main, branch: wrongOk}).failures.join('\n'), /answered ok over 1 wrong/);
-  const noted = report([row({answer: {ok: true, meta: {selectReadback: {check: 'unread'}}}}), branch.rows[1]]);
-  assert.match(verdict({main, branch: noted}).failures.join('\n'), /only with a note/);
-  assert.match(verdict({main: report([row()]), branch}).failures.join('\n'), /control did not show the defect/);
-  assert.match(verdict({main, branch: {...branch, reps: 1}}).failures.join('\n'), /ran 1 reps/);
-  assert.match(verdict({main, branch: report([row({dom: null}), branch.rows[1]])}).failures.join('\n'), /could not be read/);
-  assert.equal(verdict({main: null, branch}).pass, false);
-
-  const ordered = {id: 'ordered', text: 'beta step'};
-  const refused = report([row(), row({phrase: ordered, dom: wrongDom, domBefore: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
-  assert.equal(verdict({main, branch: refused}).pass, true, verdict({main, branch: refused}).failures.join('; '));
-  const moved = report([row(), row({phrase: ordered, dom: wrongDom, domBefore: {inside: true, pm: {text: '', empty: true, before: '', after: 'Quarterly pl'}},
-    answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
-  assert.equal(selectionKept(moved.rows[1]), false);
-  assert.match(verdict({main, branch: moved}).failures.join('\n'), /chrome\/pm\/ordered rep 0 refused, but the editor's selection changed/);
-  const unread = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectionNotSettable'}}), branch.rows[1]]);
-  assert.match(verdict({main, branch: unread}).failures.join('\n'), /was not read before and after/);
-  const unrefused = report([row(), row({phrase: ordered, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}}), branch.rows[1]]);
-  assert.match(verdict({main, branch: unrefused}).failures.join('\n'), /chrome\/pm\/ordered rep 0 answered selectUnconfirmed where the block-break refusal is due/);
-  const unconfirmed = report([row({answer: {ok: false, errorName: 'selectUnconfirmed'}, dom: wrongDom}), branch.rows[1]]);
-  assert.match(verdict({main, branch: unconfirmed}).failures.join('\n'), /chrome\/pm\/reported rep 0 answered selectUnconfirmed where a confirmed selection is due/);
+test('a rich editor\'s row is judged by the serial form, so a block\'s end reads apart from the break after it', () => {
+  assert.deepEqual(serialExpected(rich()), {start: 18, end: 27});
+  assert.equal(selectionVerdict(rich()), 'right');
+  assert.equal(selectionVerdict(rich({dom: serial(18, 28)})), 'wrong', 'the break taken with the selection');
+  assert.equal(selectionVerdict(rich({dom: serial(18, 27, false)})), 'wrong', 'outside the editor');
+  assert.equal(selectionVerdict(rich({phrase: {id: 'fromBreak', text: '\nThen', want: '\u2029Then'}, dom: serial(27, 32)})), 'right');
+  assert.equal(selectionVerdict(rich({phrase: {id: 'fromBreak', text: '\nThen', want: '\u2029Then'}, dom: serial(28, 32)})), 'wrong', 'the break left out');
+  assert.equal(selectionVerdict(rich({phrase: {id: 'caretAfter', text: 'retire.', type: 'cursor_after'}, dom: serial(17, 17)})), 'right');
+  assert.equal(selectionVerdict(rich({phrase: {id: 'caretAfter', text: 'retire.', type: 'cursor_after'}, dom: serial(18, 18)})), 'wrong', 'the next block\'s start');
+  assert.equal(selectionVerdict(rich({phrase: {id: 'step', text: 'step', prefix: 'beta '}, dom: serial(23, 27)})), 'right');
+  assert.equal(selectionVerdict(rich({domBefore: null})), 'right', 'without the serial reads, the DOM\'s text as #214 judged');
+  assert.equal(requestOf({from: 'flat.', to: 'Then'}, 'keep it flat.\n\nThen we'), 'flat.\n\nThen');
+  assert.equal(requestOf({from: 'flat.', to: 'Then'}, 'nothing'), null);
+  assert.equal(requestOf({text: 'x', from: 'a'}, 'a'), 'x');
 });
 
-test('the tally and the cost', () => {
-  const r = report([row({wallMs: 10}), row({wallMs: 30}), row({wallMs: 20, answer: {ok: false, errorName: 'textNotFound'}, dom: {inside: true, pm: {text: '', empty: true}}})]);
+test('what each row must answer, and the rows #214\'s head answered as #715 lifts', () => {
+  assert.equal(expectedOf(rich()), 'markers');
+  assert.equal(expectedOf(rich({phrase: {id: 'beforeImage'}})), 'refused', 'Chromium\'s end before the image');
+  assert.equal(expectedOf(rich({lane: 'safari', phrase: {id: 'beforeImage'}})), 'markers', 'Safari\'s is selected');
+  assert.equal(expectedOf(rich({lane: 'electron', placement: 'covered', target: 'ce'})), 'markers');
+  assert.equal(expectedOf(rich({placement: 'covered'})), 'as214', 'a Chrome page behind the cover takes no focus');
+  assert.equal(expectedOf(rich({target: 'input'})), 'range');
+  assert.equal(expectedOf({lane: 'textedit', target: 'document', phrase: {id: 'reported'}}), 'range');
+  assert.equal(expectedOf(rich({target: 'secure'})), 'closed');
+  assert.equal(liftedBy214(rich({answer: {ok: false, errorName: 'selectionNotSettable'}})), true);
+  assert.equal(liftedBy214(rich({phrase: {id: 'beforeImage'}, answer: {ok: false, errorName: 'selectionNotSettable'}})), false, 'still refused');
+  assert.equal(liftedBy214(rich({lane: 'safari', answer: {ok: false, errorName: 'selectUnconfirmed'}})), true);
+  assert.equal(liftedBy214(rich({answer: {ok: false, errorName: 'selectUnconfirmed'}})), false, 'Chromium\'s unconfirmed is not what #715 lifts');
+  assert.equal(liftedBy214(rich({placement: 'covered', answer: {ok: false, errorName: 'selectionNotSettable'}})), false);
+  assert.equal(liftedBy214(rich({target: 'input', answer: {ok: false, errorName: 'selectionNotSettable'}})), false);
+});
+
+const report = (rows, extra = {}) => ({reps: 3, lanes: {chrome: {done: true}}, rows: rows.map(r => ({...r, verdict: selectionVerdict(r)})), minimized: [], ...extra});
+const refused214 = {ok: false, errorName: 'selectionNotSettable', meta: {}};
+const plainRow = (over = {}) => ({lane: 'chrome', placement: 'front', target: 'input', phrase: {id: 'word', text: 'gamma'}, rep: 0,
+  answer: {ok: true, meta: {selectReadback: {route: 'range', check: 'confirmed'}}}, dom: {inside: true, domText: 'gamma', collapsed: false, before: 'alpha beta ', after: ' \u{1F600} delta'}, ...over});
+
+test('the verdict: main\'s wrong success, #214\'s refusals lifted to confirmed marker selections, the plain controls unchanged', () => {
+  const main = report([rich({answer: {ok: true, meta: {}}, dom: serial(18, 28)}), plainRow()], {reps: 1});
+  const pr214 = report([rich({answer: refused214, dom: serial(null, null, false)}), plainRow()], {reps: 1});
+  const branch = report([rich(), plainRow()]);
+  const judged = verdict({main, pr214, branch});
+  assert.equal(judged.pass, true, judged.failures.join('; '));
+  assert.deepEqual(judged.lifted, {'chrome/front': {keys: 1, rows: 1, confirmed: 1}});
+  assert.equal(judged.main.wrongSuccess, 1);
+
+  const range = report([rich({answer: {ok: true, meta: {selectReadback: {route: 'range', check: 'confirmed'}}}}), plainRow()]);
+  assert.match(verdict({main, pr214, branch: range}).failures.join('\n'), /chrome\/front\/pm\/ordered rep 0 answered ok \(confirmed, range, right\) where #214's head answered selectionNotSettable/);
+  const unconfirmed = report([rich({answer: {ok: false, errorName: 'selectUnconfirmed'}}), plainRow()]);
+  assert.match(verdict({main, pr214, branch: unconfirmed}).failures.join('\n'), /selectUnconfirmed over 1 right/);
+  const wrongOk = report([rich({dom: serial(18, 28)}), plainRow()]);
+  assert.match(verdict({main, pr214, branch: wrongOk}).failures.join('\n'), /answered ok over 1 wrong/);
+  const undue = report([rich({answer: refused214, dom: serial(null, null, false), domBefore: serial(null, null, false)}), plainRow()]);
+  assert.match(verdict({main, pr214, branch: undue}).failures.join('\n'), /refused 1 rows where no refusal is due/);
+  const changed = report([rich(), plainRow({answer: {ok: false, errorName: 'selectUnconfirmed'}, dom: {inside: true, domText: 'gamm'}})]);
+  assert.match(verdict({main, pr214, branch: changed}).failures.join('\n'), /chrome\/front\/input\/word rep 0 answered selectUnconfirmed \(wrong\) where #214's head answered ok \(right\): a plain control changed/);
+  assert.match(verdict({main: report([plainRow()], {reps: 1}), pr214, branch}).failures.join('\n'), /control did not show the defect/);
+  assert.match(verdict({main, pr214: report([rich(), plainRow()], {reps: 1}), branch}).failures.join('\n'), /control did not show what this lifts/);
+  assert.match(verdict({main, pr214, branch: {...branch, reps: 1}}).failures.join('\n'), /ran 1 reps/);
+  assert.equal(verdict({main, pr214: null, branch}).pass, false);
+  assert.match(verdict({main, pr214, branch: report([rich({dom: null}), plainRow()])}).failures.join('\n'), /could not be read/);
+
+  // The image's refusal kept, leaving the editor's selection as it was; in a Chrome page behind the cover, #214's answer.
+  const image = {id: 'beforeImage', text: 'Logo '};
+  const kept = report([rich(), plainRow(), rich({phrase: image, answer: refused214, dom: serial(null, null, false), domBefore: serial(null, null, false)})]);
+  assert.equal(verdict({main, pr214, branch: kept}).pass, true, verdict({main, pr214, branch: kept}).failures.join('; '));
+  const imageOk = report([rich(), plainRow(), rich({phrase: image})]);
+  assert.match(verdict({main, pr214, branch: imageOk}).failures.join('\n'), /where the refusal before an inline image is due/);
+  const behind = {placement: 'covered', answer: {ok: false, errorName: 'backgroundClickRefused'}, dom: serial(null, null, false)};
+  const covered214 = report([...pr214.rows, rich(behind)], {reps: 1});
+  assert.equal(verdict({main, pr214: covered214, branch: report([rich(), plainRow(), rich(behind)])}).pass, true);
+  assert.match(verdict({main, pr214: covered214, branch: report([rich(), plainRow(), rich({...behind, answer: refused214})])}).failures.join('\n'),
+    /answered selectionNotSettable where #214's head answered backgroundClickRefused \(a Chrome page behind the cover\)/);
+});
+
+test('the tally and the cost, against #214\'s head', () => {
+  const r = report([rich({wallMs: 10}), rich({wallMs: 30, rep: 1}), rich({wallMs: 20, rep: 2, answer: {ok: false, errorName: 'textNotFound'}, dom: serial(null, null, false)})]);
   assert.deepEqual(cost(r), {n: 3, p50: 20, p95: 30, ok: {n: 2, p50: 10, p95: 30}, byLane: {chrome: {n: 2, p50: 10, p95: 30}}});
   const t = tally(r);
   assert.equal(t.rightConfirmed, 2);
+  assert.equal(t.markers, 2);
   assert.equal(t.notFound, 1);
+  const pr214 = report([rich({answer: refused214, dom: serial(null, null, false), wallMs: 3}), plainRow({wallMs: 100})], {reps: 1});
+  const branch = report([rich({wallMs: 130}), plainRow({wallMs: 110})]);
+  assert.deepEqual(costAgainst(pr214, branch), {'chrome/front': {bothOk: {pr214: {n: 1, p50: 100, p95: 100}, branch: {n: 1, p50: 110, p95: 110}},
+    lifted: {pr214: {n: 1, p50: 3, p95: 3}, branch: {n: 1, p50: 130, p95: 130}}}});
 });
 
-test('the last round\'s rows: the turning input refused as closed quoting none of it, the textarea\'s repeat confirmed, Safari\'s overlap unconfirmed', () => {
+test('the turning input refused as closed quoting none of it', () => {
   const turned = {type: 'password', turned: 1, inside: true};
-  const secure = (answer, dom = turned) => ({lane: 'safari', target: 'secure', phrase: {id: 'turning', text: 'sesame'}, rep: 0, answer, dom});
+  const secure = (answer, dom = turned) => ({lane: 'safari', placement: 'front', target: 'secure', phrase: {id: 'turning', text: 'sesame'}, rep: 0, answer, dom});
   const closed = {ok: false, errorName: 'selectionNotSettable', message: 'Cannot select text in a password field, or in a field whose kind cannot be read: its text is not read'};
   const after = {ok: false, errorName: 'selectUnconfirmed', message: 'The selection could not be confirmed: it was written to Safari\'s field, but the field now reads as a password field or one whose kind cannot be read, so its selection is not read and nothing more was written.'};
   assert.equal(secureVerdict(secure(closed)), 'closed');
@@ -111,27 +162,14 @@ test('the last round\'s rows: the turning input refused as closed quoting none o
   assert.equal(secureVerdict(secure(closed, {type: 'text', turned: 0})), 'notTurned');
   assert.equal(selectionVerdict(secure(closed)), 'closed');
   assert.equal(expectedOf(secure(closed)), 'closed');
-  assert.equal(expectedOf({lane: 'safari', target: 'area2', phrase: {id: 'repeatFirst'}}), 'confirmed');
-  assert.equal(expectedOf({lane: 'safari', target: 'mini', phrase: {id: 'overlap'}}), 'unconfirmed');
-  assert.equal(expectedOf({lane: 'chrome', target: 'mini', phrase: {id: 'overlap'}}), 'confirmed');
-  const okRow = row();
-  const main = report([okRow, row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: true, meta: {}}}), secure({ok: true})]);
-  const branchRows = [okRow, row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}})];
-  assert.equal(verdict({main, branch: report([...branchRows, secure(closed)])}).pass, true, verdict({main, branch: report([...branchRows, secure(closed)])}).failures.join('; '));
-  assert.match(verdict({main, branch: report([...branchRows, secure({ok: true})])}).failures.join('\n'), /safari\/secure\/turning rep 0 answered ok \(open\) where the closed-field refusal/);
-  assert.match(verdict({main, branch: report([...branchRows, secure(closed, {type: 'text', turned: 0})])}).failures.join('\n'), /did not turn the input/);
-  const overlap = {lane: 'safari', target: 'mini', phrase: {id: 'overlap', text: '11', suffix: '1.00'}, rep: 0, dom: {inside: true, domText: '11', before: '1', after: '.00'}};
-  assert.equal(selectionVerdict(overlap), 'wrong', 'the last two digits: the suffix 1.00 is not after them');
-  assert.match(verdict({main, branch: report([...branchRows, {...overlap, answer: {ok: true, meta: {selectReadback: {check: 'confirmed'}}}}])}).failures.join('\n'), /safari\/mini\/overlap rep 0 answered ok \(wrong\) where selectUnconfirmed is due/);
-  const area2 = {lane: 'safari', target: 'area2', phrase: {id: 'repeatFirst', text: 'cat', suffix: ' sat'}, rep: 0, dom: {inside: true, domText: 'cat', before: 'header\nthe ', after: ' sat; the ca'}};
-  const judged = guard => verdict({main, branch: report([...branchRows, {...area2, answer: {ok: true, meta: {selectReadback: {check: 'confirmed', shiftGuard: guard}}}}])});
-  assert.equal(judged('plain').pass, true, judged('plain').failures.join('; '));
-  assert.match(judged('rich').failures.join('\n'), /safari\/area2\/repeatFirst rep 0 judged the field rich, not plain/);
-  assert.match(judged(undefined).failures.join('\n'), /confirmed without the text area's plain reading \(none\)/);
-  const held = {...overlap, answer: {ok: false, errorName: 'selectUnconfirmed', meta: {selectReadback: {check: 'indistinct', shiftGuard: 'rich'}}}};
-  assert.equal(verdict({main, branch: report([...branchRows, held])}).pass, true, verdict({main, branch: report([...branchRows, held])}).failures.join('; '));
-  const mismatched = {...overlap, answer: {ok: false, errorName: 'selectUnconfirmed', meta: {selectReadback: {check: 'mismatch'}}}};
-  assert.match(verdict({main, branch: report([...branchRows, mismatched])}).failures.join('\n'), /not held in doubt by the rich editor's rule \(none, mismatch\)/);
-  assert.equal(tally(report([secure(closed), okRow])).secureClosed, 1);
-  assert.equal(tally(report([secure(closed), okRow])).rows, 2);
+  const main = report([rich({lane: 'safari', answer: {ok: true, meta: {}}, dom: serial(18, 28)}), secure({ok: true})], {reps: 1});
+  const pr214 = report([rich({lane: 'safari', answer: {ok: false, errorName: 'selectUnconfirmed'}, dom: serial(19, 28)}), secure(closed)], {reps: 1});
+  const branch = rows => report([rich({lane: 'safari'}), ...rows]);
+  assert.equal(verdict({main, pr214, branch: branch([secure(closed)])}).pass, true, verdict({main, pr214, branch: branch([secure(closed)])}).failures.join('; '));
+  assert.match(verdict({main, pr214, branch: branch([secure({ok: true})])}).failures.join('\n'), /safari\/front\/secure\/turning rep 0 answered ok \(open\) where the closed-field refusal/);
+  assert.match(verdict({main, pr214, branch: branch([secure(closed, {type: 'text', turned: 0})])}).failures.join('\n'), /did not turn the input/);
+  assert.equal(tally(report([secure(closed), rich()])).secureClosed, 1);
+  const guarded = plainRow({lane: 'safari', target: 'area2', answer: {ok: true, meta: {selectReadback: {route: 'range', check: 'confirmed', shiftGuard: 'rich'}}}});
+  assert.match(verdict({main, pr214: report([...pr214.rows, guarded], {reps: 1}), branch: branch([secure(closed), guarded])}).failures.join('\n'), /judged the field rich, not plain/);
+  assert.equal(selectionKept(rich({domBefore: {inside: true, pm: {text: '', empty: true}}, dom: {inside: true, pm: {text: '', empty: true}}})), true);
 });

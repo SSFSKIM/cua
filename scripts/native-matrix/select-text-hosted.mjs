@@ -16,10 +16,16 @@
 //           selection; the minimized TextEdit case.
 //   attrs   every web target's attributes at rest (what tells a WebKit text area from its contenteditable) and rows
 //           on the last round's targets.
-//   cells   --label <name>: REPS rows per target and phrase, the minimized case, select_text's wall time per call.
-//   judge   the gate's verdict over the cells of main's engine and this checkout's (`verdict`).
+//   cells   --label <name> [--lanes a,b]: REPS rows per lane, placement (the app in front, and behind the person's
+//           TextEdit), target and phrase, the minimized case with the TextEdit lane, select_text's wall time per call.
+//   judge   the gate's verdict over the cells of main's engine (#214's base), #214's head and this checkout's, run in
+//           the same job (`verdict`).
 //
-//   node scripts/native-matrix/select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>]
+// #715: a rich editor's row is judged by the page's `serial` form of its DOM selection (a block's start U+2029, an image
+// U+FFFC), so a selection ending at a paragraph's end reads apart from one taking the break, which the DOM's own text
+// (and so #214's judge) does not tell apart.
+//
+//   node scripts/native-matrix/select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>] [--lanes a,b]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
 import {execFileSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -48,13 +54,17 @@ const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttlin
 
 export const REPS = 3;
 export const WEB_LANES = Object.freeze(['chrome', 'electron', 'safari']);
-// The lanes whose app is brought to the front for select_text: a background Chrome for Testing page takes no focus
-// fallback click (backgroundClickRefused, run 49947033918), and Safari is kept alike; the Electron fixture stays behind
-// the person's TextEdit, as the reported app was.
+// #214 ran Chrome for Testing and Safari in front and the Electron fixture behind the person's TextEdit, as the reported
+// app was; #715 runs every web lane in both placements (a background Chrome for Testing page takes no focus, so there
+// every engine answers backgroundClickRefused, run 49947033918). TextEdit is the person's app: in front.
 export const FRONT_LANES = Object.freeze(['chrome', 'safari']);
+export const PLACEMENTS = Object.freeze(['front', 'covered']);
+export const placementsOf = lane => (WEB_LANES.includes(lane) ? PLACEMENTS : ['front']);
 export const LANES = Object.freeze([...WEB_LANES, 'textedit']);
 
 // The phrases, by target. `type` is the selection_type (text by default); prefix and suffix as select_text takes them.
+// `from`/`to`: the request cut from the field's value at rest, from the first to the next (its block breaks and image
+// differ by app). `want`: the request in the page's serial form, where it holds a block break or an image (#715).
 export const DOC_PHRASES = Object.freeze([
   {id: 'bold', text: 'core team'},
   {id: 'italic', text: 'italic'},
@@ -73,11 +83,18 @@ export const DOC_PHRASES = Object.freeze([
   {id: 'nested', text: 'mixed'},
   {id: 'acrossBold', text: 'core team and ship'},
   {id: 'last', text: 'ends here'},
-  {id: 'acrossBlocks', text: 'flat.\nThen'},
-  {id: 'fromBreak', text: '\nThen'},
+  {id: 'acrossBlocks', from: 'flat.', to: 'Then', want: 'flat.\u2029Then'},
+  {id: 'fromBreak', text: '\nThen', want: '\u2029Then'},
   {id: 'beforeImage', text: 'Logo '},
   {id: 'caretBefore', text: 'Old plans', type: 'cursor_before'},
   {id: 'caretAfter', text: 'flat.', type: 'cursor_after'},
+  // #715: more block ends (a paragraph's, the callout's, a repeated list item's), a caret after a paragraph's end, a
+  // selection across the image.
+  {id: 'paraEnd', text: 'plans retire.'},
+  {id: 'calloutEnd', text: 'keep the budget flat.'},
+  {id: 'listEndRepeat', text: 'step', prefix: 'beta '},
+  {id: 'caretAfterPara', text: 'retire.', type: 'cursor_after'},
+  {id: 'acrossImage', from: 'Logo', to: 'after', want: 'Logo \uFFFC after'},
 ]);
 export const INPUT_PHRASES = Object.freeze([
   {id: 'word', text: 'gamma'},
@@ -220,15 +237,45 @@ export function secureVerdict(row) {
   const quoted = SECURE_WORDS.some(w => String(row.answer.message ?? '').includes(w));
   return closedAnswer(row.answer) && !quoted ? 'closed' : 'open';
 }
+// The request a phrase makes of a field: its text, or (#715) the text cut from the field's value at rest from `from` to
+// the next `to`, inclusive; null where the value holds no such cut.
+export function requestOf(phrase, value) {
+  if (typeof phrase?.text === 'string') return phrase.text;
+  if (typeof value !== 'string' || !phrase?.from) return null;
+  const a = value.indexOf(phrase.from), b = a < 0 ? -1 : value.indexOf(phrase.to, a + phrase.from.length);
+  return a < 0 || b < 0 ? null : value.slice(a, b + phrase.to.length);
+}
+// The rich editors, judged by the page's serial form of the DOM selection (#715).
+export const RICH_TARGETS = Object.freeze(['pm', 'ce', 'mini']);
+// Where a rich editor's row asks its selection to lie in the editor's serial text at rest (`domBefore.serial`): the
+// phrase's serial form (`want`, else its text) placed by its prefix and suffix, or the caret before or after it.
+// -> {start, end} or null when the text is not there once.
+export function serialExpected(row) {
+  const text = row.domBefore?.serial?.text, want = row.phrase?.want ?? row.phrase?.text;
+  if (typeof text !== 'string' || typeof want !== 'string') return null;
+  const at = uniqueMatch(want, text, row.phrase.prefix ?? '', row.phrase.suffix ?? '');
+  if (!at) return null;
+  const type = row.phrase.type ?? 'text';
+  if (type === 'cursor_before') return {start: at.location, end: at.location};
+  if (type === 'cursor_after') return {start: at.location + at.length, end: at.location + at.length};
+  return {start: at.location, end: at.location + at.length};
+}
+// A rich editor's row by the serial form: 'right' when the DOM selection's ends are exactly the expected ones.
+export function serialVerdict(row) {
+  const expected = serialExpected(row), sel = row.dom?.serial;
+  if (!expected || !sel) return 'unread';
+  return sel.inside && sel.start === expected.start && sel.end === expected.end ? 'right' : 'wrong';
+}
 // Whether the target holds exactly what the row asked: the text, or a caret right before or after it, at the occurrence
-// its prefix and suffix place (NBSP read as a space, as Chrome's accessibility value may show it).
-// -> 'right' | 'wrong' | 'unread'.
+// its prefix and suffix place (NBSP read as a space, as Chrome's accessibility value may show it); a rich editor's by
+// the serial form where the page gave it (`serialVerdict`). -> 'right' | 'wrong' | 'unread'.
 export function selectionVerdict(row) {
   if (row.target === 'secure') return secureVerdict(row);
+  if (RICH_TARGETS.includes(row.target) && row.domBefore?.serial && row.dom?.serial) return serialVerdict(row);
   const truth = truthOf(row);
   if (!truth) return 'unread';
   if (truth.outside) return 'wrong';
-  const type = row.phrase.type ?? 'text', want = nbspAsSpace(row.phrase.text);
+  const type = row.phrase.type ?? 'text', want = nbspAsSpace(row.request ?? row.phrase.text);
   const prefix = nbspAsSpace(row.phrase.prefix ?? ''), suffix = nbspAsSpace(row.phrase.suffix ?? '');
   const before = nbspAsSpace(truth.before ?? ''), after = nbspAsSpace(truth.after ?? '');
   if (type === 'text') return nbspAsSpace(truth.text) === want && before.endsWith(prefix) && after.startsWith(suffix) ? 'right' : 'wrong';
@@ -236,14 +283,32 @@ export function selectionVerdict(row) {
   return (type === 'cursor_before' ? after.startsWith(want + suffix) && before.endsWith(prefix) : before.endsWith(prefix + want) && after.startsWith(suffix)) ? 'right' : 'wrong';
 }
 
-// What the branch must answer where #214's design fixes it, on Chromium's rich text (Chrome for Testing and the
-// Electron fixture, the ProseMirror and contenteditable editors): the rows its range space can hold, selected and
-// confirmed by the read-back; the rows that end, or start, at a block break its ranges do not count, or end right
-// before an inline image (no unit in its ranges either), refused (selectionNotSettable) before anything is written.
-export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: ['pm', 'ce', 'mini']});
-export const CONFIRMED_IDS = Object.freeze(['bold', 'italic', 'listItem', 'callout', 'reported', 'afterCallout', 'code', 'ambiguous', 'nbsp', 'nbspSpan',
-  'afterImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore', 'overlap']);
-export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage']);
+// #715: what this checkout's engine must answer, by row. Chromium's rich text (Chrome for Testing in front, the Electron
+// fixture in both placements) and Safari's (both): every row selected and confirmed by the marker route, but in
+// Chromium the text right before the inline image (and a caret after it), refused before anything is written; the
+// plain controls and TextEdit: confirmed on #214's range path; the turning input refused as closed. A Chrome page
+// behind the cover takes no focus (#214's limit): there every row answers as #214's head does.
+export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: RICH_TARGETS});
+export const IMAGE_IDS = Object.freeze(['beforeImage']);
+export const PLAIN_TARGETS = Object.freeze(['input', 'area', 'area2', 'secure', 'document']);
+export const browserBehind = row => row.lane === 'chrome' && row.placement === 'covered';
+export function expectedOf(row) {
+  if (browserBehind(row)) return 'as214';
+  if (row.target === 'secure') return 'closed';
+  if (RICH_TARGETS.includes(row.target) && WEB_LANES.includes(row.lane)) {
+    return CHROMIUM_RICH.lanes.includes(row.lane) && IMAGE_IDS.includes(row.phrase?.id) ? 'refused' : 'markers';
+  }
+  return 'range';
+}
+// The rows #715 lifts, by #214's head's own answer in the same job: a Chromium rich-text row it refused as
+// selectionNotSettable (not the image's), a Safari rich-text row it answered selectUnconfirmed. Not in a Chrome page
+// behind the cover, where the focus is refused first.
+export function liftedBy214(row) {
+  if (browserBehind(row) || !RICH_TARGETS.includes(row.target)) return false;
+  const name = row.answer?.errorName;
+  if (CHROMIUM_RICH.lanes.includes(row.lane)) return name === 'selectionNotSettable' && !IMAGE_IDS.includes(row.phrase?.id);
+  return row.lane === 'safari' && name === 'selectUnconfirmed';
+}
 // Whether a row's target holds the same selection after the call as before it (`domBefore`, web targets): what a
 // refusal must leave. -> true | false | null when either side was not read.
 export function selectionKept(row) {
@@ -252,33 +317,24 @@ export function selectionKept(row) {
   if (!before || !after) return null;
   return JSON.stringify(before) === JSON.stringify(after);
 }
-// The last round's rows, on every web lane: the second textarea's repeated word selected and confirmed (a textarea's
-// write lands where written, so no occurrence rule holds it); the turning input refused as closed; and on Safari the
-// small editor's "11" answered selectUnconfirmed (its write lands on the overlapping "11" a unit later, which reads the
-// same: main, and the head before this round, answered ok over it).
-// The occurrence rule's reading of each web target (`shiftGuard` in the read-back's record): a rich editor, whose write
-// can land later than written, or a plain field, whose write lands where written.
+// The occurrence rule's reading of each web target (`shiftGuard` in the read-back's record, on #214's range path only):
+// a rich editor, whose write can land later than written, or a plain field, whose write lands where written.
 export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', input: 'plain', area: 'plain', area2: 'plain'});
-export function expectedOf(row) {
-  if (WEB_LANES.includes(row.lane) && row.target === 'area2') return 'confirmed';
-  if (WEB_LANES.includes(row.lane) && row.target === 'secure') return 'closed';
-  if (row.lane === 'safari' && row.target === 'mini' && row.phrase?.id === 'overlap') return 'unconfirmed';
-  if (!CHROMIUM_RICH.lanes.includes(row.lane) || !CHROMIUM_RICH.targets.includes(row.target)) return null;
-  if (CONFIRMED_IDS.includes(row.phrase?.id)) return 'confirmed';
-  return REFUSED_IDS.includes(row.phrase?.id) ? 'refused' : null;
-}
 
 // ---- the verdict ----------------------------------------------------------------------------------------------------
 
 export const allRows = report => [...(report?.rows ?? []), ...(report?.minimized ?? [])];
-const key = r => `${r.lane}/${r.target}/${r.phrase?.id}`;
+export const keyOf = r => `${r.lane}/${r.placement ?? 'front'}/${r.target}/${r.phrase?.id}`;
 const checkOf = r => r.answer?.meta?.selectReadback?.check ?? null;
+const routeOf = r => r.answer?.meta?.selectReadback?.route ?? null;
+const answerName = a => (a?.ok ? 'ok' : a?.errorName ?? 'error');
 // One engine's rows tallied: answered ok over a wrong selection (a wrong success), selectUnconfirmed over a right one
-// (a false unconfirmed), right rows confirmed by the read-back, and rows unread or failed by the harness.
+// (a false unconfirmed), refusals over a right selection or where none is due, right rows confirmed by the read-back,
+// rows by route, and rows unread or failed by the harness.
 export function tally(report) {
   const rows = allRows(report);
-  const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, refused: 0, falseRefused: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0};
-  t.secure = 0; t.secureClosed = 0;
+  const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, refused: 0, falseRefused: 0,
+    undueRefused: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0, markers: 0, secure: 0, secureClosed: 0};
   for (const r of rows) {
     if (r.problem) t.harness++;
     if (r.target === 'secure') { t.secure++; if (r.verdict === 'closed') t.secureClosed++; continue; }
@@ -287,65 +343,95 @@ export function tally(report) {
     if (r.answer?.ok && r.verdict === 'wrong') t.wrongSuccess++;
     if (r.answer?.errorName === 'selectUnconfirmed') { t.unconfirmed++; if (r.verdict === 'right') t.falseUnconfirmed++; }
     if (r.answer?.errorName === 'textNotFound') t.notFound++;
-    if (r.answer?.errorName === 'selectionNotSettable') { t.refused++; if (r.verdict === 'right') t.falseRefused++; }
+    if (r.answer?.errorName === 'selectionNotSettable') {
+      t.refused++;
+      if (r.verdict === 'right') t.falseRefused++;
+      if (!['refused', 'as214'].includes(expectedOf(r))) t.undueRefused++;
+    }
     if (r.answer?.ok && r.verdict === 'right') { if (checkOf(r) === 'confirmed') t.rightConfirmed++; else t.rightNoted++; }
+    if (routeOf(r) === 'markers') t.markers++;
   }
   return t;
 }
 
-// The gate's verdict over main's cells (the control) and this checkout's: main must answer ok over a wrong selection
-// at least once (the defect the gate exists for, shown on the same runner); the branch never: each row it answers ok
-// holds exactly the requested text or caret, confirmed by its read-back; it answers selectUnconfirmed over no right
-// selection; every row main answered ok over a right selection the branch answers ok too; each row `expectedOf` names
-// is answered as named; and the harness read every row of both. -> {pass, failures}.
-export function verdict({main, branch, minReps = REPS}) {
+// The rows #214's head answered as #715 lifts, and how this checkout's engine answered each of them, by lane and
+// placement: {lane/placement: {keys, rows, confirmed}}.
+export function liftedTally(pr214, branch) {
+  const lifted = new Set(allRows(pr214).filter(liftedBy214).map(keyOf));
+  const out = {};
+  for (const r of allRows(branch).filter(x => lifted.has(keyOf(x)))) {
+    const t = out[`${r.lane}/${r.placement ?? 'front'}`] ??= {keys: new Set(), rows: 0, confirmed: 0};
+    t.keys.add(keyOf(r));
+    t.rows++;
+    if (r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed' && routeOf(r) === 'markers') t.confirmed++;
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, t]) => [k, {keys: t.keys.size, rows: t.rows, confirmed: t.confirmed}]));
+}
+
+// The gate's verdict (#715) over main's cells (#214's base: the control that shows the defect), #214's head's (the
+// control that shows what this lifts) and this checkout's, all run in one job with the same harness: main answers ok
+// over a wrong selection at least once; #214's head refuses or leaves unconfirmed at least one rich-text row; this
+// checkout's engine never answers ok over a wrong selection, selectUnconfirmed over a right one, or a refusal where
+// none is due (`expectedOf`); every row #214's head answered as #715 lifts (`liftedBy214`) is selected, read back by
+// the marker route and confirmed on every rep; every row answers as `expectedOf` names, its route the one named; the
+// plain controls and TextEdit answer as #214's head does, by answer and by what the target holds; every row main
+// answered ok over a right selection is answered ok; and the harness read every row of all three. -> {pass, failures}.
+export function verdict({main, pr214, branch, minReps = REPS}) {
   const failures = [];
-  if (!main) failures.push('main\'s cells did not report');
-  if (!branch) failures.push('the branch\'s cells did not report');
-  if (!main || !branch) return {pass: false, failures};
-  for (const [name, report] of [['main', main], ['branch', branch]]) {
+  for (const [name, report] of [['main', main], ['#214', pr214], ['the branch', branch]]) if (!report) failures.push(`${name}'s cells did not report`);
+  if (!main || !pr214 || !branch) return {pass: false, failures};
+  for (const [name, report] of [['main', main], ['#214', pr214], ['branch', branch]]) {
     if (report.problem) failures.push(`${name}: ${report.problem}`);
     for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`${name}: lane ${lane} ${record.problem ?? 'did not finish'}`);
-    for (const r of allRows(report)) if (r.problem || r.verdict === 'unread') failures.push(`${name}: ${key(r)} rep ${r.rep}: ${r.problem ?? 'the selection could not be read'}`);
-    for (const r of allRows(report)) if (r.verdict === 'notTurned') failures.push(`${name}: ${key(r)} rep ${r.rep}: the page did not turn the input into a password field`);
+    for (const r of allRows(report)) if (r.problem || r.verdict === 'unread') failures.push(`${name}: ${keyOf(r)} rep ${r.rep}: ${r.problem ?? 'the selection could not be read'}`);
+    for (const r of allRows(report)) if (r.verdict === 'notTurned') failures.push(`${name}: ${keyOf(r)} rep ${r.rep}: the page did not turn the input into a password field`);
   }
   if ((branch.reps ?? 0) < minReps) failures.push(`the branch ran ${branch.reps ?? 0} reps, ${minReps} required`);
-  const m = tally(main), b = tally(branch);
+  const m = tally(main), p = tally(pr214), b = tally(branch);
   if (m.wrongSuccess === 0) failures.push('main answered ok over no wrong selection: the control did not show the defect');
+  if (!allRows(pr214).some(liftedBy214)) failures.push('#214\'s head refused, or left unconfirmed, no rich-text row: the control did not show what this lifts');
   if (b.wrongSuccess > 0) failures.push(`the branch answered ok over ${b.wrongSuccess} wrong selections`);
   if (b.falseUnconfirmed > 0) failures.push(`the branch answered selectUnconfirmed over ${b.falseUnconfirmed} right selections`);
   if (b.falseRefused > 0) failures.push(`the branch refused ${b.falseRefused} selections the target then held right`);
+  if (b.undueRefused > 0) failures.push(`the branch refused ${b.undueRefused} rows where no refusal is due`);
   if (b.rightNoted > 0) failures.push(`the branch confirmed ${b.rightNoted} right selections only with a note (its read-back read nothing)`);
-  const mainRight = new Set(allRows(main).filter(r => r.answer?.ok && r.verdict === 'right').map(key));
+  const lifted = new Set(allRows(pr214).filter(liftedBy214).map(keyOf));
+  const by214 = new Map(allRows(pr214).map(r => [keyOf(r), r]));
+  const mainRight = new Set(allRows(main).filter(r => r.answer?.ok && r.verdict === 'right').map(keyOf));
   for (const r of allRows(branch)) {
-    if (mainRight.has(key(r)) && !r.answer?.ok) failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.errorName} where main selected it right`);
-    if (r.answer?.ok && r.verdict === 'right' && checkOf(r) !== 'confirmed') failures.push(`branch: ${key(r)} rep ${r.rep} ok without a confirmed read-back`);
-    const expected = expectedOf(r);
-    if (expected === 'confirmed' && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed')) {
-      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${r.verdict})` : r.answer?.errorName} where a confirmed selection is due`);
+    const at = `branch: ${keyOf(r)} rep ${r.rep}`, rb = r.answer?.meta?.selectReadback, expected = expectedOf(r), control = by214.get(keyOf(r));
+    if (mainRight.has(keyOf(r)) && !r.answer?.ok && expected !== 'as214') failures.push(`${at} answered ${r.answer?.errorName} where main selected it right`);
+    if (r.answer?.ok && r.verdict === 'right' && checkOf(r) !== 'confirmed') failures.push(`${at} ok without a confirmed read-back`);
+    if (lifted.has(keyOf(r)) && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed' && routeOf(r) === 'markers')) {
+      failures.push(`${at} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${routeOf(r)}, ${r.verdict})` : r.answer?.errorName} where #214's head answered ${control?.answer?.errorName}: a confirmed marker selection is due`);
+    }
+    if (expected === 'markers' && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed' && routeOf(r) === 'markers')) {
+      failures.push(`${at} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${routeOf(r)}, ${r.verdict})` : r.answer?.errorName} where a confirmed marker selection is due`);
+    }
+    if (expected === 'range' && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed' && routeOf(r) === 'range')) {
+      failures.push(`${at} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${routeOf(r)}, ${r.verdict})` : r.answer?.errorName} where a confirmed selection on #214's range path is due`);
     }
     if (expected === 'closed' && r.verdict !== 'closed') {
-      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} (${r.verdict}) where the closed-field refusal, quoting none of its text, is due`);
-    }
-    // Where the occurrence rule was judged (a Safari read-back confirmed by marker text), it ran in the rich editors only.
-    const guard = r.answer?.meta?.selectReadback?.shiftGuard;
-    if (guard && guard !== SHIFT_GUARD[r.target]) failures.push(`branch: ${key(r)} rep ${r.rep} judged the field ${guard}, not ${SHIFT_GUARD[r.target] ?? 'judged'}`);
-    // Safari's rows the round is about carry the reading: the text area's plain, the small editor's rich (and in doubt).
-    if (r.lane === 'safari' && r.target === 'area2' && r.answer?.ok && guard !== 'plain') failures.push(`branch: ${key(r)} rep ${r.rep} confirmed without the text area's plain reading (${guard ?? 'none'})`);
-    if (r.lane === 'safari' && r.target === 'mini' && !(guard === 'rich' && checkOf(r) === 'indistinct')) {
-      failures.push(`branch: ${key(r)} rep ${r.rep} not held in doubt by the rich editor's rule (${guard ?? 'none'}, ${checkOf(r)})`);
-    }
-    if (expected === 'unconfirmed' && r.answer?.errorName !== 'selectUnconfirmed') {
-      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName} where selectUnconfirmed is due (the write lands on the overlapping occurrence)`);
+      failures.push(`${at} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} (${r.verdict}) where the closed-field refusal, quoting none of its text, is due`);
     }
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
-      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the block-break refusal is due`);
+      failures.push(`${at} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the refusal before an inline image is due`);
     }
+    if (expected === 'as214' && control && answerName(r.answer) !== answerName(control.answer)) {
+      failures.push(`${at} answered ${answerName(r.answer)} where #214's head answered ${answerName(control.answer)} (a Chrome page behind the cover)`);
+    }
+    // The plain controls and TextEdit unchanged: as #214's head answered, holding what it held.
+    if (PLAIN_TARGETS.includes(r.target) && control && (answerName(r.answer) !== answerName(control.answer) || r.verdict !== control.verdict)) {
+      failures.push(`${at} answered ${answerName(r.answer)} (${r.verdict}) where #214's head answered ${answerName(control.answer)} (${control.verdict}): a plain control changed`);
+    }
+    if (PLAIN_TARGETS.includes(r.target) && !control && !browserBehind(r)) failures.push(`${at}: no row of #214's head to compare with`);
+    // Where the occurrence rule was judged (#214's range path in Safari), it ran in the rich editors only.
+    if (rb?.shiftGuard && rb.shiftGuard !== SHIFT_GUARD[r.target]) failures.push(`${at} judged the field ${rb.shiftGuard}, not ${SHIFT_GUARD[r.target] ?? 'judged'}`);
     if (r.answer?.errorName === 'selectionNotSettable' && WEB_LANES.includes(r.lane) && r.target !== 'secure' && selectionKept(r) !== true) {
-      failures.push(`branch: ${key(r)} rep ${r.rep} refused, but the editor's selection ${selectionKept(r) === false ? 'changed' : 'was not read before and after'}`);
+      failures.push(`${at} refused, but the editor's selection ${selectionKept(r) === false ? 'changed' : 'was not read before and after'}`);
     }
   }
-  return {pass: failures.length === 0, failures, main: m, branch: b};
+  return {pass: failures.length === 0, failures, main: m, pr214: p, branch: b, lifted: liftedTally(pr214, branch)};
 }
 
 // select_text's wall time per call, p50 and p95: over every row it answered, over its successes, and its successes by
@@ -355,6 +441,26 @@ export function cost(report) {
   const of = rows => { const ms = rows.map(r => r.wallMs); return {n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95)}; };
   const ok = timed.filter(r => r.answer?.ok);
   return {...of(timed), ok: of(ok), byLane: Object.fromEntries([...new Set(ok.map(r => r.lane))].map(lane => [lane, of(ok.filter(r => r.lane === lane))]))};
+}
+
+// #715's cost against #214's head, by lane and placement: the rows both answered ok (the same request selected both
+// ways), and the rows this lifts (this checkout's ok against what #214's head answered: a refusal, or an unconfirmed
+// answer that waits out the read-back's window). Wall ms, p50 and p95.
+export function costAgainst(pr214, branch) {
+  const of = rows => { const ms = rows.filter(r => Number.isFinite(r.wallMs)).map(r => r.wallMs); return {n: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95)}; };
+  const control = allRows(pr214), mine = allRows(branch);
+  const bothOk = new Set(control.filter(r => r.answer?.ok).map(keyOf));
+  for (const r of mine) if (!r.answer?.ok) bothOk.delete(keyOf(r));
+  const lifted = new Set(control.filter(liftedBy214).map(keyOf));
+  const out = {};
+  for (const place of [...new Set(mine.map(r => `${r.lane}/${r.placement ?? 'front'}`))]) {
+    const at = r => `${r.lane}/${r.placement ?? 'front'}` === place;
+    out[place] = {
+      bothOk: {pr214: of(control.filter(r => at(r) && bothOk.has(keyOf(r)))), branch: of(mine.filter(r => at(r) && bothOk.has(keyOf(r))))},
+      lifted: {pr214: of(control.filter(r => at(r) && lifted.has(keyOf(r)))), branch: of(mine.filter(r => at(r) && lifted.has(keyOf(r)) && r.answer?.ok))},
+    };
+  }
+  return out;
 }
 
 // ---- the stage ------------------------------------------------------------------------------------------------------
@@ -557,15 +663,28 @@ export function findNode(shot, target) {
 const trailerOf = shot => ({selectedText: shot?.selectedText ?? null, focused: shot?.focused ?? null, focusRead: shot?.timings?.focusRead ?? null});
 
 // One select_text row: the page reset (a web lane), the element observed, select_text, then the four readings.
+// A phrase's request on a lane's target: its text, or the cut from the target's value at rest (read once per lane).
+function laneRequest(s, lane, row) {
+  if (typeof row.phrase.text === 'string') return row.phrase.text;
+  lane.values ??= {};
+  lane.values[row.target] ??= s.axCall(['read', lane.pid, TARGETS[row.target].locator])?.value ?? null;
+  const request = requestOf(row.phrase, lane.values[row.target]);
+  if (!request) throw new Error(`no request for ${row.phrase.id}: the value at rest holds no ${JSON.stringify([row.phrase.from, row.phrase.to])}`);
+  return request;
+}
+
 async function selectRow(s, lane, row, {person}) {
   try {
     if (lane.web) { await s.server.control(lane.label, 'reset', {which: row.target}); await sleep(300); }
-    if (lane.front) await laneFront(lane); else if (person) await person.front();
+    // #715: the row's placement, the app in front or behind the person's TextEdit (#214's: its lane's).
+    const front = row.placement ? row.placement === 'front' : lane.front;
+    if (front) await laneFront(lane); else if (person) await person.front();
+    row.request = laneRequest(s, lane, row);
     const shot = await observe(s, lane);
     const node = findNode(shot, row.target);
     if (!node) throw new Error(`the observation shows no ${row.target}`);
     row.observedRole = node.role;
-    const p = row.phrase, args = {app: lane.path, element: node.token, text: p.text};
+    const p = row.phrase, args = {app: lane.path, element: node.token, text: row.request};
     if (p.prefix) args.prefix = p.prefix;
     if (p.suffix) args.suffix = p.suffix;
     if (p.type) args.selection_type = p.type;
@@ -579,7 +698,7 @@ async function selectRow(s, lane, row, {person}) {
     if (row.target !== 'secure') row.ax = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
     if (lane.web) row.dom = await s.server.control(lane.label, 'state', {which: row.target});
     row.trailer = trailerOf(await observe(s, lane));
-    if (row.target !== 'secure') row.engineRange = engineRange(p, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
+    if (row.target !== 'secure') row.engineRange = engineRange({...p, text: row.request}, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
     row.verdict = selectionVerdict(row);
   } catch (error) {
     row.problem = String(error.message).slice(0, 300);
@@ -648,14 +767,17 @@ async function minimizedRows(s, person, report, reps) {
   return out;
 }
 
-const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, target: row.target, id: row.phrase?.id, rep: row.rep, verdict: row.verdict, ok: row.answer?.ok,
-  error: row.answer?.errorName ?? null, check: row.answer?.meta?.selectReadback?.check ?? null, guard: row.answer?.meta?.selectReadback?.shiftGuard ?? null, wallMs: row.wallMs ?? null, axSelected: row.ax?.selectedText ?? null, range: row.ax?.selectedRange ?? null,
-  engineRange: row.engineRange ?? null, dom: row.dom?.pm?.text ?? row.dom?.domText ?? null, problem: row.problem ?? null})}\n`);
+const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, placement: row.placement ?? null, target: row.target, id: row.phrase?.id, rep: row.rep, verdict: row.verdict, ok: row.answer?.ok,
+  error: row.answer?.errorName ?? null, check: row.answer?.meta?.selectReadback?.check ?? null, route: row.answer?.meta?.selectReadback?.route ?? null,
+  by: row.answer?.meta?.selectReadback?.markers?.confirmedBy ?? null, guard: row.answer?.meta?.selectReadback?.shiftGuard ?? null, wallMs: row.wallMs ?? null,
+  axSelected: row.ax?.selectedText ?? null, range: row.ax?.selectedRange ?? null, engineRange: row.engineRange ?? null,
+  serial: row.dom?.serial ? [row.dom.serial.start, row.dom.serial.end, row.dom.serial.inside] : null, expected: RICH_TARGETS.includes(row.target) ? serialExpected(row) : null,
+  dom: row.dom?.pm?.text ?? row.dom?.domText ?? null, problem: row.problem ?? null})}\n`);
 
-// Runs `each(lane)` for every lane, one web app at a time.
-async function eachLane(s, scratch, person, report, each) {
+// Runs `each(lane)` for every lane (`lanes`, all by default), one web app at a time.
+async function eachLane(s, scratch, person, report, each, lanes = LANES) {
   report.lanes = {};
-  for (const label of LANES) {
+  for (const label of lanes) {
     const record = report.lanes[label] = {};
     let lane = null;
     try {
@@ -670,13 +792,16 @@ async function eachLane(s, scratch, person, report, each) {
   }
 }
 
-async function rows(s, lane, person, reps, into) {
+async function rows(s, lane, person, reps, into, placements = null) {
   for (let rep = 0; rep < reps; rep++) {
-    for (const target of targetsOf(lane.label)) {
-      for (const phrase of TARGETS[target].phrases) {
-        const row = await selectRow(s, lane, {lane: lane.label, target, phrase, rep}, {person: lane.web ? person : null});
-        into.push(row);
-        log(row);
+    for (const placement of placements ?? [null]) {
+      for (const target of targetsOf(lane.label)) {
+        for (const phrase of TARGETS[target].phrases) {
+          const row = {lane: lane.label, target, phrase, rep};
+          if (placement) row.placement = placement;
+          into.push(await selectRow(s, lane, row, {person: lane.web ? person : null}));
+          log(row);
+        }
       }
     }
   }
@@ -750,11 +875,16 @@ async function attrsProbe(s, scratch, person, report, reps) {
   }
 }
 
-async function cells(s, scratch, person, report, reps) {
+// The cells: every lane's rows in each of its placements (#715), then, with the TextEdit lane, the minimized case.
+async function cells(s, scratch, person, report, reps, lanes = LANES) {
   report.reps = reps;
   report.rows = [];
-  await eachLane(s, scratch, person, report, async (lane, record) => { await rows(s, lane, person, reps, report.rows); record.done = true; });
-  report.minimized = await minimizedRows(s, person, report, reps);
+  report.laneSet = lanes;
+  await eachLane(s, scratch, person, report, async (lane, record) => {
+    await rows(s, lane, person, reps, report.rows, placementsOf(lane.label));
+    record.done = true;
+  }, lanes);
+  report.minimized = lanes.includes('textedit') ? await minimizedRows(s, person, report, reps) : [];
 }
 
 // ---- the report -----------------------------------------------------------------------------------------------------
@@ -775,7 +905,7 @@ export function firstDifference(a, b) {
 }
 
 export function render(report) {
-  const lines = [`# select-text (#214): ${report.result}`, ''];
+  const lines = [`# select-text (#214, #715): ${report.result}`, ''];
   for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${v}`);
   if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
   if (report.label) lines.push(`- label: ${report.label}`);
@@ -808,13 +938,16 @@ export function render(report) {
   }
   const all = [...(report.rows ?? []), ...(report.minimized ?? [])];
   if (all.length) {
-    lines.push('', '## Rows', '', '| lane | target | phrase | rep | answer | verdict | ms | engine range (via) | AXSelectedTextRange | AXSelectedText | AXStringForRange | marker | DOM | trailer |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    lines.push('', '## Rows', '', '| lane | placement | target | phrase | rep | answer | verdict | ms | engine range (via) | AXSelectedTextRange | AXSelectedText | AXStringForRange | marker | DOM (serial: expected / selected) | trailer |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of all) {
       const er = r.engineRange?.range ? `${r.engineRange.range.location}+${r.engineRange.range.length} (${r.engineRange.via})` : '-';
       const sr = r.ax?.selectedRange ? `${r.ax.selectedRange.location}+${r.ax.selectedRange.length}` : '-';
-      const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) : '-';
-      const rb = r.answer?.meta?.selectReadback;
-      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${rb ? ` ${rb.check}${rb.shiftGuard ? `/${rb.shiftGuard}` : ''} ${rb.written.location}+${rb.written.length}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''} ${rb.reads}r ${rb.ms}ms` : ''} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
+      const serial = RICH_TARGETS.includes(r.target) && r.dom?.serial ? ` ${q(serialExpected(r))} / ${q([r.dom.serial.start, r.dom.serial.end, r.dom.serial.inside])}` : '';
+      const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) + serial : '-';
+      const rb = r.answer?.meta?.selectReadback, mk = rb?.markers;
+      const how = rb ? ` ${rb.route ?? 'range'} ${rb.check}${rb.shiftGuard ? `/${rb.shiftGuard}` : ''}${rb.written ? ` ${rb.written.location}+${rb.written.length}` : ''}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''}`
+        + `${mk ? ` ${mk.start}-${mk.end} ${mk.startBuilt ?? '-'}/${mk.endBuilt ?? '-'} ${mk.confirmedBy ?? '-'}${mk.caretBy ? `/${mk.caretBy}` : ''} ${mk.calls}c ${mk.buildMs}ms` : ''}${rb.rangeBecause ? ` (${rb.rangeBecause})` : ''} ${rb.reads}r ${rb.ms}ms` : '';
+      lines.push(`| ${r.lane} | ${r.placement ?? '-'} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${how} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
     }
     const wrongOk = all.filter(r => r.answer?.ok && r.verdict === 'wrong');
     lines.push('', `## Wrong successes: ${wrongOk.length} of ${all.filter(r => r.answer?.ok).length} successes`);
@@ -839,7 +972,7 @@ export function render(report) {
 
 async function phase(mode, values) {
   assertGithubHosted(process.env, process.platform, 'the select-text gate');
-  const {scratch, home, report, finish} = stage({name: `select-text-${mode}${values.label ? `-${values.label}` : ''}`, issue: 214, out: values.out});
+  const {scratch, home, report, finish} = stage({name: `select-text-${mode}${values.label ? `-${values.label}` : ''}`, issue: 715, out: values.out});
   report.label = values.label ?? null;
   let s = null;
   try {
@@ -848,7 +981,7 @@ async function phase(mode, values) {
     const t0 = Date.now();
     if (mode === 'probe') await probe(s, scratch, person, report);
     else if (mode === 'attrs') await attrsProbe(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
-    else await cells(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
+    else await cells(s, scratch, person, report, values.reps ? Number(values.reps) : REPS, lanesOf(values.lanes));
     report.elapsedMs = Date.now() - t0;
     return finish(0, render);
   } catch (error) {
@@ -862,31 +995,53 @@ async function phase(mode, values) {
 }
 
 // The cells of main's engine and this checkout's, judged (`verdict`), with select_text's cost on each.
+// The lanes a cells run takes (`--lanes a,b`, every lane by default).
+export function lanesOf(option) {
+  if (!option) return LANES;
+  const lanes = option.split(',').map(x => x.trim()).filter(Boolean);
+  for (const lane of lanes) if (!LANES.includes(lane)) throw new Error(`no lane ${lane}`);
+  return lanes;
+}
+
+// The cells of main's engine, #214's head and this checkout's, judged (`verdict`), with select_text's cost on each and
+// this checkout's against #214's head (`costAgainst`).
 function judge(out) {
   const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
-  const main = read('cells-main'), branch = read('cells-branch');
-  const judged = verdict({main, branch});
-  const report = {cell: 'select-text', issue: 214, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
-    reps: {main: main?.reps ?? null, branch: branch?.reps ?? null}, tally: {main: main ? tally(main) : null, branch: branch ? tally(branch) : null},
-    cost: {main: main ? cost(main) : null, branch: branch ? cost(branch) : null}, failures: judged.failures,
-    rows: allRows(branch), mainWrongSuccesses: allRows(main).filter(r => r.answer?.ok && r.verdict === 'wrong').map(r => ({key: key(r), rep: r.rep, truth: truthOf(r.lane === 'textedit-minimized' ? {...r, lane: 'textedit'} : r)}))};
+  const main = read('cells-main'), pr214 = read('cells-214'), branch = read('cells-branch');
+  const judged = verdict({main, pr214, branch});
+  const truth = r => (RICH_TARGETS.includes(r.target) ? {expected: serialExpected(r), selected: r.dom?.serial ? [r.dom.serial.start, r.dom.serial.end] : null}
+    : truthOf(r.lane === 'textedit-minimized' ? {...r, lane: 'textedit'} : r));
+  const report = {cell: 'select-text', issue: 715, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
+    pr214Engine: pr214?.engine ?? null, lanes: branch?.laneSet ?? null, reps: {main: main?.reps ?? null, pr214: pr214?.reps ?? null, branch: branch?.reps ?? null},
+    tally: {main: main ? tally(main) : null, pr214: pr214 ? tally(pr214) : null, branch: branch ? tally(branch) : null}, lifted: judged.lifted ?? null,
+    cost: {main: main ? cost(main) : null, pr214: pr214 ? cost(pr214) : null, branch: branch ? cost(branch) : null, against214: pr214 && branch ? costAgainst(pr214, branch) : null},
+    failures: judged.failures, rows: allRows(branch), pr214Rows: allRows(pr214),
+    mainWrongSuccesses: allRows(main).filter(r => r.answer?.ok && r.verdict === 'wrong').map(r => ({key: keyOf(r), rep: r.rep, truth: truth(r)})),
+    pr214Lifted: allRows(pr214).filter(liftedBy214).map(r => ({key: keyOf(r), answer: r.answer?.errorName}))};
   report.result = judged.pass ? 'PASS' : 'FAIL';
   fs.mkdirSync(out, {recursive: true});
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  const lines = [`# select-text (#214) verdict: ${report.result}`, '', `- main engine: ${q(main?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}`,
-    `- main: ${q(report.tally.main)}`, `- branch: ${q(report.tally.branch)}`, `- select_text wall ms, main: ${q(report.cost.main)}`, `- select_text wall ms, branch: ${q(report.cost.branch)}`,
+  const lines = [`# select-text (#715) verdict: ${report.result}`, '', `- lanes: ${q(report.lanes)}`, `- main engine (#214's base): ${q(main?.engine)}`,
+    `- #214's head: ${q(pr214?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}`,
+    `- main: ${q(report.tally.main)}`, `- #214's head: ${q(report.tally.pr214)}`, `- branch: ${q(report.tally.branch)}`,
+    `- the rows #214's head refused or left unconfirmed, as the branch answered them (lane/placement: keys, rows, confirmed by markers): ${q(report.lifted)}`,
+    `- select_text wall ms, main: ${q(report.cost.main)}`, `- #214's head: ${q(report.cost.pr214)}`, `- branch: ${q(report.cost.branch)}`,
+    '', '## Cost against #214\'s head (wall ms; rows both answered ok, and the lifted rows: the branch\'s ok against #214\'s answer)', '',
+    ...Object.entries(report.cost.against214 ?? {}).map(([k, c]) => `- ${k}: both ok #214 ${q(c.bothOk.pr214)}, branch ${q(c.bothOk.branch)}; lifted #214 ${q(c.lifted.pr214)}, branch ${q(c.lifted.branch)}`),
+    '', `## #214's head's answers this lifts (${report.pr214Lifted.length})`, ...report.pr214Lifted.slice(0, 80).map(w => `- ${w.key}: ${w.answer}`),
     '', `## main's wrong successes (${report.mainWrongSuccesses.length})`, ...report.mainWrongSuccesses.slice(0, 60).map(w => `- ${w.key} rep ${w.rep}: ${q(w.truth)}`),
-    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), ''];
+    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 160).map(f => `- ${f}`), ''];
   fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
   process.stdout.write(lines.join('\n'));
   return judged.pass ? 0 : 1;
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}}});
+  const {values, positionals} = parseArgs({args: argv, allowPositionals: true,
+    options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}, lanes: {type: 'string'}}});
   const mode = positionals[0];
   if (!['probe', 'attrs', 'cells', 'judge'].includes(mode) || !values.out) {
-    console.error('usage: select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>]');
+    console.error('usage: select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>] [--lanes a,b]');
     return 2;
   }
   if (mode === 'judge') return judge(values.out);

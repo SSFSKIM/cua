@@ -1,5 +1,6 @@
 // #214's fallback rows (scripts/native-matrix/select-text-fallback.mjs): the agent's sequences, where the requested
-// selection lies, and the judge. The stage runs only on a hosted runner (the gate select-text-fallback).
+// selection lies, and the judge; #715's select_text's own selection before the typing (`direct`). The stage runs only on a
+// hosted runner (the gate select-text-fallback).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {BLOCK, MARKER, ROWS, adviceJudge, adviceOf, checkBy, checkPasses, expectedRange, fallbackJudge, fallbackTable, fallbackVerdict, graphemes, imageTally, keysOf, requestOf, shotPointOf,
@@ -17,9 +18,12 @@ test('the keys an agent presses: one shift+Right per character, a surrogate pair
   assert.equal(keysOf(row('caretAfter'), {place: 'select', extend: 'arrows'}), Array(5).fill('Right').join(' '));
   assert.equal(keysOf(row('caretAfter'), {place: 'select', extend: 'lineEnd'}), 'super+Right');
   assert.equal(keysOf(row('caretAfter'), {place: 'click', extend: 'none'}), null, 'the click places the caret after it');
-  assert.deepEqual(variantsOf('safari', row('ordered')), [{place: 'click', extend: 'arrows'}, {place: 'click', extend: 'lineEnd'}]);
+  assert.deepEqual(variantsOf('safari', row('ordered')), [{place: 'click', extend: 'arrows'}, {place: 'click', extend: 'lineEnd'}, {place: 'direct', extend: 'none'}]);
   assert.deepEqual(variantsOf('chrome', row('beforeImage')), [{place: 'select', extend: 'arrows'}, {place: 'select', extend: 'lineEnd', advised: false},
-    {place: 'click', extend: 'arrows'}, {place: 'click', extend: 'lineEnd', advised: false}], 'the line\'s end the advice withholds, run with the check');
+    {place: 'click', extend: 'arrows'}, {place: 'click', extend: 'lineEnd', advised: false}, {place: 'direct', extend: 'none'}],
+    'the line\'s end the advice withholds, run with the check; select_text\'s own selection (#715)');
+  assert.deepEqual(variantsOf('electron', row('caretAfter')).at(-1), {place: 'direct', extend: 'none'}, 'a caret placed by select_text itself');
+  assert.equal(keysOf(row('ordered'), {place: 'direct', extend: 'none'}), null, 'no key after select_text\'s own selection');
   assert.deepEqual(requestOf(row('fromBreak')), {text: '\nThen'});
   assert.deepEqual(requestOf(row('caretAfter')), {text: 'flat.', selection_type: 'cursor_after'});
 });
@@ -33,7 +37,11 @@ test('the advice: a fallback named, the line\'s end only where the text ends it,
   const advice = (lane, placement, message, errorName = 'selectionNotSettable') => ({lane, placement, target: 'pm', row: 'ordered', rep: 0, answer: {ok: false, errorName, message}});
   assert.deepEqual(adviceJudge([advice('chrome', 'covered', behindText), advice('chrome', 'front', inReach), advice('electron', 'covered', inReach)]), []);
   assert.match(adviceJudge([advice('chrome', 'covered', inReach)]).join('\n'), /names a click or select_text's caret/);
-  assert.match(adviceJudge([advice('chrome', 'covered', 'x', 'backgroundClickRefused')]).join('\n'), /not select_text's refusal/);
+  assert.match(adviceJudge([advice('chrome', 'covered', 'x', 'textNotFound')]).join('\n'), /not select_text's refusal/);
+  // #715: rows select_text no longer refuses meet its focus step's refusal there, which names the person.
+  const focusRefused = 'Chrome for Testing\'s web page does not accept a background click; use a dedicated desktop, or ask the person to bring Chrome for Testing forward.';
+  assert.deepEqual(adviceJudge([advice('chrome', 'covered', focusRefused, 'backgroundClickRefused')]), []);
+  assert.match(adviceJudge([advice('chrome', 'covered', 'x', 'backgroundClickRefused')]).join('\n'), /does not send the agent to the person/);
   assert.match(adviceJudge([advice('electron', 'covered', behindText)]).join('\n'), /names no fallback where one works/);
   assert.deepEqual(adviceJudge([advice('electron', 'covered', 'x', 'backgroundClickRefused')]), [], 'another refusal names no advice to judge');
   assert.equal(checkPasses('Logo ', 'Logo '), true);
@@ -42,6 +50,8 @@ test('the advice: a fallback named, the line\'s end only where the text ends it,
   assert.equal(checkBy(inReach), 'getAXState', 'a refusal in Chromium\'s rich text names getAXState too');
   assert.equal(checkBy('..., and check the selection in a screenshot before typing over it (in rich text, ...).'), 'screenshot');
   assert.equal(checkBy(null), 'getAXState');
+  assert.equal(checkBy(null, 'safari'), 'screenshot', 'no advice (select_text selected it): the documents\' rule for Safari');
+  assert.equal(checkBy(inReach, 'safari'), 'getAXState', 'the advice\'s own check where it names one');
 });
 
 test('the requested selection in the serial text: a block break, an image and a caret each at their exact place', () => {

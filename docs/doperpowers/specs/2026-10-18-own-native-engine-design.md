@@ -11290,6 +11290,35 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     `test/native-matrix/`.
   Date/Author: 2026-12-16, cursor235's builder for #214; amended 2026-12-17 and 2026-12-19.
 
+- Decision (#214, design ruling 1ea561bc:1708, 2026-12-19; narrows ruling 1ea561bc:824 (#395) for `select_text`):
+  **`select_text`'s rich-text path may compare text markers by identity (CFEqual) and pass them to other parameterized
+  attributes, under four conditions; ruling 824 itself still binds `type_text`'s Safari route unchanged.** Ruling 824
+  is narrowed, not replaced: its "a marker is never inspected, compared or passed to another parameterized attribute"
+  (#395 entry, item 2(a)) stays the rule of `TypeReadbackMarker.swift`, and `select_text` is now a second route with
+  its own, wider permission.
+  - What #214 itself does under it (`TextSelection.swift`): the read-back (`liveSelectionRead`, with `markerText` and
+    `stringForMarkerRange`) reads AXStringForTextMarkerRange of the field's AXSelectedTextMarkerRange; `webTextMayShift`
+    reads AXLengthForTextMarkerRange of AXTextMarkerRangeForUIElement of the field. Neither compares a marker or
+    decodes one.
+  - The four binding conditions, for every marker call `select_text` makes (this entry's and any later one's):
+    1. The field is classified just in time before every marker call (#405's `classifyingAttributes` and
+       `valueClassification`): `liveSelectionRead` reads the marker range in the same batch as the classification, and
+       `webTextMayShift` classifies before each of its two reads.
+    2. A secure or unreadable field never reaches marker code: a batch that classifies closed is dropped whole, and
+       `webTextMayShift` takes a field that classifies so for one that may shift without asking.
+    3. A marker is never decoded (no read of the marker's bytes or length as a marker value; AXLengthForTextMarkerRange
+       reads the length of the text a range spans, not the marker's own), emitted, logged, or kept past the call.
+    4. If the classification flips to secure mid-sequence, the path stops at once with no further marker call.
+  - Why: an open field's text is already readable through AXValue, so a marker's identity and position there reveal
+    nothing new. Ruling 824's concern was a secure field's caret and length, which WebKit's markers carry (the #395
+    probe, item 1), and the four conditions keep every marker call off a secure field.
+  - Coverage: #715 extends this entry to the marker-range write path. Conditions 1 and 2 are covered in #214's
+    `SelectTextReadbackTests` by `testOneParameterizedReadFollowsTheClassification` (a field turned secure before the
+    read-back: the batch closes it, no marker or string read), `testAPasswordFieldIsReadClosedAndNothingOfItKept` (a
+    secure field: no marker read, nothing kept) and `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift` (each of the
+    two reads classified first; closed before either, nothing read). Condition 4 is tested with #715.
+  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708).
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

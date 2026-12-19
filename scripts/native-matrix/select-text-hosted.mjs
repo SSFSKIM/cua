@@ -412,7 +412,8 @@ export async function answerOf(fn) {
     const {result} = await fn();
     return {ok: true, meta: result?.meta ?? null, note: typeof result?.note === 'string' ? result.note.slice(0, 300) : null};
   } catch (error) {
-    return {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 600), meta: error?.meta ?? null};
+    // Whole enough for the fallback gate to read an answer's advice, which runs past 600 characters.
+    return {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 1500), meta: error?.meta ?? null};
   }
 }
 
@@ -687,6 +688,9 @@ async function probe(s, scratch, person, report) {
   report.minimized = await minimizedRows(s, person, report, 1);
 }
 
+const unitsBrief = u => ({value: u?.valueLength ?? null, chars: u?.numberOfCharacters ?? null, markerLength: u?.markerLength ?? null, markerText: u?.markerTextLength ?? null,
+  same: u?.markerTextIsValue ?? null, end: u?.endIndex ?? null, focused: u?.focused ?? null, range: u?.selectedRange ?? null, line: u?.insertionLine ?? null,
+  errors: [u?.markersError, u?.markerLengthError, u?.markerTextError, u?.endIndexError], children: (u?.children ?? []).map(c => `${c.role}/${c.dom}/${c.editableAncestor ? (c.editableAncestor.self ? 'self' : c.editableAncestor.role) : '-'}/${c.children}`)});
 // The attrs probe (#214's last round): every web target's attributes at rest, by the harness's own reads (`attrs`:
 // what tells a WebKit page's text area from its contenteditable), then REPS select_text rows on the targets the round
 // added, on this checkout's engine.
@@ -694,7 +698,7 @@ async function attrsProbe(s, scratch, person, report, reps) {
   report.attrs = [];
   report.rows = [];
   report.lanes = {};
-  for (const label of ['safari', 'chrome', 'electron']) {
+  for (const label of ['safari', 'electron']) {
     const record = report.lanes[label] = {};
     let lane = null;
     try {
@@ -703,6 +707,17 @@ async function attrsProbe(s, scratch, person, report, reps) {
         await s.server.control(label, 'reset', {which: target});
         await sleep(300);
         report.attrs.push({lane: label, target, attrs: s.axCall(['attrs', lane.pid, TARGETS[target].locator])});
+      }
+      // The text-marker space against the value, at rest and as the read-back meets it: after select_text's own
+      // selection of the target's first phrase.
+      for (const target of targetsOf(label).filter(t => t !== 'secure')) {
+        await s.server.control(label, 'reset', {which: target});
+        await sleep(300);
+        const rest = s.axCall(['units', lane.pid, TARGETS[target].locator]);
+        const row = await selectRow(s, lane, {lane: label, target, phrase: TARGETS[target].phrases[0], rep: -1}, {person: lane.web ? person : null});
+        const selected = s.axCall(['units', lane.pid, TARGETS[target].locator]);
+        report.units = [...(report.units ?? []), {lane: label, target, rest, selected, answer: row.answer?.ok ? 'ok' : row.answer?.errorName, verdict: row.verdict}];
+        process.stdout.write(`${JSON.stringify({units: true, lane: label, target, rest: unitsBrief(rest), selected: unitsBrief(selected), answer: row.answer?.ok ? 'ok' : row.answer?.errorName})}\n`);
       }
       for (let rep = 0; rep < reps; rep++) {
         for (const target of ['mini', 'area2', 'secure', 'area', 'ce']) {

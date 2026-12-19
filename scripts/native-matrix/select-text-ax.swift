@@ -21,6 +21,12 @@
 //       to 80 units, an element by its role, subrole, AXDOMIdentifier and whether it is the element itself, an array by
 //       its count and first items), its children's roles, and its ancestors' roles up to the web area: the probe that
 //       tells a WebKit page's text area from its contenteditable (#214).
+//   units <pid> <locator> [<location> <length>]
+//       The element's own text-marker space against its value (#214's last round): AXValue's length,
+//       AXNumberOfCharacters, the marker range over the element (AXTextMarkerRangeForUIElement), its length
+//       (AXLengthForTextMarkerRange), its text and whether that equals AXValue, the index of the element's end marker
+//       (AXIndexForTextMarker), and its first children's role, AXDOMIdentifier, class list, AXEditableAncestor and
+//       children; with a range given, AXSelectedTextRange written first and settled 150 ms, as at the read-back.
 //
 // <locator>: `dom:<id>`, the first element (breadth first under the app's windows, at most 6000) whose AXDOMIdentifier
 // is <id>; or `role:<AXRole>`, the first element of that role.
@@ -54,7 +60,7 @@ func emit(_ object: [String: Any]) {
   }
 }
 let args = CommandLine.arguments
-guard args.count >= 3, ["read", "select", "focus", "ranged", "attrs"].contains(args[1]), let pid = Int32(args[2]),
+guard args.count >= 3, ["read", "select", "focus", "ranged", "attrs", "units"].contains(args[1]), let pid = Int32(args[2]),
       args[1] == "focus" || args.count >= 4 else {
   FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | ranged <pid> <locator> | attrs <pid> <locator> | focus <pid>\n".utf8))
   exit(64)
@@ -215,6 +221,46 @@ func described(_ value: CFTypeRef?, of element: AXUIElement, depth: Int = 0) -> 
 }
 
 switch args[1] {
+case "units":
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  var out: [String: Any] = ["trusted": true, "found": true, "walked": walked]
+  if args.count >= 6, let l = Int(args[4]), let n = Int(args[5]) {
+    out["written"] = AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, axRange(l, n)).rawValue
+    usleep(150_000)
+  }
+  let value = string(read(element, kAXValueAttribute))
+  out["valueLength"] = value.map(utf16Length) ?? NSNull()
+  out["numberOfCharacters"] = (read(element, kAXNumberOfCharactersAttribute) as? Int) ?? NSNull()
+  out["focused"] = (read(element, kAXFocusedAttribute) as? Bool) ?? NSNull()
+  out["selectedRange"] = rangeWire(rangeOf(read(element, kAXSelectedTextRangeAttribute)))
+  out["insertionLine"] = (read(element, "AXInsertionPointLineNumber") as? Int) ?? NSNull()
+  let (markers, markersError) = parameterized(element, "AXTextMarkerRangeForUIElement", element)
+  out["markersError"] = markersError.rawValue
+  if let markers {
+    let (length, lengthError) = parameterized(element, "AXLengthForTextMarkerRange", markers)
+    out["markerLength"] = (length as? Int) ?? NSNull()
+    out["markerLengthError"] = lengthError.rawValue
+    let (text, textError) = parameterized(element, "AXStringForTextMarkerRange", markers)
+    let markerText = string(text)
+    out["markerText"] = markerText ?? NSNull()
+    out["markerTextError"] = textError.rawValue
+    out["markerTextLength"] = markerText.map(utf16Length) ?? NSNull()
+    out["markerTextIsValue"] = markerText.map { $0 == value } ?? NSNull()
+  }
+  if let end = read(element, "AXEndTextMarker") {
+    let (index, indexError) = parameterized(element, "AXIndexForTextMarker", end)
+    out["endIndex"] = (index as? Int) ?? NSNull()
+    out["endIndexError"] = indexError.rawValue
+  }
+  out["children"] = children(element).prefix(3).map { child -> [String: Any] in
+    let editable = read(child, "AXEditableAncestor").flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
+    return ["role": string(read(child, kAXRoleAttribute)) as Any? ?? NSNull(), "subrole": string(read(child, kAXSubroleAttribute)) as Any? ?? NSNull(),
+            "dom": string(read(child, "AXDOMIdentifier")) as Any? ?? NSNull(), "classes": described(read(child, "AXDOMClassList"), of: child),
+            "editableAncestor": editable.map { ["self": CFEqual($0, element), "role": string(read($0, kAXRoleAttribute)) as Any? ?? NSNull()] as [String: Any] } as Any? ?? NSNull(),
+            "children": children(child).count, "roleDescription": string(read(child, kAXRoleDescriptionAttribute)) as Any? ?? NSNull()]
+  }
+  emit(out)
 case "attrs":
   let (element, walked) = locate(args[3])
   guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }

@@ -1249,6 +1249,8 @@ extension SelectTextReadbackTests {
       (["", "Hello"], "Hello", .cursorBefore, Place(block: 2, offset: 0), Place(block: 2, offset: 0)),
       (["Hello", ""], "Hello\n", .text, Place(block: 1, offset: 0), Place(block: 2, offset: 0)),
       (["Hello", ""], "Hello", .cursorAfter, Place(block: 1, offset: 5), Place(block: 1, offset: 5)),
+      // A blank paragraph whose hard break the marker text shows, after a one-unit block.
+      (["alpha", "Z", "\n"], "alpha\n", .text, Place(block: 1, offset: 0), Place(block: 2, offset: 0)),
     ]
     for kind in [FakeMarkerText.Kind.chromium, .webkit] {
       for (field, text, type, start, end) in rows {
@@ -1280,5 +1282,14 @@ extension SelectTextReadbackTests {
     XCTAssertTrue(other.message.contains("The field reports \"eta ste\" selected.") && other.message.contains("so no caret was placed beside it"), other.message)
     XCTAssertTrue(selectMarkersUnconfirmed(app: "Safari", type: .cursorBefore, judgement: MarkerJudgement(check: .mismatch), caretStep: true).message
       .hasPrefix("The caret could not be confirmed"))
+    // A selection confirmed over text the plan was not made in (the high review of 3a745f14..3eb958a7).
+    let changed = selectMarkersUnconfirmed(app: "Chrome", type: .text, judgement: MarkerJudgement(check: .confirmed, text: "twothree"), caretStep: false, changed: true)
+    XCTAssertEqual(changed.errorName, "selectUnconfirmed")
+    XCTAssertTrue(changed.message.contains("The field's text changed while it was selected") && changed.message.contains("Do not type over this selection."), changed.message)
+    XCTAssertFalse(changed.message.contains("twothree"), "no text quoted for a selection made in other text")
+    var record = SelectReadbackRecord(written: nil, check: .mismatch, reads: 1, ms: 5, lastRange: nil, markers: nil, replanned: true)
+    record.changedAfter = true
+    XCTAssertEqual(record.wire["changedAfter"] as? Bool, true)
+    XCTAssertEqual(record.wire["replanned"] as? Bool, true)
   }
 }

@@ -380,10 +380,12 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
   let requested = v[s..<e].filter { !isGapUnit($0) }
   let selected = (start..<end).filter { k in !isGapUnit(m[k]) && !alignment.passed.contains { $0.contains(k) } }.map { m[$0] }
   guard requested.count == selected.count, zip(requested, selected).allSatisfy({ markerSame($0, $1) }) else { return nil }
-  // The text unit an edge's line is read from (`buildMarkers`), when the source ends its block right after it with a
-  // break the marker text has no unit for (a one-unit block in Chromium): a step past it is the next block's start.
+  // The text unit an edge's line is read from (`buildMarkers`), when the source shows more breaks right after it than
+  // the marker text does (a Chromium block's end, before the next block or a blank paragraph, whose hard break the
+  // marker text may show: the high review of 3a745f14..3eb958a7): a step past it can be the next block's start.
   func unit(_ units: [UInt16], _ k: Int) -> Int { k + 1 < units.count && UTF16.isLeadSurrogate(units[k]) && UTF16.isTrailSurrogate(units[k + 1]) ? 2 : 1 }
-  func endsBlock(source i: Int, marker k: Int) -> Bool { gap(v, i + unit(v, i)) && (k + unit(m, k) >= m.count || !gap(m, k + unit(m, k))) }
+  func breaks(_ units: [UInt16], from k: Int) -> Int { var n = 0; while gap(units, k + n) { n += 1 }; return n }
+  func endsBlock(source i: Int, marker k: Int) -> Bool { breaks(v, from: i + unit(v, i)) > breaks(m, from: k + unit(m, k)) }
   let following = (e..<v.count).first { map[$0] != nil }
   let firstText = map.firstIndex { $0 != nil } ?? 0
   let leadingBreaks = firstText > 0 && !(0..<(map[firstText] ?? 0)).contains { isGapUnit(m[$0]) }
@@ -930,15 +932,18 @@ func selectBeforeObjectRefused(app: String, type: TextSelectionType, reach: Fall
 /// #715's answer when the marker route's read-back did not show the request (`runMarkerRoute`'s mismatch), of #214's
 /// `selectUnconfirmed` family: the selection was written and accepted, but the field reports other text selected, the
 /// requested text at another place (an edge on another line, past a paragraph's end), or no text for it. A caret is
-/// placed only after its text read back right (`caretStep`: it was the caret that did not show).
-func selectMarkersUnconfirmed(app: String, type: TextSelectionType, judgement: MarkerJudgement, caretStep: Bool, reach: FallbackReach = .inReach) -> EngineError {
+/// placed only after its text read back right (`caretStep`: it was the caret that did not show). `changed`: the field's
+/// text changed between the plan and the confirmation.
+func selectMarkersUnconfirmed(app: String, type: TextSelectionType, judgement: MarkerJudgement, caretStep: Bool, changed: Bool = false,
+                              reach: FallbackReach = .inReach) -> EngineError {
   let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type, app: app, reach: reach))"
   if caretStep {
     return EngineError(name: "selectUnconfirmed",
       "The caret could not be confirmed: the requested text read back selected in \(app)'s field, but the caret written \(type == .cursorBefore ? "before" : "after") it does not show where it was written, so typing now could go elsewhere. Do not type yet. \(remedy)")
   }
   var seen = ""
-  if judgement.elsewhere { seen = " The field reports the requested text selected, but not at its place: an edge of the selection is elsewhere, such as past the end of a paragraph." }
+  if changed { seen = " The field's text changed while it was selected, so the selection may not hold the requested text." }
+  else if judgement.elsewhere { seen = " The field reports the requested text selected, but not at its place: an edge of the selection is elsewhere, such as past the end of a paragraph." }
   else if let excerpt = selectionExcerpt(judgement.text) { seen = " The field reports \(excerpt) selected." }
   else if judgement.check == .mismatch { seen = " The field reports a selection elsewhere, or none." }
   let placing = type == .text ? "" : ", so no caret was placed beside it"
@@ -948,15 +953,15 @@ func selectMarkersUnconfirmed(app: String, type: TextSelectionType, judgement: M
 
 extension Engine {
   /// #715: the marker route after the focus (`runMarkerRoute`), with select_text's write (the cursor's hook, the post
-  /// noted, the app marked acted on) and answers: ok when the field read back the request; `selectUnconfirmed` when it
-  /// did not (never ok with a note: a field that answered markers and then shows none is not confirmed), and when the
-  /// field classified closed after the write; `selectTextSecure` when it did before. Nil when the route built nothing
-  /// (the caller's range path then runs, its record keeping the route's in `unbuilt`). The range type_text right after
-  /// expects (#359) is the field's own, as it reads
-  /// once the selection is confirmed.
+  /// noted, the app marked acted on) and answers: ok when the field read back the request and its text is still the
+  /// text the plan was made in (`unchanged`); `selectUnconfirmed` when it did not (never ok with a note: a field that
+  /// answered markers and then shows none is not confirmed), or its text changed, and when the field classified closed
+  /// after the write; `selectTextSecure` when it did before. Nil when the route built nothing (the caller's range path
+  /// then runs, its record keeping the route's in `unbuilt`). The range type_text right after expects (#359) is the
+  /// field's own, as it reads once the selection is confirmed (`typingExpectation`).
   func markerSelect(_ route: MarkerRoute, type: TextSelectionType, target: ElementTarget, app: ResolvedApp, appPid: pid_t,
                     guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta,
-                    replanned: Bool = false, unbuilt: inout MarkerSelectRecord?) throws -> Any? {
+                    replanned: Bool = false, unchanged: () throws -> Bool = { true }, unbuilt: inout MarkerSelectRecord?) throws -> Any? {
     let ax = AXOps.live
     let field = route.field
     var wrote = false
@@ -987,6 +992,14 @@ extension Engine {
       meta.selectReadback = SelectReadbackRecord(written: nil, check: check, reads: reads, ms: ms, lastRange: last.range, markers: record, replanned: replanned)
       guard check == .confirmed else {
         throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: caretStep, reach: reach())
+      }
+      // The field's text read once more (the high review of 3a745f14..3eb958a7): its accessibility can show a render the
+      // focus caused only after select_text read it again, and a render that moved a Chromium block break shows the same
+      // marker text, so a selection its own reads confirm is held to the text it was planned in.
+      guard try unchanged() else {
+        meta.selectReadback?.check = .mismatch
+        meta.selectReadback?.changedAfter = true
+        throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: false, changed: true, reach: reach())
       }
       do {
         clickOrdering.selectionWritten(pid: appPid, range: try typingExpectation(last.range, reread: { try markerSelectionRead(field).range }, sleep: ax.sleep))

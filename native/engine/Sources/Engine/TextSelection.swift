@@ -591,6 +591,9 @@ struct SelectReadbackRecord: Equatable {
   var unbuilt: MarkerSelectRecord? = nil
   /// #715: the field's text changed under the focus, so the request was found and planned again in it.
   var replanned = false
+  /// #715: the field's text, read once more after the marker route confirmed, was not the text it was planned in: not
+  /// confirmed.
+  var changedAfter = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["route": markers == nil ? "range" : "markers", "check": check.rawValue, "reads": reads, "ms": (ms * 10).rounded() / 10]
@@ -602,6 +605,7 @@ struct SelectReadbackRecord: Equatable {
     if let rangeBecause { wire["rangeBecause"] = rangeBecause.rawValue }
     if let unbuilt { wire["unbuilt"] = unbuilt.wire }
     if replanned { wire["replanned"] = true }
+    if changedAfter { wire["changedAfter"] = true }
     return wire
   }
 }
@@ -856,8 +860,17 @@ extension Engine {
       var rangeBecause = planned.absence
       var unbuilt: MarkerSelectRecord?
       if let route = planned.route {
+        // The field's text once more after the route confirmed: still the text it was planned in.
+        let unchanged = { () throws -> Bool in
+          do {
+            let after = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax, attributed: attributedValue(of:length:))
+            return after.plain == searched.plain && after.attributedText == searched.attributedText
+          } catch let error as EngineError where error.message == selectTextSecure.message {
+            throw selectClosedAfterWrite(app: app.displayName)
+          }
+        }
         if let answer = try markerSelect(route, type: selectionType, target: target, app: app, appPid: appPid, guarding: guarding, context: context,
-                                         reach: reach, meta: &meta, replanned: replanned, unbuilt: &unbuilt) {
+                                         reach: reach, meta: &meta, replanned: replanned, unchanged: unchanged, unbuilt: &unbuilt) {
           return answer
         }
         // Planned, but not built after the focus: #214's range path, with its placement and refusals now.

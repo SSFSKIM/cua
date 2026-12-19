@@ -978,6 +978,23 @@ extension SelectTextReadbackTests {
     let fake = FakeMarkerText(.webkit, field: list)
     fake.listMarkers = markers
     XCTAssertEqual(check(try route(fake, "ship.\n\nalpha")), .confirmed)
+    // Found first in the attributed string, which shows the list markers as the marker text does (run 50534641463): the
+    // value's alignment still says the item's marker is there.
+    for (text, block, listMarker) in [("beta step", 6, 3), ("Second item", 3, 2)] {
+      let found = FakeMarkerText(.webkit, field: list)
+      found.listMarkers = markers
+      let attributed = found.markerText
+      let match = textMatch(of: text, prefix: "", suffix: "", markdown: (attributed, Array(0..<attributed.utf16.count)), plain: found.value)!
+      XCTAssertTrue(match.markdown)
+      let planned = try markerRoutePlan(engine: .other, symbols: FakeMarkerText.symbols, settable: { true }, field: { MarkerField(found.ax) }, found: match,
+                                        plain: found.value, attributed: attributed, type: .text, refuseBeforeObject: { selectTextSecure })
+      let route = try XCTUnwrap(planned.route, "\(text): \(String(describing: planned.absence))")
+      XCTAssertEqual(route.plan.listMarker, listMarker, "\(text): \"2. \" or \"\u{2022} \"")
+      var clock = 0.0
+      let outcome = try runMarkerRoute(route.plan, type: .text, field: route.field, write: { found.write($0) }, now: { clock }, sleep: { clock += $0 })
+      XCTAssertEqual(check(outcome), .confirmed, "\(text): \(String(describing: record(outcome)))")
+      XCTAssertEqual(found.selected?.0, Place(block: block, offset: 0), text)
+    }
   }
 
   // The read-back's rules.

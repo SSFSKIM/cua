@@ -510,7 +510,7 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   guard let range = field.symbols.create(startBuilt.marker, endBuilt.marker), let text = try field.text(range) else { miss = .range; return nil }
   // WebKit gives a range that starts at a list item's start the item's marker before its text, whether the start was
   // found at its offset or stepped back to (run 50523488017: a start at an item's first character never built).
-  guard text == plan.wanted || text == plan.listed else { miss = .text; return nil }
+  guard text == plan.wanted || text == plan.listed else { miss = .text(built: text.utf16.count, wanted: plan.wanted.utf16.count); return nil }
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
   // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side.
   func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
@@ -659,7 +659,7 @@ struct MarkerSelectRecord: Equatable {
     if let endBuilt { wire["endBuilt"] = endBuilt.rawValue }
     if let confirmedBy { wire["confirmedBy"] = confirmedBy.rawValue }
     if let caretBy { wire["caretBy"] = caretBy.rawValue }
-    if let miss { wire["miss"] = miss.rawValue }
+    if let miss { wire["miss"] = miss.wire }
     return wire
   }
 }
@@ -668,8 +668,21 @@ struct MarkerSelectRecord: Equatable {
 /// document's could not be read (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
 /// be built (`start`, `end`); no range of the two, or no text of it, was read (`range`); its text was not the plan's
 /// (`text`).
-enum MarkerBuildMiss: String, Equatable {
-  case field, bound, start, end, range, text
+enum MarkerBuildMiss: Equatable {
+  case field, bound, start, end, range
+  /// With the built range's and the plan's text lengths.
+  case text(built: Int, wanted: Int)
+
+  var wire: Any {
+    switch self {
+    case .field: return "field"
+    case .bound: return "bound"
+    case .start: return "start"
+    case .end: return "end"
+    case .range: return "range"
+    case let .text(built, wanted): return ["text": ["built": built, "wanted": wanted]]
+    }
+  }
 }
 
 /// What the route ended with (`runMarkerRoute`).
@@ -776,7 +789,13 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
     let marker = Array(text.utf16)
     guard let plain, marker != Array(plain.utf16) else { return (nil, plain == nil ? .unplanned : .plain) }
     let source = found.markdown ? attributed : plain
-    guard let source, let plan = markerPlan(found.range, source: Array(source.utf16), marker: marker, engine: engine) else { return (nil, .unplanned) }
+    guard let source, var plan = markerPlan(found.range, source: Array(source.utf16), marker: marker, engine: engine) else { return (nil, .unplanned) }
+    // A list item's marker, which WebKit's value does not show and its attributed string, where a match is found first,
+    // does: the value's alignment says where they are, since a range from an item's start shows its marker (run
+    // 50534641463: every request at an item's first character found in the attributed string built nothing).
+    if found.markdown, !plan.startAfter, plan.listMarker == 0, let listed = markerAlignment(source: Array(plain.utf16), marker: marker) {
+      plan.listMarker = listed.passed.first { $0.upperBound == plan.start }?.count ?? 0
+    }
     if engine == .chromium, plan.beforeObject, type != .cursorBefore { throw refuseBeforeObject() }
     return (MarkerRoute(plan: plan, symbols: symbols, field: field), nil)
   } catch is MarkerFieldClosed {

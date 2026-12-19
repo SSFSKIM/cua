@@ -546,7 +546,8 @@ final class SelectTextReadbackTests: XCTestCase {
 /// classifications (`closeAfter`).
 final class FakeMarkerText {
   enum Kind { case chromium, webkit }
-  struct Place: Equatable { var block: Int; var offset: Int }
+  /// `deep`: an item's first character given past its list marker (`deepItemStarts`).
+  struct Place: Equatable { var block: Int; var offset: Int; var deep = false }
   let kind: Kind
   let blocks: [[UInt16]]
   /// AXTextMarkerForIndex(i) gives the place at document offset i + drift (Chromium's drifts a unit between fields).
@@ -556,6 +557,13 @@ final class FakeMarkerText {
   /// AXParagraphTextMarkerRangeForTextMarker and AXNextLineEndTextMarkerForTextMarker answer.
   var paragraphs = true
   var lineEnds = true
+  /// WebKit's list markers by block ("2. "): in the marker text before the block's text, never in its value or index
+  /// space; no place lies inside one, so a step from the item's start passes it with the first character, and a range
+  /// from the item's start shows it (the spike's run 50514445235).
+  var listMarkers: [Int: [UInt16]] = [:]
+  /// WebKit: AXTextMarkerForIndex gives an item's first character past its list marker, its text from the field's start
+  /// counting the marker and a range from it showing the marker as well.
+  var deepItemStarts = false
   /// Classifications answered open before the field reads as a password field (nil: never).
   var closeAfter: Int?
   private(set) var classified = 0
@@ -582,20 +590,31 @@ final class FakeMarkerText {
   var value: String { blocks.dropFirst().map { String(utf16CodeUnits: $0, count: $0.count) }.joined(separator: kind == .chromium ? "\n" : "\n\n") }
   /// The field's own marker text.
   var markerText: String { String(utf16CodeUnits: fieldUnits, count: fieldUnits.count) }
-  private var fieldUnits: [UInt16] { blocks.dropFirst().enumerated().flatMap { i, b -> [UInt16] in (kind == .webkit && i > 0 ? [0x0A] : []) + b } }
+  private var fieldUnits: [UInt16] { Array(allUnits[offset(Place(block: 1, offset: 0))...]) }
+  private func listMarker(_ b: Int) -> [UInt16] { kind == .webkit ? listMarkers[b] ?? [] : [] }
+  private var allUnits: [UInt16] { blocks.enumerated().flatMap { i, block -> [UInt16] in (kind == .webkit && i > 0 ? [0x0A] : []) + listMarker(i) + block } }
 
   // Places and offsets.
-  func offset(_ p: Place) -> Int { (0..<p.block).reduce(0) { $0 + blocks[$1].count + (kind == .webkit ? 1 : 0) } + p.offset }
-  private var length: Int { offset(Place(block: blocks.count - 1, offset: blocks[blocks.count - 1].count)) }
-  /// The place at a document offset; at a block boundary in Chromium the next block's start.
+  func offset(_ p: Place) -> Int {
+    (0..<p.block).reduce(0) { $0 + blocks[$1].count + listMarker($1).count + (kind == .webkit ? 1 : 0) }
+      + (p.offset > 0 || p.deep ? listMarker(p.block).count : 0) + p.offset
+  }
+  /// Where a range from `p` starts reading: an item's start, list marker and all, for a deep place.
+  private func textStart(_ p: Place) -> Int { p.deep ? offset(Place(block: p.block, offset: 0)) : offset(p) }
+  /// The place at index `g`, in the index's space (no list markers); at a block boundary in Chromium the next block's start.
   func place(at g: Int) -> Place? {
-    guard g >= 0, g <= length else { return nil }
-    for b in blocks.indices.reversed() where offset(Place(block: b, offset: 0)) <= g { return Place(block: b, offset: min(g - offset(Place(block: b, offset: 0)), blocks[b].count)) }
+    func start(_ b: Int) -> Int { (0..<b).reduce(0) { $0 + blocks[$1].count + (kind == .webkit ? 1 : 0) } }
+    guard g >= 0, g <= start(blocks.count - 1) + blocks[blocks.count - 1].count else { return nil }
+    for b in blocks.indices.reversed() where start(b) <= g {
+      let o = min(g - start(b), blocks[b].count)
+      return Place(block: b, offset: o, deep: o == 0 && deepItemStarts && !listMarker(b).isEmpty)
+    }
     return nil
   }
   private func unit(_ p: Place) -> Int { p.offset + 1 < blocks[p.block].count && UTF16.isLeadSurrogate(blocks[p.block][p.offset]) ? 2 : 1 }
   private func unitBefore(_ p: Place) -> Int { p.offset >= 2 && UTF16.isTrailSurrogate(blocks[p.block][p.offset - 1]) ? 2 : 1 }
   func next(_ p: Place) -> Place? {
+    if p.deep { return next(Place(block: p.block, offset: 0)) }
     let end = blocks[p.block].count
     switch kind {
     case .chromium:
@@ -608,24 +627,25 @@ final class FakeMarkerText {
     }
   }
   func previous(_ p: Place) -> Place? {
+    if p.deep { return previous(Place(block: p.block, offset: 0)) }
     if p.offset > 0 { return Place(block: p.block, offset: p.offset - unitBefore(p)) }
     guard p.block > 0 else { return nil }
     let end = blocks[p.block - 1].count
     return kind == .chromium ? Place(block: p.block - 1, offset: max(0, end - 1)) : Place(block: p.block - 1, offset: end)
   }
   func text(_ a: Place, _ b: Place) -> String {
-    let all: [UInt16] = blocks.enumerated().flatMap { i, block -> [UInt16] in (kind == .webkit && i > 0 ? [0x0A] : []) + block }
-    let (x, y) = (min(offset(a), offset(b)), max(offset(a), offset(b)))
-    return String(utf16CodeUnits: Array(all[x..<y]), count: y - x)
+    let (first, last) = offset(a) <= offset(b) ? (a, b) : (b, a)
+    let (x, y) = (textStart(first), offset(last))
+    return x < y ? String(utf16CodeUnits: Array(allUnits[x..<y]), count: y - x) : ""
   }
 
   // Markers: "m|block|offset|generation" strings, ranges two-marker arrays.
-  func marker(_ p: Place) -> CFTypeRef { "m|\(p.block)|\(p.offset)|\(generation)" as CFString }
+  func marker(_ p: Place) -> CFTypeRef { "m|\(p.block)|\(p.offset)|\(generation)\(p.deep ? "|deep" : "")" as CFString }
   func place(_ marker: CFTypeRef?) -> Place? {
     guard let marker, CFGetTypeID(marker) == CFStringGetTypeID() else { return nil }
     let parts = (marker as! String).split(separator: "|")
-    guard parts.count == 4, parts[0] == "m", let b = Int(parts[1]), let o = Int(parts[2]) else { return nil }
-    return Place(block: b, offset: o)
+    guard parts.count == 4 || parts.count == 5, parts[0] == "m", let b = Int(parts[1]), let o = Int(parts[2]) else { return nil }
+    return Place(block: b, offset: o, deep: parts.count == 5)
   }
   func ends(_ range: CFTypeRef?) -> (Place, Place)? {
     guard let range, CFGetTypeID(range) == CFArrayGetTypeID(), let pair = range as? [CFTypeRef], pair.count == 2,
@@ -851,6 +871,7 @@ extension SelectTextReadbackTests {
     XCTAssertEqual(walked.steps, MarkerLocator.stepLimit)
     let outcome = try route(sparse, "no new marketing")
     guard case .unbuilt = outcome else { return XCTFail("\(String(describing: outcome))") }
+    XCTAssertEqual(record(outcome)?.miss, .bound)
     XCTAssertEqual(sparse.writes, 0, "nothing written when no edge is found")
     let near = FakeMarkerText(.chromium, field: markerDoc)
     near.stride = 8
@@ -881,7 +902,9 @@ extension SelectTextReadbackTests {
     let neither = FakeMarkerText(.chromium, field: markerDoc)
     neither.paragraphs = false
     neither.lineEnds = false
-    guard case .unbuilt = try route(neither, "beta step") else { return XCTFail("built a step at an uncounted break") }
+    let unbuilt = try route(neither, "beta step")
+    guard case .unbuilt = unbuilt else { return XCTFail("built a step at an uncounted break") }
+    XCTAssertEqual(record(unbuilt)?.miss, .end)
     XCTAssertEqual(neither.writes, 0)
     // A surrogate pair at a paragraph's end.
     let pair = FakeMarkerText(.chromium, field: markerDoc)
@@ -899,6 +922,32 @@ extension SelectTextReadbackTests {
     let repeated = FakeMarkerText(.webkit, field: markerDoc)
     XCTAssertEqual(check(try route(repeated, "Item", suffix: "\n\nprice")), .confirmed)
     XCTAssertEqual(repeated.selected?.0, Place(block: 8, offset: 0))
+  }
+
+  func testAWebKitListItemsFirstCharacterStartsTheSelectionWithTheItemsMarkerText() throws {
+    // WebKit's lists (run 50523488017: a request starting at an item's first character built nothing): the marker text
+    // shows "2. " the value does not, a range from the item's start shows it too, and no place lies inside it.
+    let list = ["Quarterly plan", "First item with italic text", "Second item and more", "Then we ship.", "alpha step", "beta step", "After."]
+    let markers: [Int: [UInt16]] = [2: Array("\u{2022} ".utf16), 3: Array("\u{2022} ".utf16), 5: Array("1. ".utf16), 6: Array("2. ".utf16)]
+    for deep in [false, true] {
+      for (text, block, type) in [("beta step", 6, TextSelectionType.text), ("Second item", 3, .text), ("alpha", 5, .text), ("beta", 6, .cursorBefore),
+                                  ("step", 5, .text)] {
+        let fake = FakeMarkerText(.webkit, field: list)
+        fake.listMarkers = markers
+        fake.deepItemStarts = deep
+        let outcome = try route(fake, text, suffix: text == "step" ? "\n\nbeta" : "", type: type)
+        let at = "\(text) (\(type)), the index's item start \(deep ? "past" : "before") its marker"
+        XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
+        XCTAssertEqual(record(outcome)?.confirmedBy ?? record(outcome)?.caretBy, .identity, at)
+        XCTAssertEqual(fake.selected?.0.block, block, at)
+        XCTAssertEqual(fake.selected?.0.offset, text == "step" ? 6 : 0, at)
+        if text != "step" { XCTAssertEqual(record(outcome)?.startBuilt, deep ? .located : .stepBack, at) }
+      }
+    }
+    // Text that ends at an item's start is not its marker's: the item before's end.
+    let fake = FakeMarkerText(.webkit, field: list)
+    fake.listMarkers = markers
+    XCTAssertEqual(check(try route(fake, "ship.\n\nalpha")), .confirmed)
   }
 
   // The read-back's rules.

@@ -567,6 +567,8 @@ struct SelectReadbackRecord: Equatable {
   var markers: MarkerSelectRecord? = nil
   /// #715: why the range path was taken.
   var rangeBecause: MarkerRouteAbsence? = nil
+  /// #715: the marker route's record where it was planned but built nothing (its `miss` says why).
+  var unbuilt: MarkerSelectRecord? = nil
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["route": markers == nil ? "range" : "markers", "check": check.rawValue, "reads": reads, "ms": (ms * 10).rounded() / 10]
@@ -576,6 +578,7 @@ struct SelectReadbackRecord: Equatable {
     if let shiftGuard { wire["shiftGuard"] = shiftGuard }
     if let markers { wire["markers"] = markers.wire }
     if let rangeBecause { wire["rangeBecause"] = rangeBecause.rawValue }
+    if let unbuilt { wire["unbuilt"] = unbuilt.wire }
     return wire
   }
 }
@@ -806,9 +809,10 @@ extension Engine {
       awaitPendingClick(on: target.element, pids: [appPid, target.owner], meta: &meta)
       try guarding.checkInFlight()
       var rangeBecause = planned.absence
+      var unbuilt: MarkerSelectRecord?
       if let route = planned.route {
         if let answer = try markerSelect(route, type: selectionType, target: target, app: app, appPid: appPid, guarding: guarding, context: context,
-                                         reach: reach, meta: &meta) {
+                                         reach: reach, meta: &meta, unbuilt: &unbuilt) {
           return answer
         }
         // Planned, but not built after the focus: #214's range path, with its placement and refusals now.
@@ -873,6 +877,7 @@ extension Engine {
       var record = readback.record
       if match.range != found.range { record.valueRange = found.range }
       record.rangeBecause = rangeBecause
+      record.unbuilt = unbuilt
       meta.selectReadback = record
       switch record.check {
       case .confirmed: return ["meta": meta.wire]

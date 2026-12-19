@@ -443,9 +443,9 @@ struct BuiltMarkers {
 /// lies at a break, is the end of the paragraph range or the next line end of the marker before that unit, when the
 /// field's marker text up to it is exactly the edge's offset, and otherwise the marker a walk reaches at the offset, but
 /// never where the break has no marker-text unit (Chromium: that is the next block's start). The built range's text must
-/// be the plan's (`MarkerPlan.wanted`), or, for a start stepped back to a list item's start, that text with the item's
-/// marker before it. Nil when an edge cannot be built so.
-func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator) throws -> BuiltMarkers? {
+/// be the plan's (`MarkerPlan.wanted`), or, for a start at a list item's start, that text with the item's marker before
+/// it. Nil when an edge cannot be built so.
+func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout MarkerBuildMiss?) throws -> BuiltMarkers? {
   let field = locator.field, m = plan.marker
   func unitAt(_ k: Int) -> Int { k + 1 < m.count && UTF16.isLeadSurrogate(m[k]) && UTF16.isTrailSurrogate(m[k + 1]) ? 2 : 1 }
   func unitBefore(_ k: Int) -> Int { k >= 2 && UTF16.isTrailSurrogate(m[k - 1]) && UTF16.isLeadSurrogate(m[k - 2]) ? 2 : 1 }
@@ -472,8 +472,12 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator) throws -> BuiltMar
   } else {
     endBuilt = plan.end >= m.count ? (locator.fieldEnd, .field) : try before(plan.end)
   }
-  guard let startBuilt, let endBuilt, let range = field.symbols.create(startBuilt.marker, endBuilt.marker), let text = try field.text(range),
-        text == plan.wanted || (startBuilt.kind == .stepBack && text == plan.listed) else { return nil }
+  guard let startBuilt else { miss = .start; return nil }
+  guard let endBuilt else { miss = .end; return nil }
+  guard let range = field.symbols.create(startBuilt.marker, endBuilt.marker), let text = try field.text(range) else { miss = .range; return nil }
+  // WebKit gives a range that starts at a list item's start the item's marker before its text, whether the start was
+  // found at its offset or stepped back to (run 50523488017: a start at an item's first character never built).
+  guard text == plan.wanted || text == plan.listed else { miss = .text; return nil }
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
   // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side.
   func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
@@ -600,10 +604,13 @@ struct MarkerSelectRecord: Equatable {
   var steps = 0
   var calls = 0
   var buildMs: Double = 0
+  /// Why the route built nothing, where it did not.
+  var miss: MarkerBuildMiss?
 
   static func == (a: MarkerSelectRecord, b: MarkerSelectRecord) -> Bool {
     a.start == b.start && a.end == b.end && a.startBuilt == b.startBuilt && a.endBuilt == b.endBuilt && a.beside == b.beside
       && a.confirmedBy == b.confirmedBy && a.caretBy == b.caretBy && a.probes == b.probes && a.steps == b.steps && a.calls == b.calls && a.buildMs == b.buildMs
+      && a.miss == b.miss
   }
 
   var wire: [String: Any] {
@@ -613,8 +620,17 @@ struct MarkerSelectRecord: Equatable {
     if let endBuilt { wire["endBuilt"] = endBuilt.rawValue }
     if let confirmedBy { wire["confirmedBy"] = confirmedBy.rawValue }
     if let caretBy { wire["caretBy"] = caretBy.rawValue }
+    if let miss { wire["miss"] = miss.rawValue }
     return wire
   }
+}
+
+/// Why the route built nothing (the record's `miss`): the field's marker text was not the plan's, or its start or the
+/// document's could not be read (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
+/// be built (`start`, `end`); no range of the two, or no text of it, was read (`range`); its text was not the plan's
+/// (`text`).
+enum MarkerBuildMiss: String, Equatable {
+  case field, bound, start, end, range, text
 }
 
 /// What the route ended with (`runMarkerRoute`).
@@ -642,10 +658,13 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
         let documentStart = try field.documentStart(),
         let locator = try MarkerLocator(field: field, documentStart: documentStart, fieldRange: fieldRange, count: plan.marker.count) else {
     record.buildMs = now() - started
+    record.miss = .field
     return .unbuilt(finish())
   }
   let built: BuiltMarkers?
-  do { built = try buildMarkers(plan, locator: locator) } catch is MarkerNotLocated { built = nil }
+  var miss: MarkerBuildMiss?
+  do { built = try buildMarkers(plan, locator: locator, miss: &miss) } catch is MarkerNotLocated { built = nil; miss = .bound }
+  record.miss = built == nil ? miss : nil
   record.probes = locator.probes
   record.steps = locator.steps
   record.buildMs = now() - started
@@ -767,10 +786,12 @@ extension Engine {
   /// noted, the app marked acted on) and answers: ok when the field read back the request; `selectUnconfirmed` when it
   /// did not (never ok with a note: a field that answered markers and then shows none is not confirmed), and when the
   /// field classified closed after the write; `selectTextSecure` when it did before. Nil when the route built nothing
-  /// (the caller's range path then runs). The range type_text right after expects (#359) is the field's own, as it reads
+  /// (the caller's range path then runs, its record keeping the route's in `unbuilt`). The range type_text right after
+  /// expects (#359) is the field's own, as it reads
   /// once the selection is confirmed.
   func markerSelect(_ route: MarkerRoute, type: TextSelectionType, target: ElementTarget, app: ResolvedApp, appPid: pid_t,
-                    guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta) throws -> Any? {
+                    guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta,
+                    unbuilt: inout MarkerSelectRecord?) throws -> Any? {
     let ax = AXOps.live
     let field = MarkerField(.live(target.element, ax: ax, symbols: route.symbols))
     var wrote = false
@@ -792,7 +813,7 @@ extension Engine {
     }
     if wrote { context.connection.markActed(app) }
     switch outcome {
-    case .unbuilt: return nil
+    case .unbuilt(let record): unbuilt = record; return nil
     case .writeRefused(let record):
       meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, markers: record)
       throw EngineError(name: "actionFailed", "The element did not accept the text selection.")

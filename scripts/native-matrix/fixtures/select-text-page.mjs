@@ -243,7 +243,17 @@ const placeOf = (sr, spec) => {
   if (spec.edge === 'end') { const p = sr.at[i + spec.want.length - 1]; return p ? [p[0], p[1] + 1] : null; }
   return sr.at[i] ?? null;
 };
+const fieldOf = which => (which === 'input' ? input : which === 'area' ? area : which === 'area2' ? area2 : null);
 const select = (which, from, to) => {
+  const field = fieldOf(which);
+  if (field) {
+    const at = spec => { const i = field.value.indexOf(spec.want); return i < 0 || field.value.indexOf(spec.want, i + 1) >= 0 ? null : spec.edge === 'end' ? i + spec.want.length : i; };
+    const a = at(from), b = at(to ?? from);
+    if (a === null || b === null) return {error: 'the text is not there once'};
+    field.focus();
+    field.setSelectionRange(a, b);
+    return null;
+  }
   const el = editorOf(which);
   if (!el) return {error: 'no editor'};
   if (which === 'pm' && pm) pm.view.focus(); else el.focus();

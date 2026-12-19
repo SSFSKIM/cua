@@ -1,10 +1,13 @@
 #!/bin/sh
-# The type-rich gate (#716; ./type-rich-hosted.mjs): on a GitHub-hosted runner, an engine built and approved in a
-# disposable home of its own runs #214's stage with this checkout's harness. `probe` runs the reading the fix is built on,
-# on this checkout's engine alone.
-#   sh scripts/native-matrix/type-rich-gate.sh probe
+# The type-rich gate (#716; ./type-rich-hosted.mjs): on a GitHub-hosted runner, main's engine and this checkout's, each
+# built and approved in a disposable home of its own, run the same cells on #214's stage with this checkout's harness,
+# main's first (one rep, the control); then the two are judged together. Main's engine is built by main's own checkout
+# (a worktree at BASE). The engines share one bundle id, so each approval takes over the TCC rows: they run one after the
+# other, never side by side. `probe` runs instead the reading the fix is built on, on this checkout's engine alone.
+#   sh scripts/native-matrix/type-rich-gate.sh [probe]
 set -eu
-MODE="${1:-probe}"
+BASE=db1bf1c85e1f550691116ac5c6eb6bf10e366efe  # main when #716 branched (#714 merged): its read-back is main's
+MODE="${1:-cells}"
 OUT="$PWD/type-rich-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
 while IFS= read -r line; do
@@ -35,6 +38,18 @@ case "$MODE" in
   probe)
     HB=$(engine "$PWD" branch)
     HOME="$HB" node scripts/native-matrix/type-rich-hosted.mjs probe --out "$OUT/probe"
+    ;;
+  cells)
+    MAIN="$RUNNER_TEMP/tr-main"
+    git worktree add --detach "$MAIN" "$BASE"
+    ln -s "$PWD/node_modules" "$MAIN/node_modules"
+    HM=$(engine "$MAIN" main)
+    HB=$(engine "$PWD" branch)
+    approve "$MAIN" "$HM"
+    HOME="$HM" node scripts/native-matrix/type-rich-hosted.mjs cells --label main --reps 1 --out "$OUT/cells-main" || true
+    approve "$PWD" "$HB"
+    HOME="$HB" node scripts/native-matrix/type-rich-hosted.mjs cells --label branch --out "$OUT/cells-branch" || true
+    node scripts/native-matrix/type-rich-hosted.mjs judge --out "$OUT"
     ;;
   *) echo "type-rich: unknown mode $MODE" >&2; exit 64 ;;
 esac

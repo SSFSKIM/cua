@@ -840,14 +840,17 @@ gates:
     timeout: 90
     run: sh scripts/native-matrix/select-text-gate.sh fallback
     artifacts: ["select-text-fallback-out/**"]
-  # #716: type_text's read-back in rich text past the first block (scripts/native-matrix/type-rich-hosted.mjs,
-  # ./type-rich-gate.sh), on #214's stage: the page's DOM selection set in either rich editor, a type_text, and the
-  # editor's text after it. Dispatch only: `ci-gate <sha> --gates type-rich`.
+  # #716: type_text answers ok over rich text it typed right past the first block, and typeUnconfirmed over text that came
+  # out wrong (scripts/native-matrix/type-rich-hosted.mjs, ./type-rich-gate.sh): on #214's stage, the page's DOM
+  # selection set in either rich editor or a plain control, the editor in a wrong mode on the rows that must fail, a
+  # type_text, each row judged by the editor's own text after it; Chrome for Testing in front, the Electron fixture and
+  # Safari in front and behind the person's TextEdit; main's engine first as the control. Dispatch only:
+  # `ci-gate <sha> --gates type-rich`.
   - name: type-rich
     on: [dispatch]
     lane: hosted-macos
     timeout: 90
-    run: sh scripts/native-matrix/type-rich-gate.sh probe
+    run: sh scripts/native-matrix/type-rich-gate.sh
     artifacts: ["type-rich-out/**"]
   # #521: a control re-created in place is taken by the stale-point guard only where its label verified it
   # (scripts/native-matrix/recreated-label-hosted.mjs and recreated-label-web-hosted.mjs, ./recreated-label-gate.sh): main's

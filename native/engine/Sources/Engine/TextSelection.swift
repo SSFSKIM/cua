@@ -422,8 +422,11 @@ func stringForRange(of element: AXUIElement, range: NSRange) -> String? {
 
 /// One read of the element's selection (`SelectionRead`): the range, AXSelectedText and AXSelectedTextMarkerRange in one
 /// batch with the role and subrole, dropped whole when that reply classifies the element closed (#405's
-/// `classifiedRead`); then AXStringForRange of the range when AXSelectedText reads nothing for a non-empty range, and the
-/// marker range's text (`markerText`).
+/// `classifiedRead`); then at most one parameterized read, the one that classification is just before: the marker
+/// range's text (`markerText`) where the element answers a marker range, which is then what judges the read
+/// (`selectionCheck`), else AXStringForRange of the range when AXSelectedText reads nothing for a non-empty range. A
+/// second would follow no classification of its own (#405; the final review of #214: the range's string, then the
+/// marker text, with the batch's classification before the first only).
 func liveSelectionRead(_ element: AXUIElement, ax: AXOps, string: (AXUIElement, NSRange) -> String?,
                        markerText: (AXUIElement, CFTypeRef) -> String?) -> SelectionRead {
   switch classifiedRead([kAXSelectedTextRangeAttribute, kAXSelectedTextAttribute, selectedTextMarkerRangeAttribute], request: { ax.batch(element, $0) }) {
@@ -437,10 +440,13 @@ func liveSelectionRead(_ element: AXUIElement, ax: AXOps, string: (AXUIElement, 
       return NSRange(location: location, length: length)
     }
     var text = plainText(read.values[kAXSelectedTextAttribute])
-    if let range, range.length > 0, text?.isEmpty ?? true { text = string(element, range) }
     // The marker text, else unread unless the element says outright it has no marker range: a failed, null or
     // undecoded slot is not taken for an element without markers (the review of 0d5426ae..0ae90b55).
-    let marker = read.values[selectedTextMarkerRangeAttribute].flatMap { markerText(element, $0) }
+    let slot = read.values[selectedTextMarkerRangeAttribute]
+    let marker = slot.flatMap { markerText(element, $0) }
+    if slot == nil, let range, range.length > 0, text?.isEmpty ?? true { text = string(element, range) }
+    // An empty AXSelectedText over a non-empty range, beside a marker range, says nothing of the selection: no text read.
+    if slot != nil, let range, range.length > 0, text?.isEmpty == true { text = nil }
     return SelectionRead(range: range, text: text, marker: marker,
                          markerUnread: marker == nil && !read.absent.contains(selectedTextMarkerRangeAttribute))
   }
@@ -458,18 +464,70 @@ func markerAware(_ read: SelectionRead, known: inout Bool) -> SelectionRead {
 }
 
 /// Whether a WebKit rich text's selection written at `location` (value units) could have landed on the same text at
-/// another place (#214, the review of 0d5426ae..0ae90b55): its setter counts one break per block where its value shows
-/// two, so a range written by value offsets lands later by up to the breaks before it, never earlier. So: a line break
-/// before `location`, and `text` again from the match's end on. A plain field (no break before) lands where written.
-/// From the end, not the next unit: a match found through the Markdown map counts the attributed string's units, which
-/// WebKit's rich text can show a unit off the value's (run 49988018867: "core team" found at 27, the value's at 28).
-func shiftCouldRepeat(_ text: String, at location: Int, in value: String) -> Bool {
-  let hay = value as NSString, needle = text as NSString
-  guard needle.length > 0, location >= 0, location < hay.length else { return false }
-  let breaks = hay.substring(to: location).unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
-  let from = location + needle.length
-  guard breaks, from < hay.length else { return false }
-  return hay.range(of: text, options: .literal, range: NSRange(location: from, length: hay.length - from)).location != NSNotFound
+/// another place (#214): its setter counts one break per block where its value shows two, so a range written by value
+/// offsets lands later by up to as many units as there are line breaks before it, never earlier, and reads back as
+/// written wherever it landed. So the selection is in doubt when another occurrence of `text`, overlapping ones
+/// included, starts within that shift after `location` (the final review of #214: "11" placed by its suffix in "Z",
+/// "111.00" lands a unit late on the overlapping "11", which a search from the match's end missed). An occurrence past
+/// the shift is out of the write's reach (the first form of the rule, any repeat after a break, held right selections
+/// unconfirmed: runs 49981702721 and 49988018867). A match found through the Markdown map (`markdown`) counts the
+/// attributed string's units, which WebKit's rich text can show a unit off the value's (run 49988018867: "core team"
+/// found at 27, the value's at 28), so its own occurrence is not known to the unit there: two or more occurrences
+/// starting from `location` to the shift's end are in doubt. A field with no break before `location` lands where
+/// written.
+func shiftCouldRepeat(_ text: String, at location: Int, in value: String, markdown: Bool = false) -> Bool {
+  let hay = value as NSString, needle = (text as NSString).length
+  guard needle > 0, location >= 0, location < hay.length else { return false }
+  var shift = 0
+  for i in 0..<location where hay.character(at: i) == 0x0A || hay.character(at: i) == 0x0D { shift += 1 }
+  guard shift > 0 else { return false }
+  let last = location + shift, enough = markdown ? 2 : 1
+  var start = markdown ? location : location + 1, seen = 0
+  while start <= last, start < hay.length {
+    let found = hay.range(of: text, options: .literal, range: NSRange(location: start, length: hay.length - start))
+    guard found.location != NSNotFound, found.location <= last else { return false }
+    seen += 1
+    if seen >= enough { return true }
+    start = found.location + 1
+  }
+  return false
+}
+
+/// Whether a non-Chromium web text field may write its selection in other units than its value, so that the occurrence
+/// rule (`shiftCouldRepeat`) applies (#214's final review: the rule held a Safari text area's right selection
+/// unconfirmed, whose write lands where written). Read as its text-marker space against its value: WebKit's rich text
+/// counts one break per block in its markers, as its setter does, where its value shows two, so the lengths differ;
+/// a page's text area or input shows its value's own text in both (the units probe, run 50504835988, at rest and with a
+/// selection in the field: AXLengthForTextMarkerRange of the element's range 48 and 31 against AXValue's 48 and 31 in
+/// two text areas, 30 and 30 in an input, 380 against 393 in both rich editors, 8 against 9 in "Z", "111.00"). Safari
+/// gives no other reading that tells the two apart: its text area and its contenteditable are both AXTextArea with no
+/// subrole, with the same attribute names, role description and (unanswered) editable ancestors, and the text area's
+/// one child names it as its editable ancestor as a paragraph does its editor (the attribute probe, run 50503541279;
+/// what differs there is state, the selection a text area keeps while unfocused). Each of the two parameterized
+/// reads is classified just before it (#405: `classify` false for a field that reads as a password field or whose kind
+/// cannot be read); a field that classifies so, or whose reads fail, is taken for one that may shift.
+func webTextMayShift(valueLength: Int, classify: () -> Bool, markerRange: () -> CFTypeRef?, markerLength: (CFTypeRef) -> Int?) -> Bool {
+  guard classify(), let range = markerRange() else { return true }
+  guard classify(), let length = markerLength(range) else { return true }
+  return length != valueLength
+}
+
+/// `webTextMayShift` of a live element: AXTextMarkerRangeForUIElement of the element, then AXLengthForTextMarkerRange of
+/// it, each after a classification of its own.
+func webTextMayShift(_ element: AXUIElement, ax: AXOps, valueLength: Int) -> Bool {
+  webTextMayShift(valueLength: valueLength, classify: {
+    guard let classification = ax.batch(element, classifyingAttributes) else { return false }
+    return !valueReadClosed(classification)
+  }, markerRange: {
+    var result: CFTypeRef?
+    guard AXUIElementCopyParameterizedAttributeValue(element, "AXTextMarkerRangeForUIElement" as CFString, element, &result) == .success else { return nil }
+    return result
+  }, markerLength: { range in
+    var result: CFTypeRef?
+    guard AXUIElementCopyParameterizedAttributeValue(element, "AXLengthForTextMarkerRange" as CFString, range, &result) == .success,
+          let result, CFGetTypeID(result) == CFNumberGetTypeID() else { return nil }
+    return (result as! NSNumber).intValue
+  })
 }
 
 /// The text of a marker range in the element (AXStringForTextMarkerRange); nil when it gives none.
@@ -496,12 +554,17 @@ struct SelectReadbackRecord: Equatable {
   var lastRange: NSRange?
   /// The match's range in the value when it was moved into the element's range space before the write (`placedMatch`).
   var valueRange: NSRange? = nil
+  /// Where a non-Chromium web text confirmed by its marker text alone was judged for its write's shift: `rich` (a
+  /// rich editor, whose setter can count other units than its value: the occurrence rule ran), `plain` (a page's
+  /// text area or input, whose write lands where written: it did not). Nil where no such judgement was made.
+  var shiftGuard: String? = nil
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["written": ["location": written.location, "length": written.length], "check": check.rawValue, "reads": reads,
                                "ms": (ms * 10).rounded() / 10]
     if let lastRange, lastRange != written { wire["lastRange"] = ["location": lastRange.location, "length": lastRange.length] }
     if let valueRange { wire["valueRange"] = ["location": valueRange.location, "length": valueRange.length] }
+    if let shiftGuard { wire["shiftGuard"] = shiftGuard }
     return wire
   }
 }
@@ -551,8 +614,9 @@ func selectionExcerpt(_ text: String?) -> String? {
 /// so typing over it now would replace other text. What the field reads selected is shown when it was read; the
 /// requested text is not repeated. A caret is placed only after its text read back right (`caretStep`: it was the
 /// caret that did not show where it was written).
-func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead, written: NSRange, caretStep: Bool) -> EngineError {
-  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type))"
+func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead, written: NSRange, caretStep: Bool,
+                       reach: FallbackReach = .inReach) -> EngineError {
+  let remedy = "Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type, app: app, reach: reach))"
   if caretStep {
     var seen = ""
     if let range = last.range { seen = range.length > 0 ? " The field reports text selected instead." : " The field reports its caret at character \(range.location + 1)." }
@@ -572,27 +636,50 @@ func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead
     "The selection could not be confirmed: it was written to \(app)'s field and accepted, but the field does not report the requested text as selected\(placing), and typing now could replace other text.\(seen) Do not type over this selection. \(remedy)")
 }
 
-/// What works where select_text refuses or cannot confirm (#214; gate `select-text-fallback`, run 49988018867: every
-/// row, in front and behind a cover, on Chromium's and Safari's rich text, but a Chrome page behind another window): the
-/// caret placed by a click, then moved or extended by keys. One sentence, for the answers' ends.
-func selectByKeys(_ type: TextSelectionType) -> String {
+/// Whether the fallbacks select_text's answers name can reach the field (#214's fallback gate, run 50046734893): a
+/// Chrome browser's page (principal class BrowserCrApplication, so not an Electron app's) while the app is not in front
+/// took neither select_text's caret (backgroundClickRefused) nor a click's (0 of 114), so the answers name neither
+/// there (the final review of #214) but what `macos/typing.md` says for it: the person, or another way. The Electron
+/// fixture behind the same cover took both, as did Safari's page by a click.
+enum FallbackReach: Equatable {
+  case inReach
+  case browserBehind
+}
+
+/// `FallbackReach` of the app at `appPath` with the app in front or not (`frontmost`).
+func fallbackReach(info: [String: Any], frontmost: Bool) -> FallbackReach {
+  info["NSPrincipalClass"] as? String == "BrowserCrApplication" && !frontmost ? .browserBehind : .inReach
+}
+
+/// The fallbacks' sentence where they are out of reach (`FallbackReach.browserBehind`).
+func fallbackOutOfReach(_ app: String) -> String {
+  "\(app) is not in front, and in a Chrome page behind another window neither a caret placed by selectText nor one placed by a pointer takes: ask the person to bring \(app) to the front, or observe the app and choose another way."
+}
+
+/// What works where select_text refuses or cannot confirm (#214; gate `select-text-fallback`, runs 49988018867 and
+/// 50046734893: every row, in front and behind a cover, on Chromium's and Safari's rich text, but a Chrome page behind
+/// another window): the caret placed by a click, then moved or extended by keys, and the selection checked before
+/// typing. The line's end only where the text ends the line: super+shift+Right runs past an inline image and the text
+/// after it (the final review of #214). One sentence, for the answers' ends.
+func selectByKeys(_ type: TextSelectionType, app: String = "the app", reach: FallbackReach = .inReach) -> String {
+  if reach == .browserBehind { return fallbackOutOfReach(app) }
   switch type {
   case .text:
-    return "To select the text another way, click just before its first character, then press pressKey(\"shift+Right\") once per character (or pressKey(\"super+shift+Right\") to the end of the line), and observe the selection before typing over it."
+    return "To select the text another way, click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection (take a screenshot or call getAXState()) before typing over it."
   case .cursorBefore:
-    return "To place the caret another way, click just before the text's first character."
+    return "To place the caret another way, click just before the text's first character, and check where the caret is (take a screenshot or call getAXState()) before typing."
   case .cursorAfter:
-    return "To place the caret another way, click just after the text's last character."
+    return "To place the caret another way, click just after the text's last character, and check where the caret is (take a screenshot or call getAXState()) before typing."
   }
 }
 
 /// #214's answer when a non-Chromium web text (Safari's) reads back the requested text by its marker text alone and the
 /// text occurs again in the field (`SelectionCheck.indistinct`): its range reads back as written wherever it selected,
 /// so which occurrence holds the selection is not known.
-func selectIndistinct(app: String, type: TextSelectionType) -> EngineError {
+func selectIndistinct(app: String, type: TextSelectionType, reach: FallbackReach = .inReach) -> EngineError {
   let placing = type == .text ? "" : ", so no caret was placed beside it"
   return EngineError(name: "selectUnconfirmed",
-    "The selection could not be confirmed: the requested text occurs more than once in \(app)'s field, and the field reports that text selected but not which occurrence\(placing), so typing now could replace the other one. Do not type over this selection. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type))")
+    "The selection could not be confirmed: the requested text occurs more than once in \(app)'s field, and the field reports that text selected but not which occurrence\(placing), so typing now could replace the other one. Do not type over this selection. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly. \(selectByKeys(type, app: app, reach: reach))")
 }
 
 /// #214's answer when the field classifies closed (#405: a password field, or one whose kind cannot be read) while its
@@ -605,22 +692,36 @@ func selectClosedAfterWrite(app: String) -> EngineError {
 /// #214: a selection whose end, or a caret after the text, falls where the value shows a block break its ranges do not
 /// count (`placedMatch`'s `endsAtBreak`), or a selection or a caret before the text that starts with one
 /// (`startsAtBreak`, `atStart`): refused before anything is written, since the app would take the break with
-/// the selection, or put the caret in the next block, and no read of its ranges could tell.
-func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = false) -> EngineError {
+/// the selection, or put the caret in the next block, and no read of its ranges could tell. The fallback it names:
+/// the caret by select_text's cursor_before or a click, keys one character at a time (the line's end only where the
+/// text ends the line: it runs past an inline image and the text after it), and the selection checked before typing;
+/// none where `reach` puts them out of reach (a Chrome page behind another window).
+func selectAtBreakRefused(app: String, type: TextSelectionType, atStart: Bool = false, reach: FallbackReach = .inReach) -> EngineError {
+  let check = "check the selection (take a screenshot or call getAXState()) before typing over it"
   if atStart {
     let what = type == .text ? "a selection cannot start at that break: it would leave the break out, so typing over it would not join the two"
       : "a caret placed before that break lands after it, at the start of the next paragraph or list item"
-    let instead = type == .text
-      ? "Leave the line break out of the requested text; or, to take it too, place the caret before the text after it with selectText and selectionType \"cursor_before\", press pressKey(\"Left\"), then pressKey(\"shift+Right\") once per character, the line break counting as one."
-      : "Place the caret before the text after the break with selectText and selectionType \"cursor_before\", then press pressKey(\"Left\")."
+    let instead: String
+    if reach == .browserBehind {
+      instead = (type == .text ? "Leave the line break out of the requested text; or, to take it too: " : "") + fallbackOutOfReach(app)
+    } else {
+      instead = type == .text
+        ? "Leave the line break out of the requested text; or, to take it too, place the caret before the text after it with selectText and selectionType \"cursor_before\", press pressKey(\"Left\"), then pressKey(\"shift+Right\") once per character, the line break counting as one, and \(check)."
+        : "Place the caret before the text after the break with selectText and selectionType \"cursor_before\", then press pressKey(\"Left\"), and check where the caret is (take a screenshot or call getAXState()) before typing."
+    }
     return EngineError(name: "selectionNotSettable",
       "Nothing was selected: the requested text starts with the line break between two paragraphs or list items in \(app)'s field, and \(what). \(instead)")
   }
   let what = type == .text ? "a selection cannot end there without taking the line break or image after it, so typing over it could join the next paragraph or list item to it or delete the image"
     : "a caret placed there lands after the line break or image, at the start of the next paragraph or list item or past the image"
-  let instead = type == .text
-    ? "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"shift+Right\") once per character, or pressKey(\"super+shift+Right\") to the end of the line, and type over that selection."
-    : "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"Right\") once per character, or pressKey(\"super+Right\") to the end of the line; or click just after its last character."
+  let instead: String
+  if reach == .browserBehind {
+    instead = fallbackOutOfReach(app)
+  } else {
+    instead = type == .text
+      ? "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and \(check)."
+      : "Instead, place the caret before the text with selectText and selectionType \"cursor_before\" (or, if that fails, click just before its first character), then press pressKey(\"Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+Right\") once); or click just after its last character. Check where the caret is (take a screenshot or call getAXState()) before typing."
+  }
   return EngineError(name: "selectionNotSettable",
     "Nothing was selected: the requested text ends at the end of a paragraph or list item, or right before an inline image, in \(app)'s field, where \(what). \(instead)")
 }
@@ -652,13 +753,21 @@ extension Engine {
       guard let found = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: searched.markdown, plain: searched.plain) else {
         throw selectTextNotFound
       }
+      // #214: the answers' fallbacks are out of reach in a Chrome page behind another window (`FallbackReach`), read
+      // only where an answer names them.
+      let reach = { () -> FallbackReach in
+        let info = (NSDictionary(contentsOfFile: app.appPath + "/Contents/Info.plist") as? [String: Any]) ?? [:]
+        return fallbackReach(info: info, frontmost: frontmostIsTarget(frontmostPid(), pid: target.owner, appPid: appPid))
+      }
       // #214: a plain match moved into the element's range space where it counts other units than its value; an end at
       // a block break no range can hold, or a start at one, is refused before anything is written.
       var match = found
       if !found.markdown, let plain = searched.plain {
         let placed = try placedMatch(found, plain: plain, read: { try guardedStringForRange(target.element, ax: ax, range: $0, string: stringForRange(of:range:)) })
-        if placed.endsAtBreak, selectionType != .cursorBefore { throw selectAtBreakRefused(app: app.displayName, type: selectionType) }
-        if placed.startsAtBreak, selectionType != .cursorAfter { throw selectAtBreakRefused(app: app.displayName, type: selectionType, atStart: true) }
+        if placed.endsAtBreak, selectionType != .cursorBefore { throw selectAtBreakRefused(app: app.displayName, type: selectionType, reach: reach()) }
+        if placed.startsAtBreak, selectionType != .cursorAfter {
+          throw selectAtBreakRefused(app: app.displayName, type: selectionType, atStart: true, reach: reach())
+        }
         match = placed.match
       }
       // Route 3's held activation when the app does not believe it has focus (FocusHold.swift), before the focus.
@@ -698,10 +807,14 @@ extension Engine {
       // #405: a field that classifies closed while its selection is read back is read and written no further.
       if readback.last.closed { meta.selectReadback = readback.record; throw selectClosedAfterWrite(app: app.displayName) }
       // A non-Chromium web text confirmed by its marker text alone: its range reads back as written wherever it selected,
-      // so a text its write could have reached again is not confirmed (the review of 0d5426ae..0ae90b55).
-      if readback.record.check == .confirmed, readback.last.marker != nil, webAccessibility.pageEngine(app.appPath) != .chromium,
-         shiftCouldRepeat(match.text, at: found.range.location, in: searched.plain ?? searched.markdown?.text ?? "") {
-        readback.record.check = .indistinct
+      // so in a rich editor, whose setter can count other units than its value, a text its write could have reached
+      // again is not confirmed (the review of 0d5426ae..0ae90b55; the final review of #214: rich editors only).
+      if readback.record.check == .confirmed, readback.last.marker != nil, webAccessibility.pageEngine(app.appPath) != .chromium {
+        let rich = webTextMayShift(target.element, ax: ax, valueLength: (searched.plain as NSString?)?.length ?? 0)
+        readback.record.shiftGuard = rich ? "rich" : "plain"
+        if rich, shiftCouldRepeat(match.text, at: found.range.location, in: searched.plain ?? searched.markdown?.text ?? "", markdown: found.markdown) {
+          readback.record.check = .indistinct
+        }
       }
       var finalRange = textRange
       if selectionType != .text, readback.record.check == .confirmed || readback.record.check == .unread {
@@ -729,9 +842,10 @@ extension Engine {
       case .confirmed: return ["meta": meta.wire]
       case .unread: return ["meta": meta.wire, "note": selectNotConfirmedNote]
       case .mismatch:
-        throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: record.written, caretStep: record.written != textRange)
+        throw selectUnconfirmed(app: app.displayName, type: selectionType, last: readback.last, written: record.written, caretStep: record.written != textRange,
+                                reach: reach())
       case .indistinct:
-        throw selectIndistinct(app: app.displayName, type: selectionType)
+        throw selectIndistinct(app: app.displayName, type: selectionType, reach: reach())
       }
     } catch let error as EngineError {
       throw withMeta(error, meta)

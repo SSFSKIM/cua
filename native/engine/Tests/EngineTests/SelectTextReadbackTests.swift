@@ -210,6 +210,38 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertTrue(selectAtBreakRefused(app: "Notes", type: .cursorAfter).message.contains("pressKey(\"super+Right\")"))
   }
 
+  /// The final review of #214: the line's end only where the text ends the line (super+shift+Right runs past an inline
+  /// image and the text after it), the selection checked before typing; and in a Chrome page behind another window,
+  /// where neither select_text's caret nor a click's took (gate select-text-fallback, 0 of 114), no click and no
+  /// cursor_before named at all, but the person or another way.
+  func testTheFallbacksAreQualifiedAndNamedOnlyWhereTheyReach() {
+    let end = selectAtBreakRefused(app: "Chrome", type: .text).message
+    XCTAssertTrue(end.contains("(or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once)"), end)
+    XCTAssertTrue(end.hasSuffix("check the selection (take a screenshot or call getAXState()) before typing over it."), end)
+    let caret = selectAtBreakRefused(app: "Chrome", type: .cursorAfter).message
+    XCTAssertTrue(caret.contains("(or, only if the requested text ends the line, pressKey(\"super+Right\") once)"), caret)
+    XCTAssertTrue(caret.contains("Check where the caret is"), caret)
+    XCTAssertTrue(selectByKeys(.text).contains("only if the requested text ends the line"))
+    let recommends = { (message: String) in message.contains("cursor_before") || message.contains("click just") }
+    let behind: [String] = [
+      selectAtBreakRefused(app: "Chrome", type: .text, reach: .browserBehind).message,
+      selectAtBreakRefused(app: "Chrome", type: .cursorAfter, reach: .browserBehind).message,
+      selectAtBreakRefused(app: "Chrome", type: .text, atStart: true, reach: .browserBehind).message,
+      selectAtBreakRefused(app: "Chrome", type: .cursorBefore, atStart: true, reach: .browserBehind).message,
+      selectUnconfirmed(app: "Chrome", type: .text, last: SelectionRead(range: written, text: "x"), written: written, caretStep: false, reach: .browserBehind).message,
+      selectIndistinct(app: "Chrome", type: .cursorBefore, reach: .browserBehind).message,
+    ]
+    for message in behind {
+      XCTAssertFalse(recommends(message), message)
+      XCTAssertTrue(message.contains("ask the person to bring Chrome to the front, or observe the app and choose another way"), message)
+    }
+    XCTAssertTrue(recommends(selectAtBreakRefused(app: "Chrome", type: .text).message), "in reach: the fallback named")
+    XCTAssertEqual(fallbackReach(info: ["NSPrincipalClass": "BrowserCrApplication"], frontmost: false), .browserBehind)
+    XCTAssertEqual(fallbackReach(info: ["NSPrincipalClass": "BrowserCrApplication"], frontmost: true), .inReach)
+    XCTAssertEqual(fallbackReach(info: ["NSPrincipalClass": "AtomApplication"], frontmost: false), .inReach, "an Electron app behind the cover took both")
+    XCTAssertEqual(fallbackReach(info: [:], frontmost: false), .inReach, "Safari behind the cover took the click")
+  }
+
   func testAStartAtABlockBreakTheRangeSpaceDoesNotCountIsFlagged() {
     let found = { (phrase: String) in textMatch(of: phrase, prefix: "", suffix: "", markdown: nil, plain: self.value)! }
     let start = placedMatch(found("\nThen"), plain: value, read: reader(ranged))
@@ -266,6 +298,39 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertNil(none.range, "NSNotFound is no range")
   }
 
+  /// #405 in the read-back (the final review of #214): a non-empty range, an empty AXSelectedText and a marker range read
+  /// AXStringForRange and then AXStringForTextMarkerRange, the batch's classification before the first only. Where the
+  /// element answers a marker range only its text is read, the one parameterized read that classification is just
+  /// before; the range's string only where it answers none.
+  func testOneParameterizedReadFollowsTheClassification() {
+    let range = axRangeValue(CFRange(location: 40, length: 16))
+    var strings = 0, markers = 0
+    let string: (AXUIElement, NSRange) -> String? = { _, _ in strings += 1; return "no new marketing" }
+    let marked = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString,
+                                                                 selectedTextMarkerRangeAttribute: "markers" as CFString] },
+                                   string: string, markerText: { _, _ in markers += 1; return "no new marketing" })
+    XCTAssertEqual(marked, SelectionRead(range: written, text: nil, marker: "no new marketing"))
+    XCTAssertEqual([strings, markers], [0, 1], "the marker text only")
+    XCTAssertEqual(selectionCheck(marked, written: written, expected: "no new marketing"), .confirmed)
+    let unread = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString,
+                                                                 selectedTextMarkerRangeAttribute: "markers" as CFString] },
+                                   string: string, markerText: { _, _ in markers += 1; return nil })
+    XCTAssertEqual(unread, SelectionRead(range: written, text: nil, markerUnread: true), "a marker text not given is not made up for by the range's string")
+    XCTAssertEqual([strings, markers], [0, 2])
+    XCTAssertEqual(selectionCheck(unread, written: written, expected: "no new marketing"), .mismatch)
+    let plain = liveSelectionRead(Engine.element(1), ax: ops { [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString] },
+                                  string: string, markerText: { _, _ in markers += 1; return nil })
+    XCTAssertEqual(plain, SelectionRead(range: written, text: "no new marketing"))
+    XCTAssertEqual([strings, markers], [1, 2], "no marker range: the range's string, the one read")
+    // A field the page turned into a password field before the read-back: closed by the batch, nothing of it read.
+    let turned = liveSelectionRead(Engine.element(1), ax: ops({ [kAXSelectedTextRangeAttribute: range, kAXSelectedTextAttribute: "" as CFString,
+                                                                 selectedTextMarkerRangeAttribute: "markers" as CFString] },
+                                                              role: kAXTextFieldRole, subrole: kAXSecureTextFieldSubrole),
+                                   string: string, markerText: { _, _ in markers += 1; return "secret" })
+    XCTAssertEqual(turned, SelectionRead(closed: true))
+    XCTAssertEqual([strings, markers], [1, 2], "nothing read of it")
+  }
+
   func testAMarkerSlotThatFailsOrHoldsNullIsUnreadNotAnElementWithoutMarkers() {
     let range = axRangeValue(CFRange(location: 40, length: 16))
     for slot in ["unreadable", "null", "undecoded"] {
@@ -310,15 +375,61 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertFalse(shiftCouldRepeat("1", at: 7, in: "Z\n1\n1\n11.00"), "the last: a shift lands only later")
     XCTAssertFalse(shiftCouldRepeat("beta", at: 26, in: "alpha beta gamma \u{1F600} delta beta"), "a plain input: no break before, no shift")
     XCTAssertFalse(shiftCouldRepeat("beta", at: 6, in: "alpha beta gamma \u{1F600} delta beta"), "no break before")
-    XCTAssertTrue(shiftCouldRepeat("cat", at: 7, in: "x\n\nthe cat sat; the cat ran"))
+    XCTAssertFalse(shiftCouldRepeat("cat", at: 7, in: "x\n\nthe cat sat; the cat ran"), "the repeat is 13 units on, past the 2 a write can shift")
+    XCTAssertTrue(shiftCouldRepeat("ab", at: 10, in: String(repeating: "\n", count: 10) + "ab ab"), "3 units on, within the 10 breaks before")
+    XCTAssertFalse(shiftCouldRepeat("ab", at: 2, in: "\n\nab ab"), "3 units on, past the 2 breaks before")
     XCTAssertFalse(shiftCouldRepeat("core team", at: 28, in: "Quarterly plan\n\nWe keep the core team and ship on time."))
-    XCTAssertFalse(shiftCouldRepeat("core team", at: 27, in: "Quarterly plan\n\nWe keep the core team and ship on time."),
+    XCTAssertFalse(shiftCouldRepeat("core team", at: 27, in: "Quarterly plan\n\nWe keep the core team and ship on time.", markdown: true),
                    "a Markdown match a unit off the value's is not taken for another occurrence")
+    XCTAssertTrue(shiftCouldRepeat("core team", at: 27, in: "Quarterly plan\n\nWe keep the core team and ship on time."),
+                  "the same offset as a plain match: the value's own occurrence one unit on is within the shift")
+    XCTAssertTrue(shiftCouldRepeat("aa", at: 3, in: "x\n\naaa", markdown: true), "two occurrences in a Markdown match's window")
     XCTAssertFalse(shiftCouldRepeat("", at: 0, in: "abc"))
     let error = selectIndistinct(app: "Safari", type: .text)
     XCTAssertEqual(error.errorName, "selectUnconfirmed")
     XCTAssertTrue(error.message.contains("occurs more than once"), error.message)
     XCTAssertEqual(selectClosedAfterWrite(app: "Safari").errorName, "selectUnconfirmed")
+  }
+
+  /// The final review of #214: Safari's rich text with paragraphs "Z" and "111.00" (value "Z\n\n111.00"), "11" placed by
+  /// its suffix "1.00" at 3. WebKit's write lands a unit late, on the overlapping "11" at 4, where its marker text still
+  /// reads "11": a search for the text from the match's end (5) missed it, and the answer was ok over the last two digits.
+  func testAnOverlappingOccurrenceWithinTheShiftIsInDoubt() {
+    let value = "Z\n\n111.00"
+    let found = textMatch(of: "11", prefix: "", suffix: "1.00", markdown: nil, plain: value)!
+    XCTAssertEqual(found.range, NSRange(location: 3, length: 2))
+    XCTAssertTrue(shiftCouldRepeat(found.text, at: found.range.location, in: value), "the overlapping \"11\" at 4 is one unit on, within the 2 breaks")
+    // The same text with the read-back confirmed by the marker text alone: in doubt, so never an ok over the last two digits.
+    let read = SelectionRead(range: found.range, text: "11", marker: "11")
+    XCTAssertEqual(selectionCheck(read, written: found.range, expected: found.text), .confirmed, "the marker text reads the text wherever it landed")
+    // A textarea's repeat after a break (the final review's "header", "the cat sat; the cat ran"): out of the shift's reach.
+    let area = "header\nthe cat sat; the cat ran"
+    let cat = textMatch(of: "cat", prefix: "", suffix: " sat", markdown: nil, plain: area)!
+    XCTAssertFalse(shiftCouldRepeat(cat.text, at: cat.range.location, in: area))
+  }
+
+  /// The final review of #214: the occurrence rule held a Safari text area's right selection unconfirmed ("cat" before
+  /// " sat" in "header", "the cat sat; the cat ran"), whose write lands where written. It runs only where the field's
+  /// text-marker space and its value differ (WebKit's rich text, one break per block in its markers, two in its value),
+  /// each parameterized read classified just before it, a field that closes or does not answer taken for one that may
+  /// shift.
+  func testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift() {
+    var classified = 0, ranges = 0, lengths = 0
+    let shift = { (open: [Bool], range: CFTypeRef?, length: Int?, value: Int) -> Bool in
+      var asked = 0
+      return webTextMayShift(valueLength: value, classify: { classified += 1; defer { asked += 1 }; return open[min(asked, open.count - 1)] },
+                             markerRange: { ranges += 1; return range }, markerLength: { _ in lengths += 1; return length })
+    }
+    let marker = "markers" as CFString
+    XCTAssertFalse(shift([true], marker, 31, 31), "a text area: its markers' length is its value's")
+    XCTAssertEqual([classified, ranges, lengths], [2, 1, 1], "each read classified first")
+    XCTAssertTrue(shift([true], marker, 8, 9), "\"Z\", \"111.00\": one break in the markers, two in the value")
+    XCTAssertTrue(shift([false], marker, 31, 31), "closed before the first read: nothing read")
+    XCTAssertEqual([classified, ranges, lengths], [5, 2, 2])
+    XCTAssertTrue(shift([true, false], marker, 31, 31), "closed before the second read")
+    XCTAssertEqual([classified, ranges, lengths], [7, 3, 2], "the length not read")
+    XCTAssertTrue(shift([true], nil, 31, 31), "no marker range")
+    XCTAssertTrue(shift([true], marker, nil, 31), "no length")
   }
 
   func testAPasswordFieldIsReadClosedAndNothingOfItKept() {
@@ -403,7 +514,7 @@ final class SelectTextReadbackTests: XCTestCase {
     XCTAssertTrue(error.message.contains("Do not type over this selection."))
     XCTAssertTrue(error.message.contains("never retry blindly"))
     XCTAssertFalse(error.message.contains("no new marketing"), "the requested text is not repeated")
-    XCTAssertTrue(error.message.hasSuffix("click just before its first character, then press pressKey(\"shift+Right\") once per character (or pressKey(\"super+shift+Right\") to the end of the line), and observe the selection before typing over it."), error.message)
+    XCTAssertTrue(error.message.hasSuffix("click just before its first character, then press pressKey(\"shift+Right\") once per character (or, only if the requested text ends the line, pressKey(\"super+shift+Right\") once), and check the selection (take a screenshot or call getAXState()) before typing over it."), error.message)
     let caret = selectUnconfirmed(app: "Notes", type: .cursorAfter, last: SelectionRead(range: NSRange(location: 9, length: 0), text: nil), written: NSRange(location: 8, length: 0), caretStep: true)
     XCTAssertTrue(caret.message.hasPrefix("The caret could not be confirmed"), caret.message)
     XCTAssertTrue(caret.message.contains("The field reports its caret at character 10."), caret.message)

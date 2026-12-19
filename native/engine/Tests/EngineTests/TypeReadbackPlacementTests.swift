@@ -213,6 +213,18 @@ final class TypeReadbackPlacementTests: XCTestCase {
     }
   }
 
+  func testACaretAtTheRangeSpacesStartAfterAnEmptyBlockIsPlaced() {
+    // The review of 1adb05b77..ad247f632: refused past the range space's end, a caret at 0 halves from the empty prefix.
+    XCTAssertEqual(readbackPlacement(value: Array("\nab".utf16), range: NSRange(location: 0, length: 0), read: reader("ab")),
+                   .placed([NSRange(location: 0, length: 0), NSRange(location: 1, length: 0)]))
+  }
+
+  func testAReadThatAnswersLessThanAskedKeepsItsLastUnit() {
+    // The review of 1adb05b77..ad247f632: a field that answers its whole text for a longer range, ending in U+FFFD.
+    let area = Array("a\nb\u{FFFD}".utf16)
+    XCTAssertEqual(readbackPlacement(value: area, range: NSRange(location: 4, length: 0), read: { _ in "a\nb\u{FFFD}" }), .same)
+  }
+
   func testARangeSpaceWhoseTextDiffersIsUnplaced() {
     XCTAssertEqual(readbackPlacement(value: Array("one\ntwo".utf16), range: NSRange(location: 4, length: 0), read: reader("onx two")), .unplaced)
   }
@@ -568,5 +580,7 @@ final class TypeReadbackPlacementTests: XCTestCase {
                    "no block break as WebKit shows one before it")
     XCTAssertFalse(readbackTypedLater(before: Array("ab\n\ncd".utf16), actual: Array("ab\n\nXd".utf16), range: NSRange(location: 3, length: 0), typed: typed),
                    "a caret that became a selection of text")
+    XCTAssertFalse(readbackTypedLater(before: Array("a\n\n\nb".utf16), actual: Array("a\n\nX\nb".utf16), range: NSRange(location: 3, length: 0),
+                                      typed: Array("X\n".utf16)), "a caret that became a selection of a break: a dropped Return")
   }
 }

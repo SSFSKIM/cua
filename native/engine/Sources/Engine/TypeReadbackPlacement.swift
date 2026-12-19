@@ -123,8 +123,12 @@ func readbackPlacement(value: [UInt16], range: NSRange, read: (NSRange) throws -
   var text = try read(NSRange(location: 0, length: asked)), rangedEnded = false, cut = text != nil
   if text == nil {
     // Refused that far: the range space ends between the range's end, which it holds, and there (a caret at its end);
-    // its end found by halving between the two, a few units apart. Nothing up to the range's end: as before.
-    guard end > 0, let held = try read(NSRange(location: 0, length: end)) else { return .same }
+    // its end found by halving between the two, a few units apart. Nothing up to the range's end: as before. A range at
+    // 0 holds the empty prefix (the review of 1adb05b77..ad247f632: a caret at the start of a second block after an
+    // empty first one).
+    let held: String?
+    if end > 0 { held = try read(NSRange(location: 0, length: end)) } else { held = "" }
+    guard let held else { return .same }
     var given = end, refused = asked
     text = held
     while refused - given > 1 {
@@ -133,9 +137,10 @@ func readbackPlacement(value: [UInt16], range: NSRange, read: (NSRange) throws -
     }
     rangedEnded = true
   }
-  guard let text else { return .same }
+  guard let text, !text.isEmpty else { return .same }
   var ranged = Array(text.utf16)
-  if cut, let last = ranged.last, (0xD800...0xDBFF).contains(last) || last == 0xFFFD { ranged.removeLast() }
+  // A cut half only where the read reached the length asked (one that answers less, whole, keeps its last unit).
+  if cut, ranged.count >= asked, let last = ranged.last, (0xD800...0xDBFF).contains(last) || last == 0xFFFD { ranged.removeLast() }
   if ranged.count >= span, Array(ranged[0..<span]) == Array(value[0..<span]) { return .same }
   // The value's prefix holding the range space's text units and the gap after them.
   let texts = ranged.filter { !isGapUnit($0) }.count
@@ -247,7 +252,8 @@ func readbackTypedLater(before: [UInt16], actual: [UInt16], range: NSRange, type
   }
   for p in low...high {
     let q = p + removed
-    guard q >= end, q <= before.count, p != range.location || q != end, doubled[p],
+    // A caret stays a caret in either units (the review of 1adb05b77..ad247f632: a dropped Return borrowed a break).
+    guard q >= end, q <= before.count, p != range.location || q != end, doubled[p], range.length > 0 || removed == 0,
           p - range.location <= gaps[p], removed - range.length >= 0, removed - range.length <= gaps[q] - gaps[p],
           typed.indices.allSatisfy({ actual[p + $0] == typed[$0] }) else { continue }
     return true

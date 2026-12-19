@@ -11344,8 +11344,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - The rules. (1) Placement, at the snapshot after the settle and #359's checks: where the value holds a gap unit
     (#214's `isGapUnit`: a line break or U+FFFC) before the range's end or right at it, the range space is read from 0
     through the range's end, as many units as the longest gap in the value from there on, and one more, since the range
-    space's gap at its offset lies at that offset or later in the value and is no longer than the value's (where
-    refused, the range's own end and then the few units after it by halving); each read only once R1 classifies the
+    space's gap at its offset lies at that offset or later in the value and is no longer than the value's, and one more
+    again, a read that ends inside a surrogate pair dropping its cut half (where refused, the range's own end and then
+    the few units after it by halving); each read only once R1 classifies the
     field as the snapshot's (#405), a field that closes there refused and latched, nothing typed. A read that equals the
     value's units that far, or none at all, leaves the range as it was (`same`): inputs, text areas, AppKit text and
     Chromium's first block read exactly as before. Otherwise #214's gap-only alignment (`alignedOffsets`) pairs the
@@ -11361,12 +11362,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     confirms (`readbackCollidingCandidates`): candidates differ only in the gap units at the range's edges, so where
     the typed text starts or ends with a gap unit (a Return), one candidate's expected value can be another's with that
     Return dropped or doubled, or the field partway through it. Such a read keeps the poll going and, last, answers
-    `selectionUnplaced` (`unplaced: "ambiguous"`); a concealed request answers its mismatch, as before. A caret's
-    candidates are all one length and never collide. (4) Safari (`rangeCountsLikeMarkers`, its bundle): its
+    `selectionUnplaced` (`unplaced: "ambiguous"`). A concealed request decides by the snapshot alone, so that neither
+    its answer nor its reads tell where a secret's Returns lie: candidates of more than one length confirm nothing for
+    any secret, which answers its mismatch, as before. A caret's candidates are all one length and never collide. (4) Safari (`rangeCountsLikeMarkers`, its bundle): its
     AXStringForRange reads the value's units, so its range stays `same`; no text marker is read (ruling 1ea561bc:824
     binds type_text's Safari route unchanged; ruling 1708 narrowed it for select_text only). A plain mismatch where a gap
     lies before the range's end that reads as the text typed in place of a range later than the snapshot's by no more
-    than the gap units before each edge (`readbackTypedLater`) answers `selectionUnplaced` (`unplaced: "later"`, "the
+    than the gap units before each edge, longer than it by no more than the gap units inside it, and after a run of two
+    gap units (a block break as WebKit's value shows it; `readbackTypedLater`, never a field that reads as before)
+    answers `selectionUnplaced` (`unplaced: "later"`, "the
     field may count its selection in other units than its text, so whether the text went where the selection was could
     not be checked"); any other mismatch keeps its excerpt. (5) A mismatch's excerpt shows the candidate that reads most
     like the field from either end. The record names the candidates' count, which one a confirmed read matched where
@@ -11382,7 +11386,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - **Stated cost: an edge Return over a selection at a gap.** Text that starts or ends with a Return, typed over a
     selection whose edge lies at a block break or an image, answers `selectionUnplaced` whatever the field did (rule 3:
     "b" selected and "X" Return typed reads alike for the break kept and typed right, and the break taken and the Return
-    doubled), so it costs an observation. The text without its Return, then the Return at the caret, confirms. Logged.
+    doubled), so it costs an observation. The text without its Return, then the Return at the caret, confirms. A secret
+    typed over a selection with an edge at a gap answers its mismatch whatever it holds. Logged.
   - Proof: PENDING.
   - Cost: PENDING.
   - Logged (tech-debt-tracker): the two sides of a gap; an edge Return over a selection at a gap; Safari's rich text

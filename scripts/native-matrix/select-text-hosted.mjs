@@ -254,6 +254,9 @@ export function selectionKept(row) {
 // write lands where written, so no occurrence rule holds it); the turning input refused as closed; and on Safari the
 // small editor's "11" answered selectUnconfirmed (its write lands on the overlapping "11" a unit later, which reads the
 // same: main, and the head before this round, answered ok over it).
+// The occurrence rule's reading of each web target (`shiftGuard` in the read-back's record): a rich editor, whose write
+// can land later than written, or a plain field, whose write lands where written.
+export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', input: 'plain', area: 'plain', area2: 'plain'});
 export function expectedOf(row) {
   if (WEB_LANES.includes(row.lane) && row.target === 'area2') return 'confirmed';
   if (WEB_LANES.includes(row.lane) && row.target === 'secure') return 'closed';
@@ -322,6 +325,9 @@ export function verdict({main, branch, minReps = REPS}) {
     if (expected === 'closed' && r.verdict !== 'closed') {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} (${r.verdict}) where the closed-field refusal, quoting none of its text, is due`);
     }
+    // Where the occurrence rule was judged (a Safari read-back confirmed by marker text), it ran in the rich editors only.
+    const guard = r.answer?.meta?.selectReadback?.shiftGuard;
+    if (guard && guard !== SHIFT_GUARD[r.target]) failures.push(`branch: ${key(r)} rep ${r.rep} judged the field ${guard}, not ${SHIFT_GUARD[r.target] ?? 'judged'}`);
     if (expected === 'unconfirmed' && r.answer?.errorName !== 'selectUnconfirmed') {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName} where selectUnconfirmed is due (the write lands on the overlapping occurrence)`);
     }

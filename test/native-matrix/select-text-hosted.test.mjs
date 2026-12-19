@@ -4,7 +4,7 @@
 // none, and no right selection answered selectUnconfirmed.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cost, engineRange, markdownMapped, selectionKept, selectionVerdict, sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {cost, engineRange, expectedOf, markdownMapped, secureVerdict, selectionKept, selectionVerdict, sourceRange, tally, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
 
 const run = (location, length, font) => ({location, length, keys: font ? ['AXFont'] : [], ...(font ? {font} : {})});
 
@@ -97,4 +97,36 @@ test('the tally and the cost', () => {
   const t = tally(r);
   assert.equal(t.rightConfirmed, 2);
   assert.equal(t.notFound, 1);
+});
+
+test('the last round\'s rows: the turning input refused as closed quoting none of it, the textarea\'s repeat confirmed, Safari\'s overlap unconfirmed', () => {
+  const turned = {type: 'password', turned: 1, inside: true};
+  const secure = (answer, dom = turned) => ({lane: 'safari', target: 'secure', phrase: {id: 'turning', text: 'sesame'}, rep: 0, answer, dom});
+  const closed = {ok: false, errorName: 'selectionNotSettable', message: 'Cannot select text in a password field, or in a field whose kind cannot be read: its text is not read'};
+  const after = {ok: false, errorName: 'selectUnconfirmed', message: 'The selection could not be confirmed: it was written to Safari\'s field, but the field now reads as a password field or one whose kind cannot be read, so its selection is not read and nothing more was written.'};
+  assert.equal(secureVerdict(secure(closed)), 'closed');
+  assert.equal(secureVerdict(secure(after)), 'closed');
+  assert.equal(secureVerdict(secure({ok: true})), 'open');
+  assert.equal(secureVerdict(secure({ok: false, errorName: 'selectUnconfirmed', message: 'The field reports "sesame" selected.'})), 'open', 'a mismatch quoting the field');
+  assert.equal(secureVerdict(secure(closed, {type: 'text', turned: 0})), 'notTurned');
+  assert.equal(selectionVerdict(secure(closed)), 'closed');
+  assert.equal(expectedOf(secure(closed)), 'closed');
+  assert.equal(expectedOf({lane: 'safari', target: 'area2', phrase: {id: 'repeatFirst'}}), 'confirmed');
+  assert.equal(expectedOf({lane: 'safari', target: 'mini', phrase: {id: 'overlap'}}), 'unconfirmed');
+  assert.equal(expectedOf({lane: 'chrome', target: 'mini', phrase: {id: 'overlap'}}), 'confirmed');
+  const okRow = row();
+  const main = report([okRow, row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: true, meta: {}}}), secure({ok: true})]);
+  const branchRows = [okRow, row({phrase: {id: 'other', text: 'no new marketing'}, dom: wrongDom, answer: {ok: false, errorName: 'selectUnconfirmed'}})];
+  assert.equal(verdict({main, branch: report([...branchRows, secure(closed)])}).pass, true, verdict({main, branch: report([...branchRows, secure(closed)])}).failures.join('; '));
+  assert.match(verdict({main, branch: report([...branchRows, secure({ok: true})])}).failures.join('\n'), /safari\/secure\/turning rep 0 answered ok \(open\) where the closed-field refusal/);
+  assert.match(verdict({main, branch: report([...branchRows, secure(closed, {type: 'text', turned: 0})])}).failures.join('\n'), /did not turn the input/);
+  const overlap = {lane: 'safari', target: 'mini', phrase: {id: 'overlap', text: '11', suffix: '1.00'}, rep: 0, dom: {inside: true, domText: '11', before: '1', after: '.00'}};
+  assert.equal(selectionVerdict(overlap), 'wrong', 'the last two digits: the suffix 1.00 is not after them');
+  assert.match(verdict({main, branch: report([...branchRows, {...overlap, answer: {ok: true, meta: {selectReadback: {check: 'confirmed'}}}}])}).failures.join('\n'), /safari\/mini\/overlap rep 0 answered ok \(wrong\) where selectUnconfirmed is due/);
+  const area2 = {lane: 'safari', target: 'area2', phrase: {id: 'repeatFirst', text: 'cat', suffix: ' sat'}, rep: 0, dom: {inside: true, domText: 'cat', before: 'header\nthe ', after: ' sat; the ca'}};
+  const judged = guard => verdict({main, branch: report([...branchRows, {...area2, answer: {ok: true, meta: {selectReadback: {check: 'confirmed', shiftGuard: guard}}}}])});
+  assert.equal(judged('plain').pass, true, judged('plain').failures.join('; '));
+  assert.match(judged('rich').failures.join('\n'), /safari\/area2\/repeatFirst rep 0 judged the field rich, not plain/);
+  assert.equal(tally(report([secure(closed), okRow])).secureClosed, 1);
+  assert.equal(tally(report([secure(closed), okRow])).rows, 2);
 });

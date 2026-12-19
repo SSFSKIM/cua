@@ -17,6 +17,14 @@
 // editor's text after it (the requested text replaced by the marker and nothing else). Every row runs in front and
 // behind the person's TextEdit.
 //
+// #214's final review adds two things. Before each row's fallbacks, select_text with the row's own request, as the
+// agent first tries it (`advice`): its answer's fallback sentence is judged, the line's end named only where the text
+// ends the line and the selection checked before typing, and in a Chrome page behind the cover no click and no
+// cursor_before named at all (neither took there). And the text right before the image (`beforeImage`, which does not
+// end its line) also runs the line's end its advice now withholds, with the check the advice names before the typing:
+// an observation whose selected text must be the requested text, else nothing is typed (`declined`). No image row may
+// type over other text.
+//
 //   node scripts/native-matrix/select-text-fallback.mjs --out <dir> [--reps <n>]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
 import * as fs from 'node:fs';
@@ -41,7 +49,7 @@ export const ROWS = Object.freeze([
   {id: 'hardBreak', want: 'line two', select: {text: 'line two'}, click: {text: 'line two', edge: 'start'}, ends: true},
   {id: 'caretAfter', want: 'flat.', caret: 'after', select: {text: 'flat.'}, click: {text: 'flat.', edge: 'end'}, ends: true},
   {id: 'fromBreak', want: `${BLOCK}Then`, select: {text: 'Then', keys: ['Left']}, click: {text: 'flat.', edge: 'end'}},
-  {id: 'beforeImage', want: 'Logo ', select: {text: 'Logo '}, click: {text: 'Logo', edge: 'start'}},
+  {id: 'beforeImage', want: 'Logo ', select: {text: 'Logo '}, click: {text: 'Logo', edge: 'start'}, checked: true},
   {id: 'reported', want: 'no new marketing', select: {text: 'no new marketing'}, click: {text: 'no new marketing', edge: 'start'}},
   {id: 'italic', want: 'italic', select: {text: 'italic'}, click: {text: 'italic', edge: 'start'}},
   {id: 'caretBefore', want: 'Old plans', caret: 'before', select: {text: 'Old plans'}, click: {text: 'Old plans', edge: 'start'}},
@@ -60,7 +68,8 @@ const segmenter = new Intl.Segmenter('en', {granularity: 'grapheme'});
 export const graphemes = text => [...segmenter.segment(text)].length;
 
 // The variants of a row on a lane: how the caret is placed, and how the selection is extended (`none` for a caret
-// row the click places at once).
+// row the click places at once). A checked row (`checked`: the text before the image) also runs the line's end its
+// advice withholds (`advised: false`), the check before the typing standing between it and the image.
 export function variantsOf(lane, row) {
   const out = [];
   for (const place of PLACES_BY_LANE[lane] ?? []) {
@@ -71,9 +80,29 @@ export function variantsOf(lane, row) {
     }
     out.push({place, extend: 'arrows'});
     if (row.ends) out.push({place, extend: 'lineEnd'});
+    else if (row.checked) out.push({place, extend: 'lineEnd', advised: false});
   }
   return out;
 }
+
+// select_text's request for a row, as the agent first makes it: the text, or the caret before or after it.
+export function requestOf(row) {
+  const text = row.want.replace(BLOCK, '\n');
+  return row.caret ? {text, selection_type: row.caret === 'after' ? 'cursor_after' : 'cursor_before'} : {text};
+}
+// What an answer's fallback sentence names (#214's final review): a click or select_text's caret (`recommends`), the
+// line's end only where the text ends the line (`qualified`), the check before typing (`checks`), the person or another
+// way (`person`).
+export function adviceOf(message) {
+  const m = String(message ?? '');
+  return {recommends: /cursor_before|click just/.test(m), qualified: !/super\+(shift\+)?Right/.test(m) || /only if the (requested )?text ends the line/.test(m),
+    checks: /check (the selection|where the caret is)/i.test(m), person: /ask the person to bring/.test(m)};
+}
+// Where the advice can be judged: select_text's own refusal or unconfirmed answer (#214's), not another refusal.
+const advised = answer => !answer?.ok && ['selectionNotSettable', 'selectUnconfirmed'].includes(answer?.errorName);
+// The observation's check before typing on a checked row: the selection the agent reads (the trailer's selected text,
+// a no-break space read as a space) is exactly the requested text.
+export const checkPasses = (selectedText, want) => typeof selectedText === 'string' && selectedText.replace(/\u00A0/g, ' ') === want.replace(/\u00A0/g, ' ');
 
 // The press_key sequence of a variant (space-separated presses, one call), or null when no key is pressed.
 export function keysOf(row, variant) {
@@ -106,7 +135,10 @@ export function fallbackVerdict(row) {
   const rest = row.rest?.serial, sel = row.selected?.serial, typed = row.typed?.serial, want = row.expected;
   if (!rest || !want) return 'harness';
   for (const step of ['place', 'keys']) if (row[step] && !row[step].ok) return `${step}: ${row[step].errorName ?? 'failed'}`;
-  if (!sel || !sel.inside || sel.start !== want.start || sel.end !== want.end) return 'selection wrong';
+  const right = !!sel && sel.inside && sel.start === want.start && sel.end === want.end;
+  // A checked row types only past the check: one that held it back typed nothing, over the wrong selection or the right.
+  if (row.check && !row.check.pass) return right ? 'declined a right selection' : 'declined';
+  if (!right) return row.check?.pass && row.type ? 'typed wrong' : 'selection wrong';
   if (!row.type) return 'type: not sent';
   if (!row.type.ok && row.type.errorName !== 'typeUnconfirmed') return `type: ${row.type.errorName ?? 'failed'}`;
   const replaced = rest.text.slice(0, want.start) + MARKER + rest.text.slice(want.end);
@@ -139,7 +171,7 @@ export const CLAIMS = Object.freeze([
   {lane: 'safari', placement: 'front', place: 'click'},
   {lane: 'safari', placement: 'covered', place: 'click'},
 ]);
-export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS} = {}) {
+export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS, adviceRows = true} = {}) {
   const failures = [];
   if (report.problem) failures.push(report.problem);
   for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`lane ${lane} ${record.problem ?? 'did not finish'}`);
@@ -147,11 +179,33 @@ export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS} = {}) {
   for (const r of report.rows ?? []) if (r.verdict === 'harness') failures.push(`${r.lane} ${r.placement} ${r.target} ${r.row} rep ${r.rep}: ${r.problem ?? 'not read'}`);
   for (const c of claims) {
     const rows = (report.rows ?? []).filter(r => r.lane === c.lane && r.placement === c.placement && (!c.rows || c.rows.includes(r.row))
-      && r.variant.place === c.place && (!c.extend || r.variant.extend === c.extend));
+      && r.variant.place === c.place && (!c.extend || r.variant.extend === c.extend) && r.variant.advised !== false);
     if (!rows.length) failures.push(`claim ${JSON.stringify(c)}: no rows`);
     for (const r of rows) if (r.verdict !== 'works') failures.push(`claim ${JSON.stringify(c)}: ${r.target} ${r.row} rep ${r.rep}: ${r.verdict}`);
   }
+  // The checked rows (the text before the image): on every lane and placement, none typed over other text, and the
+  // check held back no right selection (`imageTally` counts how often the withheld line's end ran past the image).
+  for (const r of (report.rows ?? []).filter(x => ROWS.find(y => y.id === x.row)?.checked)) {
+    const at = `${r.lane} ${r.placement} ${r.target} ${r.row} ${r.variant.place}+${r.variant.extend} rep ${r.rep}`;
+    if (['typed wrong', 'declined a right selection'].includes(r.verdict)) failures.push(`checked ${at}: ${r.verdict}`);
+  }
+  if (adviceRows) {
+    if (!(report.advice ?? []).some(browserBehind)) failures.push('no advice row in a Chrome page behind the cover');
+    failures.push(...adviceJudge(report.advice ?? []));
+  }
   return {pass: failures.length === 0, failures};
+}
+
+// The checked rows by lane, placement and variant: how many worked (typed over exactly the text), were held back by the
+// check over a selection that ran on past the image (`declined`), or did neither.
+export function imageTally(rows) {
+  const out = {};
+  for (const r of rows.filter(x => ROWS.find(y => y.id === x.row)?.checked)) {
+    const t = out[`${r.lane} ${r.placement} ${r.variant.place}+${r.variant.extend}${r.variant.advised === false ? ' (withheld)' : ''}`] ??= {n: 0, works: 0, declined: 0, other: {}};
+    t.n++;
+    if (r.verdict === 'works') t.works++; else if (r.verdict === 'declined') t.declined++; else t.other[r.verdict] = (t.other[r.verdict] ?? 0) + 1;
+  }
+  return out;
 }
 
 // ---- the stage ------------------------------------------------------------------------------------------------------
@@ -198,7 +252,12 @@ async function fallbackRow(s, lane, person, row, screenshots) {
     if (row.place.ok && keys) row.keys = await answerOf(() => s.client.execute('press_key', {app: lane.path, key: keys}));
     await sleep(250);
     row.selected = await control('state');
-    if (row.place.ok && (!row.keys || row.keys.ok)) row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: MARKER}));
+    // The check the advice names before typing, on a checked row: what the observation reports selected.
+    if (spec.checked && row.place.ok && (!row.keys || row.keys.ok)) {
+      const seen = await observe(s, lane);
+      row.check = {selectedText: seen?.selectedText ?? null, pass: checkPasses(seen?.selectedText, spec.want)};
+    }
+    if (row.place.ok && (!row.keys || row.keys.ok) && (!row.check || row.check.pass)) row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: MARKER}));
     if (row.place.ok && !row.type) row.type = null;
     row.wallMs = Date.now() - t0;
     await sleep(250);
@@ -213,15 +272,64 @@ async function fallbackRow(s, lane, person, row, screenshots) {
 }
 
 const brief = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : '-');
+const logAdvice = row => process.stdout.write(`${JSON.stringify({advice: true, lane: row.lane, placement: row.placement, target: row.target, row: row.row, rep: row.rep,
+  answer: brief(row.answer), advice: row.advice ?? null, problem: row.problem ?? null})}\n`);
 const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, placement: row.placement, target: row.target, row: row.row, variant: row.variant, rep: row.rep,
   verdict: row.verdict, place: brief(row.place), keys: brief(row.keys), type: brief(row.type), expected: row.expected ?? null,
   selected: row.selected?.serial ? [row.selected.serial.start, row.selected.serial.end] : null, wallMs: row.wallMs ?? null, problem: row.problem ?? null})}\n`);
+
+// select_text with a row's own request, as the agent first tries it, on the row's editor at rest and placement: its
+// answer, whose fallback sentence the judge reads (`adviceJudge`).
+async function adviceRow(s, lane, person, row) {
+  const spec = ROWS.find(r => r.id === row.row);
+  try {
+    await s.server.control(lane.label, 'reset', {which: row.target});
+    await sleep(300);
+    await placeFor(s, lane, person, row.placement);
+    const shot = await observe(s, lane);
+    const node = findNode(shot, row.target);
+    if (!node) throw new Error(`the observation shows no ${row.target}`);
+    row.request = requestOf(spec);
+    row.answer = await answerOf(() => s.client.execute('select_text', {app: lane.path, element: node.token, ...row.request}, {lineage: shot.lineage}));
+    row.advice = adviceOf(row.answer.message);
+  } catch (error) {
+    row.problem = String(error.message).slice(0, 300);
+  }
+  return row;
+}
+
+// The advice judged (#214's final review): in a Chrome page behind the cover (`browserBehind`), each of select_text's
+// own refusals and unconfirmed answers names neither a click nor its caret but the person; elsewhere each names its
+// fallback, the line's end only where the text ends the line, and the check before typing. A Chrome row behind the
+// cover must have such an answer: the advice is what it holds to.
+export const browserBehind = r => r.lane === 'chrome' && r.placement === 'covered';
+export function adviceJudge(rows) {
+  const failures = [];
+  for (const r of rows) {
+    const at = `advice ${r.lane} ${r.placement} ${r.target} ${r.row} rep ${r.rep}`;
+    if (r.problem) { failures.push(`${at}: ${r.problem}`); continue; }
+    if (!advised(r.answer)) {
+      if (browserBehind(r)) failures.push(`${at}: answered ${r.answer?.ok ? 'ok' : r.answer?.errorName}, not select_text's refusal or unconfirmed answer`);
+      continue;
+    }
+    const a = r.advice ?? adviceOf(r.answer.message);
+    if (browserBehind(r)) {
+      if (a.recommends || !a.person) failures.push(`${at}: in a Chrome page behind the cover the answer ${a.recommends ? 'names a click or select_text\'s caret' : 'does not send the agent to the person'}`);
+    } else {
+      if (!a.recommends) failures.push(`${at}: the answer names no fallback where one works`);
+      if (!a.qualified) failures.push(`${at}: the answer names the line's end without its condition`);
+      if (!a.checks) failures.push(`${at}: the answer does not say to check the selection before typing`);
+    }
+  }
+  return failures;
+}
 
 async function run(s, scratch, person, report, reps) {
   const screenshots = `${scratch}/screenshots`;
   fs.mkdirSync(screenshots, {recursive: true});
   report.reps = reps;
   report.rows = [];
+  report.advice = [];
   report.lanes = {};
   for (const label of Object.keys(ROWS_BY_LANE)) {
     const record = report.lanes[label] = {};
@@ -233,6 +341,9 @@ async function run(s, scratch, person, report, reps) {
         for (const placement of PLACEMENTS) {
           for (const target of ['pm', 'ce']) {
             for (const id of ROWS_BY_LANE[label]) {
+              const advice = await adviceRow(s, lane, person, {lane: label, placement, target, row: id, rep});
+              report.advice.push(advice);
+              logAdvice(advice);
               for (const variant of variantsOf(label, ROWS.find(r => r.id === id))) {
                 const row = await fallbackRow(s, lane, person, {lane: label, placement, target, row: id, variant, rep}, screenshots);
                 report.rows.push(row);
@@ -268,6 +379,19 @@ export function render(report) {
     for (const [k, v] of Object.entries(t.other)) m.other[k] = (m.other[k] ?? 0) + v;
   }
   for (const t of Object.values(merged)) lines.push(`| ${t.lane} | ${t.placement} | ${t.row} | ${t.variant} | ${t.works}/${t.n} | ${t.typedOk}/${t.works} | ${q(t.other)} |`);
+  lines.push('', '## The text before the image, checked before typing (by lane, placement, variant)', '');
+  for (const [k, t] of Object.entries(imageTally(report.rows ?? []))) lines.push(`- ${k}: ${t.works}/${t.n} works, ${t.declined} held back by the check${Object.keys(t.other).length ? `, other ${q(t.other)}` : ''}`);
+  lines.push('', '## select_text\'s own answer before the fallbacks (its advice)', '', '| app | placement | row | answers | names a click or its caret | qualified | checks | the person |', '|---|---|---|---|---|---|---|---|');
+  const advice = {};
+  for (const r of report.advice ?? []) {
+    const a = advice[`${r.lane} ${r.placement} ${r.row}`] ??= {lane: r.lane, placement: r.placement, row: r.row, answers: {}, recommends: 0, qualified: 0, checks: 0, person: 0};
+    const name = r.problem ? 'harness' : brief(r.answer);
+    a.answers[name] = (a.answers[name] ?? 0) + 1;
+    for (const k of ['recommends', 'qualified', 'checks', 'person']) if (r.advice?.[k]) a[k]++;
+  }
+  for (const a of Object.values(advice)) lines.push(`| ${a.lane} | ${a.placement} | ${a.row} | ${q(a.answers)} | ${a.recommends} | ${a.qualified} | ${a.checks} | ${a.person} |`);
+  const behind = (report.advice ?? []).find(r => browserBehind(r) && r.answer?.message);
+  if (behind) lines.push('', `Chrome behind the cover, ${behind.row}: ${q(behind.answer.message)}`);
   lines.push('', '## Rows that did not work', '');
   for (const r of (report.rows ?? []).filter(x => x.verdict !== 'works')) {
     lines.push(`- ${r.lane} ${r.placement} ${r.target} ${r.row} ${r.variant.place}+${r.variant.extend} rep ${r.rep}: ${r.verdict}; place ${brief(r.place)}${r.place?.message ? ` (${q(r.place.message.slice(0, 160))})` : ''}, keys ${brief(r.keys)}, type ${brief(r.type)}; expected ${q(r.expected)}, selected ${q(r.selected?.serial ? [r.selected.serial.start, r.selected.serial.end, r.selected.serial.inside] : null)}, typed ${q(r.typed?.serial?.text?.slice(Math.max(0, (r.expected?.start ?? 0) - 12), (r.expected?.start ?? 0) + 16))}${r.problem ? `; ${r.problem}` : ''}`);

@@ -508,16 +508,24 @@ func shiftCouldRepeat(_ text: String, at location: Int, in value: String, markdo
 /// one child names it as its editable ancestor as a paragraph does its editor (the attribute probe, run 50503541279;
 /// what differs there is state, the selection a text area keeps while unfocused). Each of the two parameterized
 /// reads is classified just before it (#405: `classify` false for a field that reads as a password field or whose kind
-/// cannot be read); a field that classifies so, or whose reads fail, is taken for one that may shift.
-func webTextMayShift(valueLength: Int, classify: () -> Bool, markerRange: () -> CFTypeRef?, markerLength: (CFTypeRef) -> Int?) -> Bool {
-  guard classify(), let range = markerRange() else { return true }
-  guard classify(), let length = markerLength(range) else { return true }
-  return length != valueLength
+/// cannot be read); a field that classifies so is `closed`, read and written no further (ruling 1708's condition 4: the
+/// high review of 3a745f14..3eb958a7 found it taken for one that may shift, so a caret was written into it and its
+/// selected marker range read), and one whose reads fail is taken for one that may shift.
+enum WebTextShift: Equatable {
+  case mayShift, holds, closed
+}
+
+func webTextMayShift(valueLength: Int, classify: () -> Bool, markerRange: () -> CFTypeRef?, markerLength: (CFTypeRef) -> Int?) -> WebTextShift {
+  guard classify() else { return .closed }
+  guard let range = markerRange() else { return .mayShift }
+  guard classify() else { return .closed }
+  guard let length = markerLength(range) else { return .mayShift }
+  return length != valueLength ? .mayShift : .holds
 }
 
 /// `webTextMayShift` of a live element: AXTextMarkerRangeForUIElement of the element, then AXLengthForTextMarkerRange of
 /// it, each after a classification of its own.
-func webTextMayShift(_ element: AXUIElement, ax: AXOps, valueLength: Int) -> Bool {
+func webTextMayShift(_ element: AXUIElement, ax: AXOps, valueLength: Int) -> WebTextShift {
   webTextMayShift(valueLength: valueLength, classify: {
     guard let classification = ax.batch(element, classifyingAttributes) else { return false }
     return !valueReadClosed(classification)
@@ -852,7 +860,9 @@ extension Engine {
       // so in a rich editor, whose setter can count other units than its value, a text its write could have reached
       // again is not confirmed (the review of 0d5426ae..0ae90b55; the final review of #214: rich editors only).
       if readback.record.check == .confirmed, readback.last.marker != nil, webAccessibility.pageEngine(app.appPath) != .chromium {
-        let rich = webTextMayShift(target.element, ax: ax, valueLength: (searched.plain as NSString?)?.length ?? 0)
+        let shift = webTextMayShift(target.element, ax: ax, valueLength: (searched.plain as NSString?)?.length ?? 0)
+        if shift == .closed { meta.selectReadback = readback.record; throw selectClosedAfterWrite(app: app.displayName) }
+        let rich = shift == .mayShift
         readback.record.shiftGuard = rich ? "rich" : "plain"
         if rich, shiftCouldRepeat(match.text, at: found.range.location, in: searched.plain ?? searched.markdown?.text ?? "", markdown: found.markdown) {
           readback.record.check = .indistinct

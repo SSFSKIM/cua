@@ -416,25 +416,26 @@ final class SelectTextReadbackTests: XCTestCase {
   /// The final review of #214: the occurrence rule held a Safari text area's right selection unconfirmed ("cat" before
   /// " sat" in "header", "the cat sat; the cat ran"), whose write lands where written. It runs only where the field's
   /// text-marker space and its value differ (WebKit's rich text, one break per block in its markers, two in its value),
-  /// each parameterized read classified just before it, a field that closes or does not answer taken for one that may
-  /// shift.
+  /// each parameterized read classified just before it, a field that does not answer taken for one that may shift, and
+  /// one that classifies closed before either read answered closed, so select_text reads and writes it no further
+  /// (ruling 1708's condition 4; the high review of 3a745f14..3eb958a7).
   func testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift() {
     var classified = 0, ranges = 0, lengths = 0
-    let shift = { (open: [Bool], range: CFTypeRef?, length: Int?, value: Int) -> Bool in
+    let shift = { (open: [Bool], range: CFTypeRef?, length: Int?, value: Int) -> WebTextShift in
       var asked = 0
       return webTextMayShift(valueLength: value, classify: { classified += 1; defer { asked += 1 }; return open[min(asked, open.count - 1)] },
                              markerRange: { ranges += 1; return range }, markerLength: { _ in lengths += 1; return length })
     }
     let marker = "markers" as CFString
-    XCTAssertFalse(shift([true], marker, 31, 31), "a text area: its markers' length is its value's")
+    XCTAssertEqual(shift([true], marker, 31, 31), .holds, "a text area: its markers' length is its value's")
     XCTAssertEqual([classified, ranges, lengths], [2, 1, 1], "each read classified first")
-    XCTAssertTrue(shift([true], marker, 8, 9), "\"Z\", \"111.00\": one break in the markers, two in the value")
-    XCTAssertTrue(shift([false], marker, 31, 31), "closed before the first read: nothing read")
+    XCTAssertEqual(shift([true], marker, 8, 9), .mayShift, "\"Z\", \"111.00\": one break in the markers, two in the value")
+    XCTAssertEqual(shift([false], marker, 31, 31), .closed, "closed before the first read: nothing read, and the field answered closed")
     XCTAssertEqual([classified, ranges, lengths], [5, 2, 2])
-    XCTAssertTrue(shift([true, false], marker, 31, 31), "closed before the second read")
+    XCTAssertEqual(shift([true, false], marker, 31, 31), .closed, "closed before the second read: not taken for one that may shift")
     XCTAssertEqual([classified, ranges, lengths], [7, 3, 2], "the length not read")
-    XCTAssertTrue(shift([true], nil, 31, 31), "no marker range")
-    XCTAssertTrue(shift([true], marker, nil, 31), "no length")
+    XCTAssertEqual(shift([true], nil, 31, 31), .mayShift, "no marker range")
+    XCTAssertEqual(shift([true], marker, nil, 31), .mayShift, "no length")
   }
 
   func testAPasswordFieldIsReadClosedAndNothingOfItKept() {

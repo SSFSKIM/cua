@@ -243,6 +243,10 @@ struct MarkerPlan: Equatable {
   var beforeObject: Bool
   /// The field's marker text.
   var marker: [UInt16]
+  /// The unit after an edge that lies right before one (the start, or an end at a break) ends its block with a break
+  /// the marker text has no unit for (Chromium): the edge's line is read one step back from past it.
+  var startUnitEndsBlock = false
+  var endUnitEndsBlock = false
 
   /// The marker text the selection holds.
   var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
@@ -255,13 +259,36 @@ struct MarkerPlan: Equatable {
 
 /// The match (a range of `source`'s units) placed in the field's marker text: its start right before its first text
 /// unit (or, when it begins with a break, right after the text unit before it), its end right after its last text unit
-/// (or, when it ends with a break, right before the text unit after it), with what each edge sits beside. Nil when the
-/// source and the marker text do not align, or the match holds no text unit.
-func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16]) -> MarkerPlan? {
+/// (or, when it ends with a break, right before the text unit after it), with what each edge sits beside. A match that
+/// begins or ends with only part of a run of breaks is not planned (the medium review of 3a745f14..62c445a6: an edge
+/// taken to the run's far side would select breaks the request left out, and read back as built), but for WebKit's
+/// block break, whose two breaks in the source are one in its marker text. Nil when the source and the marker text do
+/// not align, or the match holds no text unit.
+func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine: PageEngine) -> MarkerPlan? {
   guard let alignment = markerAlignment(source: v, marker: m) else { return nil }
   let map = alignment.map
   let s = match.location, e = match.location + match.length
   guard match.length > 0, s >= 0, e <= v.count, (s..<e).contains(where: { map[$0] != nil }) else { return nil }
+  func gap(_ units: [UInt16], _ k: Int) -> Bool { k >= 0 && k < units.count && isGapUnit(units[k]) }
+  // A run of breaks in the source from `a` to `b` taken in part: whole in the marker text only as WebKit's block break.
+  func partOfRunPlanned(_ a: Int, _ b: Int) -> Bool {
+    let c = a > 0 ? (map[a - 1] ?? -1) + 1 : 0
+    var d = c
+    while d < m.count, isGapUnit(m[d]) { d += 1 }
+    return engine == .other && b - a == 2 && d - c == 1  // WebKit's pages (`PageEngine.other`)
+  }
+  if map[s] == nil, gap(v, s - 1) {
+    var a = s - 1, b = s
+    while a > 0, gap(v, a - 1) { a -= 1 }
+    while b < v.count, gap(v, b) { b += 1 }
+    guard partOfRunPlanned(a, b) else { return nil }
+  }
+  if map[e - 1] == nil, gap(v, e) {
+    var a = e - 1, b = e
+    while a > 0, gap(v, a - 1) { a -= 1 }
+    while b < v.count, gap(v, b) { b += 1 }
+    guard partOfRunPlanned(a, b) else { return nil }
+  }
   var start = 0, startAfter = false, end = m.count, endAfter = false
   if let first = map[s] {
     start = first
@@ -276,14 +303,20 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16]) -> Mar
     end = at
   }
   guard start < end else { return nil }
-  func gap(_ units: [UInt16], _ k: Int) -> Bool { k >= 0 && k < units.count && isGapUnit(units[k]) }
+  // The text unit an edge's line is read from (`buildMarkers`), when the source ends its block right after it with a
+  // break the marker text has no unit for (a one-unit block in Chromium): a step past it is the next block's start.
+  func unit(_ units: [UInt16], _ k: Int) -> Int { k + 1 < units.count && UTF16.isLeadSurrogate(units[k]) && UTF16.isTrailSurrogate(units[k + 1]) ? 2 : 1 }
+  func endsBlock(source i: Int, marker k: Int) -> Bool { k + unit(m, k) < m.count && gap(v, i + unit(v, i)) && !gap(m, k + unit(m, k)) }
+  let following = (e..<v.count).first { map[$0] != nil }
   let startBeside = s == 0 || gap(v, s) || gap(v, s - 1) || start == 0 || gap(m, start) || gap(m, start - 1)
   let endBeside = e >= v.count || gap(v, e - 1) || gap(v, e) || end >= m.count || gap(m, end - 1) || gap(m, end)
   return MarkerPlan(start: start, end: end, startAfter: startAfter, endAfter: endAfter, startBeside: startBeside, endBeside: endBeside,
                     startAtUncountedBreak: startAfter && gap(v, s) && !gap(m, start),
                     endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end) && end < m.count,
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
-                    beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m)
+                    beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
+                    startUnitEndsBlock: !startAfter && endsBlock(source: s, marker: start),
+                    endUnitEndsBlock: !endAfter && following.map { endsBlock(source: $0, marker: end) } ?? false)
 }
 
 // MARK: the build: the field's own markers at the plan's offsets
@@ -481,12 +514,18 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
   // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side.
   func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
+  // Past the unit at `k`, or, where that unit ends its block at an uncounted break, one step back from there (past it
+  // is the next block's start).
+  func past(_ k: Int, endsBlock: Bool) throws -> CFTypeRef? {
+    guard let past = try locator.reach(min(m.count, k + unitAt(k))) else { return nil }
+    return endsBlock ? try field.previous(past) : past
+  }
   var startLine: CFTypeRef?, endLine: CFTypeRef?
   if plan.startBeside {
-    startLine = try line(plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try locator.reach(min(m.count, plan.start + unitAt(plan.start))))
+    startLine = try line(plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try past(plan.start, endsBlock: plan.startUnitEndsBlock))
   }
   if plan.endBeside {
-    endLine = try line(plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try locator.reach(min(m.count, plan.end + unitAt(plan.end))))
+    endLine = try line(plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try past(plan.end, endsBlock: plan.endUnitEndsBlock))
   }
   return BuiltMarkers(start: startBuilt.marker, end: endBuilt.marker, range: range, text: text, startLine: startLine, endLine: endLine,
                       startKind: startBuilt.kind, endKind: endBuilt.kind)
@@ -704,6 +743,8 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
 struct MarkerRoute {
   var plan: MarkerPlan
   var symbols: SelectMarkerSymbols
+  /// The field the plan read, closed for good once any of its classifications found it closed: the route asks it again.
+  var field: MarkerField
 }
 
 /// Why a request stays on #214's range path (the read-back record's `rangeBecause`).
@@ -735,9 +776,9 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
     let marker = Array(text.utf16)
     guard let plain, marker != Array(plain.utf16) else { return (nil, plain == nil ? .unplanned : .plain) }
     let source = found.markdown ? attributed : plain
-    guard let source, let plan = markerPlan(found.range, source: Array(source.utf16), marker: marker) else { return (nil, .unplanned) }
+    guard let source, let plan = markerPlan(found.range, source: Array(source.utf16), marker: marker, engine: engine) else { return (nil, .unplanned) }
     if engine == .chromium, plan.beforeObject, type != .cursorBefore { throw refuseBeforeObject() }
-    return (MarkerRoute(plan: plan, symbols: symbols), nil)
+    return (MarkerRoute(plan: plan, symbols: symbols, field: field), nil)
   } catch is MarkerFieldClosed {
     throw selectTextSecure
   }
@@ -793,7 +834,7 @@ extension Engine {
                     guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta,
                     unbuilt: inout MarkerSelectRecord?) throws -> Any? {
     let ax = AXOps.live
-    let field = MarkerField(.live(target.element, ax: ax, symbols: route.symbols))
+    let field = route.field
     var wrote = false
     let outcome: MarkerRouteOutcome
     do {

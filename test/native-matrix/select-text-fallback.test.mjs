@@ -94,6 +94,13 @@ test('a fallback works only when the DOM held exactly the selection and the typi
   assert.match(judge(rows, [claim]).failures.join('\n'), /rep 1: selection wrong/);
   assert.match(judge([], [claim]).failures.join('\n'), /no rows/);
   assert.match(fallbackJudge({reps: 3, lanes: {}, rows: [], advice: []}, {claims: []}).failures.join('\n'), /no advice row in a Chrome page behind the cover/);
+  // select_text's own ok over another selection fails wherever it comes, claimed or not.
+  const direct = rowOf({variant: {place: 'direct', extend: 'none'}, place: {ok: true}, selected: at(TEXT, 0, 1)});
+  direct.verdict = fallbackVerdict(direct);
+  assert.match(judge([direct], []).failures.join('\n'), /direct chrome front pm .* rep 0: select_text answered ok, and the editor then held another selection/);
+  const refused = rowOf({variant: {place: 'direct', extend: 'none'}, place: {ok: false, errorName: 'selectionNotSettable'}, selected: at(TEXT, null, null)});
+  refused.verdict = fallbackVerdict(refused);
+  assert.equal(judge([refused], []).pass, true, 'a refusal unclaimed is not a wrong ok');
 });
 
 test('the text before the image: typed only past the check, never over other text', () => {

@@ -11335,10 +11335,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     before it (`read` before each parameterized read, `batch` by a classification-only call and then #405's
     `classifiedRead`, `write` before the write) and closes for good the first time the field classifies closed: the
     route ends there with no further marker call, answering `selectTextSecure`, or `selectClosedAfterWrite` once
-    something was written. The search refuses a secure field before the route is planned, so one never reaches it.
+    something was written. The plan's `MarkerField` is the route's, so a close seen while planning holds after the
+    focus, and a field the focus's pending-click wait read as a password field is asked nothing more on either path,
+    even if it then reads open (`selectTextSecure`). The search refuses a secure field before the route is planned, so
+    one never reaches it.
     Condition 4 is covered by `testAFieldThatTurnsSecureMidSequenceStopsTheRouteAtOnce` (a field turned secure after
-    each of a whole route's classifications in turn: no marker call after the flip, none without a classification of
-    its own, nothing written when the flip comes first), conditions 2 and 3 by
+    each of a whole route's classifications in turn, for good or for that one classification only: no marker call
+    after the flip, none without a classification of its own, nothing written when the flip comes first), conditions 2 and 3 by
     `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
     a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
   Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715.

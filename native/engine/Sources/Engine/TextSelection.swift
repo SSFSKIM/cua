@@ -807,6 +807,9 @@ extension Engine {
       // #359: a pointer press posted to the app within the window (an earlier click, or the focus's own fallback click)
       // may land after the write and move the caret back: its range is let settle first.
       awaitPendingClick(on: target.element, pids: [appPid, target.owner], meta: &meta)
+      // #715 (ruling 1708, condition 4): a field the wait read as a password field is asked nothing more, on either path,
+      // even if it reads open again (the medium review of 3a745f14..62c445a6).
+      if meta.pendingClick?.wait?.closed == true { throw selectTextSecure }
       try guarding.checkInFlight()
       var rangeBecause = planned.absence
       var unbuilt: MarkerSelectRecord?

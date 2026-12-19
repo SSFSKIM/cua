@@ -202,6 +202,11 @@ export function fallbackJudge(report, {claims = CLAIMS, minReps = REPS, adviceRo
     if (!rows.length) failures.push(`claim ${JSON.stringify(c)}: no rows`);
     for (const r of rows) if (r.verdict !== 'works') failures.push(`claim ${JSON.stringify(c)}: ${r.target} ${r.row} rep ${r.rep}: ${r.verdict}`);
   }
+  // select_text's own ok (`direct`), on every lane and placement, claimed or not: never over another selection (the
+  // medium review of 3a745f14..62c445a6).
+  for (const r of (report.rows ?? []).filter(x => x.variant.place === 'direct' && x.place?.ok && x.verdict === 'selection wrong')) {
+    failures.push(`direct ${r.lane} ${r.placement} ${r.target} ${r.row} rep ${r.rep}: select_text answered ok, and the editor then held another selection`);
+  }
   // The checked rows (the text before the image): on every lane and placement, none typed over other text, and the
   // check held back no right selection (`imageTally` counts how often the withheld line's end ran past the image).
   for (const r of (report.rows ?? []).filter(x => ROWS.find(y => y.id === x.row)?.checked)) {

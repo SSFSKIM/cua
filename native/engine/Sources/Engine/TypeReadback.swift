@@ -15,7 +15,9 @@ import Foundation
 //   tells the secret's). A secure field's value is never read, concealed or not (#414 confirms it by its length).
 // - The expected value is the snapshot's with the selected range replaced by the typed text. A text area whose value
 //   was a lone "\n" (an empty contenteditable's empty line, which typing replaces) may read the typed text alone
-//   instead (#665, `readbackEmptyLineExpected`).
+//   instead (#665, `readbackEmptyLineExpected`). Where the field counts its range in other units than its value
+//   (Chromium's rich text past its first block), the range is placed in the value's units first, and where an edge lies
+//   at a gap its ranges do not count, each place it can be is a candidate (#716, TypeReadbackPlacement.swift).
 // - After the last event, the same field is polled until its value equals the expected one, at most
 //   `typeReadbackBudgetMs`, its role and subrole read again before every value read: a field that turns secure or
 //   unreadable is read no further. Equal, and the field still the app's focused element (one that Safari's text-marker
@@ -143,6 +145,10 @@ enum TypeReadbackReason: String, Equatable {
   /// request's caret was not right after the text, with its count, where it has one, as expected; it stopped
   /// classifying as a password field.
   case lengthUnreadable, selectionUnreadable, lengthMismatch, caretMismatch, noLongerSecure
+  /// #716: the field counts its selected range in other units than its value, and the range could not be placed in the
+  /// value (`ReadbackPlacement.unplaced`: an alignment that failed, or Safari's rich text, whose range counts as its text
+  /// markers do): the mismatch may be the units' alone, so no excerpt claims one.
+  case selectionUnplaced
 }
 
 /// Whether a field's value and range may not be read by themselves: role or subrole AXSecureTextField, or a role or
@@ -397,6 +403,14 @@ struct ReadbackReads<Element> {
   /// #414: one batched request of `names`, a password field's only read after its role and subrole
   /// (`readbackLengthAttributes`); nil when the request failed.
   var batch: (Element, [String]) -> AttributeRead? = { _, _ in nil }
+  /// #716: the field's text over a range of its own range space (AXStringForRange), for the snapshot's placement of its
+  /// range (`readbackPlacement`), each read classified first by the read-back; answering nil when it gives none. None
+  /// at all (a fake that does not say): the range is the value's, as before, and nothing is read.
+  var rangedString: ((Element, NSRange) -> String?)? = nil
+  /// #716: the length of the field's own text-marker range (AXTextMarkerRangeForUIElement, then
+  /// AXLengthForTextMarkerRange), each of the two reads made only once the given classification answers true; answering
+  /// nil when either gives nothing or the classification said no. None at all outside Safari.
+  var markerLength: ((Element, () -> Bool) -> Int?)? = nil
   /// #590: the AXError of the latest role, subrole, value or range read that answered nothing (its raw code; 0 for a
   /// read that succeeded with a value of the wrong type), read straight after that read. Nil when not known (a fake
   /// that does not say).
@@ -418,7 +432,8 @@ struct ReadbackReads<Element> {
 
 extension ReadbackReads where Element == AXUIElement {
   /// The live reads of `pid`'s focused field through `ax`, each element given the read-back's messaging timeout; the
-  /// text-marker route only when `markerRoute` (`readbackMarkerRoute`, Safari) and its symbols resolved.
+  /// text-marker route only when `markerRoute` (`readbackMarkerRoute`, Safari) and its symbols resolved, and the field's
+  /// own text-marker length (#716) only then too.
   static func live(pid: pid_t, markerRoute: Bool, ax base: ReadbackAX = ReadbackAX()) -> ReadbackReads<AXUIElement> {
     // Every read runs under its element's standard messaging timeout, `typeReadbackMessagingTimeout` (wave 8: no
     // timeout is shrunk, since a timed-out request keeps the app busy and the next one waits behind it).
@@ -488,7 +503,16 @@ extension ReadbackReads where Element == AXUIElement {
         return nil
       }
       return NSRange(location: location, length: length)
-    }, batch: { ax.batch($0, $1) }, lastError: { failed.last },
+    }, batch: { ax.batch($0, $1) }, rangedString: { element, range in
+      var asked = CFRange(location: range.location, length: range.length)
+      guard range.location >= 0, range.length >= 0, let parameter = AXValueCreate(.cfRange, &asked) else { return nil }
+      return plainText(ax.copyParameterized(element, kAXStringForRangeParameterizedAttribute, parameter).value)
+    }, markerLength: !markerRoute ? nil : { element, classify in
+      guard classify(), let markers = ax.copyParameterized(element, "AXTextMarkerRangeForUIElement", element).value, classify(),
+            let length = ax.copyParameterized(element, "AXLengthForTextMarkerRange", markers).value, CFGetTypeID(length) == CFNumberGetTypeID()
+      else { return nil }
+      return (length as! NSNumber).intValue
+    }, lastError: { failed.last },
        effect: { effectSample(of: $0, withinMs: $1, focused: { element($0, kAXFocusedUIElementAttribute) }, batch: { ax.batch($0, $1) }) },
        applicationFocus: { read($0, kAXFocusedUIElementAttribute, asElement) },
        same: { CFEqual($0, $1) })
@@ -631,7 +655,9 @@ enum ReadbackPlan<Element> {
   /// #600 (ruling 1275), the latch: an R1 refusal of an element the lookup found, made at the snapshot (a transition,
   /// a read of it that failed, a closed claim): terminal, nothing typed, on the keyed and the paste route alike.
   case latched(TypeReadbackReason)
-  case expect(field: Element, identity: ReadbackIdentity, before: String, range: NSRange, returnIsText: Bool, found: ReadbackLookup)
+  /// `placement`: the range in the value's units (#716).
+  case expect(field: Element, identity: ReadbackIdentity, before: String, range: NSRange, returnIsText: Bool, found: ReadbackLookup,
+              placement: ReadbackPlacement = .same)
   /// #414: a password field, confirmed by its length from `basis`, which holds its count and range and nothing else
   /// holds them (TypeReadbackLength.swift).
   case expectLength(field: Element, identity: ReadbackIdentity, basis: ReadbackLengthBasis, returnIsText: Bool, found: ReadbackLookup)
@@ -655,7 +681,7 @@ enum ReadbackPlan<Element> {
   var returnIsText: Bool {
     switch self {
     case .refused, .unread, .latched: return false
-    case .expect(_, _, _, _, let returnIsText, _), .expectLength(_, _, _, let returnIsText, _): return returnIsText
+    case .expect(_, _, _, _, let returnIsText, _, _), .expectLength(_, _, _, let returnIsText, _): return returnIsText
     }
   }
 }
@@ -793,8 +819,35 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
   // The starting point itself, after any settle, must still be select_text's range: a click landing after the wait's
   // read would otherwise be adopted, and the read-back would confirm text typed at its caret.
   if case .selection(let written) = baseline, range != written { return .refused(.selectionChanged) }
+  // #716: the range placed in the value's units, each range-space read made only once the field classifies as the
+  // snapshot's (R1, #405).
+  var placement = ReadbackPlacement.same
+  if let rangedString = reads.rangedString {
+    do {
+      placement = try readbackPlacement(value: Array(before.utf16), range: range, read: { asked in
+        if let why = retry.fieldClosed(field, identity: identity) { throw ReadbackPlacementClosed(reason: why) }
+        return rangedString(field, asked)
+      })
+    } catch {
+      return .refused((error as? ReadbackPlacementClosed)?.reason ?? .fieldUnreadable)
+    }
+  }
+  // #716: a range-space read that matched the value proves nothing in Safari's rich text, whose AXStringForRange counts
+  // the value's units while its AXSelectedTextRange counts as its text markers do (one break per block where the value
+  // shows two; the probe, run 50520748852): there, where a gap lies before the range's end, the range is unplaced. Its
+  // reading is #214's: the length of the field's own marker range (never the selected one) against the value's, before
+  // the first event, each of the two reads classified first (Safari only, `ReadbackReads.live`).
+  if placement == .same, let markerLength = reads.markerLength, readbackRangeNearGap(value: Array(before.utf16), range: range) {
+    var closed: TypeReadbackReason?
+    let length = markerLength(field) {
+      closed = retry.fieldClosed(field, identity: identity)
+      return closed == nil
+    }
+    if let closed { return .refused(closed) }
+    if let length, length != (before as NSString).length { placement = .unplaced }
+  }
   return .expect(field: field, identity: identity, before: before, range: range, returnIsText: readbackReturnIsText(role: role, subrole: subrole),
-                 found: found)
+                 found: found, placement: placement)
 }
 
 /// What one value read answered against the expected value: unreadable, equal, or different (possibly cut at the
@@ -812,7 +865,9 @@ enum ReadbackRead: Equatable {
 /// Return's placeholder line (`readbackPlaceholderLine`), or (#665) the typed text alone where the field's empty value
 /// was a lone "\n" (`readbackEmptyLineExpected`).
 enum ReadbackCandidate: Equatable {
-  case expected
+  /// The expected value of the snapshot's range placed in the value's units, by its index (#716: one unless the range's
+  /// edges lie at gaps the range space does not count).
+  case expected(Int)
   case placeholderLine
   case emptyLine
 }
@@ -930,6 +985,12 @@ struct TypeReadbackRecord: Equatable {
   var readFailure: ReadbackReadFailure?
   /// #590: reads that failed and then answered, a plain request's on a plain field.
   var readsRetried = 0
+  /// #716: the value ranges the snapshot's range was placed at, where it was placed (`ReadbackPlacement.placed`), and
+  /// which of them the confirmed read matched where there was more than one; or that it could not be placed. A plain
+  /// request's only.
+  var placements: Int?
+  var placement: Int?
+  var unplaced = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["confirmed": confirmed, "snapshotMs": (snapshotMs * 10).rounded() / 10]
@@ -970,6 +1031,9 @@ struct TypeReadbackRecord: Equatable {
     }
     if let readFailure { wire["readFailure"] = readFailure.wire(timed: true) }
     if readsRetried > 0 { wire["readsRetried"] = readsRetried }
+    if let placements { wire["placements"] = placements }
+    if let placement { wire["placement"] = placement }
+    if unplaced { wire["unplaced"] = true }
     return wire
   }
 }
@@ -1384,14 +1448,20 @@ final class TypeReadback<Element> {
       let cutoff = cutoff ?? reads.now() + budgetMs()
       return try confirmLength(through: end, beforeKey: beforeKey, cutoff: cutoff)
     }
-    guard case .expect(let field, let identity, let before, let range, let returnIsText, let found) = plan else { return }
+    guard case .expect(let field, let identity, let before, let range, let returnIsText, let found, let placement) = plan else { return }
     let typedUnits = units[0..<end].filter { !leaves($0) }  // a key that can leave adds nothing to the field
-    let placeholder = readbackPlaceholderLine(returnIsText: returnIsText, typedEndsInReturn: typedUnits.last?.text == [0x0D],
-                                              suffixEmpty: range.location + range.length == (before as NSString).length)
+    // #716: the value ranges the snapshot's range can be (one unless it was placed with an edge at a gap), and the carets
+    // right after the text, as the field's range space counts them. An ending Return's placeholder line and the empty
+    // line of #665 are a range that is the value's own.
+    let candidates = placement.ranges(range), mapped = placement.mapped
+    let placeholder = !mapped && readbackPlaceholderLine(returnIsText: returnIsText, typedEndsInReturn: typedUnits.last?.text == [0x0D],
+                                                         suffixEmpty: range.location + range.length == (before as NSString).length)
     let poll: ReadbackPoll
     var excerpt: (() -> ReadbackExcerpt)?  // a plain mismatch's, made only once the field is known to be the same
     let started = reads.now()
     defer { record.pollMs += reads.now() - started }
+    if !concealed, mapped { record.placements = candidates.count }
+    if !concealed, placement == .unplaced { record.unplaced = true }
     // Where the expected value is the snapshot's own, equality needs the caret past the insertion as well, and then a
     // value read taken after that caret read (the review of dad56362..af1860ef, P1: a stale value read before a newer
     // caret confirmed what the app had already changed). `equalAfterCaret` judges an equal read: the first one to see the
@@ -1402,37 +1472,40 @@ final class TypeReadback<Element> {
     // a value that matches next has its caret read again.
     let readRange = reads.range
     var caretSeenWith: ReadbackCandidate?
-    // `caret`: where the caret sits right after the text, in the candidate's value.
+    // `carets`: where the caret can sit right after the text, in the field's range space.
     func equalAfterCaret(_ element: Element, _ candidate: ReadbackCandidate, seenWith: ReadbackCandidate?, unchanged: Bool,
-                         caret: Int) -> ReadbackRead {
+                         carets: [Int]) -> ReadbackRead {
       guard unchanged, seenWith != candidate else { return .equal }
-      if readRange(element) == NSRange(location: caret, length: 0) { caretSeenWith = candidate }
+      if let caret = readRange(element), caret.length == 0, carets.contains(caret.location) { caretSeenWith = candidate }
       return .equalUnconsumed
     }
     if concealed {
       // Equality only, in buffers the read-back owns: the expected value's units and each read's, zeroed after use.
       let value = Array(before.utf16)
-      guard range.location >= 0, range.length >= 0, range.location + range.length <= value.count else { throw unconfirmed(.rangeUnreadable, beforeKey) }
-      var expected = Array(value[0..<range.location])
-      for unit in typedUnits { expected += unit.text == [0x0D] ? [0x0A] : unit.text }
-      expected += value[(range.location + range.length)...]
-      defer { readbackZero(&expected) }
-      if readbackMayBeTruncated(units: expected) { throw unconfirmed(.possiblyTruncated, beforeKey) }
+      var typedAlone: [UInt16] = []
+      defer { readbackZero(&typedAlone) }
+      for unit in typedUnits { typedAlone += unit.text == [0x0D] ? [0x0A] : unit.text }
+      var expecteds: [[UInt16]] = []
+      defer { for i in expecteds.indices { readbackZero(&expecteds[i]) } }
+      for candidate in candidates {
+        guard candidate.location >= 0, candidate.length >= 0, candidate.location + candidate.length <= value.count else {
+          throw unconfirmed(.rangeUnreadable, beforeKey)
+        }
+        expecteds.append(Array(value[0..<candidate.location]) + typedAlone + value[(candidate.location + candidate.length)...])
+      }
+      if expecteds.contains(where: { readbackMayBeTruncated(units: $0) }) { throw unconfirmed(.possiblyTruncated, beforeKey) }
       // A secret's ending Return with its placeholder line: the same caret, at the expected value's length, is required
       // of every concealed confirmation, so accepting it adds no read and no wait (ruling 1ea561bc:737).
-      var expectedPlaceholder = placeholder ? expected + [0x0A] : []
+      var expectedPlaceholder = placeholder ? expecteds[0] + [0x0A] : []
       defer { readbackZero(&expectedPlaceholder) }
       // One schedule for every concealed confirmation (the review of a8e55870..8f465bf9, P2): the caret evidence and a
       // value read after it are always required, never only when the secret equals the text it replaced, so the reads
       // and waits do not tell whether a secret matches a selection the caller chose.
-      let inserted = expected.count - (value.count - range.length)
+      let carets = mapped ? readbackPlacedCarets(range: range, typed: typedAlone) : [range.location + typedAlone.count]
       // #665: the secret alone where the field's empty value was a lone "\n", its caret right after it; held to the same
       // caret evidence as every concealed candidate.
-      var typedAlone: [UInt16] = []
-      for unit in typedUnits { typedAlone += unit.text == [0x0D] ? [0x0A] : unit.text }
-      var emptyLine = readbackEmptyLineExpected(role: identity.role, before: value, range: range, typed: typedAlone) ?? []
+      var emptyLine = mapped ? [] : readbackEmptyLineExpected(role: identity.role, before: value, range: range, typed: typedAlone) ?? []
       let emptyLineCaret = typedAlone.count
-      readbackZero(&typedAlone)
       defer { readbackZero(&emptyLine) }
       let valueUnits = reads.valueUnits
       poll = readbackPoll(field, identity: identity, reads: reads, budgetMs: budgetMs(), retry: retry) { element in
@@ -1442,28 +1515,33 @@ final class TypeReadback<Element> {
         defer { readbackZero(&read) }
         if readbackMayBeTruncated(units: read) { return .differs(cut: true, actual: nil) }  // a cut read never counts as equal
         let candidate: ReadbackCandidate
-        if read == expected { candidate = .expected } else if placeholder, read == expectedPlaceholder { candidate = .placeholderLine }
+        if let index = expecteds.firstIndex(of: read) { candidate = .expected(index) }
+        else if placeholder, read == expectedPlaceholder { candidate = .placeholderLine }
         else if !emptyLine.isEmpty, read == emptyLine { candidate = .emptyLine } else {
           return .differs(cut: false, actual: nil)
         }
         return equalAfterCaret(element, candidate, seenWith: seenWith, unchanged: true,
-                               caret: candidate == .emptyLine ? emptyLineCaret : range.location + inserted)
+                               carets: candidate == .emptyLine ? [emptyLineCaret] : carets)
       }
     } else {
       let typed = readbackInsertion(typedUnits)
-      guard let expected = readbackExpected(before: before, range: range, typed: typed) else { throw unconfirmed(.rangeUnreadable, beforeKey) }
-      if readbackMayBeTruncated(expected) { throw unconfirmed(.possiblyTruncated, beforeKey) }
-      let unchanged = expected.utf16.elementsEqual(before.utf16)
-      let inserted = (expected as NSString).length - ((before as NSString).length - range.length)
+      var expecteds: [String] = []
+      for candidate in candidates {
+        guard let expected = readbackExpected(before: before, range: candidate, typed: typed) else { throw unconfirmed(.rangeUnreadable, beforeKey) }
+        if readbackMayBeTruncated(expected) { throw unconfirmed(.possiblyTruncated, beforeKey) }
+        expecteds.append(expected)
+      }
+      let unchanged = expecteds.map { $0.utf16.elementsEqual(before.utf16) }
+      let carets = mapped ? readbackPlacedCarets(range: range, typed: Array(typed.utf16)) : [range.location + (typed as NSString).length]
       // #665: the typed text alone, where the field's empty value was a lone "\n" the typing replaced. Held to the caret
       // right after the text, then a value read after that caret read (`equalAfterCaret`): a field with a placeholder
       // line of its own reads the same for text whose ending Return was dropped (the review of 7fb7b9a39..16e94e46b).
-      let emptyLine = readbackEmptyLineExpected(role: identity.role, before: Array(before.utf16), range: range, typed: Array(typed.utf16))
+      let emptyLine = mapped ? nil : readbackEmptyLineExpected(role: identity.role, before: Array(before.utf16), range: range, typed: Array(typed.utf16))
       let value = reads.value
       // The placeholder line (`readbackPlaceholderLine`): the read must be the expected value and one "\n", the caret at
       // the expected value's length, then a fresh read after that caret read; a caret one further on is a doubled
       // Return, a mismatch; an unreadable caret is accepted, the ruling's stated residual.
-      let withPlaceholder = expected + "\n", placeholderCaret = NSRange(location: (expected as NSString).length, length: 0)
+      let withPlaceholder = expecteds[0] + "\n", placeholderCaret = NSRange(location: (expecteds[0] as NSString).length, length: 0)
       func placeholderAfterCaret(_ element: Element, _ read: String, seenWith: ReadbackCandidate?) -> ReadbackRead {
         if seenWith == .placeholderLine { record.placeholderLine = true; return .equal }
         let caret = readRange(element)
@@ -1478,18 +1556,22 @@ final class TypeReadback<Element> {
         guard let read = value(element) else { return .unreadable }
         if readbackMayBeTruncated(read) { return .differs(cut: true, actual: read) }  // a cut read never counts as equal
         // Code units, never Swift's ==, which takes canonically equivalent strings of different lengths for equal.
-        if read.utf16.elementsEqual(expected.utf16) {
-          return equalAfterCaret(element, .expected, seenWith: seenWith, unchanged: unchanged, caret: range.location + inserted)
+        if let index = expecteds.firstIndex(where: { read.utf16.elementsEqual($0.utf16) }) {
+          let judged = equalAfterCaret(element, .expected(index), seenWith: seenWith, unchanged: unchanged[index], carets: carets)
+          if judged == .equal, expecteds.count > 1 { record.placement = index }
+          return judged
         }
         if placeholder, read.utf16.elementsEqual(withPlaceholder.utf16) { return placeholderAfterCaret(element, read, seenWith: seenWith) }
         if let emptyLine, read.utf16.elementsEqual(emptyLine) {
-          let judged = equalAfterCaret(element, .emptyLine, seenWith: seenWith, unchanged: true, caret: emptyLine.count)
+          let judged = equalAfterCaret(element, .emptyLine, seenWith: seenWith, unchanged: true, carets: [emptyLine.count])
           if judged == .equal { record.emptyLine = true }
           return judged
         }
         return .differs(cut: false, actual: read)
       }
-      if case .differs(_, let actual?) = poll.last { excerpt = { readbackExcerpt(expected: expected, actual: actual) } }
+      if case .differs(_, let actual?) = poll.last {
+        excerpt = { readbackExcerpt(expected: readbackClosest(expecteds, to: actual), actual: actual) }
+      }
     }
     record.reads += poll.reads
     if let closed = poll.closed { throw unconfirmed(closed, beforeKey) }
@@ -1506,6 +1588,8 @@ final class TypeReadback<Element> {
     case .differs(cut: true, _)?: throw unconfirmed(.possiblyTruncated, beforeKey)
     case .differs?: break
     }
+    // #716: a range the snapshot could not place in the value's units: its mismatch may be the units' alone.
+    if !concealed, placement == .unplaced { throw unconfirmed(.selectionUnplaced, beforeKey) }
     guard let excerpt = excerpt?() else { throw unconfirmed(.concealedMismatch, beforeKey) }
     record.expectedLength = excerpt.expectedLength
     record.actualLength = excerpt.actualLength
@@ -1653,6 +1737,7 @@ func typeUnconfirmed(_ reason: TypeReadbackReason, excerpt: ReadbackExcerpt? = n
   case .roleUnreadable, .fieldUnreadable, .valueUnreadable, .rangeUnreadable: why = "the field's text could not be read back"
   case .possiblyTruncated: why = "the field holds more text than accessibility reports in full"
   case .fieldChanged: why = "the focused field changed while the text was typed"
+  case .selectionUnplaced: why = "the field counts its selection in other units than its text, so where the text should be could not be checked"
   case .selectionChanged: why = "the field's selection changed after selectText"  // answered above
   }
   let sent = beforeKey ? "The text before a Return or Tab was typed, but \(why), so the key and the text after it were not sent. Some of the text may have gone in"

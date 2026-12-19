@@ -16,6 +16,11 @@
 //   focus <pid>
 //       The application's AXFocusedUIElement read as the observation's trailer reads it: the AXError, and the element's
 //       role and AXDOMIdentifier when one answered.
+//   attrs <pid> <locator>
+//       Every attribute the element names and its parameterized attributes' names, each value described (a string cut
+//       to 80 units, an element by its role, subrole, AXDOMIdentifier and whether it is the element itself, an array by
+//       its count and first items), its children's roles, and its ancestors' roles up to the web area: the probe that
+//       tells a WebKit page's text area from its contenteditable (#214).
 //
 // <locator>: `dom:<id>`, the first element (breadth first under the app's windows, at most 6000) whose AXDOMIdentifier
 // is <id>; or `role:<AXRole>`, the first element of that role.
@@ -49,9 +54,9 @@ func emit(_ object: [String: Any]) {
   }
 }
 let args = CommandLine.arguments
-guard args.count >= 3, ["read", "select", "focus", "ranged"].contains(args[1]), let pid = Int32(args[2]),
+guard args.count >= 3, ["read", "select", "focus", "ranged", "attrs"].contains(args[1]), let pid = Int32(args[2]),
       args[1] == "focus" || args.count >= 4 else {
-  FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | focus <pid>\n".utf8))
+  FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | ranged <pid> <locator> | attrs <pid> <locator> | focus <pid>\n".utf8))
   exit(64)
 }
 if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" {
@@ -177,7 +182,74 @@ func describe(_ e: AXUIElement, given: CFRange?) -> [String: Any] {
   return out
 }
 
+// A value for the attrs probe: its kind and a bounded description.
+func described(_ value: CFTypeRef?, of element: AXUIElement, depth: Int = 0) -> Any {
+  guard let value else { return NSNull() }
+  let type = CFGetTypeID(value)
+  if type == CFStringGetTypeID() { let s = value as! String; return (s as NSString).length > 80 ? (s as NSString).substring(to: 80) + "…" : s }
+  if type == CFAttributedStringGetTypeID() { return ["attributed": ((value as! NSAttributedString).string as NSString).length] }
+  if type == CFBooleanGetTypeID() { return (value as! Bool) }
+  if type == CFNumberGetTypeID() { return (value as! NSNumber) }
+  if type == AXUIElementGetTypeID() {
+    let e = value as! AXUIElement
+    let out: [String: Any] = ["role": string(read(e, kAXRoleAttribute)) as Any? ?? NSNull(), "subrole": string(read(e, kAXSubroleAttribute)) as Any? ?? NSNull(),
+                              "dom": string(read(e, "AXDOMIdentifier")) as Any? ?? NSNull(), "self": CFEqual(e, element)]
+    return out
+  }
+  if type == AXValueGetTypeID() {
+    let v = value as! AXValue
+    switch AXValueGetType(v) {
+    case .cfRange: var r = CFRange(); AXValueGetValue(v, .cfRange, &r); return ["range": [r.location, r.length]]
+    case .cgPoint: var p = CGPoint(); AXValueGetValue(v, .cgPoint, &p); return ["point": [p.x, p.y]]
+    case .cgSize: var z = CGSize(); AXValueGetValue(v, .cgSize, &z); return ["size": [z.width, z.height]]
+    case .cgRect: var r = CGRect(); AXValueGetValue(v, .cgRect, &r); return ["rect": [r.origin.x, r.origin.y, r.width, r.height]]
+    default: return ["axValue": AXValueGetType(v).rawValue]
+    }
+  }
+  if type == CFArrayGetTypeID() {
+    let items = value as! [AnyObject]
+    return ["count": items.count, "first": depth > 0 ? [] : items.prefix(6).map { described($0, of: element, depth: depth + 1) }]
+  }
+  if type == CFDictionaryGetTypeID() { return ["dictionaryKeys": ((value as! NSDictionary).allKeys.compactMap { $0 as? String }).sorted()] }
+  return ["type": String(describing: CFCopyTypeIDDescription(type) as String)]
+}
+
 switch args[1] {
+case "attrs":
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  var names: CFArray?
+  let namesError = AXUIElementCopyAttributeNames(element, &names)
+  var parameterizedNames: CFArray?
+  let parameterizedError = AXUIElementCopyParameterizedAttributeNames(element, &parameterizedNames)
+  var attributes: [String: Any] = [:]
+  for name in ((names as? [String]) ?? []) where name != kAXChildrenAttribute && name != "AXChildrenInNavigationOrder" {
+    let (value, error) = copy(element, name)
+    attributes[name] = error == .success ? described(value, of: element) : ["error": error.rawValue]
+  }
+  // Names a WebKit element answers without listing them.
+  var unlisted: [String: Any] = [:]
+  for name in ["AXEditableAncestor", "AXHighestEditableAncestor", "AXFocusableAncestor", "AXDOMClassList", "AXDOMIdentifier", "AXRoleDescription",
+               "AXInsertionPointLineNumber", "AXPlaceholderValue", "AXValueAutofillAvailable", "AXAutocompleteValue", "AXRequired",
+               "AXIsMultiline", "AXTextInputMarkedRange", "AXSelectedTextMarkerRange", "AXStartTextMarker", "AXEndTextMarker", "AXLanguage",
+               "AXInvalid", "AXDescription", "AXTitle", "AXEnabled", "AXElementBusy", "AXEditable"] where attributes[name] == nil {
+    let (value, error) = copy(element, name)
+    unlisted[name] = error == .success ? described(value, of: element) : ["error": error.rawValue]
+  }
+  let kids = children(element)
+  var ancestors: [[String: Any]] = []
+  var up: AXUIElement? = (read(element, kAXParentAttribute)).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
+  while let parent = up, ancestors.count < 8 {
+    let role = string(read(parent, kAXRoleAttribute))
+    ancestors.append(["role": role as Any? ?? NSNull(), "subrole": string(read(parent, kAXSubroleAttribute)) as Any? ?? NSNull(),
+                      "dom": string(read(parent, "AXDOMIdentifier")) as Any? ?? NSNull()])
+    if role == "AXWebArea" { break }
+    up = (read(parent, kAXParentAttribute)).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
+  }
+  emit(["trusted": true, "found": true, "walked": walked, "namesError": namesError.rawValue, "names": ((names as? [String]) ?? []).sorted(),
+        "parameterizedError": parameterizedError.rawValue, "parameterized": ((parameterizedNames as? [String]) ?? []).sorted(),
+        "attributes": attributes, "unlisted": unlisted, "children": ["count": kids.count, "roles": kids.prefix(12).map { string(read($0, kAXRoleAttribute)) ?? "?" }],
+        "ancestors": ancestors])
 case "focus":
   let (value, error) = copy(app, kAXFocusedUIElementAttribute)
   var out: [String: Any] = ["trusted": true, "error": error.rawValue]

@@ -28,6 +28,13 @@ export const DOC_HTML = [
 // The controls' values.
 export const INPUT_VALUE = 'alpha beta gamma \u{1F600} delta beta';
 export const AREA_VALUE = 'first line\nsecond line with \u{1F44D}\u{1F3FD} here\nthird line';
+// #214's last round: a small rich editor whose text repeats within one block's shift ("11" twice, overlapping, in
+// "111.00" after one paragraph: Safari's write lands a unit late there and still reads "11"), a plain textarea whose
+// word repeats after a line break (a textarea's write does not shift), and an input the page turns into a password
+// field when it takes focus (after select_text's search, before its read-back).
+export const MINI_HTML = '<p>Z</p><p>111.00</p>';
+export const AREA2_VALUE = 'header\nthe cat sat; the cat ran';
+export const SECURE_VALUE = 'open sesame words';
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);
@@ -40,20 +47,31 @@ export const PAGE = `<!doctype html>
 .ed{background:#fff;border:1px solid #888;padding:2px 6px;white-space:pre-wrap;word-wrap:break-word;font:12px/1.25 -apple-system,sans-serif}
 .ed h2{font-size:13px;margin:2px 0}.ed p{margin:1px 0}.ed ul,.ed ol{margin:1px 0;padding-left:20px}
 .callout{display:flex;gap:4px;background:#eef;border-radius:4px;padding:1px 4px;margin:1px 0}.callout-body{flex:1}
-input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}</style>
+input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}
+.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:300px;height:34px}.row #secure{width:200px}</style>
 </head><body>
 <label for="input">Plain input</label><input id="input" type="text" aria-label="Plain input" autocomplete="off" spellcheck="false">
 <label for="area">Plain textarea</label><textarea id="area" aria-label="Plain textarea" spellcheck="false"></textarea>
 <div class="cols"><div class="col"><label>PM editor</label><div id="pmMount"></div></div>
 <div class="col"><label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div></div></div>
+<div class="row"><div id="mini" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mini editor" spellcheck="false"></div>
+<textarea id="area2" aria-label="Second textarea" spellcheck="false"></textarea>
+<input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false"></div>
 <script type="module">
 const DOC_HTML = ${JSON.stringify(DOC_HTML)};
 const INPUT_VALUE = ${JSON.stringify(INPUT_VALUE)};
 const AREA_VALUE = ${JSON.stringify(AREA_VALUE)};
+const MINI_HTML = ${JSON.stringify(MINI_HTML)};
+const AREA2_VALUE = ${JSON.stringify(AREA2_VALUE)};
+const SECURE_VALUE = ${JSON.stringify(SECURE_VALUE)};
 const lane = new URLSearchParams(location.search).get('lane') || '?';
 const doc = crypto.randomUUID();
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({lane, doc, ...body}));
 const ce = document.getElementById('ce'), input = document.getElementById('input'), area = document.getElementById('area');
+const mini = document.getElementById('mini'), area2 = document.getElementById('area2'), secure = document.getElementById('secure');
+// The turning input: a password field from the moment it takes focus (its type switched in the focus handler itself).
+let turned = 0;
+secure.addEventListener('focus', () => { if (secure.type !== 'password') { secure.type = 'password'; turned++; } });
 let pm = null, pmError = null;
 try {
   const {Schema, DOMParser} = await import('prosemirror-model');
@@ -95,6 +113,11 @@ const reset = () => {
   ce.innerHTML = DOC_HTML;
   input.value = INPUT_VALUE;
   area.value = AREA_VALUE;
+  mini.innerHTML = MINI_HTML;
+  area2.value = AREA2_VALUE;
+  secure.type = 'text';
+  secure.value = SECURE_VALUE;
+  turned = 0;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   getSelection().removeAllRanges();
 };
@@ -148,7 +171,7 @@ const serial = el => {
   out.inside = !!r && within(el, r.startContainer) && within(el, r.endContainer);
   return out;
 };
-const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : null);
+const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : which === 'mini' ? mini : null);
 // Where a click lands just before the first character of \`want\` (edge 'start': in that character's left quarter) or
 // just after its last (edge 'end': 3 px right of it; inside the narrow last character, as a period, the click fell
 // before it in run 49988018867), in the page's own coordinates, with the editor's box: the harness places it on the
@@ -177,14 +200,19 @@ const state = which => {
     Object.assign(out, editorSelection(pm.view.dom), {pm: {from, to, empty, text: between(from, to), before: between(from - 12, from), after: between(to, to + 12), focused: pm.view.hasFocus()}});
     const {at, ...kept} = serial(pm.view.dom);
     out.serial = kept;
-  } else if (which === 'ce') {
-    Object.assign(out, editorSelection(ce));
-    const {at, ...kept} = serial(ce);
+  } else if (which === 'ce' || which === 'mini') {
+    const el = which === 'ce' ? ce : mini;
+    Object.assign(out, editorSelection(el));
+    const {at, ...kept} = serial(el);
     out.serial = kept;
-  } else if (which === 'input' || which === 'area') {
-    const el = which === 'input' ? input : area, s = el.selectionStart, e = el.selectionEnd;
+  } else if (which === 'input' || which === 'area' || which === 'area2') {
+    const el = which === 'input' ? input : which === 'area' ? area : area2, s = el.selectionStart, e = el.selectionEnd;
     Object.assign(out, {value: el.value, start: s, end: e, domText: el.value.slice(s, e), collapsed: s === e, inside: document.activeElement === el,
       before: el.value.slice(Math.max(0, s - 12), s), after: el.value.slice(e, e + 12)});
+  } else if (which === 'secure') {
+    // Never the field's text once it is a password field: only its type, whether it turned, and its selection's offsets.
+    Object.assign(out, {type: secure.type, turned, start: secure.selectionStart, end: secure.selectionEnd, inside: document.activeElement === secure,
+      collapsed: secure.selectionStart === secure.selectionEnd});
   }
   return out;
 };

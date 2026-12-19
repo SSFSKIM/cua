@@ -5,8 +5,8 @@
 # this fix branched from). The engines share one bundle id, so each approval takes over the TCC rows: they run one after
 # the other, never side by side. SELECT_TEXT_PHASES (default `cells`) adds `probe`, the root-cause reading, on this
 # checkout's engine first. `fallback` runs instead ./select-text-fallback.mjs, the agent's own sequences where select_text
-# refuses or cannot confirm, on this checkout's engine alone (gate `select-text-fallback`).
-#   sh scripts/native-matrix/select-text-gate.sh [fallback]
+# refuses or cannot confirm, on this checkout's engine alone (gate `select-text-fallback`); `attrs` the attribute probe.
+#   sh scripts/native-matrix/select-text-gate.sh [fallback|attrs]
 set -eu
 BASE=0d5426aeee55f198a704e810924651f0d00605fa  # #214's base (main with #708)
 PHASES="${SELECT_TEXT_PHASES:-cells}"
@@ -39,6 +39,13 @@ engine() {
 if [ "${1:-}" = fallback ]; then
   HB=$(engine "$PWD" branch)
   HOME="$HB" node scripts/native-matrix/select-text-fallback.mjs --out "$PWD/select-text-fallback-out"
+  exit $?
+fi
+# `attrs`: the attribute probe and the last round's rows on this checkout's engine alone (a probe run's own commit
+# points the gate here; no verdict).
+if [ "${1:-}" = attrs ]; then
+  HB=$(engine "$PWD" branch)
+  HOME="$HB" node scripts/native-matrix/select-text-hosted.mjs attrs --out "$OUT/attrs"
   exit $?
 fi
 

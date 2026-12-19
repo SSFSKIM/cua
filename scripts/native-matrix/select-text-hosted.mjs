@@ -14,10 +14,12 @@
 //   probe   the root-cause reading: every target's value, attributed string and runs at rest; one row per phrase;
 //           a sweep that writes AXSelectedTextRange (i, 1) at every offset of each editor and reads the DOM's
 //           selection; the minimized TextEdit case.
+//   attrs   every web target's attributes at rest (what tells a WebKit text area from its contenteditable) and rows
+//           on the last round's targets.
 //   cells   --label <name>: REPS rows per target and phrase, the minimized case, select_text's wall time per call.
 //   judge   the gate's verdict over the cells of main's engine and this checkout's (`verdict`).
 //
-//   node scripts/native-matrix/select-text-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]
+//   node scripts/native-matrix/select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
 import {execFileSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -90,15 +92,29 @@ export const AREA_PHRASES = Object.freeze([
   {id: 'acrossLines', text: 'here\nthird'},
   {id: 'caretBefore', text: 'third', type: 'cursor_before'},
 ]);
+// #214's last round. The small rich editor ("Z", "111.00"): "11" placed by its suffix is the first two digits, and
+// the same text starts one unit later, overlapping it, within the one unit Safari's write lands late after one
+// paragraph, where it still reads "11". The second textarea ("header", "the cat sat; the cat ran"): a word repeated
+// after a line break, which a textarea's write does not shift. The turning input: the page makes it a password field
+// as it takes focus, between select_text's search and its read-back.
+export const MINI_PHRASES = Object.freeze([{id: 'overlap', text: '11', suffix: '1.00'}]);
+export const AREA2_PHRASES = Object.freeze([
+  {id: 'repeatFirst', text: 'cat', suffix: ' sat'},
+  {id: 'repeatSecond', text: 'cat', suffix: ' ran'},
+]);
+export const SECURE_PHRASES = Object.freeze([{id: 'turning', text: 'sesame'}]);
 // The targets: what the observation names the element, the harness's locator for it, and its phrases.
 export const TARGETS = Object.freeze({
   pm: {label: 'PM editor', locator: 'dom:pm', phrases: DOC_PHRASES},
   ce: {label: 'CE editor', locator: 'dom:ce', phrases: DOC_PHRASES},
   input: {label: 'Plain input', locator: 'dom:input', phrases: INPUT_PHRASES},
   area: {label: 'Plain textarea', locator: 'dom:area', phrases: AREA_PHRASES},
+  mini: {label: 'Mini editor', locator: 'dom:mini', phrases: MINI_PHRASES},
+  area2: {label: 'Second textarea', locator: 'dom:area2', phrases: AREA2_PHRASES},
+  secure: {label: 'Turning input', locator: 'dom:secure', phrases: SECURE_PHRASES},
   document: {label: null, locator: 'role:AXTextArea', phrases: DOC_PHRASES},
 });
-export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area']);
+export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area', 'mini', 'area2', 'secure']);
 
 // ---- main's search, recomputed (native/engine TextSelection.swift as of 0d5426ae) -------------------------------------
 
@@ -187,10 +203,26 @@ export function truthOf(row) {
   if (row.target === 'pm' && d.pm) return {text: d.pm.text, collapsed: d.pm.empty, before: d.pm.before, after: d.pm.after};
   return {text: d.domText, collapsed: d.collapsed, before: d.before, after: d.after};
 }
+// The turning input's row (#405 in #214's read-back): the page made the input a password field as it took focus, so
+// select_text must refuse it as a closed field (before its write, or in its read-back), and its answer must quote none
+// of the field's text. -> 'closed' (so refused), 'notTurned' (the page did not turn it: the row tested nothing),
+// 'open' (any other answer), or 'unread'.
+export const SECURE_WORDS = Object.freeze(['open', 'sesame', 'words']);
+export const closedAnswer = answer => !answer?.ok && (
+  (answer?.errorName === 'selectionNotSettable' && /password field/.test(answer?.message ?? ''))
+  || (answer?.errorName === 'selectUnconfirmed' && /now reads as a password field/.test(answer?.message ?? '')));
+export function secureVerdict(row) {
+  const d = row.dom;
+  if (!d || !row.answer) return 'unread';
+  if (d.type !== 'password' || !(d.turned > 0)) return 'notTurned';
+  const quoted = SECURE_WORDS.some(w => String(row.answer.message ?? '').includes(w));
+  return closedAnswer(row.answer) && !quoted ? 'closed' : 'open';
+}
 // Whether the target holds exactly what the row asked: the text, or a caret right before or after it, at the occurrence
 // its prefix and suffix place (NBSP read as a space, as Chrome's accessibility value may show it).
 // -> 'right' | 'wrong' | 'unread'.
 export function selectionVerdict(row) {
+  if (row.target === 'secure') return secureVerdict(row);
   const truth = truthOf(row);
   if (!truth) return 'unread';
   if (truth.outside) return 'wrong';
@@ -206,9 +238,9 @@ export function selectionVerdict(row) {
 // Electron fixture, the ProseMirror and contenteditable editors): the rows its range space can hold, selected and
 // confirmed by the read-back; the rows that end, or start, at a block break its ranges do not count, or end right
 // before an inline image (no unit in its ranges either), refused (selectionNotSettable) before anything is written.
-export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: ['pm', 'ce']});
+export const CHROMIUM_RICH = Object.freeze({lanes: ['chrome', 'electron'], targets: ['pm', 'ce', 'mini']});
 export const CONFIRMED_IDS = Object.freeze(['bold', 'italic', 'listItem', 'callout', 'reported', 'afterCallout', 'code', 'ambiguous', 'nbsp', 'nbspSpan',
-  'afterImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore']);
+  'afterImage', 'nested', 'acrossBold', 'last', 'acrossBlocks', 'caretBefore', 'overlap']);
 export const REFUSED_IDS = Object.freeze(['ordered', 'surrogate', 'hardBreak', 'caretAfter', 'fromBreak', 'beforeImage']);
 // Whether a row's target holds the same selection after the call as before it (`domBefore`, web targets): what a
 // refusal must leave. -> true | false | null when either side was not read.
@@ -218,7 +250,14 @@ export function selectionKept(row) {
   if (!before || !after) return null;
   return JSON.stringify(before) === JSON.stringify(after);
 }
+// The last round's rows, on every web lane: the second textarea's repeated word selected and confirmed (a textarea's
+// write lands where written, so no occurrence rule holds it); the turning input refused as closed; and on Safari the
+// small editor's "11" answered selectUnconfirmed (its write lands on the overlapping "11" a unit later, which reads the
+// same: main, and the head before this round, answered ok over it).
 export function expectedOf(row) {
+  if (WEB_LANES.includes(row.lane) && row.target === 'area2') return 'confirmed';
+  if (WEB_LANES.includes(row.lane) && row.target === 'secure') return 'closed';
+  if (row.lane === 'safari' && row.target === 'mini' && row.phrase?.id === 'overlap') return 'unconfirmed';
   if (!CHROMIUM_RICH.lanes.includes(row.lane) || !CHROMIUM_RICH.targets.includes(row.target)) return null;
   if (CONFIRMED_IDS.includes(row.phrase?.id)) return 'confirmed';
   return REFUSED_IDS.includes(row.phrase?.id) ? 'refused' : null;
@@ -234,8 +273,10 @@ const checkOf = r => r.answer?.meta?.selectReadback?.check ?? null;
 export function tally(report) {
   const rows = allRows(report);
   const t = {rows: rows.length, ok: 0, right: 0, wrong: 0, unread: 0, wrongSuccess: 0, falseUnconfirmed: 0, unconfirmed: 0, refused: 0, falseRefused: 0, rightConfirmed: 0, rightNoted: 0, notFound: 0, harness: 0};
+  t.secure = 0; t.secureClosed = 0;
   for (const r of rows) {
     if (r.problem) t.harness++;
+    if (r.target === 'secure') { t.secure++; if (r.verdict === 'closed') t.secureClosed++; continue; }
     if (r.answer?.ok) t.ok++;
     if (r.verdict === 'right') t.right++; else if (r.verdict === 'wrong') t.wrong++; else t.unread++;
     if (r.answer?.ok && r.verdict === 'wrong') t.wrongSuccess++;
@@ -261,6 +302,7 @@ export function verdict({main, branch, minReps = REPS}) {
     if (report.problem) failures.push(`${name}: ${report.problem}`);
     for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`${name}: lane ${lane} ${record.problem ?? 'did not finish'}`);
     for (const r of allRows(report)) if (r.problem || r.verdict === 'unread') failures.push(`${name}: ${key(r)} rep ${r.rep}: ${r.problem ?? 'the selection could not be read'}`);
+    for (const r of allRows(report)) if (r.verdict === 'notTurned') failures.push(`${name}: ${key(r)} rep ${r.rep}: the page did not turn the input into a password field`);
   }
   if ((branch.reps ?? 0) < minReps) failures.push(`the branch ran ${branch.reps ?? 0} reps, ${minReps} required`);
   const m = tally(main), b = tally(branch);
@@ -277,10 +319,16 @@ export function verdict({main, branch, minReps = REPS}) {
     if (expected === 'confirmed' && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed')) {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${r.verdict})` : r.answer?.errorName} where a confirmed selection is due`);
     }
+    if (expected === 'closed' && r.verdict !== 'closed') {
+      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} (${r.verdict}) where the closed-field refusal, quoting none of its text, is due`);
+    }
+    if (expected === 'unconfirmed' && r.answer?.errorName !== 'selectUnconfirmed') {
+      failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName} where selectUnconfirmed is due (the write lands on the overlapping occurrence)`);
+    }
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the block-break refusal is due`);
     }
-    if (r.answer?.errorName === 'selectionNotSettable' && WEB_LANES.includes(r.lane) && selectionKept(r) !== true) {
+    if (r.answer?.errorName === 'selectionNotSettable' && WEB_LANES.includes(r.lane) && r.target !== 'secure' && selectionKept(r) !== true) {
       failures.push(`branch: ${key(r)} rep ${r.rep} refused, but the editor's selection ${selectionKept(r) === false ? 'changed' : 'was not read before and after'}`);
     }
   }
@@ -513,10 +561,11 @@ async function selectRow(s, lane, row, {person}) {
     row.answer = await answerOf(() => s.client.execute('select_text', args, {lineage: shot.lineage}));
     row.wallMs = Date.now() - t0;
     await sleep(250);
-    row.ax = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
+    // The turning input is a password field now: the harness reads none of it, only the page's type and offsets.
+    if (row.target !== 'secure') row.ax = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
     if (lane.web) row.dom = await s.server.control(lane.label, 'state', {which: row.target});
     row.trailer = trailerOf(await observe(s, lane));
-    row.engineRange = engineRange(p, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
+    if (row.target !== 'secure') row.engineRange = engineRange(p, {value: row.ax?.value, attributed: row.ax?.attributed, role: row.ax?.role});
     row.verdict = selectionVerdict(row);
   } catch (error) {
     row.problem = String(error.message).slice(0, 300);
@@ -638,6 +687,41 @@ async function probe(s, scratch, person, report) {
   report.minimized = await minimizedRows(s, person, report, 1);
 }
 
+// The attrs probe (#214's last round): every web target's attributes at rest, by the harness's own reads (`attrs`:
+// what tells a WebKit page's text area from its contenteditable), then REPS select_text rows on the targets the round
+// added, on this checkout's engine.
+async function attrsProbe(s, scratch, person, report, reps) {
+  report.attrs = [];
+  report.rows = [];
+  report.lanes = {};
+  for (const label of ['safari', 'chrome', 'electron']) {
+    const record = report.lanes[label] = {};
+    let lane = null;
+    try {
+      lane = await launchLane(label, s, scratch, person);
+      for (const target of targetsOf(label)) {
+        await s.server.control(label, 'reset', {which: target});
+        await sleep(300);
+        report.attrs.push({lane: label, target, attrs: s.axCall(['attrs', lane.pid, TARGETS[target].locator])});
+      }
+      for (let rep = 0; rep < reps; rep++) {
+        for (const target of ['mini', 'area2', 'secure', 'area', 'ce']) {
+          for (const phrase of TARGETS[target].phrases.slice(0, target === 'ce' ? 2 : undefined)) {
+            const row = await selectRow(s, lane, {lane: label, target, phrase, rep}, {person: lane.web ? person : null});
+            report.rows.push(row);
+            log(row);
+          }
+        }
+      }
+      record.done = true;
+    } catch (error) {
+      record.problem = String(error.message).slice(0, 300);
+    } finally {
+      if (lane?.web) await quitLane(lane);
+    }
+  }
+}
+
 async function cells(s, scratch, person, report, reps) {
   report.reps = reps;
   report.rows = [];
@@ -683,6 +767,17 @@ export function render(report) {
     lines.push(`- markdown: ${q(md?.text ?? null)}`);
     if (r.dom?.pm) lines.push(`- dom: ${q(r.dom)}`);
   }
+  for (const a of report.attrs ?? []) {
+    const x = a.attrs ?? {}, at = {...(x.unlisted ?? {}), ...(x.attributes ?? {})};
+    lines.push('', `## Attributes: ${a.lane}/${a.target}`, '');
+    lines.push(`- role ${q(at.AXRole)}, subrole ${q(at.AXSubrole)}, role description ${q(at.AXRoleDescription)}, children ${q(x.children)}`);
+    for (const k of ['AXEditableAncestor', 'AXHighestEditableAncestor', 'AXFocusableAncestor', 'AXDOMClassList', 'AXDOMIdentifier', 'AXInsertionPointLineNumber',
+      'AXPlaceholderValue', 'AXValueAutofillAvailable', 'AXAutocompleteValue', 'AXIsMultiline', 'AXEditable', 'AXRequired', 'AXInvalid']) lines.push(`- ${k}: ${q(at[k])}`);
+    lines.push(`- ancestors: ${q(x.ancestors)}`);
+    lines.push(`- names: ${q(x.names)}`);
+    lines.push(`- parameterized: ${q(x.parameterized)}`);
+    lines.push(`- all: ${q(x.attributes)}`);
+  }
   const all = [...(report.rows ?? []), ...(report.minimized ?? [])];
   if (all.length) {
     lines.push('', '## Rows', '', '| lane | target | phrase | rep | answer | verdict | ms | engine range (via) | AXSelectedTextRange | AXSelectedText | AXStringForRange | marker | DOM | trailer |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
@@ -724,6 +819,7 @@ async function phase(mode, values) {
     const person = await personsTextEdit(home);
     const t0 = Date.now();
     if (mode === 'probe') await probe(s, scratch, person, report);
+    else if (mode === 'attrs') await attrsProbe(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
     else await cells(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
     report.elapsedMs = Date.now() - t0;
     return finish(0, render);
@@ -761,8 +857,8 @@ function judge(out) {
 export async function main(argv = process.argv.slice(2)) {
   const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}}});
   const mode = positionals[0];
-  if (!['probe', 'cells', 'judge'].includes(mode) || !values.out) {
-    console.error('usage: select-text-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]');
+  if (!['probe', 'attrs', 'cells', 'judge'].includes(mode) || !values.out) {
+    console.error('usage: select-text-hosted.mjs probe|attrs|cells|judge --out <dir> [--label <name>] [--reps <n>]');
     return 2;
   }
   if (mode === 'judge') return judge(values.out);

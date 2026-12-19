@@ -100,7 +100,8 @@ func readbackClosest(_ expecteds: [String], to actual: String) -> String {
 /// Not read, `same`, where the value holds no gap unit (`isGapUnit`) before the range's end or right at it: there both
 /// spaces count alike. Otherwise the range space is read from its start through its gap at the range's end and one unit
 /// past it (`read`, AXStringForRange): through the range's end and as many units as the longest gap from the value's
-/// unit there on, and one more, since the range space shows no gap longer than the value's; where the element refuses
+/// unit there on, and one more, since the range space shows no gap longer than the value's (and one more again, a read
+/// that ends inside a surrogate pair dropping its cut unit); where the element refuses
 /// that far, as Chromium does past its ranges' end, the longest prefix it gives from the range's end on, which it must
 /// hold. `same` where it reads the value's own units that far, or gives nothing up to the range's end. Else the value,
 /// up to as many text units as the range space read and the gap after them, is aligned with it, and each edge placed
@@ -116,8 +117,10 @@ func readbackPlacement(value: [UInt16], range: NSRange, read: (NSRange) throws -
   for unit in value[end...] {
     if isGapUnit(unit) { run += 1; longest = max(longest, run) } else { run = 0 }
   }
-  let asked = end + longest + 1, span = min(value.count, asked)
-  var text = try read(NSRange(location: 0, length: asked)), rangedEnded = false
+  // One unit more than needed, so that a read cut inside a surrogate pair, its cut unit dropped, still holds them all
+  // (the review of e1bf37885..1adb05b77: a text area's emoji right after the needed units read as U+FFFD, unplaced).
+  let need = end + longest + 1, asked = need + 1, span = min(value.count, need)
+  var text = try read(NSRange(location: 0, length: asked)), rangedEnded = false, cut = text != nil
   if text == nil {
     // Refused that far: the range space ends between the range's end, which it holds, and there (a caret at its end);
     // its end found by halving between the two, a few units apart. Nothing up to the range's end: as before.
@@ -131,7 +134,8 @@ func readbackPlacement(value: [UInt16], range: NSRange, read: (NSRange) throws -
     rangedEnded = true
   }
   guard let text else { return .same }
-  let ranged = Array(text.utf16)
+  var ranged = Array(text.utf16)
+  if cut, let last = ranged.last, (0xD800...0xDBFF).contains(last) || last == 0xFFFD { ranged.removeLast() }
   if ranged.count >= span, Array(ranged[0..<span]) == Array(value[0..<span]) { return .same }
   // The value's prefix holding the range space's text units and the gap after them.
   let texts = ranged.filter { !isGapUnit($0) }.count
@@ -218,13 +222,16 @@ private func readbackReadsAs(_ e: [UInt16], value: [UInt16], range: NSRange, typ
 }
 
 /// Whether `actual` is `before` with `typed` in place of some range other than `range`, and later than it at each edge
-/// by no more than the gap units before that edge (#716): the text as typed, where a field whose range leaves out up to
-/// one unit per gap unit (Safari's rich text counts one break per block where its value shows two) would have put it.
-/// Not a claim that it is right: only that the mismatch may be the units' alone.
+/// by no more than the gap units before that edge, and longer than it by no more than the gap units inside it (#716):
+/// the text as typed, where a field whose range leaves out up to one unit per gap unit (Safari's rich text counts one
+/// break per block where its value shows two) would have put it. Only where a run of two or more gap units (a block
+/// break as WebKit's value shows it) lies before that place, and never for a field that reads as before (the review of
+/// e1bf37885..1adb05b77: a dropped character read as itself typed over itself). Not a claim that the text is right:
+/// only that the mismatch may be the units' alone.
 func readbackTypedLater(before: [UInt16], actual: [UInt16], range: NSRange, typed: [UInt16]) -> Bool {
   let removed = before.count + typed.count - actual.count  // the replaced range's length in the value
   let end = range.location + range.length
-  guard removed >= 0, range.location >= 0, range.length >= 0, end <= before.count else { return false }
+  guard removed >= 0, range.location >= 0, range.length >= 0, end <= before.count, actual != before else { return false }
   var head = 0
   while head < before.count, head < actual.count, before[head] == actual[head] { head += 1 }
   var tail = 0
@@ -233,11 +240,15 @@ func readbackTypedLater(before: [UInt16], actual: [UInt16], range: NSRange, type
   let low = max(range.location, actual.count - typed.count - tail), high = min(head, actual.count - typed.count)
   guard low <= high else { return false }
   var gaps = [Int](repeating: 0, count: before.count + 1)  // gap units before each offset
-  for (i, unit) in before.enumerated() { gaps[i + 1] = gaps[i] + (isGapUnit(unit) ? 1 : 0) }
+  var doubled = [Bool](repeating: false, count: before.count + 1)  // a run of two or more gap units before each offset
+  for (i, unit) in before.enumerated() {
+    gaps[i + 1] = gaps[i] + (isGapUnit(unit) ? 1 : 0)
+    doubled[i + 1] = doubled[i] || (i > 0 && isGapUnit(unit) && isGapUnit(before[i - 1]))
+  }
   for p in low...high {
     let q = p + removed
-    guard q >= end, q <= before.count, p != range.location || q != end,
-          p - range.location <= gaps[p], q - end <= gaps[q],
+    guard q >= end, q <= before.count, p != range.location || q != end, doubled[p],
+          p - range.location <= gaps[p], removed - range.length >= 0, removed - range.length <= gaps[q] - gaps[p],
           typed.indices.allSatisfy({ actual[p + $0] == typed[$0] }) else { continue }
     return true
   }

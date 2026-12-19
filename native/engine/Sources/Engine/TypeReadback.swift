@@ -1494,8 +1494,10 @@ final class TypeReadback<Element> {
       // value read after it are always required, never only when the secret equals the text it replaced, so the reads
       // and waits do not tell whether a secret matches a selection the caller chose.
       let carets = mapped ? readbackPlacedCarets(range: range, typed: typedAlone) : [range.location + typedAlone.count]
-      let colliding = placement == .unplaced ? Set(expecteds.indices)
-        : readbackCollidingCandidates(expecteds, value: value, candidates: candidates, typed: typedAlone)
+      // A secret's collisions are decided by the snapshot alone (the review of e1bf37885..1adb05b77): candidates of more
+      // than one length confirm nothing whatever the secret, so neither the answer nor the reads tell whether it starts
+      // or ends with a Return.
+      let colliding = placement == .unplaced || Set(candidates.map(\.length)).count > 1 ? Set(expecteds.indices) : []
       // #665: the secret alone where the field's empty value was a lone "\n", its caret right after it; held to the same
       // caret evidence as every concealed candidate.
       var emptyLine = !own ? [] : readbackEmptyLineExpected(role: identity.role, before: value, range: range, typed: typedAlone) ?? []

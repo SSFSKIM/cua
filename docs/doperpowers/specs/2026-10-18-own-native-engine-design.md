@@ -11388,10 +11388,34 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     "b" selected and "X" Return typed reads alike for the break kept and typed right, and the break taken and the Return
     doubled), so it costs an observation. The text without its Return, then the Return at the caret, confirms. A secret
     typed over a selection with an edge at a gap answers its mismatch whatever it holds. Logged.
-  - Proof: PENDING.
-  - Cost: PENDING.
+  - Proof: the focused unit file `TypeReadbackPlacementTests` (45 tests: the placement on #214's measured document,
+    blocks, the image, surrogate pairs, the hard break, partial gaps, the bound, collisions, Safari's units, the secret,
+    each range-space read classified first). The dispatch gate `type-rich` (`scripts/native-matrix/type-rich-gate.sh`:
+    main's engine and the head's built and approved in disposable homes, the page setting the DOM selection in
+    ProseMirror and a plain contenteditable at 13 places, 8 typed or wrong-mode rows and 2 reported residual rows each,
+    and 3 plain controls; Chrome for Testing in front, the Electron fixture and Safari in front and behind the person's
+    TextEdit; each row judged by the editor's own text) on the final engine (run 50526618597, e99b46c45): main, the
+    control (db1bf1c85, whose read-back #214 did not change), answered `typeUnconfirmed` (`valueMismatch`) on all 135
+    right rows past the first block and ok on its 25 control and first-block rows; the head, 3 reps (735 rows),
+    answered ok on all 288 right Chromium rows (243 past the first block), `typeUnconfirmed` on all 117 wrong Chromium
+    rows (99 `valueMismatch`, 18 `selectionUnplaced` "ambiguous": `returnSel`, an ending Return over a selection to a
+    block's end, which both editors typed wrong by the page's reading, ProseMirror dropping the Return) and on all 78
+    wrong Safari rows (72 `valueMismatch`, 6 `selectionUnplaced` "later": ProseMirror's `returnSel`), ok on Safari's 30 first-block and control rows and `typeUnconfirmed` on its 162 right rows past
+    the first block (156 `selectionUnplaced`, 6 `valueMismatch`: text with a Return, its new block two breaks); the 36
+    Chromium `otherSide` rows confirmed, as the stated limit says, and Safari's 24 did not. An earlier head with
+    Safari's marker-length read (run 50523313152) answered alike on Chromium. `nonbmp-keys` and `type-speed` passed in
+    the same run.
+  - Cost: the placement reads the range space from its start through the caret, only where a gap lies before it. On
+    `type-rich`'s Chromium rows past the first block, snapshotMs p50 3.2 ms (p95 13.9) against main's 2.3 (12.9), and
+    type_text's wall time p50 50 ms against main's 1026, which waited out its budget on a mismatch; on its controls
+    2.2 ms against 1.7. `nonbmp-keys`' ascii text, 30 samples each on one runner: Chrome 0 ms, Electron +13, TextEdit
+    +3 against main. `type-speed` (15 replaces each): TextEdit snapshotMs p50 0.7 against 0.8, Electron 1.4 against
+    0.7. `type-speed-long` (10 bursts of 600 characters each into a growing document; runs 50536877060 and main's
+    50536877257): snapshotMs p50 TextEdit 1.6 ms against 0.4 (p95 3.6 against 0.6), Electron 7.1 against 4.4; wall time
+    is the keys' posting, alike within the runners' spread. The read grows with the caret's offset. Logged.
   - Logged (tech-debt-tracker): the two sides of a gap; an edge Return over a selection at a gap; Safari's rich text
-    past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text).
+    past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text); the
+    placement's read from the start.
   Date/Author: 2026-12-19, cursor235's builder for #716.
 
 ## Outcomes & Retrospective

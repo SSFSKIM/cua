@@ -27,6 +27,16 @@
 //       (AXLengthForTextMarkerRange), its text and whether that equals AXValue, the index of the element's end marker
 //       (AXIndexForTextMarker), and its first children's role, AXDOMIdentifier, class list, AXEditableAncestor and
 //       children; with a range given, AXSelectedTextRange written first and settled 150 ms, as at the read-back.
+//   caret <pid> <locator>
+//       #716: the selection's place every way the element tells it: AXValue, AXSelectedTextRange, the range space from 0
+//       to past the selection (AXStringForRange, halving), the bounds and lines around the selection's start, and on a web
+//       element the selected marker range's text, length and bounds, its start marker's index, line, leaf element and
+//       paragraph, and the marker space's text from the element's start to the selection's start.
+//   caret <pid> <locator>
+//       #716: the selection's place every way the element tells it: AXValue, AXSelectedTextRange, the range space from 0
+//       to past the selection (AXStringForRange, halving), the bounds and lines around the selection's start, and on a web
+//       element the selected marker range's text, length and bounds, its start marker's index, line, leaf element and
+//       paragraph, and the marker space's text from the element's start to the selection's start.
 //
 // <locator>: `dom:<id>`, the first element (breadth first under the app's windows, at most 6000) whose AXDOMIdentifier
 // is <id>; or `role:<AXRole>`, the first element of that role.
@@ -60,7 +70,7 @@ func emit(_ object: [String: Any]) {
   }
 }
 let args = CommandLine.arguments
-guard args.count >= 3, ["read", "select", "focus", "ranged", "attrs", "units"].contains(args[1]), let pid = Int32(args[2]),
+guard args.count >= 3, ["read", "select", "focus", "ranged", "attrs", "units", "caret"].contains(args[1]), let pid = Int32(args[2]),
       args[1] == "focus" || args.count >= 4 else {
   FileHandle.standardError.write(Data("usage: select-text-ax read <pid> <locator> [<location> <length>] | select <pid> <locator> <location> <length> [<settle ms>] | ranged <pid> <locator> | attrs <pid> <locator> | focus <pid>\n".utf8))
   exit(64)
@@ -220,7 +230,80 @@ func described(_ value: CFTypeRef?, of element: AXUIElement, depth: Int = 0) -> 
   return ["type": String(describing: CFCopyTypeIDDescription(type) as String)]
 }
 
+// #716's caret probe: what tells a caret's place in a rich text's value, read every way the element answers.
+func rectWire(_ value: CFTypeRef?) -> Any {
+  guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return NSNull() }
+  var r = CGRect()
+  return AXValueGetValue(value as! AXValue, .cgRect, &r) ? [r.origin.x, r.origin.y, r.width, r.height] : NSNull()
+}
+func cut48(_ s: String) -> String { let n = s as NSString; return n.length > 48 ? n.substring(to: 48) : s }
+func caret(_ e: AXUIElement) -> [String: Any] {
+  var out: [String: Any] = ["trusted": true, "found": true]
+  let value = string(read(e, kAXValueAttribute))
+  out["value"] = value ?? NSNull()
+  out["valueLength"] = value.map(utf16Length) ?? NSNull()
+  let selected = rangeOf(read(e, kAXSelectedTextRangeAttribute))
+  out["selectedRange"] = rangeWire(selected)
+  out["selectedText"] = string(read(e, kAXSelectedTextAttribute)) ?? NSNull()
+  out["insertionLine"] = (read(e, "AXInsertionPointLineNumber") as? Int) ?? NSNull()
+  guard let selected else { return out }
+  let end = selected.location + selected.length
+  // The range space from 0 to three units past the selection (by halving where the element refuses that far).
+  func prefix(_ n: Int) -> String? { string(parameterized(e, kAXStringForRangeParameterizedAttribute, axRange(0, n)).0) }
+  var ranged = prefix(end + 3)
+  if ranged == nil {
+    var given = 0, refused = end + 3
+    while refused - given > 1 { let middle = (given + refused) / 2; if let t = prefix(middle) { given = middle; ranged = t } else { refused = middle } }
+  }
+  out["ranged"] = ranged ?? NSNull()
+  out["boundsBefore"] = selected.location > 0 ? rectWire(parameterized(e, kAXBoundsForRangeParameterizedAttribute, axRange(selected.location - 1, 1)).0) : NSNull()
+  out["boundsAt"] = rectWire(parameterized(e, kAXBoundsForRangeParameterizedAttribute, axRange(selected.location, 1)).0)
+  out["boundsCaret"] = rectWire(parameterized(e, kAXBoundsForRangeParameterizedAttribute, axRange(selected.location, 0)).0)
+  out["lineAt"] = (parameterized(e, kAXLineForIndexParameterizedAttribute, selected.location as CFNumber).0 as? Int) ?? NSNull()
+  out["lineBefore"] = selected.location > 0 ? ((parameterized(e, kAXLineForIndexParameterizedAttribute, (selected.location - 1) as CFNumber).0 as? Int) as Any? ?? NSNull()) : NSNull()
+  guard let markers = read(e, "AXSelectedTextMarkerRange") else { out["markers"] = false; return out }
+  out["markers"] = true
+  out["markerText"] = string(parameterized(e, "AXStringForTextMarkerRange", markers).0) ?? NSNull()
+  out["markerLength"] = (parameterized(e, "AXLengthForTextMarkerRange", markers).0 as? Int) ?? NSNull()
+  out["markerBounds"] = rectWire(parameterized(e, "AXBoundsForTextMarkerRange", markers).0)
+  let (start, startError) = parameterized(e, "AXStartTextMarkerForTextMarkerRange", markers)
+  out["startError"] = startError.rawValue
+  guard let start else { return out }
+  out["startIndex"] = (parameterized(e, "AXIndexForTextMarker", start).0 as? Int) ?? NSNull()
+  out["startLine"] = (parameterized(e, "AXLineForTextMarker", start).0 as? Int) ?? NSNull()
+  let (leaf, leafError) = parameterized(e, "AXUIElementForTextMarker", start)
+  out["leafError"] = leafError.rawValue
+  if let leaf, CFGetTypeID(leaf) == AXUIElementGetTypeID() {
+    let l = leaf as! AXUIElement
+    out["leaf"] = ["role": string(read(l, kAXRoleAttribute)) as Any? ?? NSNull(), "self": CFEqual(l, e),
+                   "value": string(read(l, kAXValueAttribute)).map(cut48) as Any? ?? NSNull()]
+  }
+  if let paragraph = parameterized(e, "AXParagraphTextMarkerRangeForTextMarker", start).0 {
+    out["paragraph"] = string(parameterized(e, "AXStringForTextMarkerRange", paragraph).0).map(cut48) ?? NSNull()
+  }
+  // The element's own text from its start to the caret, in the marker space.
+  let (whole, wholeError) = parameterized(e, "AXTextMarkerRangeForUIElement", e)
+  out["wholeError"] = wholeError.rawValue
+  if let whole, let first = parameterized(e, "AXStartTextMarkerForTextMarkerRange", whole).0 {
+    let (span, spanError) = parameterized(e, "AXTextMarkerRangeForUnorderedTextMarkers", [first, start] as CFArray)
+    out["spanError"] = spanError.rawValue
+    if let span {
+      let text = string(parameterized(e, "AXStringForTextMarkerRange", span).0)
+      out["prefixLength"] = (parameterized(e, "AXLengthForTextMarkerRange", span).0 as? Int) ?? NSNull()
+      out["prefixTextLength"] = text.map(utf16Length) ?? NSNull()
+      out["prefixTail"] = text.map { s -> String in let n = s as NSString; return n.length > 16 ? n.substring(from: n.length - 16) : s } ?? NSNull()
+    }
+  }
+  return out
+}
+
 switch args[1] {
+case "caret":
+  let (element, walked) = locate(args[3])
+  guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }
+  var out = caret(element)
+  out["walked"] = walked
+  emit(out)
 case "units":
   let (element, walked) = locate(args[3])
   guard let element else { emit(["trusted": true, "found": false, "walked": walked]); exit(0) }

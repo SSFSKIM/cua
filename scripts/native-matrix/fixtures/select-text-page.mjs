@@ -73,10 +73,25 @@ const mini = document.getElementById('mini'), area2 = document.getElementById('a
 // The turning input: a password field from the moment it takes focus (its type switched in the focus handler itself).
 let turned = 0;
 secure.addEventListener('focus', () => { if (secure.type !== 'password') { secure.type = 'password'; turned++; } });
+// #716's wrong modes (../type-rich-hosted.mjs), set by \`reset\` and off by default: the editors mangle what is typed
+// into them, so type_text's read-back must answer typeUnconfirmed. \`drop\` loses every Q, \`swap\` makes it an O,
+// \`extra\` doubles every X, \`elsewhere\` puts the first text typed (and so what follows it) at the start of
+// "the cat sat", and \`otherSide\` puts it across the block break the caret is at (the end of a block for the next one's
+// start, or back): a place the field reports at the same range offset.
+const ELSEWHERE = 'the cat sat;';
+let wrong = null, wrongMoved = false;
+const wrongInput = text => {
+  if (!wrong) return null;
+  if (wrong === 'drop' && text === 'Q') return {text: ''};
+  if (wrong === 'swap' && text === 'Q') return {text: 'O'};
+  if (wrong === 'extra' && text === 'X') return {text: 'XX'};
+  if ((wrong === 'elsewhere' || wrong === 'otherSide') && !wrongMoved) { wrongMoved = true; return {text, to: wrong}; }
+  return null;
+};
 let pm = null, pmError = null;
 try {
   const {Schema, DOMParser} = await import('prosemirror-model');
-  const {EditorState} = await import('prosemirror-state');
+  const {EditorState, Selection, TextSelection} = await import('prosemirror-state');
   const {EditorView} = await import('prosemirror-view');
   const schema = new Schema({
     nodes: {
@@ -105,11 +120,36 @@ try {
   const view = new EditorView(document.getElementById('pmMount'), {
     state: EditorState.create({doc: parsed()}),
     attributes: {id: 'pm', class: 'ed', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'PM editor', spellcheck: 'false'},
+    // #716's wrong modes (\`wrongInput\`): ProseMirror's own hook for typed text, which takes it over.
+    handleTextInput: (view, from, to, text) => {
+      const plan = wrongInput(text);
+      if (!plan) return false;
+      const {state} = view;
+      let at = from, end = to;
+      if (plan.to === 'elsewhere') {
+        state.doc.descendants((node, pos) => {
+          if (node.isText && at === from) { const i = node.text.indexOf(ELSEWHERE); if (i >= 0) at = pos + i; }
+          return at === from;
+        });
+        end = at;
+      } else if (plan.to === 'otherSide') {
+        const $from = state.doc.resolve(from);
+        const next = $from.parentOffset === $from.parent.content.size ? Selection.findFrom(state.doc.resolve($from.after()), 1, true)
+          : $from.parentOffset === 0 ? Selection.findFrom(state.doc.resolve($from.before()), -1, true) : null;
+        if (next) { at = next.from; end = next.from; }
+      }
+      const tr = state.tr.insertText(plan.text, at, end);
+      tr.setSelection(TextSelection.create(tr.doc, at + plan.text.length));
+      view.dispatch(tr);
+      return true;
+    },
   });
   pm = {view, reset: () => view.updateState(EditorState.create({doc: parsed()}))};
 } catch (error) { pmError = String(error && error.message || error).slice(0, 300); }
 
-const reset = () => {
+const reset = mode => {
+  wrong = mode || null;
+  wrongMoved = false;
   if (pm) pm.reset();
   ce.innerHTML = DOC_HTML;
   input.value = INPUT_VALUE;
@@ -123,6 +163,27 @@ const reset = () => {
   getSelection().removeAllRanges();
 };
 const within = (el, node) => !!node && (el === node || el.contains(node));
+// The CE editors' wrong modes: the browser's own insertion of typed text, taken over before it lands.
+for (const el of [ce, mini]) el.addEventListener('beforeinput', e => {
+  if (e.inputType !== 'insertText' || typeof e.data !== 'string') return;
+  const plan = wrongInput(e.data);
+  if (!plan) return;
+  e.preventDefault();
+  if (plan.to === 'elsewhere' || plan.to === 'otherSide') {
+    const sr = serial(el), s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
+    let place = null;
+    if (plan.to === 'elsewhere') {
+      const i = sr.text.indexOf(ELSEWHERE);
+      if (i >= 0 && sr.at[i]) place = sr.at[i];
+    } else if (r && sr.start !== null) {
+      let q = sr.start;
+      if (sr.text[q] === BREAK) { while (q < sr.text.length && !sr.at[q]) q++; if (sr.at[q]) place = sr.at[q]; }
+      else if (q > 0 && sr.text[q - 1] === BREAK) { q--; while (q > 0 && !sr.at[q]) q--; if (sr.at[q]) place = [sr.at[q][0], sr.at[q][1] + 1]; }
+    }
+    if (place) s.collapse(place[0], place[1]);
+  }
+  if (plan.text) document.execCommand('insertText', false, plan.text);
+}, true);
 // The DOM's own selection in an editor: its text, whether it lies in the editor, and 12 characters of text each side.
 const editorSelection = el => {
   const s = getSelection();
@@ -142,6 +203,7 @@ const editorSelection = el => {
 // exact place (a caret at a paragraph's end reads apart from one at the next paragraph's start, an end before an image
 // from one after it). ProseMirror's own separator and trailing-break hacks are not text.
 const BLOCK_TAGS = new Set(['P', 'LI', 'H1', 'H2', 'H3', 'UL', 'OL', 'DIV', 'BLOCKQUOTE', 'PRE']);
+const BREAK = '\\u2029';
 const serial = el => {
   const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
   const out = {text: '', start: null, end: null, images: 0, at: []};
@@ -163,7 +225,7 @@ const serial = el => {
     if (node.classList && (node.classList.contains('ProseMirror-separator') || node.classList.contains('ProseMirror-trailingBreak'))) return;
     if (node.tagName === 'BR') { out.text += '\\n'; return; }
     if (node.tagName === 'IMG') { out.images++; out.text += '\\ufffc'; return; }
-    if (node !== el && BLOCK_TAGS.has(node.tagName) && out.text.length) out.text += '\\u2029';
+    if (node !== el && BLOCK_TAGS.has(node.tagName) && out.text.length) out.text += BREAK;
     const kids = node.childNodes;
     for (let k = 0; k < kids.length; k++) { mark(node, k); walk(kids[k]); }
     mark(node, kids.length);
@@ -171,6 +233,24 @@ const serial = el => {
   walk(el);
   out.inside = !!r && within(el, r.startContainer) && within(el, r.endContainer);
   return out;
+};
+// #716: the DOM selection set in an editor, focused first, from one text place to another: \`{want, edge}\`, just before
+// the first character of \`want\` (edge 'start') or just after its last ('end'), so a place at a block break is the end of
+// the block before it or the start of the one after, as given.
+const placeOf = (sr, spec) => {
+  const i = sr.text.indexOf(spec.want);
+  if (i < 0 || sr.text.indexOf(spec.want, i + 1) >= 0) return null;
+  if (spec.edge === 'end') { const p = sr.at[i + spec.want.length - 1]; return p ? [p[0], p[1] + 1] : null; }
+  return sr.at[i] ?? null;
+};
+const select = (which, from, to) => {
+  const el = editorOf(which);
+  if (!el) return {error: 'no editor'};
+  if (which === 'pm' && pm) pm.view.focus(); else el.focus();
+  const sr = serial(el), a = placeOf(sr, from), b = placeOf(sr, to ?? from);
+  if (!a || !b) return {error: 'the text is not there once'};
+  getSelection().setBaseAndExtent(a[0], a[1], b[0], b[1]);
+  return null;
 };
 const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : which === 'mini' ? mini : null);
 // Where a click lands just before the first character of \`want\` (edge 'start': in that character's left quarter) or
@@ -217,11 +297,18 @@ const state = which => {
   }
   return out;
 };
-reset();
+reset(null);
 const commands = new EventSource('/commands?lane=' + encodeURIComponent(lane));
 commands.onmessage = m => {
   let c; try { c = JSON.parse(m.data); } catch { return; }
-  if (c.op === 'reset') reset();
+  if (c.op === 'reset') reset(c.wrong);
+  if (c.op === 'select') {
+    const failed = select(c.which, c.from, c.to);
+    if (failed) { send('/reply', {id: c.id, op: c.op, state: failed, at: Date.now()}); return; }
+    // ProseMirror takes the DOM's selection on its selectionchange: the reply waits a frame for it.
+    setTimeout(() => send('/reply', {id: c.id, op: c.op, state: state(c.which), at: Date.now()}), 50);
+    return;
+  }
   send('/reply', {id: c.id, op: c.op, state: c.op === 'point' ? point(c.which, c.want, c.edge) : state(c.which), at: Date.now()});
 };
 commands.onopen = () => send('/load', {at: Date.now(), ua: navigator.userAgent, pm: !!pm, pmError});

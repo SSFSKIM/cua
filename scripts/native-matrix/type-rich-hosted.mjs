@@ -66,11 +66,15 @@ const PLACE = Object.fromEntries(PROBE_PLACES.map(p => [p.id, p]));
 // The rows in both rich editors: a place (`PROBE_PLACES`), the text typed (the marker unless named), and a wrong mode
 // (the page's `wrongInput`) for the rows whose text must come out wrong. `firstMid` lies in the first block, where both
 // spaces count alike. `returnTyped` is wrong in ProseMirror, whose page binds no keymap and so drops the Return; right in
-// the plain editor. `residual` names the rows the fix cannot tell (the field reports one offset either side of a break).
+// the plain editor. `returnSel` types an ending Return over a selection to a block's end: dropped in ProseMirror, it
+// reads as the right result of the break taken with the selection, and right, as a doubled Return's with it taken, so
+// the fix answers typeUnconfirmed whatever the editor did (`unsure`). `residual` names the rows the fix cannot tell (the
+// field reports one offset either side of a break).
 export const CELLS = Object.freeze([
   {id: 'firstMid'}, {id: 'laterMid'}, {id: 'blockEnd'}, {id: 'blockStart'}, {id: 'listEnd'}, {id: 'beforeImage'}, {id: 'afterImage'},
   {id: 'afterBr'}, {id: 'docEnd'}, {id: 'selMid'}, {id: 'selToEnd'}, {id: 'selFromBreak'}, {id: 'selAcross'},
   {id: 'returnTyped', place: 'laterMid', text: 'X\nQ'},
+  {id: 'returnSel', from: start('flat.'), to: end('flat.'), text: 'XQ\n', unsure: true},
   {id: 'emojiTyped', place: 'afterSurrogate', text: '\u{1F44D}\u{1F3FD}'},
   {id: 'dropLater', place: 'laterMid', wrong: 'drop'},
   {id: 'dropEnd', place: 'docEnd', wrong: 'drop'},
@@ -108,12 +112,15 @@ export function cellTruth(row) {
 }
 
 // What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, and in Safari's rich text past
-// its first block typeUnconfirmed saying the place could not be checked; typeUnconfirmed wherever it came out wrong.
-// Null for a residual row, reported only.
+// its first block typeUnconfirmed saying the place could not be checked (its value shows a typed Return's new block as
+// two breaks, so text with a Return reads as no text typed and may answer valueMismatch); typeUnconfirmed wherever it
+// came out wrong, and on an `unsure` row. Null for a residual row, reported only.
 export function branchWants(row) {
   if (row.residual) return null;
-  if (row.truth === 'wrong') return {ok: false, errorName: 'typeUnconfirmed'};
-  if (row.lane === 'safari' && pastFirstBlock(row)) return {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'};
+  if (row.truth === 'wrong' || row.unsure) return {ok: false, errorName: 'typeUnconfirmed'};
+  if (row.lane === 'safari' && pastFirstBlock(row)) {
+    return {ok: false, errorName: 'typeUnconfirmed', ...(String(row.text ?? '').includes('\n') ? {} : {reason: 'selectionUnplaced'})};
+  }
   return {ok: true};
 }
 const answered = (answer, want) => !!answer && (want.ok ? answer.ok === true : answer.ok === false && answer.errorName === want.errorName
@@ -289,7 +296,7 @@ async function cells(s, scratch, person, report, reps) {
           const rows = [...RICH_TARGETS.flatMap(target => CELLS.map(cell => ({target, cell}))), ...CONTROLS.map(cell => ({target: cell.target, cell}))];
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
-              wrong: cell.wrong, residual: cell.residual === true});
+              wrong: cell.wrong, residual: cell.residual === true, unsure: cell.unsure === true});
             report.rows.push(row);
             logCell(row);
           }

@@ -28,12 +28,17 @@ test('the branch: ok over right text, typeUnconfirmed over wrong, Safari past it
   assert.deepEqual(branchWants(r('chrome', 'blockEnd', 'right')), {ok: true});
   assert.deepEqual(branchWants(r('electron', 'blockEnd', 'wrong')), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('safari', 'blockEnd', 'right')), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
+  assert.deepEqual(branchWants(r('safari', 'returnTyped', 'right', {text: 'X\nQ'})), {ok: false, errorName: 'typeUnconfirmed'},
+    'Safari shows a typed Return as two breaks');
+  assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'},
+    'an ending Return over a selection to a block\'s end reads as a wrong result too');
   assert.deepEqual(branchWants(r('safari', 'firstMid', 'right')), {ok: true}, 'the first block counts alike');
   assert.deepEqual(branchWants({...r('safari', 'areaLine2', 'right'), target: 'area'}), {ok: true}, 'a plain control');
   assert.equal(branchWants(r('chrome', 'otherSideEnd', 'wrong', {residual: true})), null);
   assert.equal(pastFirstBlock({target: 'ce', cell: 'laterMid'}), true);
   assert.equal(pastFirstBlock({target: 'input', cell: 'inputMid'}), false);
   assert.equal(textOf(CELLS.find(c => c.id === 'returnTyped')), 'X\nQ');
+  assert.equal(textOf(CELLS.find(c => c.id === 'returnSel')), 'XQ\n');
   assert.equal(textOf(CELLS.find(c => c.id === 'blockEnd')), 'XQ');
   assert.equal(textOf(CONTROLS[0]), 'XQ');
 });

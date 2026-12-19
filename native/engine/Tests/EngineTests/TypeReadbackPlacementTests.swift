@@ -16,10 +16,9 @@ final class RichField {
   var units: [(unit: UInt16, ranged: Bool)]
   /// The DOM's selection, in the value's units.
   var selection: NSRange
-  /// AXStringForRange reads the value's own units (WebKit's rich text), though AXSelectedTextRange counts the ranged ones.
+  /// AXStringForRange reads the value's own units (WebKit's rich text), though AXSelectedTextRange counts the ranged ones;
+  /// the reads then say the range may count as text markers do, as Safari's live reads do.
   var rangeReadsValue = false
-  /// The text-marker length the field answers (WebKit's: its ranged units), or none.
-  var markerLength: Int?
   /// What the page does with typed text: the text it puts in, and where (a value range), in place of the selection.
   var mangle: ((String, NSRange) -> (String, NSRange))?
   /// A role read that turns the field into a password field after this many role reads.
@@ -93,13 +92,7 @@ final class RichApp {
                   valueUnits: { f in f.calls.append("value"); return Array(f.value.utf16) },
                   range: { f in f.calls.append("range"); return f.reportedRange },
                   rangedString: { f, range in f.calls.append("ranged \(range.location)+\(range.length)"); return f.string(range) },
-                  markerLength: { f, classify in
-                    guard classify() else { return nil }
-                    f.calls.append("markers")
-                    guard classify() else { return nil }
-                    f.calls.append("markerLength")
-                    return f.markerLength
-                  },
+                  rangeCountsLikeMarkers: field.rangeReadsValue,
                   now: { self.clock },
                   sleep: { self.clock += $0 })
   }
@@ -203,7 +196,7 @@ final class TypeReadbackPlacementTests: XCTestCase {
       readbackPlacement(value: area, range: NSRange(location: 14, length: 2), read: reader("first line\nsecond line\nthird", calls: $0))
     }
     XCTAssertEqual(placed, .same)
-    XCTAssertEqual(calls, [NSRange(location: 0, length: 17)], "one read, one unit past the range")
+    XCTAssertEqual(calls, [NSRange(location: 0, length: 18)], "one read, through the longest gap after the range and one unit past it")
     XCTAssertEqual(readbackPlacement(value: area, range: NSRange(location: 14, length: 0), read: { _ in nil }), .same, "no range-space text: as before")
   }
 
@@ -218,6 +211,49 @@ final class TypeReadbackPlacementTests: XCTestCase {
                    .placed([NSRange(location: 1, length: 0), NSRange(location: 2, length: 0)]))
     XCTAssertEqual(readbackPlacement(value: value, range: NSRange(location: 2, length: 0), read: reader("a\nb")),
                    .placed([NSRange(location: 2, length: 0), NSRange(location: 3, length: 0)]))
+  }
+
+  func testAGapTheRangeSpaceShowsInPartAfterTheRangeIsReadThroughToItsTextAfter() {
+    // The review of cd3dc5fd9..e1bf37885: the range space's gap at its offset lies later in the value than the value's
+    // unit at that offset, so the read runs through the longest gap after it, here to the end the range space refuses past.
+    let value = Array("a\nb\n\nc".utf16)
+    var calls: [NSRange] = []
+    let placed = withUnsafeMutablePointer(to: &calls) { readbackPlacement(value: value, range: NSRange(location: 2, length: 0), read: reader("ab\nc", calls: $0)) }
+    XCTAssertEqual(placed, .placed([NSRange(location: 3, length: 0), NSRange(location: 4, length: 0)]))
+    XCTAssertEqual(calls.map(\.length), [5, 2, 3, 4], "refused at 5, then the range space to the caret and halving to its end")
+  }
+
+  func testPlacesPastTheBoundAreUnplaced() {
+    // A caret beside a run of empty blocks has a place on each side of every break; past the bound, none is kept.
+    let run = Array(("a" + String(repeating: "\n", count: 20) + "b").utf16)
+    XCTAssertEqual(readbackPlacement(value: run, range: NSRange(location: 1, length: 0), read: reader("ab")), .unplaced)
+    // A selection's pairs of places, each edge within the bound, past it together.
+    let pairs = Array("a\n\n\n\nb\n\n\n\nc".utf16)
+    XCTAssertEqual(readbackPlacement(value: pairs, range: NSRange(location: 1, length: 1), read: reader("abc")), .unplaced)
+    let fewer = Array("a\n\nb\n\nc".utf16)
+    guard case .placed(let ranges) = readbackPlacement(value: fewer, range: NSRange(location: 1, length: 1), read: reader("abc")) else {
+      return XCTFail("three places at each edge are within the bound")
+    }
+    XCTAssertEqual(ranges.count, 9)
+  }
+
+  func testOnlyCandidatesOfAnotherLengthCollideAndOnlyAtATypedEdgeReturn() {
+    let value = Array("a\nb\nc".utf16)
+    func expecteds(_ ranges: [NSRange], _ typed: [UInt16]) -> [[UInt16]] {
+      ranges.map { Array(value[0..<$0.location]) + typed + value[($0.location + $0.length)...] }
+    }
+    let carets = [NSRange(location: 3, length: 0), NSRange(location: 4, length: 0)]
+    XCTAssertEqual(readbackCollidingCandidates(expecteds(carets, Array("X\n".utf16)), value: value, candidates: carets, typed: Array("X\n".utf16)), [],
+                   "a caret's candidates are one length")
+    let selections = [NSRange(location: 2, length: 1), NSRange(location: 2, length: 2)]  // "b", its break kept or taken
+    XCTAssertEqual(readbackCollidingCandidates(expecteds(selections, Array("XQ".utf16)), value: value, candidates: selections, typed: Array("XQ".utf16)), [],
+                   "no Return at the typed text's edge")
+    XCTAssertEqual(readbackCollidingCandidates(expecteds(selections, Array("X\nQ".utf16)), value: value, candidates: selections, typed: Array("X\nQ".utf16)), [],
+                   "a Return inside the typed text")
+    XCTAssertEqual(readbackCollidingCandidates(expecteds(selections, Array("X\n".utf16)), value: value, candidates: selections, typed: Array("X\n".utf16)), [0, 1],
+                   "the break taken reads as the Return dropped with it kept, and the break kept as the Return doubled with it taken")
+    XCTAssertEqual(readbackCollidingCandidates(expecteds(selections, Array("\nX".utf16)), value: value, candidates: selections, typed: Array("\nX".utf16)), [],
+                   "a leading Return beside a break the candidates share")
   }
 
   func testAClosedFieldEndsThePlacement() {
@@ -390,34 +426,93 @@ final class TypeReadbackPlacementTests: XCTestCase {
     XCTAssertNil(record["unplaced"])
   }
 
-  func testWebKitsRichTextPastItsFirstBlockIsUnplacedNeverAWrongMismatch() {
-    // AXStringForRange reads the value while the range counts the ranged units: the expected value lies at the wrong
-    // place, so a right result reads as a mismatch, which is answered as one the units may make.
-    let field = doc(caretAt: "no new", end: true)
-    field.rangeReadsValue = true
-    field.markerLength = field.units.filter(\.ranged).count
-    let (error, record) = type("XQ", into: field)
-    XCTAssertTrue(field.value.contains("no newXQ marketing"), "the text went in right")
+  func testAReturnTypedAtACaretAtABlocksEndConfirms() {
+    // Every candidate of a caret is one length: an ending Return there collides with nothing.
+    let field = RichField(blocks: ["a", "b", "c"], caret: NSRange(location: 3, length: 0))
+    let (error, record) = type("X\n", into: field)
+    XCTAssertNil(error, error?.message ?? "")
+    XCTAssertEqual(field.value, "a\nbX\n\nc")
+    XCTAssertEqual(record["placements"] as? Int, 2)
+  }
+
+  func testADroppedReturnOverASelectionToABlocksEndIsNeverConfirmed() {
+    // The review of cd3dc5fd9..e1bf37885: "b" selected with its break kept, "X" and a Return typed, the Return dropped,
+    // reads as the right result of the break taken with it.
+    let field = RichField(blocks: ["a", "b", "c"], caret: NSRange(location: 2, length: 1))
+    field.mangle = { text, at in (text == "\r" ? "" : text, at) }
+    let (error, record) = type("X\n", into: field)
+    XCTAssertEqual(field.value, "a\nX\nc")
     XCTAssertEqual(error?.errorName, "typeUnconfirmed")
     XCTAssertEqual(record["reason"] as? String, "selectionUnplaced")
-    XCTAssertEqual(record["unplaced"] as? Bool, true)
+    XCTAssertEqual(record["unplaced"] as? String, "ambiguous")
     XCTAssertNil(record["expectedLength"], "no excerpt claims a mismatch")
-    XCTAssertFalse(error?.message.contains("expected") ?? true)
-    XCTAssertTrue(error?.message.contains("counts its selection in other units than its text") ?? false)
-    let markers = field.calls.indices.filter { field.calls[$0] == "markers" || field.calls[$0] == "markerLength" }
-    XCTAssertEqual(markers.count, 2)
-    for i in markers { XCTAssertEqual(Array(field.calls[(i - 2)..<i]), ["role", "subrole"], "each marker read classified first") }
-    let polls = field.calls.indices.filter { field.calls[$0] == "value" }.dropFirst()
-    XCTAssertLessThan(markers.last ?? .max, polls.first ?? -1, "the markers read before the first key, never after typed text")
+  }
+
+  func testAReturnTypedOverASelectionToABlocksEndIsUnconfirmedAsTheDoubledOneWouldRead() {
+    // The stated cost: the right result reads as the break taken and the Return doubled, so it is not confirmed either.
+    let field = RichField(blocks: ["a", "b", "c"], caret: NSRange(location: 2, length: 1))
+    let (error, record) = type("X\n", into: field)
+    XCTAssertEqual(field.value, "a\nX\n\nc")
+    XCTAssertEqual(error?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(record["reason"] as? String, "selectionUnplaced")
+    XCTAssertEqual(record["unplaced"] as? String, "ambiguous")
+  }
+
+  func testAnUnplacedRangeConfirmsNothing() {
+    let field = RichField(blocks: ["a" + String(repeating: "\u{FFFC}", count: 9), "b"], caret: NSRange(location: 1, length: 0))
+    let (error, record) = type("XQ", into: field)
+    XCTAssertTrue(field.value.hasPrefix("aXQ"), "the text went in at the range's own offset")
+    XCTAssertEqual(error?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(record["reason"] as? String, "selectionUnplaced")
+    XCTAssertEqual(record["unplaced"] as? String, "range")
+  }
+
+  func testWebKitsRichTextPastItsFirstBlockIsUnplacedNeverAWrongMismatch() {
+    // AXStringForRange reads the value while the range counts the ranged units: the expected value lies at the wrong
+    // place, so a right result reads as a mismatch, which, read as the text typed a little later, is answered as one the
+    // units may make. No marker is read (ruling 1ea561bc:824).
+    for (phrase, end, length, shown) in [("no new", true, 0, "no newXQ marketing"), ("italic", false, 6, "with XQ text")] {
+      let field = doc(caretAt: phrase, end: end, length: length)
+      field.rangeReadsValue = true
+      let (error, record) = type("XQ", into: field)
+      XCTAssertTrue(field.value.contains(shown), "\(phrase): the text went in right")
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", phrase)
+      XCTAssertEqual(record["reason"] as? String, "selectionUnplaced", phrase)
+      XCTAssertEqual(record["unplaced"] as? String, "later", phrase)
+      XCTAssertNil(record["expectedLength"], "\(phrase): no excerpt claims a mismatch")
+      XCTAssertFalse(error?.message.contains("expected") ?? true, phrase)
+      XCTAssertTrue(error?.message.contains("may count its selection in other units than its text") ?? false, phrase)
+      XCTAssertFalse(field.calls.contains { $0.hasPrefix("marker") }, phrase)
+    }
+  }
+
+  func testWebKitsRichTextPastItsFirstBlockStillShowsAWrongResultsMismatch() {
+    let field = doc(caretAt: "no new", end: true)
+    field.rangeReadsValue = true
+    field.mangle = { text, at in (text == "Q" ? "" : text, at) }
+    let (error, record) = type("XQ", into: field)
+    XCTAssertEqual(error?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(record["reason"] as? String, "valueMismatch", "not the text as typed anywhere: a mismatch, with its excerpt")
+    XCTAssertNil(record["unplaced"])
   }
 
   func testWebKitsRichTextInItsFirstBlockConfirmsAsBefore() {
     let field = doc(caretAt: "Quarterly", end: true)
     field.rangeReadsValue = true
-    field.markerLength = field.units.filter(\.ranged).count
     let (error, record) = type("XQ", into: field)
     XCTAssertNil(error, error?.message ?? "")
     XCTAssertNil(record["unplaced"])
-    XCTAssertFalse(field.calls.contains("markers"), "no gap before the caret: no marker read")
+  }
+
+  func testTheTextTypedLaterIsBoundByTheGapsBeforeIt() {
+    let before = Array("ab\n\ncd".utf16), typed = Array("X".utf16)
+    XCTAssertTrue(readbackTypedLater(before: before, actual: Array("ab\n\ncXd".utf16), range: NSRange(location: 3, length: 0), typed: typed),
+                  "two gap units before the place, two units later")
+    XCTAssertFalse(readbackTypedLater(before: before, actual: Array("ab\n\ncdX".utf16), range: NSRange(location: 3, length: 0), typed: typed),
+                   "three units later, with two gap units before it")
+    XCTAssertFalse(readbackTypedLater(before: before, actual: Array("Xab\n\ncd".utf16), range: NSRange(location: 3, length: 0), typed: typed),
+                   "earlier than the range")
+    XCTAssertFalse(readbackTypedLater(before: before, actual: Array("ab\n\ncY".utf16), range: NSRange(location: 3, length: 0), typed: typed),
+                   "not the text as typed")
   }
 }

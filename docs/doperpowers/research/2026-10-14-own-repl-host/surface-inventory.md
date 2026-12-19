@@ -1358,3 +1358,15 @@ as #214's final review left it (2026-12-19): `super+shift+Right` and `super+Righ
 the line (they run on past an inline image and the text after it), the selection checked before typing, the occurrence
 clause held to the characters the write can shift, and `selectText`'s errors in a Chrome page behind another window
 naming no fallback.
+
+### Table 3 amendment (2026-12-19, #716)
+
+#716 (the own native engine spec's Decision Log, the #716 entry) has `typeText`'s read-back on cua's macOS engine place
+the field's selection in its value's units where a Chromium-based app's rich text counts its range without the line
+breaks its value shows between paragraphs, so text typed past the first paragraph reads back; in Safari's rich text,
+whose selection counts other units again, a mismatch past the first paragraph says the place could not be checked. The
+last sentence of the `macos/typing` paragraph of #214's amendment, "`typeText` into such an editor can then fail with
+`typeUnconfirmed` although the text went in, so observe the field, as for any `typeUnconfirmed`, before typing again.",
+now reads:
+
+> `typeText` then reads its text back in a Chromium-based app's rich text as anywhere else; in Safari's rich text, past its first paragraph, it cannot tell where the text should be, so it fails with `typeUnconfirmed` although the text may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.

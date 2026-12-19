@@ -1,0 +1,397 @@
+#!/usr/bin/env node
+// #716's type_text rows on #214's stage (./select-text-hosted.mjs: its loopback page, Chrome for Testing, the Electron
+// fixture, Safari, the person's TextEdit as the cover), on a GitHub-hosted macOS runner (ci-kit gate `type-rich`,
+// dispatch only, through ./type-rich-gate.sh), after an engine is built and approved in a disposable home that is $HOME.
+//
+// type_text's read-back compares the field's AXValue with what it held before, its AXSelectedTextRange replaced by the
+// text. Chromium's rich text counts that range in units its value does not (no unit for a block break or an inline
+// image, which AXValue shows as line breaks), and Safari's in units of its own: past the first block both answered
+// typeUnconfirmed over text typed exactly (#214's fallback gate, runs 49988018867 and 50046734893).
+//
+//   probe   every way each lane's rich text tells where its selection lies (./select-text-ax.swift `caret`), at the
+//           places the page sets its DOM selection, before and after a type_text: the reading the fix is built on
+//           (run 50520748852).
+//   cells   --label <name>: the gate's rows (`CELLS`, `CONTROLS`), REPS of each in Chrome for Testing in front, and in
+//           the Electron fixture and Safari in front and behind the person's TextEdit: the page sets the DOM selection in
+//           either rich editor (or a plain control), its editor in a wrong mode where the row names one, and type_text
+//           types the row's text; each row is judged by the editor's own text after it (`cellTruth`), never by the
+//           engine's answer.
+//   judge   the gate's verdict over the cells of main's engine and this checkout's (`cellsVerdict`), with the
+//           read-back's time on each.
+//
+//   node scripts/native-matrix/type-rich-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]
+// Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
+import * as fs from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
+import {sleep, stage, stopEngine} from './focus-space-stage.mjs';
+import {TARGETS, answerOf, laneFront, launchLane, personsTextEdit, quitLane, setStage} from './select-text-hosted.mjs';
+
+export const MARKER = 'XQ';
+const end = want => ({want, edge: 'end'}), start = want => ({want, edge: 'start'});
+// The probe's places in the document both editors hold (a caret where `to` is not given), each named by text, each edge
+// at a character: a place at a block break is the end of the block before it or the start of the one after, as named.
+export const PROBE_PLACES = Object.freeze([
+  {id: 'firstMid', from: end('Quarterly')},
+  {id: 'firstEnd', from: end('Quarterly plan')},
+  {id: 'secondStart', from: start('We keep')},
+  {id: 'laterMid', from: end('no new')},
+  {id: 'blockEnd', from: end('flat.')},
+  {id: 'blockStart', from: start('Then')},
+  {id: 'listMid', from: end('First item')},
+  {id: 'listEnd', from: end('alpha step')},
+  {id: 'listStart', from: start('beta step')},
+  {id: 'beforeImage', from: end('Logo ')},
+  {id: 'afterImage', from: start(' after image')},
+  {id: 'afterBr', from: start('line two')},
+  {id: 'afterSurrogate', from: end('\u{1F44D}\u{1F3FD}')},
+  {id: 'docEnd', from: end('ends here.')},
+  {id: 'selMid', from: start('italic'), to: end('italic')},
+  {id: 'selToEnd', from: start('beta step'), to: end('beta step')},
+  {id: 'selFromBreak', from: end('flat.'), to: end('Then')},
+  {id: 'selAcross', from: start('budget'), to: end('Then we')},
+  {id: 'returnTyped', from: end('no new'), text: 'X\nQ'},
+]);
+export const PROBE_LANES = Object.freeze(['chrome', 'electron', 'safari']);
+
+// ---- the gate's rows ----------------------------------------------------------------------------------------------------
+
+export const REPS = 3;
+// Where each lane is typed into: a Chrome for Testing page behind another window takes no typing (#214's fallback gate:
+// 0 of 114), so Chrome runs in front only.
+export const PLACEMENTS = Object.freeze([['chrome', 'front'], ['electron', 'front'], ['electron', 'covered'], ['safari', 'front'], ['safari', 'covered']]);
+const PLACE = Object.fromEntries(PROBE_PLACES.map(p => [p.id, p]));
+// The rows in both rich editors: a place (`PROBE_PLACES`), the text typed (the marker unless named), and a wrong mode
+// (the page's `wrongInput`) for the rows whose text must come out wrong. `firstMid` lies in the first block, where both
+// spaces count alike. `returnTyped` is wrong in ProseMirror, whose page binds no keymap and so drops the Return; right in
+// the plain editor. `returnSel` types an ending Return over a selection to a block's end: dropped in ProseMirror, it
+// reads as the right result of the break taken with the selection, and right, as a doubled Return's with it taken, so
+// the fix answers typeUnconfirmed whatever the editor did (`unsure`). `residual` names the rows the fix cannot tell (the
+// field reports one offset either side of a break).
+export const CELLS = Object.freeze([
+  {id: 'firstMid'}, {id: 'laterMid'}, {id: 'blockEnd'}, {id: 'blockStart'}, {id: 'listEnd'}, {id: 'beforeImage'}, {id: 'afterImage'},
+  {id: 'afterBr'}, {id: 'docEnd'}, {id: 'selMid'}, {id: 'selToEnd'}, {id: 'selFromBreak'}, {id: 'selAcross'},
+  {id: 'returnTyped', place: 'laterMid', text: 'X\nQ'},
+  {id: 'returnSel', from: start('flat.'), to: end('flat.'), text: 'XQ\n', unsure: true},
+  {id: 'emojiTyped', place: 'afterSurrogate', text: '\u{1F44D}\u{1F3FD}'},
+  {id: 'dropLater', place: 'laterMid', wrong: 'drop'},
+  {id: 'dropEnd', place: 'docEnd', wrong: 'drop'},
+  {id: 'swapBlockEnd', place: 'blockEnd', wrong: 'swap'},
+  {id: 'extraSel', place: 'selMid', wrong: 'extra'},
+  {id: 'elsewhere', place: 'blockStart', wrong: 'elsewhere'},
+  {id: 'otherSideEnd', place: 'blockEnd', wrong: 'otherSide', residual: true},
+  {id: 'otherSideStart', place: 'blockStart', wrong: 'otherSide', residual: true},
+]);
+// The plain controls, whose range space is their value: no change.
+export const CONTROLS = Object.freeze([
+  {id: 'inputMid', target: 'input', from: end('alpha beta')},
+  {id: 'areaLine2', target: 'area', from: end('second line')},
+  {id: 'areaSelect', target: 'area', from: start('third'), to: end('third line')},
+]);
+export const RICH_TARGETS = Object.freeze(['pm', 'ce']);
+const placeOf = cell => cell.from ? {from: cell.from, to: cell.to} : PLACE[cell.place ?? cell.id];
+export const textOf = cell => cell.text ?? PLACE[cell.place ?? cell.id]?.text ?? MARKER;
+// A row past the first block of a rich editor: main's read-back replaces other units there.
+export const pastFirstBlock = row => RICH_TARGETS.includes(row.target) && row.cell !== 'firstMid';
+
+// A row's truth, by the page's own reading alone: 'right' when the field's text after the typing is its text before it
+// with the DOM selection replaced by the typed text (a Return a new block: the serial's U+2029), else 'wrong'; null when
+// the page did not show a selection inside the field to type over.
+export function cellTruth(row) {
+  const rest = row.rest, typed = row.typed, text = row.text;
+  if (!rest || !typed || typeof text !== 'string') return null;
+  if (rest.serial) {
+    const s = rest.serial;
+    if (!s.inside || !Number.isInteger(s.start) || !Number.isInteger(s.end) || typeof typed.serial?.text !== 'string') return null;
+    return typed.serial.text === s.text.slice(0, s.start) + text.replace(/\n/g, '\u2029') + s.text.slice(s.end) ? 'right' : 'wrong';
+  }
+  if (typeof rest.value !== 'string' || !Number.isInteger(rest.start) || !Number.isInteger(rest.end) || !rest.inside) return null;
+  return typed.value === rest.value.slice(0, rest.start) + text + rest.value.slice(rest.end) ? 'right' : 'wrong';
+}
+
+// What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, and in Safari's rich text past
+// its first block typeUnconfirmed saying the place could not be checked (its value shows a typed Return's new block as
+// two breaks, so text with a Return reads as no text typed and may answer valueMismatch); typeUnconfirmed wherever it
+// came out wrong, and on an `unsure` row. Null for a residual row, reported only.
+export function branchWants(row) {
+  if (row.residual) return null;
+  if (row.truth === 'wrong' || row.unsure) return {ok: false, errorName: 'typeUnconfirmed'};
+  if (row.lane === 'safari' && pastFirstBlock(row)) {
+    return {ok: false, errorName: 'typeUnconfirmed', ...(String(row.text ?? '').includes('\n') ? {} : {reason: 'selectionUnplaced'})};
+  }
+  return {ok: true};
+}
+const answered = (answer, want) => !!answer && (want.ok ? answer.ok === true : answer.ok === false && answer.errorName === want.errorName
+  && (!want.reason || answer.meta?.typeReadback?.reason === want.reason));
+
+const key = r => `${r.lane} ${r.placement} ${r.target} ${r.cell}`;
+// The gate's verdict. Main is the control: every right row past a rich editor's first block answers typeUnconfirmed
+// there, and every control row and first-block row ok. The branch: `branchWants` on every row and rep. No harness row.
+export function cellsVerdict({main, branch, minReps = REPS}) {
+  const failures = [];
+  for (const [name, report] of [['main', main], ['branch', branch]]) {
+    if (!report) { failures.push(`${name}: no report`); continue; }
+    if (report.problem) failures.push(`${name}: ${report.problem}`);
+    for (const [lane, record] of Object.entries(report.lanes ?? {})) if (record.problem || !record.done) failures.push(`${name} ${lane}: ${record.problem ?? 'did not finish'}`);
+    for (const r of report.rows ?? []) if (!r.truth) failures.push(`${name} ${key(r)} rep ${r.rep}: ${r.problem ?? 'the page showed no selection to type over'}`);
+  }
+  if (!main || !branch) return {pass: false, failures};
+  if ((branch.reps ?? 0) < minReps) failures.push(`branch: ${branch.reps ?? 0} reps, ${minReps} required`);
+  for (const r of main.rows ?? []) {
+    if (r.truth !== 'right' || r.residual) continue;
+    if (pastFirstBlock(r) && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
+    if (!pastFirstBlock(r) && !r.type?.ok) failures.push(`main ${key(r)}: ${r.type?.errorName ?? 'error'} on a control row`);
+  }
+  for (const r of branch.rows ?? []) {
+    if (!r.truth) continue;
+    const want = branchWants(r);
+    if (want && !answered(r.type, want)) {
+      failures.push(`branch ${key(r)} rep ${r.rep}: ${r.truth}, answered ${r.type?.ok ? 'ok' : `${r.type?.errorName ?? 'error'} ${r.type?.meta?.typeReadback?.reason ?? ''}`}, wanted ${want.ok ? 'ok' : `${want.errorName}${want.reason ? ` ${want.reason}` : ''}`}`);
+    }
+  }
+  // Every placement typed into both rich editors past their first block, rightly and wrongly.
+  for (const report of [main, branch]) {
+    for (const [lane, placement] of PLACEMENTS) {
+      for (const target of RICH_TARGETS) {
+        const rows = (report.rows ?? []).filter(r => r.lane === lane && r.placement === placement && r.target === target && pastFirstBlock(r));
+        if (!rows.some(r => r.truth === 'right')) failures.push(`${report.label ?? '?'} ${lane} ${placement} ${target}: no right row past the first block`);
+        if (!rows.some(r => r.truth === 'wrong' && !r.residual)) failures.push(`${report.label ?? '?'} ${lane} ${placement} ${target}: no wrong row`);
+      }
+    }
+  }
+  return {pass: failures.length === 0, failures};
+}
+
+// The tally of a report's rows: per engine, the right and wrong rows and how each was answered.
+export function cellsTally(report) {
+  const out = {right: {}, wrong: {}, residual: {}};
+  for (const r of report?.rows ?? []) {
+    const bucket = r.residual ? out.residual : r.truth === 'right' ? out.right : r.truth === 'wrong' ? out.wrong : null;
+    if (!bucket) continue;
+    const name = r.type?.ok ? 'ok' : `${r.type?.errorName ?? 'error'}${r.type?.meta?.typeReadback?.reason ? `/${r.type.meta.typeReadback.reason}` : ''}`;
+    const lane = bucket[r.lane] ??= {};
+    lane[name] = (lane[name] ?? 0) + 1;
+  }
+  return out;
+}
+
+export const percentile = (list, p) => {
+  const sorted = list.filter(Number.isFinite).sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] : null;
+};
+const stats = list => ({n: list.filter(Number.isFinite).length, p50: percentile(list, 50), p95: percentile(list, 95)});
+// The read-back's time (the meta's snapshotMs and pollMs) and type_text's wall time, on the rows `pick` takes, by lane.
+export function cellsCost(report, pick) {
+  const rows = (report?.rows ?? []).filter(pick);
+  const of = list => ({snapshotMs: stats(list.map(r => r.type?.meta?.typeReadback?.snapshotMs)), pollMs: stats(list.map(r => r.type?.meta?.typeReadback?.pollMs)),
+    wallMs: stats(list.map(r => r.wallMs))});
+  return {all: of(rows), byLane: Object.fromEntries([...new Set(rows.map(r => r.lane))].map(lane => [lane, of(rows.filter(r => r.lane === lane))]))};
+}
+
+const brief = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : '-');
+
+async function probeRow(s, lane, row) {
+  const control = (op, args = {}) => s.server.control(lane.label, op, {which: row.target, ...args});
+  const locator = TARGETS[row.target].locator;
+  try {
+    await control('reset');
+    await sleep(300);
+    await laneFront(lane);
+    row.selected = await control('select', {from: row.place.from, to: row.place.to ?? row.place.from});
+    if (row.selected?.error) throw new Error(`the page could not select: ${row.selected.error}`);
+    await sleep(250);
+    row.dom = (await control('state'))?.serial ?? null;
+    row.before = s.axCall(['caret', lane.pid, locator]);
+    const t0 = Date.now();
+    row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.place.text ?? MARKER}));
+    row.wallMs = Date.now() - t0;
+    await sleep(300);
+    row.after = s.axCall(['caret', lane.pid, locator]);
+    const typed = await control('state');
+    row.typed = typed?.serial ? {text: typed.serial.text, start: typed.serial.start, end: typed.serial.end} : null;
+  } catch (error) {
+    row.problem = String(error.message).slice(0, 300);
+  }
+  return row;
+}
+
+// One JSON line per row: everything the fix's design reads, the values whole.
+const logProbe = r => process.stdout.write(`${JSON.stringify({probe: true, lane: r.lane, target: r.target, id: r.place.id, dom: r.dom ? [r.dom.start, r.dom.end, r.dom.inside] : null,
+  type: brief(r.type), readback: r.type?.meta?.typeReadback ?? null, message: r.type?.message ? r.type.message.slice(0, 700) : null, wallMs: r.wallMs ?? null,
+  before: r.before ?? null, after: r.after ? {selectedRange: r.after.selectedRange ?? null, value: r.after.value ?? null, ranged: r.after.ranged ?? null,
+    markerLength: r.after.markerLength ?? null, prefixLength: r.after.prefixLength ?? null, prefixTextLength: r.after.prefixTextLength ?? null} : null,
+  domTyped: r.typed ?? null, domRest: r.dom?.text ?? null, problem: r.problem ?? null})}\n`);
+
+async function probe(s, scratch, person, report) {
+  report.rows = [];
+  report.lanes = {};
+  for (const label of PROBE_LANES) {
+    const record = report.lanes[label] = {};
+    let lane = null;
+    try {
+      lane = await launchLane(label, s, scratch, person);
+      lane.front = true;
+      Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
+      for (const target of ['pm', 'ce']) {
+        for (const place of PROBE_PLACES) {
+          const row = await probeRow(s, lane, {lane: label, target, place});
+          report.rows.push(row);
+          logProbe(row);
+        }
+      }
+      record.done = true;
+    } catch (error) {
+      record.problem = String(error.message).slice(0, 300);
+    } finally {
+      if (lane) await quitLane(lane);
+    }
+  }
+}
+
+// One gate row: the page reset (in the row's wrong mode), the placement, the DOM selection set, type_text, the field read.
+async function cellRow(s, lane, person, row) {
+  const control = (op, args = {}) => s.server.control(lane.label, op, {which: row.target, ...args});
+  const place = row.place;
+  try {
+    await control('reset', {wrong: row.wrong ?? null});
+    await sleep(300);
+    if (row.placement === 'front') await laneFront(lane); else await person.front();
+    const selected = await control('select', {from: place.from, to: place.to ?? place.from});
+    if (selected?.error) throw new Error(`the page could not select: ${selected.error}`);
+    await sleep(200);
+    const rest = await control('state');
+    row.rest = rest?.serial ? {serial: rest.serial} : {value: rest?.value, start: rest?.start, end: rest?.end, inside: rest?.inside};
+    const t0 = Date.now();
+    row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.text}));
+    row.wallMs = Date.now() - t0;
+    await sleep(300);
+    const typed = await control('state');
+    row.typed = typed?.serial ? {serial: {text: typed.serial.text}} : {value: typed?.value};
+  } catch (error) {
+    row.problem = String(error.message).slice(0, 300);
+  }
+  row.truth = cellTruth(row);
+  return row;
+}
+
+const logCell = r => process.stdout.write(`${JSON.stringify({cell: true, lane: r.lane, placement: r.placement, target: r.target, id: r.cell, rep: r.rep, wrong: r.wrong ?? null,
+  truth: r.truth, type: brief(r.type), readback: r.type?.meta?.typeReadback ?? null, wallMs: r.wallMs ?? null,
+  selected: r.rest?.serial ? [r.rest.serial.start, r.rest.serial.end] : r.rest ? [r.rest.start, r.rest.end] : null,
+  message: r.type?.ok ? null : String(r.type?.message ?? '').slice(0, 400), problem: r.problem ?? null})}\n`);
+
+async function cells(s, scratch, person, report, reps) {
+  report.reps = reps;
+  report.rows = [];
+  report.lanes = {};
+  for (const label of [...new Set(PLACEMENTS.map(([l]) => l))]) {
+    const record = report.lanes[label] = {};
+    let lane = null;
+    try {
+      lane = await launchLane(label, s, scratch, person);
+      Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
+      for (let rep = 0; rep < reps; rep++) {
+        for (const [, placement] of PLACEMENTS.filter(([l]) => l === label)) {
+          const rows = [...RICH_TARGETS.flatMap(target => CELLS.map(cell => ({target, cell}))), ...CONTROLS.map(cell => ({target: cell.target, cell}))];
+          for (const {target, cell} of rows) {
+            const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
+              wrong: cell.wrong, residual: cell.residual === true, unsure: cell.unsure === true});
+            report.rows.push(row);
+            logCell(row);
+          }
+        }
+      }
+      record.done = true;
+    } catch (error) {
+      record.problem = String(error.message).slice(0, 300);
+    } finally {
+      if (lane) await quitLane(lane);
+    }
+  }
+}
+
+const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v).replace(/[\u00A0\u2028\u2029\uFFFC]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
+export function render(report) {
+  const lines = [`# type-rich (#716) ${report.mode}: ${report.result}`, ''];
+  for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${q(v)}`);
+  if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
+  if (report.problem) lines.push(`- problem: ${report.problem}`);
+  for (const [lane, r] of Object.entries(report.lanes ?? {})) lines.push(`- ${lane}: ${JSON.stringify(r)}`);
+  if (report.mode === 'probe') {
+    lines.push('', '| lane | target | place | DOM | AXSelectedTextRange | marker prefix (length / text) | leaf | type_text | expected/actual |', '|---|---|---|---|---|---|---|---|---|');
+    for (const r of report.rows ?? []) {
+      const b = r.before ?? {};
+      lines.push(`| ${r.lane} | ${r.target} | ${r.place.id} | ${q(r.dom ? [r.dom.start, r.dom.end] : null)} | ${q(b.selectedRange)} | ${q(b.prefixLength)} / ${q(b.prefixTextLength)} ${q(b.prefixTail)} | ${q(b.leaf?.value)} | ${brief(r.type)} ${q(r.type?.meta?.typeReadback?.reason)} | ${q(r.type?.meta?.typeReadback?.expectedLength)}/${q(r.type?.meta?.typeReadback?.actualLength)} |`);
+    }
+    for (const r of (report.rows ?? []).filter(x => x.problem)) lines.push(`- ${r.lane} ${r.target} ${r.place.id}: ${r.problem}`);
+  }
+  if (report.mode === 'cells') {
+    lines.push(`- label: ${report.label}, reps: ${report.reps}`, '', `## Tally`, '', `- ${q(cellsTally(report))}`, '', '## Rows', '',
+      '| lane | placement | target | row | rep | truth | type_text | reason | snapshot ms | poll ms | placements |', '|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const r of report.rows ?? []) {
+      const rb = r.type?.meta?.typeReadback ?? {};
+      lines.push(`| ${r.lane} | ${r.placement} | ${r.target} | ${r.cell} | ${r.rep} | ${r.truth ?? '-'} | ${brief(r.type)} | ${rb.reason ?? '-'} | ${q(rb.snapshotMs)} | ${q(rb.pollMs)} | ${q(rb.placements)}${rb.placement !== undefined ? ` @${rb.placement}` : ''} |`);
+    }
+    for (const r of (report.rows ?? []).filter(x => x.problem)) lines.push(`- ${key(r)} rep ${r.rep}: ${r.problem}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+// The cells of main's engine and this checkout's, judged (`cellsVerdict`), with the read-back's time on each.
+function judge(out) {
+  const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
+  const main = read('cells-main'), branch = read('cells-branch');
+  const judged = cellsVerdict({main, branch});
+  // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times.
+  const control = r => r.truth === 'right' && !pastFirstBlock(r), rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari';
+  const report = {cell: 'type-rich', issue: 716, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
+    reps: {main: main?.reps ?? null, branch: branch?.reps ?? null}, rows: {main: main?.rows?.length ?? 0, branch: branch?.rows?.length ?? 0},
+    tally: {main: cellsTally(main), branch: cellsTally(branch)},
+    cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)}},
+    residual: (branch?.rows ?? []).filter(r => r.residual).map(r => ({key: key(r), rep: r.rep, truth: r.truth, answer: brief(r.type)})),
+    failures: judged.failures};
+  report.result = judged.pass ? 'PASS' : 'FAIL';
+  fs.mkdirSync(out, {recursive: true});
+  fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  const lines = [`# type-rich (#716) verdict: ${report.result}`, '', `- main engine: ${q(main?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}, rows: ${q(report.rows)}`,
+    `- main: ${q(report.tally.main)}`, `- branch: ${q(report.tally.branch)}`, `- cost, control rows: ${q(report.cost.control)}`, `- cost, rich rows past the first block (Chromium): ${q(report.cost.rich)}`,
+    '', `## The residual rows (${report.residual.length})`, ...report.residual.map(r => `- ${r.key} rep ${r.rep}: ${r.truth}, ${r.answer}`),
+    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), ''];
+  fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
+  process.stdout.write(lines.join('\n'));
+  return judged.pass ? 0 : 1;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, reps: {type: 'string'}}});
+  const mode = positionals[0];
+  if (!['probe', 'cells', 'judge'].includes(mode) || !values.out) {
+    console.error('usage: type-rich-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]');
+    return 2;
+  }
+  if (mode === 'judge') return judge(values.out);
+  assertGithubHosted(process.env, process.platform, 'the type-rich gate');
+  const {scratch, home, report, finish} = stage({name: `type-rich-${mode}${values.label ? `-${values.label}` : ''}`, issue: 716, out: values.out});
+  report.mode = mode;
+  report.label = values.label ?? null;
+  let s = null;
+  try {
+    s = await setStage(home, report, scratch);
+    const person = await personsTextEdit(home);
+    const t0 = Date.now();
+    if (mode === 'probe') await probe(s, scratch, person, report);
+    else await cells(s, scratch, person, report, values.reps ? Number(values.reps) : REPS);
+    report.elapsedMs = Date.now() - t0;
+    return finish(0, render);
+  } catch (error) {
+    report.problem = String(error.stack ?? error.message).slice(0, 900);
+    return finish(2, render);
+  } finally {
+    try { s?.engine.client.close(); } catch {}
+    stopEngine();
+    try { await s?.server.close(); } catch {}
+  }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

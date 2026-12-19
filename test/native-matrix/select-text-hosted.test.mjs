@@ -127,6 +127,11 @@ test('the last round\'s rows: the turning input refused as closed quoting none o
   const judged = guard => verdict({main, branch: report([...branchRows, {...area2, answer: {ok: true, meta: {selectReadback: {check: 'confirmed', shiftGuard: guard}}}}])});
   assert.equal(judged('plain').pass, true, judged('plain').failures.join('; '));
   assert.match(judged('rich').failures.join('\n'), /safari\/area2\/repeatFirst rep 0 judged the field rich, not plain/);
+  assert.match(judged(undefined).failures.join('\n'), /confirmed without the text area's plain reading \(none\)/);
+  const held = {...overlap, answer: {ok: false, errorName: 'selectUnconfirmed', meta: {selectReadback: {check: 'indistinct', shiftGuard: 'rich'}}}};
+  assert.equal(verdict({main, branch: report([...branchRows, held])}).pass, true, verdict({main, branch: report([...branchRows, held])}).failures.join('; '));
+  const mismatched = {...overlap, answer: {ok: false, errorName: 'selectUnconfirmed', meta: {selectReadback: {check: 'mismatch'}}}};
+  assert.match(verdict({main, branch: report([...branchRows, mismatched])}).failures.join('\n'), /not held in doubt by the rich editor's rule \(none, mismatch\)/);
   assert.equal(tally(report([secure(closed), okRow])).secureClosed, 1);
   assert.equal(tally(report([secure(closed), okRow])).rows, 2);
 });

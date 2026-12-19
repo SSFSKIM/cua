@@ -30,10 +30,11 @@ export const INPUT_VALUE = 'alpha beta gamma \u{1F600} delta beta';
 export const AREA_VALUE = 'first line\nsecond line with \u{1F44D}\u{1F3FD} here\nthird line';
 // #214's last round: a small rich editor whose text repeats within one block's shift ("11" twice, overlapping, in
 // "111.00" after one paragraph: Safari's write lands a unit late there and still reads "11"), a plain textarea whose
-// word repeats after a line break (a textarea's write does not shift), and an input the page turns into a password
-// field when it takes focus (after select_text's search, before its read-back).
+// words repeat after line breaks (a textarea's write does not shift: "so" repeats within the three units the rule for
+// rich editors allows after three breaks), and an input the page turns into a password field when it takes focus
+// (after select_text's search, before its read-back).
 export const MINI_HTML = '<p>Z</p><p>111.00</p>';
-export const AREA2_VALUE = 'header\nthe cat sat; the cat ran';
+export const AREA2_VALUE = 'header\nthe cat sat; the cat ran\n\nso so good';
 export const SECURE_VALUE = 'open sesame words';
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).

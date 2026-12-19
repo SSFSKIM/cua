@@ -403,9 +403,14 @@ final class SelectTextReadbackTests: XCTestCase {
     let read = SelectionRead(range: found.range, text: "11", marker: "11")
     XCTAssertEqual(selectionCheck(read, written: found.range, expected: found.text), .confirmed, "the marker text reads the text wherever it landed")
     // A textarea's repeat after a break (the final review's "header", "the cat sat; the cat ran"): out of the shift's reach.
-    let area = "header\nthe cat sat; the cat ran"
+    let area = "header\nthe cat sat; the cat ran\n\nso so good"
     let cat = textMatch(of: "cat", prefix: "", suffix: " sat", markdown: nil, plain: area)!
     XCTAssertFalse(shiftCouldRepeat(cat.text, at: cat.range.location, in: area))
+    // "so" repeats 3 units on after 3 breaks: within the rule's reach, so only the text area's reading as one whose write
+    // does not shift (`webTextMayShift`, false there) keeps it from being held in doubt.
+    let so = textMatch(of: "so", prefix: "", suffix: " so good", markdown: nil, plain: area)!
+    XCTAssertEqual(so.range.location, 33)
+    XCTAssertTrue(shiftCouldRepeat(so.text, at: so.range.location, in: area))
   }
 
   /// The final review of #214: the occurrence rule held a Safari text area's right selection unconfirmed ("cat" before

@@ -101,6 +101,8 @@ export const MINI_PHRASES = Object.freeze([{id: 'overlap', text: '11', suffix: '
 export const AREA2_PHRASES = Object.freeze([
   {id: 'repeatFirst', text: 'cat', suffix: ' sat'},
   {id: 'repeatSecond', text: 'cat', suffix: ' ran'},
+  // Within the rich editors' rule's reach (3 units on, after 3 breaks): only the field's own reading, plain, keeps it.
+  {id: 'repeatClose', text: 'so', suffix: ' so good'},
 ]);
 export const SECURE_PHRASES = Object.freeze([{id: 'turning', text: 'sesame'}]);
 // The targets: what the observation names the element, the harness's locator for it, and its phrases.
@@ -328,6 +330,11 @@ export function verdict({main, branch, minReps = REPS}) {
     // Where the occurrence rule was judged (a Safari read-back confirmed by marker text), it ran in the rich editors only.
     const guard = r.answer?.meta?.selectReadback?.shiftGuard;
     if (guard && guard !== SHIFT_GUARD[r.target]) failures.push(`branch: ${key(r)} rep ${r.rep} judged the field ${guard}, not ${SHIFT_GUARD[r.target] ?? 'judged'}`);
+    // Safari's rows the round is about carry the reading: the text area's plain, the small editor's rich (and in doubt).
+    if (r.lane === 'safari' && r.target === 'area2' && r.answer?.ok && guard !== 'plain') failures.push(`branch: ${key(r)} rep ${r.rep} confirmed without the text area's plain reading (${guard ?? 'none'})`);
+    if (r.lane === 'safari' && r.target === 'mini' && !(guard === 'rich' && checkOf(r) === 'indistinct')) {
+      failures.push(`branch: ${key(r)} rep ${r.rep} not held in doubt by the rich editor's rule (${guard ?? 'none'}, ${checkOf(r)})`);
+    }
     if (expected === 'unconfirmed' && r.answer?.errorName !== 'selectUnconfirmed') {
       failures.push(`branch: ${key(r)} rep ${r.rep} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName} where selectUnconfirmed is due (the write lands on the overlapping occurrence)`);
     }
@@ -642,7 +649,7 @@ async function minimizedRows(s, person, report, reps) {
 }
 
 const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, target: row.target, id: row.phrase?.id, rep: row.rep, verdict: row.verdict, ok: row.answer?.ok,
-  error: row.answer?.errorName ?? null, wallMs: row.wallMs ?? null, axSelected: row.ax?.selectedText ?? null, range: row.ax?.selectedRange ?? null,
+  error: row.answer?.errorName ?? null, check: row.answer?.meta?.selectReadback?.check ?? null, guard: row.answer?.meta?.selectReadback?.shiftGuard ?? null, wallMs: row.wallMs ?? null, axSelected: row.ax?.selectedText ?? null, range: row.ax?.selectedRange ?? null,
   engineRange: row.engineRange ?? null, dom: row.dom?.pm?.text ?? row.dom?.domText ?? null, problem: row.problem ?? null})}\n`);
 
 // Runs `each(lane)` for every lane, one web app at a time.
@@ -807,7 +814,7 @@ export function render(report) {
       const sr = r.ax?.selectedRange ? `${r.ax.selectedRange.location}+${r.ax.selectedRange.length}` : '-';
       const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) : '-';
       const rb = r.answer?.meta?.selectReadback;
-      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${rb ? ` ${rb.check} ${rb.written.location}+${rb.written.length}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''} ${rb.reads}r ${rb.ms}ms` : ''} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
+      lines.push(`| ${r.lane} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${rb ? ` ${rb.check}${rb.shiftGuard ? `/${rb.shiftGuard}` : ''} ${rb.written.location}+${rb.written.length}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''} ${rb.reads}r ${rb.ms}ms` : ''} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
     }
     const wrongOk = all.filter(r => r.answer?.ok && r.verdict === 'wrong');
     lines.push('', `## Wrong successes: ${wrongOk.length} of ${all.filter(r => r.answer?.ok).length} successes`);

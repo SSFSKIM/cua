@@ -281,7 +281,7 @@ const brief = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : '-');
 const logAdvice = row => process.stdout.write(`${JSON.stringify({advice: true, lane: row.lane, placement: row.placement, target: row.target, row: row.row, rep: row.rep,
   answer: brief(row.answer), advice: row.advice ?? null, problem: row.problem ?? null})}\n`);
 const log = row => process.stdout.write(`${JSON.stringify({lane: row.lane, placement: row.placement, target: row.target, row: row.row, variant: row.variant, rep: row.rep,
-  verdict: row.verdict, place: brief(row.place), keys: brief(row.keys), type: brief(row.type), expected: row.expected ?? null,
+  verdict: row.verdict, place: brief(row.place), keys: brief(row.keys), type: brief(row.type), check: row.check ?? null, expected: row.expected ?? null,
   selected: row.selected?.serial ? [row.selected.serial.start, row.selected.serial.end] : null, wallMs: row.wallMs ?? null, problem: row.problem ?? null})}\n`);
 
 // select_text with a row's own request, as the agent first tries it, on the row's editor at rest and placement: its

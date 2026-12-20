@@ -28,8 +28,9 @@ import Foundation
 //   first. Markers are compared with CFEqual and passed only to the walk, index, text, length, paragraph and line
 //   attributes; no marker's bytes or length are read (no such symbol is resolved), and none is emitted, logged or kept
 //   past the call: the record carries marker-text offsets, kinds and counts. Every marker a read passes or spans is
-//   first held inside the field's own span of the index space (`MarkerField.inside`), so no read reaches or spans
-//   another element, a password field before the editor included.
+//   first held between the field's own ends in document order (`MarkerField.side`), so no text, length, walk,
+//   paragraph or line read reaches or spans another element, a password field before the editor included; only the
+//   index and the order itself take a place there, a number or a marker's order, never its text.
 
 /// The marker functions HIServices exports, resolved with dlsym (nil when one is absent: the route is then never
 /// taken): the two type identifiers, which check what a reply holds before it is used, a range made of two markers, and
@@ -88,13 +89,14 @@ final class MarkerField {
   private(set) var closed = false
   /// The marker calls that reached the field (each after its classification).
   private(set) var calls = 0
-  /// The field's own range's ends (AXTextMarkerRangeForUIElement), once read, and their span in the index space
-  /// (AXIndexForTextMarker of each), once established: every marker a read passes or spans is first held inside it, so
-  /// no read reaches or spans another element's text, which only the field's classification would not keep from a
-  /// password field before the editor (the high review of 3a745f14..3eb958a7; WebKit reads a secure field's masked text
-  /// at its length, the #395 probe).
+  /// The field's own range's ends (AXTextMarkerRangeForUIElement), once read: every marker a read passes or spans is
+  /// first held between them in document order (`side`), so no read reaches or spans another element's text, which only
+  /// the field's classification would not keep from a password field before the editor (the high review of
+  /// 3a745f14..3eb958a7; WebKit reads a secure field's masked text at its length, the #395 probe).
   private(set) var ends: (start: CFTypeRef, end: CFTypeRef)?
-  private(set) var span: ClosedRange<Int>?
+  /// The app gives two markers back in document order (`establishOrder`): until it is shown to, no marker but the
+  /// field's own ends is held inside.
+  private(set) var ordering = false
   private var insideKnown: [CFTypeRef] = []
 
   init(_ ax: MarkerAX) { self.ax = ax }
@@ -148,26 +150,49 @@ final class MarkerField {
     ends = (a, b)
     return range
   }
-  /// A marker's place in the index space (AXIndexForTextMarker): a number, no text.
+  /// A marker's place in the index space (AXIndexForTextMarker): a number, no text. Only a hint for the index search:
+  /// in Chromium and WebKit its count is not AXTextMarkerForIndex's (run 50555244596: the field's own index put the
+  /// search off by tens of units in the first editor and past the whole of the second).
   func index(_ marker: CFTypeRef) throws -> Int? {
     guard let value = try read("AXIndexForTextMarker", marker), CFGetTypeID(value) == CFNumberGetTypeID() else { return nil }
     return (value as! NSNumber).intValue
   }
-  /// The span of the field's ends in the index space; false where it cannot be read, and nothing then reads beyond the
-  /// field's own range.
-  func establishSpan() throws -> Bool {
-    guard let ends, let a = try index(ends.start), let b = try index(ends.end), a <= b else { return false }
-    span = a...b
-    return true
+  /// Whether `a` lies at or before `b`: AXTextMarkerRangeForUnorderedTextMarkers gives the two back in document order
+  /// (Chromium by its positions' order, WebKit by its markers'), so the range's start is `a` or `b`. A place only, never
+  /// a text or a length. Nil where the reply is neither order of the two.
+  private func atOrBefore(_ a: CFTypeRef, _ b: CFTypeRef) throws -> Bool? {
+    guard let r = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)), let s = symbols.start(r), let e = symbols.end(r) else { return nil }
+    if CFEqual(s, a), CFEqual(e, b) { return true }
+    if CFEqual(s, b), CFEqual(e, a) { return false }
+    return nil
   }
-  /// Whether `marker` lies inside the field: one of its ends, or its index inside their span.
-  func inside(_ marker: CFTypeRef) throws -> Bool {
-    if let ends, CFEqual(marker, ends.start) || CFEqual(marker, ends.end) { return true }
-    if insideKnown.contains(where: { CFEqual($0, marker) }) { return true }
-    guard let span, let i = try index(marker), span.contains(i) else { return false }
-    insideKnown.append(marker)
-    return true
+  /// Whether the app gives two markers back in document order: the field's own ends, asked end first, come back start
+  /// first. False where they do not, and then nothing but those ends is held inside (the route builds nothing).
+  func establishOrder() throws -> Bool {
+    guard let ends, let endFirst = try atOrBefore(ends.end, ends.start) else { return false }
+    ordering = !endFirst
+    return ordering
   }
+  /// Where a marker lies against the field: before its start, inside (its ends included), after its end, or unknown
+  /// (the order not shown). A marker the field does not give itself is placed by two orders against its ends.
+  enum Side { case before, inside, after, unknown }
+  func side(_ marker: CFTypeRef) throws -> Side {
+    if let ends, CFEqual(marker, ends.start) || CFEqual(marker, ends.end) { return .inside }
+    if insideKnown.contains(where: { CFEqual($0, marker) }) { return .inside }
+    guard ordering, let ends else { return .unknown }
+    switch try atOrBefore(ends.start, marker) {
+    case nil: return .unknown
+    case false?: return .before
+    case true?: break
+    }
+    switch try atOrBefore(marker, ends.end) {
+    case nil: return .unknown
+    case false?: return .after
+    case true?: insideKnown.append(marker); return .inside
+    }
+  }
+  /// Whether `marker` lies inside the field (`side`).
+  func inside(_ marker: CFTypeRef) throws -> Bool { try side(marker) == .inside }
   /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise.
   func text(_ range: CFTypeRef) throws -> String? {
     guard let a = symbols.start(range), let b = symbols.end(range), try inside(a), try inside(b) else { return nil }
@@ -189,9 +214,9 @@ final class MarkerField {
     if let ends, CFEqual(marker, ends.start) { return nil }
     return try inside(marker) ? self.marker(try read("AXPreviousTextMarkerForTextMarker", marker)) : nil
   }
-  /// Index `index`'s marker, only inside the field's span.
+  /// Index `index`'s marker (AXTextMarkerForIndex): a place, held against the field (`side`) before any read passes it.
   func marker(forIndex index: Int) throws -> CFTypeRef? {
-    guard span?.contains(index) == true else { return nil }
+    guard index >= 0 else { return nil }
     return marker(try read("AXTextMarkerForIndex", NSNumber(value: index)))
   }
   func paragraphRange(_ marker: CFTypeRef) throws -> CFTypeRef? { try inside(marker) ? range(try read("AXParagraphTextMarkerRangeForTextMarker", marker)) : nil }
@@ -407,36 +432,38 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
 struct MarkerNotLocated: Error, Equatable {}
 
 /// Markers of the field found by their offset in its marker text (ruling 2 of the #715 entry): the index's nearest
-/// marker (AXTextMarkerForIndex, which counts from the document's start in both engines, in other units in each: so it
-/// is searched by the length of the field's marker text up to each index's marker, galloping from the field's own
-/// index, inside the field's span only), then a bounded walk by AXNextTextMarkerForTextMarker, each step's text length
-/// read; every marker it gives is held to its offset by the field's marker text up to it. No read reaches before the
-/// field's start (the high review of 3a745f14..3eb958a7: it read the document from its start). Index search alone
-/// drifts in Chromium (a unit between fields, and no marker found at some offsets in the spike's run 4); the walk alone
-/// is linear in the offset.
+/// marker (AXTextMarkerForIndex, which counts from the document's start in both engines, in other units in each), found
+/// by a galloping search over the index whose every probe is first placed against the field (`MarkerField.side`: before
+/// it, inside, or after) and, inside, measured by the length of the field's marker text up to it; then a bounded walk by
+/// AXNextTextMarkerForTextMarker, each step's text length read. No read reaches before the field's start or past its end
+/// (the high review of 3a745f14..3eb958a7: the search read the document from its start). Index search alone drifts in
+/// Chromium (a unit between fields, and no marker found at some offsets in the spike's run 4); the walk alone is linear
+/// in the offset.
 final class MarkerLocator {
   let field: MarkerField
   let fieldStart: CFTypeRef
   let fieldEnd: CFTypeRef
-  /// The field's span in the index space (`MarkerField.establishSpan`).
-  let span: ClosedRange<Int>
   /// The field's marker-text length.
   let count: Int
-  static let probeLimit = 48
+  static let probeLimit = 64
   static let stepLimit = 32
   private(set) var probes = 0
   private(set) var steps = 0
-  private var probed: [Int: (marker: CFTypeRef, offset: Int)] = [:]
-  private var missing: Set<Int> = []
+  /// Where the index counts the field's start, as the search has found it: the field's own AXIndexForTextMarker at first
+  /// (a hint), then each inside probe's index less its offset.
+  private var anchor: Int
+  private enum Probe { case before, inside(CFTypeRef, Int), after }
+  private var probed: [Int: Probe] = [:]
 
-  /// Nil until the field's ends and span are read (`MarkerField.fieldRange`, `establishSpan`).
-  init?(field: MarkerField, count: Int) {
-    guard let ends = field.ends, let span = field.span else { return nil }
+  /// Nil until the field's ends are read and its markers shown to come back in order (`MarkerField.fieldRange`,
+  /// `establishOrder`).
+  init?(field: MarkerField, count: Int) throws {
+    guard let ends = field.ends, field.ordering else { return nil }
     self.field = field
     fieldStart = ends.start
     fieldEnd = ends.end
-    self.span = span
     self.count = count
+    anchor = max(0, try field.index(ends.start) ?? 0)
   }
 
   /// A marker's offset in the field's marker text, read as the length of that text up to it; nil for a marker outside
@@ -446,45 +473,56 @@ final class MarkerLocator {
     return try field.text(from: fieldStart, to: marker)?.utf16.count
   }
 
-  /// Index `i`'s marker and its offset from the field's start, by the field's marker text up to it; nil outside the
-  /// field's span, or where the index gives no marker inside the field.
-  private func probe(_ i: Int) throws -> (marker: CFTypeRef, offset: Int)? {
+  /// Index `i`'s marker placed against the field, and inside it its offset from the field's start; a probe that gives no
+  /// marker, or one placed nowhere, counts as after.
+  private func probe(_ i: Int) throws -> Probe {
+    if i < 0 { return .before }
     if let known = probed[i] { return known }
-    if missing.contains(i) || !span.contains(i) { return nil }
     guard probes < Self.probeLimit else { throw MarkerNotLocated() }
     probes += 1
-    guard let marker = try field.marker(forIndex: i), let offset = try fieldOffset(marker) else {
-      missing.insert(i)
-      return nil
+    var found = Probe.after
+    if let marker = try field.marker(forIndex: i) {
+      switch try field.side(marker) {
+      case .before: found = .before
+      case .inside:
+        if let offset = try fieldOffset(marker) {
+          found = .inside(marker, offset)
+          anchor = i - offset
+        }
+      case .after, .unknown: break
+      }
     }
-    let found = (marker: marker, offset: offset)
     probed[i] = found
     return found
   }
 
-  /// The index's marker with the greatest offset not past `t`: galloping from the field's own index plus `t` (the index
-  /// counts marker-text units in Chromium, give or take a unit; fewer in WebKit, whose list markers it does not count),
-  /// then halving, inside the field's span; the field's start when no index there is at or before `t`.
+  /// The index's marker with the greatest offset not past `t`: galloping from where the index counts `t` (the anchor
+  /// plus `t`: Chromium's index counts marker-text units, give or take a unit; WebKit's fewer, not its list markers),
+  /// then halving; the field's start when no index gives an inside marker at or before `t`.
   func floor(_ t: Int) throws -> (marker: CFTypeRef, offset: Int)? {
-    func within(_ i: Int) throws -> Bool { try probe(i).map { $0.offset <= t } ?? false }
-    let lowest = span.lowerBound, highest = span.upperBound
-    let guess = min(highest, lowest + max(0, t))
+    func within(_ i: Int) throws -> Bool {
+      switch try probe(i) {
+      case .before: return true
+      case .inside(_, let offset): return offset <= t
+      case .after: return false
+      }
+    }
+    let guess = max(0, anchor + max(0, t))
     var low: Int, high: Int
     if try within(guess) {
       low = guess
       var step = 1
       while true {
         let next = low + step
-        guard next <= highest else { high = highest + 1; break }
         if try within(next) { low = next; step *= 2 } else { high = next; break }
       }
     } else {
       high = guess
       var step = 1
       while true {
-        let next = max(lowest, high - step)
+        let next = high - step
+        if next < 0 { low = -1; break }
         if try within(next) { low = next; break }
-        guard next > lowest else { return (fieldStart, 0) }
         high = next
         step *= 2
       }
@@ -493,7 +531,8 @@ final class MarkerLocator {
       let middle = (low + high) / 2
       if try within(middle) { low = middle } else { high = middle }
     }
-    return try probe(low)
+    if case let .inside(marker, offset) = try probe(low) { return (marker, offset) }
+    return (fieldStart, 0)
   }
 
   /// The marker reached at exactly offset `t` walking on from `from`, each step's length read; nil when a step passes `t`.
@@ -756,8 +795,8 @@ struct MarkerSelectRecord: Equatable {
   }
 }
 
-/// Why the route built nothing (the record's `miss`): the field's marker text was not the plan's, or its range or its
-/// span in the index space could not be read (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
+/// Why the route built nothing (the record's `miss`): the field's marker text was not the plan's, or its range could not
+/// be read, or its markers did not come back in order (`field`); a walk or search ran past its bound (`bound`); the start or the end could not
 /// be built (`start`, `end`); no range of the two, or no text of it, was read (`range`); its text was not the plan's
 /// (`text`).
 enum MarkerBuildMiss: Equatable {
@@ -789,7 +828,7 @@ enum MarkerRouteOutcome {
 }
 
 /// The marker route after the focus (`MarkerPlan` made before it): the field's own range and marker text read again (a
-/// field whose marker text changed is not built), the field's span in the index space, the edges built (`buildMarkers`), the range
+/// field whose marker text changed is not built), its markers' order shown (`establishOrder`), the edges built (`buildMarkers`), the range
 /// written as AXSelectedTextMarkerRange (`write`, classified just before it), then read back; for a caret, the collapsed
 /// range at the start or the end written after the text confirmed and read back at its place. Throws `MarkerFieldClosed`
 /// the moment the field classifies closed, whatever the step, with no marker call after it.
@@ -799,7 +838,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   var record = MarkerSelectRecord(start: plan.start, end: plan.end, beside: (plan.startBeside, plan.endBeside))
   func finish() -> MarkerSelectRecord { record.calls = field.calls; return record }
   guard let fieldRange = try field.fieldRange(), let text = try field.text(fieldRange), Array(text.utf16) == plan.marker,
-        try field.establishSpan(), let locator = MarkerLocator(field: field, count: plan.marker.count) else {
+        try field.establishOrder(), let locator = try MarkerLocator(field: field, count: plan.marker.count) else {
     record.buildMs = now() - started
     record.miss = .field
     return .unbuilt(finish())

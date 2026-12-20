@@ -556,8 +556,12 @@ final class FakeMarkerText {
   var drift = 0
   /// AXTextMarkerForIndex gives a marker only every `stride` units (WebKit's index skips a list marker's units).
   var stride = 1
-  /// AXIndexForTextMarker answers.
+  /// AXIndexForTextMarker answers, counting `indexShift` units more than AXTextMarkerForIndex does (Chromium's and
+  /// WebKit's two counts differ, run 50555244596).
   var indexes = true
+  var indexShift = 0
+  /// AXTextMarkerRangeForUnorderedTextMarkers gives the two markers back in document order (else as given).
+  var ordersMarkers = true
   /// AXParagraphTextMarkerRangeForTextMarker and AXNextLineEndTextMarkerForTextMarker answer.
   var paragraphs = true
   var lineEnds = true
@@ -698,7 +702,7 @@ final class FakeMarkerText {
     case "AXNextTextMarkerForTextMarker": return place(parameter).flatMap(next).map(marker)
     case "AXPreviousTextMarkerForTextMarker": return place(parameter).flatMap(previous).map(marker)
     case "AXTextMarkerForIndex": return (parameter as? NSNumber).flatMap { place(at: ($0.intValue + drift) / stride * stride) }.map(marker)
-    case "AXIndexForTextMarker": return indexes ? place(parameter).map { NSNumber(value: index(of: $0)) } : nil
+    case "AXIndexForTextMarker": return indexes ? place(parameter).map { NSNumber(value: index(of: $0) + indexShift) } : nil
     case "AXParagraphTextMarkerRangeForTextMarker", "AXLineTextMarkerRangeForTextMarker":
       guard name == "AXLineTextMarkerRangeForTextMarker" || paragraphs, let p = place(parameter) else { return nil }
       return [marker(Place(block: p.block, offset: 0)), marker(Place(block: p.block, offset: blocks[p.block].count))] as CFArray
@@ -708,7 +712,7 @@ final class FakeMarkerText {
     case "AXLengthForTextMarkerRange": return ends(parameter).map { NSNumber(value: abs(offset($0.1) - offset($0.0))) }
     case "AXTextMarkerRangeForUnorderedTextMarkers":
       guard let pair = parameter as? [CFTypeRef], pair.count == 2, let a = place(pair[0]), let b = place(pair[1]) else { return nil }
-      return (offset(a) <= offset(b) ? [pair[0], pair[1]] : [pair[1], pair[0]]) as CFArray
+      return (!ordersMarkers || offset(a) <= offset(b) ? [pair[0], pair[1]] : [pair[1], pair[0]]) as CFArray
     default: return nil
     }
   }
@@ -885,19 +889,22 @@ extension SelectTextReadbackTests {
   // The walk.
 
   func testTheIndexsNearestMarkerIsWalkedToTheOffset() throws {
-    for drift in [0, 1, -1, 3, -6] {
+    // The field's own index is only the search's first guess: AXIndexForTextMarker's count can differ from the index's.
+    for (drift, shift) in [(0, 0), (1, 0), (-1, 0), (3, 0), (-6, 0), (0, 40), (0, -40), (1, 400)] {
       let fake = FakeMarkerText(.chromium, field: markerDoc)
       fake.drift = drift
+      fake.indexShift = shift
       let field = MarkerField(fake.ax)
       XCTAssertNotNil(try field.fieldRange())
-      XCTAssertTrue(try field.establishSpan())
-      let locator = try XCTUnwrap(MarkerLocator(field: field, count: fake.markerText.utf16.count))
-      XCTAssertEqual(locator.span.lowerBound, 5, "\"Title\" before the field")
+      XCTAssertTrue(try field.establishOrder())
+      let locator = try XCTUnwrap(try MarkerLocator(field: field, count: fake.markerText.utf16.count))
       let k = (fake.markerText as NSString).range(of: "core team").location
       let at = try locator.at(k)
-      XCTAssertEqual(fake.place(at), Place(block: 2, offset: 12), "drift \(drift)")
-      XCTAssertEqual(fake.place(try locator.reach(k + 9)), Place(block: 2, offset: 21), "drift \(drift)")
-      XCTAssertLessThanOrEqual(locator.probes, 12, "drift \(drift): galloping, not a sweep")
+      XCTAssertEqual(fake.place(at), Place(block: 2, offset: 12), "drift \(drift), shift \(shift)")
+      let first = locator.probes
+      XCTAssertLessThanOrEqual(first, shift == 0 ? 12 : 24, "drift \(drift), shift \(shift): galloping, not a sweep")
+      XCTAssertEqual(fake.place(try locator.reach(k + 9)), Place(block: 2, offset: 21), "drift \(drift), shift \(shift)")
+      XCTAssertLessThanOrEqual(locator.probes - first, 8, "drift \(drift), shift \(shift): the search starts again where the index counts the field")
       XCTAssertLessThanOrEqual(locator.steps, 2, "drift \(drift)")
       XCTAssertEqual(try locator.at(0).flatMap(fake.place), Place(block: 1, offset: 0), "the field's own start")
       XCTAssertNil(try locator.at(fake.markerText.utf16.count + 1))
@@ -908,8 +915,8 @@ extension SelectTextReadbackTests {
     let locator = { (fake: FakeMarkerText) throws -> MarkerLocator in
       let field = MarkerField(fake.ax)
       _ = try field.fieldRange()
-      _ = try field.establishSpan()
-      return try XCTUnwrap(MarkerLocator(field: field, count: fake.markerText.utf16.count))
+      _ = try field.establishOrder()
+      return try XCTUnwrap(try MarkerLocator(field: field, count: fake.markerText.utf16.count))
     }
     // Every index past the document's end: the search halves down to the field's start within its bound, and the walk
     // from there passes its own.
@@ -917,7 +924,7 @@ extension SelectTextReadbackTests {
     past.drift = 10_000
     let searched = try locator(past)
     XCTAssertThrowsError(try searched.at(120)) { XCTAssertTrue($0 is MarkerNotLocated) }
-    XCTAssertLessThanOrEqual(searched.probes, 12)
+    XCTAssertLessThanOrEqual(searched.probes, 16)
     // An index with a marker only every 64 units: the walk from its nearest marker would pass its bound.
     let sparse = FakeMarkerText(.chromium, field: markerDoc)
     sparse.stride = 64
@@ -1057,7 +1064,7 @@ extension SelectTextReadbackTests {
     let fake = FakeMarkerText(.chromium, field: markerDoc)
     let field = MarkerField(fake.ax)
     _ = try field.fieldRange()
-    XCTAssertTrue(try field.establishSpan())
+    XCTAssertTrue(try field.establishOrder())
     let a = fake.marker(Place(block: 2, offset: 12)), b = fake.marker(Place(block: 2, offset: 21))
     // Chromium's reads: other markers ("m|block|offset|99") for the places.
     let fresh = { (p: Place) in "m|\(p.block)|\(p.offset)|99" as CFString }
@@ -1174,21 +1181,21 @@ extension SelectTextReadbackTests {
   }
 
   func testNoMarkerReadReachesAPasswordFieldBeforeTheEditor() throws {
-    // Block 0 stands for a password field above the editor in the same document: no read takes a place in it or a range
-    // with an end there, and no walk, paragraph or line read starts there. Only the index, where it drifts, gives a place
-    // there, which its own index read holds outside (a number, no text) and nothing is passed.
-    let positionOnly: Set<String> = ["AXTextMarkerForIndex", "AXIndexForTextMarker"]
+    // Block 0 stands for a password field above the editor in the same document: no text, length, walk, paragraph or
+    // line read takes a place in it or a range with an end there. Only the index gives a place there (the search's
+    // probes, drifting or not), which the order against the field's start holds outside: a place, never its text.
+    let positionOnly: Set<String> = ["AXTextMarkerForIndex", "AXIndexForTextMarker", "AXTextMarkerRangeForUnorderedTextMarkers"]
     for kind in [FakeMarkerText.Kind.chromium, .webkit] {
-      for drift in [0, 1, -1, -6] {
+      for (drift, shift) in [(0, 0), (1, 0), (-1, 0), (-6, 0), (0, 60), (-1, -60)] {
         for (text, type) in [("Quarterly", TextSelectionType.text), ("Quarterly plan", .text), ("Quarterly", .cursorBefore), ("core team", .text),
                              ("\nThen", .text), ("thumbs", .cursorAfter)] {
           let fake = FakeMarkerText(kind, field: markerDoc, before: "hunter2 secret")
           fake.drift = drift
-          let at = "\(kind), drift \(drift): \(text) (\(type))"
+          fake.indexShift = shift
+          let at = "\(kind), drift \(drift), shift \(shift): \(text) (\(type))"
           let outcome = try route(fake, text, type: type)
           XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
           XCTAssertEqual(fake.reachedBefore.filter { !positionOnly.contains($0) }, [], at)
-          if drift >= 0 { XCTAssertEqual(fake.reachedBefore, [], at) }
         }
       }
     }
@@ -1196,7 +1203,7 @@ extension SelectTextReadbackTests {
     let fake = FakeMarkerText(.chromium, field: markerDoc, before: "hunter2 secret")
     let field = MarkerField(fake.ax)
     _ = try field.fieldRange()
-    XCTAssertTrue(try field.establishSpan())
+    XCTAssertTrue(try field.establishOrder())
     let secret = fake.marker(Place(block: 0, offset: 2)), start = try XCTUnwrap(field.ends?.start), end = try XCTUnwrap(field.ends?.end)
     let asked = fake.asked.count
     XCTAssertNil(try field.text(from: secret, to: start))
@@ -1205,17 +1212,20 @@ extension SelectTextReadbackTests {
     XCTAssertNil(try field.next(end))
     XCTAssertNil(try field.samePlace(secret, start))
     XCTAssertNil(try field.lineRange(secret))
-    XCTAssertNil(try field.marker(forIndex: 2))
-    XCTAssertEqual(fake.asked[asked...].filter { $0 != "AXIndexForTextMarker" }, [], "only the index reads that hold it outside")
+    XCTAssertEqual(try field.side(try XCTUnwrap(try field.marker(forIndex: 2))), .before)
+    XCTAssertEqual(fake.asked[asked...].filter { !positionOnly.contains($0) }, [], "only the orders that hold it outside")
     XCTAssertFalse(fake.reachedBefore.isEmpty, "the log sees them")
     XCTAssertTrue(fake.reachedBefore.allSatisfy(positionOnly.contains))
-    // A field whose index cannot be read builds nothing and writes nothing.
+    // The field's own index is a hint only; markers that do not come back in order hold nothing inside: nothing built.
     let unindexed = FakeMarkerText(.chromium, field: markerDoc)
     unindexed.indexes = false
-    let outcome = try route(unindexed, "beta step")
+    XCTAssertEqual(check(try route(unindexed, "beta step")), .confirmed)
+    let unordered = FakeMarkerText(.chromium, field: markerDoc)
+    unordered.ordersMarkers = false
+    let outcome = try route(unordered, "beta step")
     guard case .unbuilt = outcome else { return XCTFail("\(String(describing: outcome))") }
     XCTAssertEqual(record(outcome)?.miss, .field)
-    XCTAssertEqual(unindexed.writes, 0)
+    XCTAssertEqual(unordered.writes, 0)
   }
 
   func testTheTypingGuardHoldsWhenNoRangeReadsBack() {

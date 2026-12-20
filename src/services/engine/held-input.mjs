@@ -40,7 +40,7 @@ export function checkGestureRequest(method, args) {
   if ((method !== 'click' && method !== 'press_key') || !Array.isArray(args)) return;
   for (const input of args) {
     if (input == null) continue;
-    if (Object.hasOwn(input, 'duration_ms') || Object.hasOwn(input, 'durationMs') || (method === 'click' && Object.hasOwn(input, 'key'))) {
+    if (Object.hasOwn(input, 'duration') || Object.hasOwn(input, 'duration_ms') || Object.hasOwn(input, 'durationMs') || (method === 'click' && Object.hasOwn(input, 'key'))) {
       throw new Error(method === 'click' ? 'Use modified_click for a modifier or a duration' : 'Use held_press_key for a duration');
     }
   }

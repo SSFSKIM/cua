@@ -36,6 +36,11 @@ function gestureOptions(options, click) {
   return fields;
 }
 
+// A duration from another API is still intent to hold; never silently send an ordinary tap.
+function hasHoldOption(options) {
+  return options?.durationMs !== undefined || options?.duration_ms !== undefined || options?.duration !== undefined;
+}
+
 function clickTarget(target) {
   return Array.isArray(target) ? {x: target[0], y: target[1]} : {element_index: target};
 }
@@ -68,7 +73,7 @@ export function bind_mac_app(sky, app) {
       return sky.paste({app, text: value, format});
     },
     click(target, options) {
-      if (options?.key !== undefined || options?.durationMs !== undefined || options?.duration_ms !== undefined) {
+      if (options?.key !== undefined || hasHoldOption(options)) {
         throw new Error('Use modifiedClick for a modifier or a duration');
       }
       const request = {app, ...clickTarget(target)};
@@ -88,7 +93,7 @@ export function bind_mac_app(sky, app) {
       return sky.drag({app, from_x: fromX, from_y: fromY, to_x: toX, to_y: toY});
     },
     pressKey(key, options = undefined) {
-      if (options?.durationMs !== undefined || options?.duration_ms !== undefined) throw new Error('Use holdKey for a duration');
+      if (hasHoldOption(options)) throw new Error('Use holdKey for a duration');
       return sky.press_key({app, key});
     },
     async holdKey(key, options) {

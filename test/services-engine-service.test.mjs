@@ -373,6 +373,8 @@ test('#721: neither misspelled options nor an attempted overload silently send a
     () => app.modifiedClick(1, {key: 'cmd', clickCount: 2}), () => app.modifiedClick(1, {key: 'cmd', duration_ms: 1}),
     () => app.modifiedClick([2, 3, 4], {key: 'ctrl'}), () => app.holdKey('a', {durationMs: 1, key: 'b'}),
     () => app.click(1, {key: 'cmd'}), () => app.click(1, {durationMs: 300}), () => app.pressKey('a', {durationMs: 300}),
+    () => app.click(1, {duration: 300}), () => app.pressKey('a', {duration: 300}),
+    () => sky.click({...raw, element_index: 1, duration: 300}), () => sky.press_key({...raw, key: 'a', duration: 300}),
     () => sky.click({...raw, element_index: 1, key: 'cmd'}), () => sky.press_key({...raw, key: 'a', duration_ms: 300}),
     () => sky.click({...raw, element_index: 1}, {key: 'cmd'}), () => sky.press_key({...raw, key: 'a'}, {durationMs: 1}),
   ]) await assert.rejects(async () => invoke());

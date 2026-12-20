@@ -9,6 +9,24 @@ private func unverifiedPoint(_ check: StaticString) -> EngineError {
     "Cannot verify the recorded click target (\(check)). Observe the app again.")
 }
 
+private func displayBounds(at point: CGPoint) -> CGRect? {
+  var id = CGDirectDisplayID(), count: UInt32 = 0
+  guard CGGetDisplaysWithPoint(point, 1, &id, &count) == .success, count == 1 else { return nil }
+  return CGDisplayBounds(id)
+}
+
+/// AppKit hit-tests a real mouse down, not a window's bounding rectangle. Its screen
+/// points are bottom-up relative to the primary display, unlike AX and WindowServer.
+private func mouseDownWindow(at point: CGPoint) -> CGWindowID? {
+  onMain {
+    MainActor.assumeIsolated {
+      guard let height = NSScreen.screens.first?.frame.maxY else { return nil }
+      let p = CGPoint(x: point.x, y: height - point.y)
+      return CGWindowID(exactly: NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: 0))
+    }
+  }
+}
+
 /// A posted point needs positive agreement. The ordinary guard also has permissive outcomes
 /// (nothing recorded, no hit, replacement, hit in the same control); none authorizes this pair.
 struct HeldPoint<Element: Equatable> {
@@ -21,7 +39,9 @@ struct HeldPoint<Element: Equatable> {
   let pid: pid_t
 
   func refusal(hit: Element?, systemHit: Element?, role liveRole: String?, publicPid: pid_t, actualPid: pid_t?,
-               frame liveFrame: CGRect?, windows: [ListedWindow], engine: pid_t) -> StaticString? {
+               frame liveFrame: CGRect?, windows: [ListedWindow], engine: pid_t,
+               systemDock: (pid_t) -> Bool = { _ in false }, display: (CGPoint) -> CGRect? = { _ in nil },
+               mouseWindow: (CGPoint) -> CGWindowID? = { _ in nil }) -> StaticString? {
     guard hit == element else { return "app hit alignment" }
     guard systemHit == element else { return "system hit alignment" }
     guard pid > 0, pid == publicPid else { return "hit owner" }
@@ -30,8 +50,17 @@ struct HeldPoint<Element: Equatable> {
     guard frame == liveFrame else { return "hit geometry" }
     guard frame.contains(point), windowFrame.contains(point) else { return "point outside target" }
     guard window != 0, windows.lazy.filter({ $0.number == window }).count == 1 else { return "window listing" }
-    guard let top = windows.first(where: { $0.owner != engine && $0.alpha > 0 && $0.bounds.contains(point) }),
-          top.number == window else { return "window order" }
+    // The Dock can list a display-sized surface even over unrelated controls. Never
+    // infer pass-through from level, geometry or AX alone. Check every other cover.
+    var skippedDock = false
+    let top = windows.first { candidate in
+      guard candidate.owner != engine, candidate.alpha > 0, candidate.bounds.contains(point) else { return false }
+      guard candidate.layer == 20, systemDock(candidate.owner), display(point) == candidate.bounds else { return true }
+      skippedDock = true
+      return false
+    }
+    guard let top, top.number == window else { return "window order" }
+    if skippedDock, mouseWindow(point) != window { return "mouse down window" }
     guard top.owner == pid, top.layer == 0 else { return "window owner or layer" }
     guard top.bounds == windowFrame else { return "listed window geometry" }
     return nil
@@ -164,7 +193,9 @@ extension Engine {
     if let reason = expected.refusal(hit: ElementKey(element: hit), systemHit: systemHit.map { ElementKey(element: $0) },
                                      role: attribute(hit, kAXRoleAttribute) as? String, publicPid: pid(of: hit),
                                      actualPid: keyTargetReads.actualPid?(hit), frame: frame(of: hit),
-                                     windows: onScreenWindowList(), engine: getpid()) { throw unverifiedPoint(reason) }
+                                     windows: onScreenWindowList(), engine: getpid(),
+                                     systemDock: { executablePath(of: $0) == "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock" },
+                                     display: displayBounds(at:), mouseWindow: mouseDownWindow(at:)) { throw unverifiedPoint(reason) }
   }
 
   func performHeld(_ gesture: HeldInput, args: [String: Any], context: ExecutionContext, app target: ResolvedApp?) throws -> Any {

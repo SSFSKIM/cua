@@ -259,6 +259,29 @@ final class HeldInputTests: XCTestCase {
     XCTAssertFalse(check(list: [window, window]))
   }
 
+  func testOnlyTheSystemDockBackingCanPassThroughAnAlreadyVerifiedHit() {
+    let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
+    let window = ListedWindow(number: 33, owner: 42, layer: 0, bounds: CGRect(x: 24, y: 56, width: 300, height: 212))
+    let dock = ListedWindow(number: 18, owner: 7, layer: 20, bounds: display)
+    let target = HeldPoint(element: 5, role: "AXButton", frame: window.bounds, point: CGPoint(x: 100, y: 120),
+                           window: 33, windowFrame: window.bounds, pid: 42)
+    func accepted(_ above: [ListedWindow], hit: Int? = 5, down: CGWindowID? = 33) -> Bool {
+      target.refusal(hit: 5, systemHit: hit, role: "AXButton", publicPid: 42, actualPid: 42, frame: window.bounds,
+                     windows: above + [window], engine: 71, systemDock: { $0 == 7 }, display: { _ in display },
+                     mouseWindow: { _ in down }) == nil
+    }
+    XCTAssertTrue(accepted([dock]))
+    XCTAssertFalse(accepted([dock], down: nil))
+    XCTAssertFalse(accepted([dock], down: dock.number))
+    XCTAssertFalse(accepted([dock], hit: nil))
+    XCTAssertFalse(accepted([dock], hit: 6))
+    let foreign = ListedWindow(number: 19, owner: 8, layer: 20, bounds: display)
+    XCTAssertFalse(accepted([foreign]))
+    XCTAssertFalse(accepted([dock, foreign]))
+    XCTAssertFalse(accepted([ListedWindow(number: 18, owner: 7, layer: 20, bounds: window.bounds)]))
+    XCTAssertFalse(accepted([ListedWindow(number: 18, owner: 7, layer: 8, bounds: display)]))
+  }
+
   func testOnlySingleBoundedGesturesReachPreparation() throws {
     func click(_ options: [String: Any]) throws -> HeldInput {
       try HeldInput(method: "modified_click", args: options.merging(["x": 3, "y": 4]) { given, _ in given }, lineage: "last")

@@ -135,7 +135,8 @@ async function exercise(host, report, log) {
     const frame = windows[at].bounds;
     // No titles or other app identities. Distinguish a covered fixture from a mismatched target.
     const above = windows.slice(0, at).filter(w => overlaps(w.bounds, frame))
-      .map(w => ({layer: w.layer, bounds: w.bounds, own: w.ownerPid === ready.pid}));
+      .map(w => ({layer: w.layer, bounds: w.bounds, own: w.ownerPid === ready.pid,
+        dock: w.ownerBundleId === 'com.apple.dock', windowServer: w.ownerName === 'Window Server'}));
     report.placement.push({name, frame, above});
   }
   const refused = [];

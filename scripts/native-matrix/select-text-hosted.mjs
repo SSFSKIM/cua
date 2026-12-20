@@ -503,6 +503,14 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
       failures.push(`${at} refused, but the editor's selection ${selectionKept(r) === false ? 'changed' : 'was not read before and after'}`);
     }
   }
+  // The tie editor's rows met a tie on each Chromium lane in front (the final check of 4892f8aa..71eac3cc): rows whose
+  // edges never had a marker at the field's end's place by the order tested nothing of the rule that holds such a
+  // marker inside or outside by its element. Run 50582184847 met them held inside only; one held outside is counted too.
+  const cases = caseEvidence(branch);
+  for (const lane of CHROMIUM_RICH.lanes) {
+    const tie = cases[`${lane}/front`]?.tie;
+    if (tie?.rows > 0 && tie.inside + tie.outside === 0) failures.push(`branch: ${lane}/front: the tie editor's ${tie.rows} rows met no tie at the field's ends`);
+  }
   return {pass: failures.length === 0, failures, main: m, pr214: p, branch: b, lifted: liftedTally(pr214, branch)};
 }
 

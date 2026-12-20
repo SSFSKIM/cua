@@ -305,4 +305,11 @@ test('the last re-review\'s rows: the passwords around an editor, the bold moved
   const cases = caseEvidence(report([tieRow(atStart, 0, 8, {answer: tied}), tieRow(atEnd, 14, 26), boldRow(12, 15, {answer: unconfirmed})]));
   assert.deepEqual(cases['chrome/front'], {tie: {rows: 2, confirmed: 2, tied: 1, inside: 1, outside: 2}, confirmedMarkers: 2, noRange: 1, bold: {}, bare: {}});
   assert.deepEqual(cases['safari/front'].bold, {'selectUnconfirmed/right': 1});
+  // On a Chromium lane in front, the tie rows must have met a tie: rows that met none tested nothing of the rule.
+  const untied = /chrome\/front: the tie editor's 2 rows met no tie/;
+  assert.match(judge([tieRow(atStart, 0, 8), tieRow(atEnd, 14, 26)]).failures.join('\n'), untied);
+  assert.doesNotMatch(judge([tieRow(atStart, 0, 8, {answer: tied}), tieRow(atEnd, 14, 26)]).failures.join('\n'), /met no tie/);
+  const outsideOnly = {...tied, meta: {selectReadback: {...tied.meta.selectReadback, markers: {ties: {inside: 0, outside: 1}}}}};
+  assert.doesNotMatch(judge([tieRow(atStart, 0, 8, {answer: outsideOnly})]).failures.join('\n'), /met no tie/);
+  assert.doesNotMatch(judge([tieRow(atStart, 0, 8, {lane: 'safari'})]).failures.join('\n'), /met no tie/, 'WebKit counts a unit between blocks: no tie due');
 });

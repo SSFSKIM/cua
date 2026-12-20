@@ -1394,3 +1394,14 @@ the sentence ending "the result's text says the selection could not be confirmed
 The fallback it names for that case and for any `selectUnconfirmed` is the click and keys the dispatch gate
 `select-text-fallback` measured (#214), with the check before typing; the occurrence clause of #214's wording is gone
 with the Safari answers it described.
+
+### Table 3 amendment (2026-12-20, #719)
+
+#719 (the own native engine spec's Decision Log, the #719 entry, under ruling 1ea561bc:1708 as the #214 entry's
+amendment for #719 extends it) has `typeText`'s read-back on cua's macOS engine place Safari's selection in its rich
+text past the first paragraph by the field's own text markers, so text typed there reads back as anywhere else, a
+typed line break as the new paragraph Safari shows. A `{{secret:…}}` never takes that path and keeps its answer there,
+and the first paragraph asks no marker, so a line break typed in it still reads as a mismatch. #716's sentence now
+reads:
+
+> `typeText` then reads its text back in rich text as anywhere else, in a Chromium-based app and in Safari, except in two places in Safari's rich text, where it fails with `typeUnconfirmed` although the text may have gone in right: a `{{secret:…}}` past its first paragraph, and text with a line break typed in its first paragraph; observe the field there, as for any `typeUnconfirmed`, before typing again.

@@ -544,11 +544,13 @@ extension Engine {
     let name = String((requestApp ?? app.appPath).prefix(1024))
     guard let now = intervention.drive(pid, connection: connection.id) else { return .off(app: name) }
     let monitor = intervention
-    let cleared = connection.markDriven(app.key, now: now)
-    connection.driveProcesses(app.key, [pid])
-    // Read on every check, so a target's process registered after the guard was made (`actionTargets`) counts in flight.
+    // Keep the identity we marked driven: rebuilding app.key queries NSRunningApplication per typed unit (#731).
+    let key = app.key
+    let cleared = connection.markDriven(key, now: now)
+    connection.driveProcesses(key, [pid])
+    // Re-read the process set, so a target registered after the guard was made (`actionTargets`) counts in flight.
     var guarding = InterventionGuard.reading(app: name, cleared: cleared, now: unixMilliseconds()) {
-      monitor.ledger.lastEvent(among: connection.interventionProcesses[app.key] ?? [pid])
+      monitor.ledger.lastEvent(among: connection.interventionProcesses[key] ?? [pid])
     }
     guarding.covered = { monitor.covers(cleared) }
     return guarding

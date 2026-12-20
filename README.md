@@ -483,6 +483,12 @@ With `CUA_REPL_HOST` unset or empty, the defaults are:
 
 Either host runs cua's own browser service with the browser surface (Chrome).
 
+With both surfaces on cua's own macOS host and engine, `cua.getState()` gives the native app list five seconds,
+including engine startup. If the list takes longer or an older engine cannot isolate the lookup, the result still
+includes the browser inventory, with `apps: []` and a reason in `errors`. That does not mean no apps are running.
+Browser reads have their own deadlines. Concurrent calls share the lookup; a late result is discarded. Use
+`cua.listApps()` when the native list matters. Explicit listing and computer-only sessions keep their usual deadlines.
+
 **Native engine (macOS).** A macOS computer session drives cua's own engine, `cua Engine.app` built from
 `native/engine/` (#117, `docs/doperpowers/specs/2026-10-18-own-native-engine-design.md`), unless something selects the
 vendor's: `CUA_NATIVE_ENGINE` in the server's environment, else `"engine"` in `~/.config/cua/engine.json` (Configuration).

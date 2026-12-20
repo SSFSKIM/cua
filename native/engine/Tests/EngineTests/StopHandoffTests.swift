@@ -55,7 +55,10 @@ final class StopHandoffTests: XCTestCase {
     let pending = try XCTUnwrap(try scoped("get_app_state") as? PendingResponse)
     XCTAssertEqual(pending.result["handoff"] as? Bool, true)
     XCTAssertTrue(writeResponse(id: 1, outcome: .success(pending)) { _ in
-      XCTAssertThrowsError(try self.act(self.owner, proof: pending.result)) { error in
+      do {
+        try self.act(self.owner, proof: pending.result)
+        XCTFail("Observation authorized before the write succeeded")
+      } catch {
         XCTAssertEqual((error as? EngineError)?.errorName, "appChangedByPeer")
       }
       return true

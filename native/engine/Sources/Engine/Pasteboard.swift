@@ -74,10 +74,11 @@ final class SystemPasteboard: PasteboardAccess, @unchecked Sendable {
 
   func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite? {
     if general && !DesktopGate.allows("NSPasteboard.general write") { return nil }
+    let stop = NativeStop.current  // the main queue does not inherit the request's task locals
     return onMain {
-      guard pasteboard.changeCount == expected else { return nil }
+      guard pasteboard.changeCount == expected, stop?.requested != true else { return nil }
       let own = pasteboard.prepareForNewContents(with: .currentHostOnly)
-      return PasteboardWrite(own: own, written: pasteboard.writeObjects([item]))
+      return PasteboardWrite(own: own, written: stop?.requested != true && pasteboard.writeObjects([item]))
     }
   }
 
@@ -190,7 +191,11 @@ final class FIFOLock: @unchecked Sendable {
     nextTicket += 1
     line.append(ticket)
     while held || line.first != ticket {
-      if !condition.wait(until: deadline), held || line.first != ticket {
+      // Stay in FIFO order while checking a tagged request's control frame. A
+      // cancelled waiter never needs another app's paste to finish before leaving.
+      let stop = NativeStop.current
+      let wake = stop == nil ? deadline : min(deadline, Date(timeIntervalSinceNow: 0.02))
+      if stop?.requested == true || (!condition.wait(until: wake) && wake == deadline && (held || line.first != ticket)) {
         line.removeAll { $0 == ticket }
         condition.broadcast()
         return false
@@ -219,9 +224,12 @@ final class FIFOLock: @unchecked Sendable {
 /// Runs `body` holding the paste lock, waiting no later than the request's `deadline` (Unix ms); a wait the deadline
 /// ends is `timeoutReached` with nothing done.
 func withPasteLock<T>(_ lock: FIFOLock, deadline: Int64, _ body: () throws -> T) throws -> T {
+  try NativeStop.check()
   guard lock.acquire(until: Date(timeIntervalSince1970: Double(deadline) / 1000)) else {
+    try NativeStop.check()
     throw EngineError(name: "timeoutReached", "timeoutReached: another paste held the clipboard until the request's deadline. Nothing was pasted.")
   }
   defer { lock.release() }
+  try NativeStop.check()
   return try body()
 }

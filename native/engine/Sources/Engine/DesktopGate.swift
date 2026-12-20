@@ -60,7 +60,10 @@ enum DesktopGate {
 
 /// Posts `event` to process `pid`.
 func gatedPost(_ event: CGEvent, _ pid: pid_t) {
-  guard AppRequest.current?.allowsPost(to: pid) != false else { return }
+  guard AppRequest.current?.allowsPost(to: pid) != false else {
+    NativeStop.current?.cleanup.uncertain()
+    return
+  }
   if DesktopGate.allows("CGEvent.postToPid") { event.postToPid(pid) }
 }
 

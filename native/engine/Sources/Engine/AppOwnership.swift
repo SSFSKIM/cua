@@ -343,6 +343,7 @@ final class AppRequest: @unchecked Sendable {
       if let app = target?.pid { changed.insert(app) }
       if effects.isEmpty { effects.insert("input") }
     }
+    NativeStop.current?.track(processes.values, in: registry)
     for process in processes.values { web.endUse(process) }
     let sequence = registry.finish(self)
     launch = nil

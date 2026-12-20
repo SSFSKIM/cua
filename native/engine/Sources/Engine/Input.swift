@@ -112,6 +112,7 @@ final class InputEffects {
 struct InputMeta {
   /// What the request did that may have taken effect, for an intervention's answer (#212); not on the wire otherwise.
   let effects = InputEffects()
+  var nativeCleanupUnconfirmed = false
   var inputRoute: InputRoute? = nil  // null before a route is chosen
   var startedAt: Int64? = nil
   var endedAt: Int64? = nil
@@ -144,7 +145,6 @@ struct InputMeta {
   /// a path that posts nothing it stamps. Sent as `beforeInput: true` only when set; the secret wrapper says nothing was
   /// entered only on it (src/services/sky.mjs).
   var beforeInput = false
-  var nativeCleanupUnconfirmed = false
   /// The per-app route-4 override named once route 3's guard has failed three actions in a row for the app.
   var routeAdvice: String?
   /// Route 4 only: whether the user's key window is the one it was before the foreground assist (ForegroundAssist).
@@ -274,13 +274,13 @@ struct InputMeta {
     if let activationClick { wire["activationClick"] = activationClick.rawValue }
     if let activationClickKind { wire["activationClickKind"] = activationClickKind.wire }
     if let activationJoin { wire["activationJoin"] = activationJoin.rawValue }
+    if nativeCleanupUnconfirmed { wire["nativeCleanupUnconfirmed"] = true }
     if pointUnconfirmed { wire["pointUnconfirmed"] = true }
     if interventionOff { wire["intervention"] = "off" }
     if let entered { wire["entered"] = entered }
     if let concealedRefusal { wire["concealedRefusal"] = concealedRefusal.rawValue }
     if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
     if beforeInput { wire["beforeInput"] = true }
-    if nativeCleanupUnconfirmed { wire["nativeCleanupUnconfirmed"] = true }
     // Only once keys were posted: a refusal before them claims nothing about where keys went.
     if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
     if let routeAdvice { wire["routeAdvice"] = routeAdvice }
@@ -328,9 +328,9 @@ func withMeta(_ error: EngineError, _ meta: InputMeta) -> EngineError {
   var error = error
   var wire = meta.wire
   if let permission = (error.extra["meta"] as? [String: Any])?["permission"] { wire["permission"] = permission }
+  if (error.extra["meta"] as? [String: Any])?["nativeCleanupUnconfirmed"] as? Bool == true { wire["nativeCleanupUnconfirmed"] = true }
   if let gone = error.targetGone { wire["targetGone"] = gone.rawValue }
   if (error.extra["meta"] as? [String: Any])?["heldCleanupUnconfirmed"] as? Bool == true { wire["heldCleanupUnconfirmed"] = true }
-  if (error.extra["meta"] as? [String: Any])?["nativeCleanupUnconfirmed"] as? Bool == true { wire["nativeCleanupUnconfirmed"] = true }
   error.extra["meta"] = wire
   return error.interrupted(adding: meta.effects.reached)
 }
@@ -446,12 +446,13 @@ struct PointerTarget {
 /// #359: `pointerPosted` runs once the action's own events are posted (ClickOrdering.swift: the window in which an
 /// accessibility action on the process's text waits for them to land); never on #282's element route, which posts none.
 func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation?, activations: HeldActivations = HeldActivations(),
-                    postsLeftMouseDown: Bool = true, foreground: ForegroundAssist? = nil, pointer: PointerTarget = .acceptingFirstMouse,
+                    postsLeftMouseDown: Bool = true, dragWindow: ClickTarget? = nil, foreground: ForegroundAssist? = nil, pointer: PointerTarget = .acceptingFirstMouse,
                     beforeActivating: () throws -> Void = {}, beforePosting: () throws -> Void = {}, announce: () -> Void = {},
                     pointerPosted: () -> Void = {}, post: (CGEvent, pid_t) -> Void, meta: inout InputMeta, events: () -> [CGEvent]) throws {
   meta.inputRoute = route
   if let stale = pointer.staleRefusal { throw stale }
   if let pressRoute = pointer.pressRoute {
+    try NativeStop.check()
     try pressRoute(&meta)
     return
   }
@@ -477,20 +478,49 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     try ready()
     // The interval is the events' own posting, inside the delivery guard's hold when one stands: the guard's setup and its
     // samples after the events are its own time (`delivery.guardMs`), not the action's.
-    func postAll() {
-      meta.posting { _ = postToProcess(made, pid: pid, post: post); return true }
-      pointerPosted()
+    var stopped = false
+    func postAll() -> Bool {
+      // The arm may just have become available after waiting out another holder.
+      // A refused first down must leave it for the release's inert click.
+      let posted = meta.posting {
+        var last: CGEvent?
+        for event in made {
+          if NativeStop.current?.requested == true {
+            stopped = true
+            guard let last else { return false }
+            switch event.type {
+            case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+              // A drag ends where it stopped, never at the requested drop point.
+              if let dragWindow {
+                event.location = last.location
+                stampWindow(event, id: dragWindow.windowID, frame: dragWindow.windowFrame,
+                            point: last.location, windowIDField: false)
+              }
+            case .leftMouseDragged: continue
+            default: return true
+            }
+          }
+          event.timestamp = DispatchTime.now().uptimeNanoseconds
+          post(event, pid)
+          last = event
+        }
+        return true
+      }
+      if posted { pointerPosted() }
+      return posted
     }
     // The agent cursor is told only once the events are sure to go out: inside the delivery guard's `post`, after its
     // refusal (#538, ruling 1174: a refused pointer moves no cursor, and its element route announces its own action).
     func postEvents() {
+      if NativeStop.current?.requested == true { stopped = true; return }
       announce()
-      if let standing { if standing.postAction(made, postAll) { reportsArm = true; consumedArm = true } } else { postAll() }
+      if let standing { if standing.postAction(made, postAll) { reportsArm = true; consumedArm = true } } else { _ = postAll() }
     }
     // Dedicated mode puts nothing back: no delivery guard, no after-action watch (the Linux foreground route's choice).
     if let standing, shared {
       meta.delivery = try standing.deliver(window: stampedWindow(of: made), watches: watches, pointer: true, ranBy: activation, postEvents)
     } else { postEvents() }
+    if stopped { throw nativeStopRequested }
   }
   // Route 4: the events posted while the assist holds the app in front, its readings and reason into the meta.
   func assisted(_ foreground: ForegroundAssist) throws {
@@ -547,6 +577,7 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
   func refused(_ refusal: EngineError) throws {
     do {
       guard let elementRoute = pointer.elementRoute else { throw refusal }
+      try NativeStop.check()
       try elementRoute(&meta)
     } catch let error as EngineError where error.errorName == "backgroundClickRefused" {
       guard meta.startedAt == nil, meta.effects.reached.allSatisfy(autoForegroundTolerates.contains) else { throw error }
@@ -651,13 +682,14 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
       try beforeUnit(index)
       try checkIntervention()
       let single = unit.presses == 1
-      for (position, spec) in unit.events.enumerated() {
+      try postKeyUnit(unit.events, before: { position in
         if single || position == 0 { try checkSource(entered, total) }
-        guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
+      }, post: { spec in
+        guard meta.posting({ post(spec) }) else { return false }
         keyed = true
         if spec.kind == .down { downPosted = true }
-        pause()
-      }
+        return true
+      }, pause: pause)
       entered += unit.consumed
       downPosted = false
     }
@@ -704,7 +736,7 @@ func keyPresses(_ presses: [KeyPress], checkIntervention: () throws -> Void, pos
   defer { if meta.startedAt != nil { meta.keyEffectUnconfirmed = true } }
   for press in presses {
     try checkIntervention()
-    for spec in keyPressEvents(press) { meta.posting { post(spec) } }
+    try postKeyUnit(keyPressEvents(press), post: { spec in meta.posting { post(spec) } })
   }
 }
 
@@ -716,6 +748,7 @@ func deliverAction(_ action: String, route: InputRoute = .action, tolerates: ((A
                    meta: inout InputMeta) throws {
   meta.inputRoute = route
   var error = AXError.failure
+  try NativeStop.check()
   meta.posting { error = perform(action); return true }
   guard error == .success || tolerates?(error) == true else {
     throw EngineError(name: "actionFailed", "The element did not accept the \(action) action.")

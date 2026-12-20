@@ -424,7 +424,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// `appRoleRead` and `enable`.
   func observeEnablement(eligible: Bool, pid: pid_t, launched: Date?, connection: Int, access: @autoclosure () -> EnablementAccess,
                          timings: inout Timings) -> (set: String?, prior: EnablementPrior?)? {
-    guard eligible else { return nil }
+    guard eligible, NativeStop.current?.requested != true else { return nil }
     let access = access()
     timings.time("appRoleRead") { access.readRole() }
     let enabling = timings.time("enable") { enableReporting(pid: pid, launched: launched, connection: connection, access: access) }
@@ -501,6 +501,10 @@ final class WebAccessibility: @unchecked Sendable {
         entry.on = false
         return (nil, prior, nil)
       }
+    }
+    if NativeStop.current?.requested == true {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
     }
     let written = entry.access.write(name, true)
     AppRequest.current?.note("enablement", pid: pid)

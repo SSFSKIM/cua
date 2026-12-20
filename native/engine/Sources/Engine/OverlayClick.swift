@@ -478,6 +478,7 @@ func overlayClick<Element>(_ decision: OverlayPoint<Element>, app: String, reads
     // P1): an expired request or an intervention during them sends nothing. Only then the cursor's click (P3).
     try beforePress()
     announce()
+    try NativeStop.check()
     record.pressed = true
     var error = AXError.failure
     meta.posting { error = perform(row, "AXPress"); return true }

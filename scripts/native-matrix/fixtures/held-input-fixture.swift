@@ -9,14 +9,14 @@ guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hoste
 let path = CommandLine.arguments[1]
 FileManager.default.createFile(atPath: path, contents: nil)
 let output = FileHandle(forWritingAtPath: path)!
-func log(_ event: String, _ fields: [String: Any] = [:]) {
+@Sendable func log(_ event: String, _ fields: [String: Any] = [:]) {
   var row = fields
   row["event"] = event
   row["ms"] = Double(DispatchTime.now().uptimeNanoseconds) / 1e6
   output.write(try! JSONSerialization.data(withJSONObject: row) + Data("\n".utf8))
 }
 
-func input(_ event: NSEvent, pad: String? = nil) {
+@MainActor func input(_ event: NSEvent, pad: String? = nil) {
   let kind: String
   var row: [String: Any] = [:]
   switch event.type {
@@ -95,13 +95,13 @@ window.initialFirstResponder = element
 window.makeKeyAndOrderFront(nil)
 window.makeFirstResponder(element)
 
-func reportFront(_ event: String) {
+let reportFront: @MainActor @Sendable (String) -> Void = { event in
   log(event, ["front": Int(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1),
               "active": app.isActive, "key": window.isKeyWindow, "focused": window.firstResponder === element])
 }
 for notification in [NSApplication.didResignActiveNotification, NSWindow.didResignKeyNotification] {
   NotificationCenter.default.addObserver(forName: notification, object: nil, queue: .main) { _ in
-    reportFront("resigned")
+    MainActor.assumeIsolated { reportFront("resigned") }
   }
 }
 
@@ -109,15 +109,17 @@ for notification in [NSApplication.didResignActiveNotification, NSWindow.didResi
 signal(SIGUSR1, SIG_IGN)
 let swapPad = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
 swapPad.setEventHandler {
-  point.removeFromSuperview()
-  content.addSubview(Pad("ReplacementPad", 260))
-  window.displayIfNeeded()
-  log("swapped")
+  MainActor.assumeIsolated {
+    point.removeFromSuperview()
+    content.addSubview(Pad("ReplacementPad", 260))
+    window.displayIfNeeded()
+    log("swapped")
+  }
 }
 swapPad.resume()
 signal(SIGUSR2, SIG_IGN)
 let checkpoint = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
-checkpoint.setEventHandler { reportFront("checkpoint") }
+checkpoint.setEventHandler { MainActor.assumeIsolated { reportFront("checkpoint") } }
 checkpoint.resume()
 
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {

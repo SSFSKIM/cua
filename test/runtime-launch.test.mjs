@@ -663,9 +663,10 @@ test('the host identity names the answering host and its version: the own host\'
   // that fits inline, 0.5.3 for #503's agent cursor document whose detail is looked up by name, 0.5.4 for #659's documents
   // held back from an error result and #659's windowless paragraphs, 0.5.5 for #649's native pipe close on a macOS
   // ENOTCONN write, 0.5.6 for #666's documents named in a successful result and withheld from a restarted runtime, 0.5.7
-  // for #658's view options on getAXState and getApp and the outline past the cap, with their first-call type lines, so
-  // no recorded handshake or evidence of an earlier host passes for this one.
-  assert.equal(REPL_HOST_VERSION, '0.5.7');
+  // for #658's view options on getAXState and getApp and the outline past the cap, with their first-call type lines,
+  // 0.5.8 for #721's macOS gesture methods and supervised release, so no recorded handshake or evidence of an earlier
+  // host passes for this one.
+  assert.equal(REPL_HOST_VERSION, '0.5.8');
   assert.deepEqual(hostIdentity({host: 'cua', release: '26.928.40906-darwin-arm64'}), {host: 'cua', version: REPL_HOST_VERSION});
   assert.deepEqual(hostIdentity({host: 'vendor', release: '26.928.40906-darwin-arm64'}), {host: 'vendor', version: '26.928.40906-darwin-arm64'});
 });

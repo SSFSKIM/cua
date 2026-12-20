@@ -11299,7 +11299,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
 
 - Decision (#214, design ruling 1ea561bc:1708, 2026-12-19; narrows ruling 1ea561bc:824 (#395) for `select_text`):
   **`select_text`'s rich-text path may compare text markers by identity (CFEqual) and pass them to other parameterized
-  attributes, under four conditions; ruling 824 itself still binds `type_text`'s Safari route unchanged.** Ruling 824
+  attributes, under four conditions; ruling 824 itself still binds `type_text`'s Safari route unchanged** (but for
+  its snapshot's placement, under a fifth condition: the amendment for #719 below). Ruling 824
   is narrowed, not replaced: its "a marker is never inspected, compared or passed to another parameterized attribute"
   (#395 entry, item 2(a)) stays the rule of `TypeReadbackMarker.swift`, and `select_text` is now a second route with
   its own, wider permission.
@@ -11414,9 +11415,45 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     after the flip, none without a classification of its own, nothing written when the flip comes first), conditions 2 and 3 by
     `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
     a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
+  - *Amended 2026-12-20 (#719; the coordinator's assignment of #719 under this ruling, which adds a fifth condition).*
+    The permission extends to one read path of `type_text`: its snapshot (`readbackSnapshotPlan`) may place Safari's
+    selection in its rich text by the field's own markers, through #715's `MarkerField` and its reads only
+    (`markerSelectionOffsets`: AXTextMarkerRangeForUIElement, AXStringForTextMarkerRange, AXSelectedTextMarkerRange and
+    #715's order and side reads; `MarkerField.write` is never called), where #716's placement left the range the
+    value's and a gap lies before its end (the #719 entry). Ruling 824 still binds the rest of `type_text`: no read after
+    the first key asks a marker (the poll, the checkpoints, the refocus check), and `TypeReadbackMarker.swift` is
+    unchanged. The conditions on that path, each tested in `TypeReadbackSafariMarkerTests`:
+    1. Just in time: `MarkerField`'s classification there is the read-back's own R1 (`ReadbackRetry.fieldClosed`
+       against the snapshot's identity: the field's role and subrole read just before), handed in as its `classify`
+       and run before every marker call and every batch. `testEveryMarkerCallIsClassifiedJustBeforeIt` (a role and a
+       subrole read right before each call) and `testTheMarkerReadsAreTheFieldsOwnAndEachClassifiedFirst` (on #715's
+       `FakeMarkerText`, a password field right before the editor: no unclassified call, and no text or line read of the
+       password field).
+    2. A secure or unreadable field never reaches marker code: the snapshot sends a password field to #414's length
+       path and refuses any other closed or unreadable element before the placement, and R1 answering closed ends the
+       path before the call it guards. `testAPasswordFieldNeverReachesTheMarkerPath`.
+    3. Never decoded, emitted, logged or kept: the path keeps offsets and the marker text's units, the field's own text
+       (`MarkerSelectionOffsets`), and hands the snapshot value ranges alone (`ReadbackMarkerPlaced`); the record keeps
+       only whether it placed (`markers`: `placed`, or why not); no marker leaves the call that asked for it, and no
+       byte or length symbol is resolved (#715's `SelectMarkerSymbols`). Structural: no type the path returns can hold a
+       marker.
+    4. A flip to secure partway: the first classification that finds the field closed ends the placement at once, and
+       the snapshot is refused and latched with nothing typed. `testAFieldThatTurnsSecureMidPlacementIsAskedNothingMoreAndTypedNothing`
+       (a flip before each of the placement's marker calls in turn: no call after it, its classification the last read,
+       nothing typed) and `testAFlipToSecureStopsTheMarkerReadsAtOnce` (a flip after each of the reads'
+       classifications: no call once closed). With R1 taken out of the classification both fail.
+    5. The coordinator's fifth: no concealed request takes the path, whatever the field's class. The snapshot asks it
+       for a plain request only (`markers: !concealed`), so a `{{secret:…}}` keeps today's read-back.
+       `testNoConcealedRequestTakesTheMarkerPath` (three places past the first block: no marker call, `concealedMismatch`,
+       no `markers`, `placements` or lengths in the record) fails where the concealed request is let in; live, the
+       `type-rich` gate's `secretLater` and `secretSel` rows must answer as main's engine answered them, and no
+       concealed record may name a marker read.
+    Every mutation stays after these reads and behind its own checks, unchanged: the keyed route's intervention check
+    and DesktopGate-gated post right before each key, and the paste route's R3 gate and in-flight check right before
+    every ⌘V and Return. #719 adds reads only.
   Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715, and for its high
   review, final re-review and final check (containment, ties, outside ties); condition 2's gap and its fix are the dated
-  amendment above (#727).
+  amendment above (#727); amended 2026-12-20 for #719 (type_text's snapshot in Safari, the fifth condition).
 
 - Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
   WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
@@ -11598,7 +11635,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     its answer nor its reads tell where a secret's Returns lie: candidates of more than one length confirm nothing for
     any secret, which answers its mismatch, as before. A caret's candidates are all one length and never collide. (4) Safari (`rangeCountsLikeMarkers`, its bundle): its
     AXStringForRange reads the value's units, so its range stays `same`; no text marker is read (ruling 1ea561bc:824
-    binds type_text's Safari route unchanged; ruling 1708 narrowed it for select_text only). A plain mismatch where a gap
+    binds type_text's Safari route unchanged; ruling 1708 narrowed it for select_text only; since #719, 2026-12-20, a
+    plain request's range there is placed by the field's markers, and what follows answers only where they place
+    nothing: the #719 entry). A plain mismatch where a gap
     lies before the range's end that reads as the text typed in place of a range later than the snapshot's by no more
     than the gap units before each edge, longer than it by no more than the gap units inside it, and after a run of two
     gap units (a block break as WebKit's value shows it; `readbackTypedLater`, never a field that reads as before)
@@ -11646,8 +11685,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     50536877257): snapshotMs p50 TextEdit 1.6 ms against 0.4 (p95 3.6 against 0.6), Electron 7.1 against 4.4; wall time
     is the keys' posting, alike within the runners' spread. The read grows with the caret's offset. Logged.
   - Logged (tech-debt-tracker): the two sides of a gap; an edge Return over a selection at a gap; Safari's rich text
-    past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text); the
-    placement's read from the start.
+    past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text; resolved by
+    #719 but for a secret there and a Return in the first block); the placement's read from the start.
   Date/Author: 2026-12-19, cursor235's builder for #716.
 
 - Decision (#732, 2026-12-20; found by #715's final high review and reproduced there in pure Swift probes, neither seen

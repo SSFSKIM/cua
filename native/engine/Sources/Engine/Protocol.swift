@@ -130,13 +130,23 @@ func encodeJSON(_ object: Any) -> Data? {
   return try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
 }
 
+/// A result with a commit that belongs only to this reply, never to a later request on the connection.
+struct PendingResponse {
+  let result: [String: Any]
+  let onEncoded: () -> Void
+}
+
 /// The response frame's body for `id`: the result, or the error; a result too large for a frame, or one that cannot
 /// be encoded, becomes an error for the same id, so the client never waits on a frame it would reject.
 func responseBody(id: Any, outcome: Result<Any, EngineError>) -> Data {
   switch outcome {
   case .success(let result):
-    if let body = encodeJSON(["jsonrpc": "2.0", "id": id, "result": result]) {
-      if body.count <= maxFrameSize { return body }
+    let pending = result as? PendingResponse
+    if let body = encodeJSON(["jsonrpc": "2.0", "id": id, "result": pending?.result ?? result]) {
+      if body.count <= maxFrameSize {
+        pending?.onEncoded()
+        return body
+      }
       return responseBody(id: id, outcome: .failure(EngineError(name: "responseTooLarge", "Response exceeds maximum frame size")))
     }
     return responseBody(id: id, outcome: .failure(EngineError(name: "encodingFailed", "The result could not be encoded as JSON")))

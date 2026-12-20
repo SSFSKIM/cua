@@ -318,7 +318,10 @@ no prompt for this background app, so for each grant that reads false the comman
 
 Press Enter once they are granted (the engine's status is polled meanwhile; `n` aborts). Grant them to that bundle,
 never to the terminal or a copy. Input Monitoring is the intervention tap's grant: without it the engine runs with
-user-intervention detection off and says so. The command then relaunches the engine so it takes its grants, has it
+user-intervention detection off and says so. If the grant is present but monitoring is interrupted, the engine stops
+at its next input check. Read the app state again after monitoring recovers before sending more input.
+
+The command then relaunches the engine so it takes its grants, has it
 take one display capture that it discards, and only then writes `approved.json`. If approval does not complete (a
 failure, `n`, Ctrl-C, or no capture after the relaunch), the previous bundle goes back on disk and the build is pending
 again, with two exceptions the command reports. A build published while the approval ran keeps the pending slot, and

@@ -237,6 +237,11 @@ final class InterventionLedger: @unchecked Sendable {
     return sequence
   }
 
+  /// A break in coverage orders against every app's clear point, but is not evidence of an event on any app.
+  func barrier() -> Int {
+    lock.withLock { sequence += 1; return sequence }
+  }
+
   func isDriven(_ pid: pid_t) -> Bool {
     lock.lock()
     defer { lock.unlock() }
@@ -251,15 +256,15 @@ final class InterventionLedger: @unchecked Sendable {
   }
   private var observer: (@Sendable (pid_t) -> Void)?
 
-  /// An event the tap attributed to `pid`, recorded only while some connection drives it.
-  func record(_ pid: pid_t, at: Int64) {
-    let notify: (@Sendable (pid_t) -> Void)? = lock.withLock {
+  /// Record only while some connection drives the app. Return the observer to call outside both locks.
+  @discardableResult
+  func record(_ pid: pid_t, at: Int64) -> (@Sendable (pid_t) -> Void)? {
+    lock.withLock {
       guard drivers[pid] != nil else { return nil }
       sequence += 1
       last[pid] = AttributedEvent(sequence: sequence, at: at)
       return observer
     }
-    notify?(pid)
   }
 
   func lastEvent(_ pid: pid_t) -> AttributedEvent? { lastEvent(among: [pid]) }
@@ -319,7 +324,10 @@ struct InterventionGuard {
   /// The app's last attributed event at the check, for `hidIdleMs`.
   let lastAtCheck: AttributedEvent?
 
-  /// Detection off (no Input Monitoring grant, or no tap): every check passes.
+  /// A gap invalidates even a guard that saw no attributed event. The point is frozen for this request.
+  var covered: () -> Bool = { true }
+
+  /// Detection off (no Input Monitoring grant): every check passes.
   static func off(app: String) -> InterventionGuard {
     InterventionGuard(detection: false, verdict: .proceed, app: app, start: 0, latest: { nil }, lastAtCheck: nil)
   }
@@ -340,6 +348,7 @@ struct InterventionGuard {
 
   /// The pre-action check: throws the vendor's sentence when the verdict refuses, before any step of the action.
   func checkBeforePosting() throws {
+    try checkCoverage(.beforeAction)
     switch verdict {
     case .stillInteracting: throw stillInteracting(app)
     case .userChanged: throw userChanged(app, phase: .beforeAction)
@@ -349,8 +358,14 @@ struct InterventionGuard {
 
   /// Between two events of a sequence: an event attributed to the app since the check stops the action, part-way.
   func checkInFlight() throws {
+    try checkCoverage(.inFlight)
     guard detection, (latest()?.sequence ?? 0) != start else { return }
     throw userChanged(app, phase: .inFlight)
+  }
+
+  private func checkCoverage(_ phase: InterruptionPhase) throws {
+    guard !covered() else { return }
+    throw Interruption(phase: phase, sentence: "Input monitoring was interrupted for '\(app)'. Re-query the latest state with `get_app_state` before sending more actions.").error
   }
 
   /// The milliseconds from the app's last attributed event to `receivedAt`; nil when none was attributed while the app
@@ -360,68 +375,108 @@ struct InterventionGuard {
   }
 }
 
+/// A tap and its owning loop. Checking the port alone misses a disabled tap; enabling is a request, not a result.
+struct InterventionTap {
+  var loop: CFRunLoop? = nil
+  let valid: () -> Bool
+  let enabled: () -> Bool
+  let enable: () -> Void
+  let stop: () -> Void
+
+  var observing: Bool { valid() && enabled() }
+}
+
 /// The resident tap and the ledger it feeds; the engine's for the process's lifetime.
 final class InterventionMonitor: @unchecked Sendable {
   let ledger = InterventionLedger()
-  /// The Input Monitoring grant, read with the non-prompting preflight only (the request variant would raise a prompt).
   private let listenGranted: () -> Bool
-  /// False for the tests' monitor: detection runs with no tap, its events arriving through `note` only.
-  private let createsTap: Bool
+  private let open: (InterventionMonitor) -> InterventionTap?
   private let lock = NSLock()
-  private var tap: CFMachPort?
-  private var runLoop: CFRunLoop?
+  private var tap: InterventionTap?
+  /// Most recent discontinuity in the ledger's sequence space. Never cleared globally: each connection/app
+  /// must advance its own clear point with an observation made entirely under the new coverage.
+  private var barrier = 0
 
-  init(listenGranted: @escaping () -> Bool = { CGPreflightListenEventAccess() }, createsTap: Bool = true) {
+  init(listenGranted: @escaping () -> Bool = { CGPreflightListenEventAccess() },
+       open: @escaping (InterventionMonitor) -> InterventionTap? = { $0.start() }) {
     self.listenGranted = listenGranted
-    self.createsTap = createsTap
+    self.open = open
   }
 
-  /// Connection `connection` drives `pid`, with detection on: the grant reads true and the tap runs, created now when it
-  /// does not. Answers the ledger's sequence now (the cleared point of a drive that just began), or nil when detection is
-  /// off. Without the grant nothing is created: a tap made then receives nothing (U5), so detection would only look on.
-  /// Under the same lock as the teardown, so a drive never lands on a tap a closing connection is tearing down.
+  /// Only the documented no-grant mode returns nil. A broken tap with permission is a stop, not an opt-out.
   func drive(_ pid: pid_t, connection: Int) -> Int? {
-    guard listenGranted() else { return nil }
     lock.lock()
     defer { lock.unlock() }
-    guard !createsTap || tap != nil || start() else { return nil }
+    guard listenGranted() else {
+      tap?.stop()
+      tap = nil
+      return nil
+    }
+    if tap == nil || tap?.observing == false {
+      recover()
+      if tap == nil {
+        tap = open(self)
+        if tap?.observing == false { tap?.stop(); tap = nil }
+      }
+    }
     return ledger.drive(pid, connection: connection)
   }
 
-  /// A closed connection's drives end; the tap is torn down once no connection drives any app. The tap thread's loop
-  /// ends; a callback already running finds no port to re-enable.
+  /// Also check between events: an invalidated port need never deliver a disable callback.
+  func covers(_ point: Int) -> Bool {
+    lock.withLock {
+      if tap?.observing == false { recover() }
+      return tap != nil && point >= barrier
+    }
+  }
+
+  func clearPoint(among pids: Set<pid_t>, since start: Int?) -> Int? {
+    lock.withLock {
+      if tap?.observing == false { recover() }
+      guard let start, tap != nil, start >= barrier else { return nil }
+      return ledger.clearPoint(among: pids, now: unixMilliseconds())
+    }
+  }
+
+  /// Under lock. Fence before enabling, including when the system has already enabled it again. If that fails,
+  /// retire this loop; the next drive starts a replacement rather than blocking a callback on thread creation.
+  private func recover() {
+    barrier = ledger.barrier()
+    guard let tap else { return }
+    if tap.valid() && !tap.enabled() { tap.enable() }
+    if !tap.observing { tap.stop(); self.tap = nil }
+  }
+
+  func interrupted(on loop: CFRunLoop?) {
+    lock.withLock {
+      guard let tap, tap.loop === loop else { return }  // a late callback from a retired loop
+      recover()
+    }
+  }
+
   func release(connection: Int) {
-    lock.lock()
-    let idle = !ledger.release(connection: connection)
-    let port = idle ? tap : nil, loop = idle ? runLoop : nil
-    if idle {
+    lock.withLock {
+      guard !ledger.release(connection: connection) else { return }
+      tap?.stop()
       tap = nil
-      runLoop = nil
     }
-    lock.unlock()
-    if let port {
-      CGEvent.tapEnable(tap: port, enable: false)
-      CFMachPortInvalidate(port)
-    }
-    if let loop { CFRunLoopStop(loop) }
   }
 
   /// One tapped event: attributed and recorded, or dropped.
-  func note(_ fields: TapEventFields, at arrival: Int64) {
-    guard let pid = attributedPid(fields, enginePID: getpid(), isDriven: ledger.isDriven, windowOwner: windowOwnerPid) else { return }
-    ledger.record(pid, at: arrival)
+  func note(_ fields: TapEventFields, at arrival: Int64, on loop: CFRunLoop? = CFRunLoopGetCurrent(),
+            windowOwner: (Int64) -> pid_t? = windowOwnerPid) {
+    guard let pid = attributedPid(fields, enginePID: getpid(), isDriven: ledger.isDriven, windowOwner: windowOwner) else { return }
+    // The lookup can outlive the tap. Check its original loop and publish in the same critical section
+    // so a retired callback cannot overwrite a newer click (and its live debounce) on the replacement.
+    let notify: (@Sendable (pid_t) -> Void)? = lock.withLock {
+      guard let tap, tap.loop === loop else { return nil }
+      return ledger.record(pid, at: arrival)
+    }
+    notify?(pid)
   }
 
-  /// The system disabled the tap (a timeout or user input): re-enabled while it is still the running one, as the
-  /// vendor's tap re-enables itself (FUN_1007222b8, F §9.2).
-  private func reenable() {
-    lock.lock()
-    defer { lock.unlock() }
-    if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-  }
-
-  /// Creates the tap on its own thread and run loop; called under `lock`. False when the tap could not be created.
-  private func start() -> Bool {
+  /// Starts the tap on a dedicated thread. A port without a run-loop source cannot observe anything.
+  private func start() -> InterventionTap? {
     // The monitor outlives every tap (it is the engine's for the process's lifetime), so the callback's unretained
     // reference never dangles.
     nonisolated(unsafe) let pointer = Unmanaged.passUnretained(self).toOpaque()
@@ -434,9 +489,12 @@ final class InterventionMonitor: @unchecked Sendable {
         ready.signal()
         return
       }
-      if let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) {
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), source, CFRunLoopMode.commonModes)
+      guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
+        CFMachPortInvalidate(port)
+        ready.signal()
+        return
       }
+      CFRunLoopAddSource(CFRunLoopGetCurrent(), source, CFRunLoopMode.commonModes)
       CGEvent.tapEnable(tap: port, enable: true)
       box.value = (port, CFRunLoopGetCurrent())
       ready.signal()
@@ -445,10 +503,12 @@ final class InterventionMonitor: @unchecked Sendable {
     thread.name = "cua-engine intervention tap"
     thread.start()
     ready.wait()
-    guard let created = box.value else { return false }
-    tap = created.port
-    runLoop = created.loop
-    return true
+    guard let (port, loop) = box.value else { return nil }
+    return InterventionTap(loop: loop, valid: { CFMachPortIsValid(port) }, enabled: { CGEvent.tapIsEnabled(tap: port) },
+                           enable: { CGEvent.tapEnable(tap: port, enable: true) }, stop: {
+      CFMachPortInvalidate(port)
+      CFRunLoopStop(loop)
+    })
   }
 
   /// The callback: reads only the pinned fields and the clock; the event passes on untouched (listen-only).
@@ -456,7 +516,7 @@ final class InterventionMonitor: @unchecked Sendable {
     guard let userInfo else { return Unmanaged.passUnretained(event) }
     let monitor = Unmanaged<InterventionMonitor>.fromOpaque(userInfo).takeUnretainedValue()
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      monitor.reenable()
+      monitor.interrupted(on: CFRunLoopGetCurrent())
     } else {
       monitor.note(tapFields(event), at: unixMilliseconds())
     }
@@ -483,12 +543,15 @@ extension Engine {
   func interventionGuard(app: ResolvedApp, pid: pid_t, requestApp: String?, connection: ConnectionState) -> InterventionGuard {
     let name = String((requestApp ?? app.appPath).prefix(1024))
     guard let now = intervention.drive(pid, connection: connection.id) else { return .off(app: name) }
-    let ledger = intervention.ledger
+    let monitor = intervention
     let cleared = connection.markDriven(app.key, now: now)
     connection.driveProcesses(app.key, [pid])
     // Read on every check, so a target's process registered after the guard was made (`actionTargets`) counts in flight.
-    return InterventionGuard.reading(app: name, cleared: cleared, now: unixMilliseconds(),
-                                     latest: { ledger.lastEvent(among: connection.interventionProcesses[app.key] ?? [pid]) })
+    var guarding = InterventionGuard.reading(app: name, cleared: cleared, now: unixMilliseconds()) {
+      monitor.ledger.lastEvent(among: connection.interventionProcesses[app.key] ?? [pid])
+    }
+    guarding.covered = { monitor.covers(cleared) }
+    return guarding
   }
 
   /// The process an action's events go to (the owner of its target element, the keyboard's focused process), driven for
@@ -501,31 +564,35 @@ extension Engine {
   }
 
   /// An observation of `app` begins: the connection drives it from now on (events during the observation count).
-  func observationBegins(_ app: ResolvedApp, pid: pid_t, connection: ConnectionState) {
-    guard let now = intervention.drive(pid, connection: connection.id) else { return }
+  @discardableResult
+  func observationBegins(_ app: ResolvedApp, pid: pid_t, connection: ConnectionState) -> Int? {
+    guard let now = intervention.drive(pid, connection: connection.id) else { return nil }
     _ = connection.markDriven(app.key, now: now)
     connection.driveProcesses(app.key, [pid])
+    return now
   }
 
   /// The observation has read the app, meeting `owners` (the processes serving its elements: a panel's service among
   /// them): they are driven for the app from now on, and the re-query flag's clearing is taken now, when the tree the
   /// model will see was read, so an event after the read is not cleared by it. The clearing applies only once the
   /// observation answers (`observationAnswered`); one that fails after the read (its screenshot) leaves the flag set.
-  func observationRead(_ app: ResolvedApp, owners: Set<pid_t>, connection: ConnectionState) -> PendingClearing {
+  func observationRead(_ app: ResolvedApp, since start: Int?, owners: Set<pid_t>, connection: ConnectionState) -> PendingClearing {
     guard let processes = connection.interventionProcesses[app.key] else { return PendingClearing(key: app.key, point: nil) }
     let driven = owners.subtracting(processes).filter { intervention.drive($0, connection: connection.id) != nil }
     let all = connection.driveProcesses(app.key, driven)
     // The flag clears only when the debounce has expired by now (the model's re-query while the user still works leaves
     // it set, so the next action is refused rather than posted into their work).
-    return PendingClearing(key: app.key, point: intervention.ledger.clearPoint(among: all, now: unixMilliseconds()))
+    return PendingClearing(key: app.key, point: intervention.clearPoint(among: all, since: start))
   }
 
-  /// Runs the rest of an observation after its read, `finish` (the screenshot's join), and clears the re-query flag only
-  /// when it answers: a failed observation leaves the model without the state the flag asks it to re-query.
-  func observationAnswered<Answer>(_ clearing: PendingClearing, connection: ConnectionState, _ finish: () throws -> Answer) rethrows -> Answer {
-    let answer = try finish()
-    connection.clearIntervention(clearing.key, point: clearing.point)
-    return answer
+  /// A successful screenshot still leaves encoding and the frame limit. Attach the point sampled at the read
+  /// to this response only; a failure at any stage leaves the model without the state it must re-query.
+  func observationAnswered(_ clearing: PendingClearing, connection: ConnectionState,
+                           _ finish: () throws -> [String: Any]) rethrows -> PendingResponse {
+    PendingResponse(result: try finish()) { [intervention] in
+      guard let point = clearing.point, intervention.covers(point) else { return }
+      connection.clearIntervention(clearing.key, point: point)
+    }
   }
 
   /// A connection closed: its drives end, and the tap is torn down once no connection drives any app. Its after-action

@@ -59,7 +59,7 @@ import {FIXTURE_BUNDLE_ID} from './fixtures/electron-fixture.mjs';
 import {FINDER_BUNDLE_ID, RESTORE_ROUNDS, RESTORE_SETTLE_MS, SCENE_BUNDLE_IDS, TEXTEDIT_BUNDLE_ID, activateScene, main as scenesMain, preflight as scenesPreflight, reactivateApp, readScenesDown, readState, sceneDownOf} from '../repl-parity/scenes-mac.mjs';
 import {appWindows, frontWindow, frontmostProcess, readFinderPreferences, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {FINDER_KEYS, readSavedPreferences} from '../repl-parity/scenes-mac-finder.mjs';
-import {engineCheck, engineClientFor, main as goldensDeviceMain, ownershipProblems} from './goldens-device.mjs';
+import {engineCheck, engineClientFor, main as goldensDeviceMain, inputProof, ownershipProblems} from './goldens-device.mjs';
 import {controllerCheckout} from './goldens.mjs';
 import {REPO_ROOT} from './goldens-install.mjs';
 import {deviceCaptureIo, stopCaptureVerb} from './stop-capture.mjs';
@@ -157,7 +157,7 @@ async function minimizedSteps({record, client, io, screenshots, steps, touch}) {
   const button = minimizeButton(shot);
   if (!button) return 'the run\'s TextEdit window shows no minimize button; nothing was sent';
   touch();
-  steps.minimize = await attempt(() => client.execute('click', {app, element: button.token}, {lineage: shot.lineage}));
+  steps.minimize = await attempt(() => client.execute('click', {app, element: button.token}, inputProof(shot)));
   steps.minimize.minimized = steps.minimize.ok && await until(() => io.windowOnScreen(record.pid, record.window.number) === false, io);
   if (!steps.minimize.minimized) return 'the window did not minimize; no further input was sent';
 
@@ -185,32 +185,32 @@ async function minimizedSteps({record, client, io, screenshots, steps, touch}) {
 
     // A synthesized click (the text area advertises no AXPress): refused before anything is posted.
     await measure('click', async () => {
-      const click = await attempt(() => client.execute('click', {app, element: area.token}, {lineage: shot.lineage}));
+      const click = await attempt(() => client.execute('click', {app, element: area.token}, inputProof(shot)));
       return {...click, refused: !click.ok, namesMinimized: !click.ok && /minimized/i.test(click.message ?? '')};
     });
     // An element scroll (62235d71): refused as windowMinimized before the scroll into view, nothing scrolled.
     await measure('scroll', async () => {
-      const scroll = await attempt(() => client.execute('scroll', {app, element: area.token, direction: 'down', pages: 1}, {lineage: shot.lineage}));
+      const scroll = await attempt(() => client.execute('scroll', {app, element: area.token, direction: 'down', pages: 1}, inputProof(shot)));
       return {...scroll, refused: !scroll.ok};
     });
     await measure('setValue', async () => {
-      const out = await attempt(() => client.execute('set_value', {app, element: area.token, value: SET_VALUE}, {lineage: shot.lineage}));
+      const out = await attempt(() => client.execute('set_value', {app, element: area.token, value: SET_VALUE}, inputProof(shot)));
       shot = await observe();
       return {...out, valueMatches: textArea(shot)?.value === SET_VALUE};
     });
     await measure('selectText', async () => {
-      const out = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_TEXT}, {lineage: shot.lineage}));
+      const out = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_TEXT}, inputProof(shot)));
       shot = await observe();
       return {...out, selectionMatches: shot.selectedText === SELECT_TEXT};
     });
     await measure('typeText', async () => {
       const before = textArea(shot)?.value;
-      const out = await attempt(() => client.execute('type_text', {app, text: TYPED}, {lineage: shot.lineage}));
+      const out = await attempt(() => client.execute('type_text', {app, text: TYPED}, inputProof(shot)));
       shot = await observe();
       return {...out, valueChanged: textArea(shot)?.value !== before};
     });
     await measure('selectAll', async () => {
-      const out = await attempt(() => client.execute('press_key', {app, key: 'super+a'}, {lineage: shot.lineage}));
+      const out = await attempt(() => client.execute('press_key', {app, key: 'super+a'}, inputProof(shot)));
       shot = await observe();
       const value = textArea(shot)?.value;
       return {...out, effect: typeof value === 'string' && value.length > 0 && shot.selectedText === value};
@@ -270,13 +270,13 @@ async function menuItem({id, record, client, io, screenshots, userInFront}) {
   const owned = ownershipProblems('textedit', shot, record);
   if (owned.length) throw new Error(`the observation is not the run's TextEdit window (${owned.map(p => p.code).join(', ')})`);
   if (id === 'bold') {
-    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: FIRST_LINE}, {lineage: shot.lineage}));
+    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: FIRST_LINE}, inputProof(shot)));
     shot = await observe();
     out.prepared = selected.ok && shot.selectedText === FIRST_LINE;
   }
   const bar = menuBarItem(shot, menu);
   if (!bar) return {...out, found: false, reason: `no ${menu} menu-bar item in the observation`};
-  out.record = await attempt(() => client.execute('click', {app, element: bar.token}, {lineage: shot.lineage}));
+  out.record = await attempt(() => client.execute('click', {app, element: bar.token}, inputProof(shot)));
   out.userInFront = [userInFront()];
   if (!out.userInFront[0]) return {...out, found: true, attempted: false};
   shot = await observe();
@@ -286,7 +286,7 @@ async function menuItem({id, record, client, io, screenshots, userInFront}) {
   out.found = true;
   out.enabled = item.flags?.enabled !== false;
   if (out.enabled) {
-    out.click = await attempt(() => client.execute('click', {app, element: item.token}, {lineage: shot.lineage}));
+    out.click = await attempt(() => client.execute('click', {app, element: item.token}, inputProof(shot)));
     out.clicked = out.click.ok;
     out.userInFront.push(userInFront());
   } else out.clicked = false;
@@ -379,15 +379,15 @@ async function pasteSteps({record, user, client, io, screenshots, steps, userInF
     if (!out.ok && !out.errorName && /did not answer|timed out|closed/i.test(out.message ?? '')) throw new PasteAbort(`a paste step did not answer within its bound: ${out.message}`);
     return out;
   };
-  // Selects `line`, sends `request(lineage)`, reads the result back.
+  // Selects `line`, sends `request(proof)`, reads the result back.
   const run = async (name, line, request, judge) => {
-    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: line}, {lineage: shot.lineage}));
+    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: line}, inputProof(shot)));
     shot = await observe();
     if (!selected.ok || shot.selectedText !== line) {
       steps[name] = {ok: false, prepared: false, ...(selected.ok ? {} : {selectError: selected.errorName})};
       return;
     }
-    const out = await attempt(() => request(shot.lineage));
+    const out = await attempt(() => request(inputProof(shot)));
     steps.userInFront.push(userInFront());
     steps[name] = {...out, prepared: true};
     bounded(out);
@@ -400,11 +400,11 @@ async function pasteSteps({record, user, client, io, screenshots, steps, userInF
   const deadline = {deadlineMs: PASTE_DEADLINE_MS};
 
   await watchAlerts('before text');
-  await run('text', textLine, lineage => client.execute('paste', {app, text: PASTE.text, format: 'text'}, {lineage, ...deadline}),
+  await run('text', textLine, proof => client.execute('paste', {app, text: PASTE.text, format: 'text'}, {...proof, ...deadline}),
     area => ({lands: landed(area, PASTE.text, textLine)}));
 
   const bold = PASTE.markdown.replace(/\*\*/g, '');
-  await run('markdown', markdownLine, lineage => client.execute('paste', {app, text: PASTE.markdown, format: 'md'}, {lineage, ...deadline}),
+  await run('markdown', markdownLine, proof => client.execute('paste', {app, text: PASTE.markdown, format: 'md'}, {...proof, ...deadline}),
     area => ({lands: landed(area, bold, markdownLine), bold: typeof area?.valueMarkdown === 'string' && area.valueMarkdown.includes(PASTE.markdown)}));
 
   // The Korean window: the preference off while it is open (on, the probe's selection would stay in the probe's own
@@ -447,7 +447,7 @@ async function pasteSteps({record, user, client, io, screenshots, steps, userInF
     return null;
   }
   await watchAlerts('before typeText');
-  await run('typeText', typedLine, lineage => client.execute('type_text', {app, text: PASTE.typed}, {lineage, ...deadline}),
+  await run('typeText', typedLine, proof => client.execute('type_text', {app, text: PASTE.typed}, {...proof, ...deadline}),
     area => ({lands: landed(area, PASTE.typed, typedLine), sourceAfter: io.probe(['input-source', 'current'])?.id ?? null}));
   steps.typeText.measured = steps.typeText.prepared === true;
   if (!steps.typeText.measured) steps.typeText.reason = 'the line to replace could not be selected';
@@ -493,7 +493,7 @@ async function compositionVariant({variant, record, client, io, observe, watchAl
     row.debounceWaitMs = wait;
   }
   let shot = await observe();
-  const emptied = await attempt(() => client.execute('set_value', {app, element: textArea(shot).token, value: ''}, {lineage: shot.lineage}));
+  const emptied = await attempt(() => client.execute('set_value', {app, element: textArea(shot).token, value: ''}, inputProof(shot)));
   shot = await observe();
   row.emptied = emptied.ok && textArea(shot)?.value === '';
   if (!row.emptied) {

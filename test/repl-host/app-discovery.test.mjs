@@ -7,10 +7,12 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {CUA_BOOTSTRAP_BANNER} from '../../src/runtime/launch.mjs';
 import {createEngineClient} from '../../src/services/engine/client.mjs';
-import {registerGestureWriter} from '../../src/services/engine/gesture-writer.mjs';
+import {registerNativeWriter} from '../../src/services/engine/native-call.mjs';
 import {createService} from '../../src/services/engine/service.mjs';
 import {createSkyService} from '../../src/services/sky.mjs';
+import {textOf} from '../fixtures/mcp-harness.mjs';
 import {API_VERSION, frame, NO_REPLY, startFakeEngine} from '../helpers/fake-engine.mjs';
+import {own, rpc, setup} from './engine-harness.mjs';
 import {kernelNode} from './kernel-harness.mjs';
 import {startHost, texts} from './supervisor-harness.mjs';
 
@@ -86,15 +88,17 @@ function fixture(t) {
     const pipe = new EventEmitter();
     pipe.write = bytes => {
       const request = {...JSON.parse(bytes.subarray(4)), pipe};
-      if (request.method === 'ping') reply(request, {serverApiVersion: API_VERSION, ...identity});
-      else {
+      if (request.method === 'ping') {
+        pipe.inventoryOnly = request.params.inventoryOnly === true;
+        reply(request, {serverApiVersion: API_VERSION, ...identity});
+      } else {
         requests.push(request);
         if (request.params.method === 'resolve_app') reply(request, {appPath: '/fixture.app', displayName: 'Editor', bundleIdentifier: 'com.example.Editor', isRunning: true, pid: 123});
         if (request.params.method === 'held_press_key') reply(request, {});
       }
     };
     pipe.end = () => { pipe.closed = true; pipe.emit('close'); };
-    return registerGestureWriter(pipe, bytes => { pipe.write(bytes); return () => {}; });
+    return registerNativeWriter(pipe, {write: bytes => pipe.write(bytes), onStop() {}});
   };
   const meta = [];
   const nodeRepl = {nativePipe: {createConnection}, setResponseMeta: value => meta.push(value),
@@ -149,6 +153,7 @@ test('an older engine cannot safely discover apps; only explicit listing uses th
   const discovered = list();
   await flush();
   assert.equal(requests[0].method, 'discoverApps');
+  assert.equal(requests[0].pipe.inventoryOnly, true);
   assert.deepEqual(Object.keys(requests[0].params), ['deadlineUnixMilliseconds']);
   reply(requests[0], null, {code: -32601, message: 'Method not found', errorName: 'methodNotFound'});
   await assert.rejects(discovered, /ignore.*browser.*cua\.listApps\(\)/i);
@@ -157,6 +162,7 @@ test('an older engine cannot safely discover apps; only explicit listing uses th
   await flush();
   assert.equal(requests[1].method, 'execute');
   assert.equal(requests[1].params.method, 'list_apps');
+  assert.equal(requests[1].pipe.inventoryOnly, false);
   reply(requests[1], rows);
   assert.deepEqual(await explicit, rows);
 });
@@ -282,6 +288,37 @@ test('ordinary callers suspend their own budget while joining a cold launch that
   launch.reject(new Error('startup failed'));
   await Promise.all([explicit, another]);
   assert.equal(suspended, 0);
+});
+
+for (const cancel of [false, true]) test(`native input joins a cold launch after discovery ${cancel ? 'was cancelled and ' : ''}expired in another cell`, own, async t => {
+  const source = `
+    import {createEngineClient} from ${moduleURL('../../src/services/engine/client.mjs')};
+    const client = createEngineClient({nodeRepl, appPath: '/fixture.app', socketPath: nodeRepl.env.SOCKET,
+      expected: ${JSON.stringify(identity)}, firstConnectMs: 0});
+    export async function handleRpc(method) {
+      await client.execute(method, {}, {discovery: method === 'list_apps', suspend: false});
+    }
+  `;
+  const launched = Promise.withResolvers(), launch = Promise.withResolvers();
+  let launches = 0;
+  const {client, engine, js} = await setup(t, () => ({}), {
+    source, handlers: {ping: () => ({serverApiVersion: API_VERSION, ...identity, nativeStop: 1})},
+    launchServices: () => { launches++; launched.resolve(); return launch.promise; },
+    intercept(message, deliver) {
+      deliver();
+      // Only the new cell's connect suspends. Let that caller join before answering the launch.
+      if (message.type === 'suspend_timeout') launch.resolve();
+    },
+  });
+  const {id} = client.call('js', {code: rpc('list_apps')});
+  await launched.promise;
+  if (cancel) client.notify('notifications/cancelled', {requestId: id});
+  assert.match(textOf(await client.response(id, {timeoutMs: 10_000})), timeout);
+  const input = await js(rpc('press_key'));
+  assert.equal(input.result.isError, false, textOf(input));
+  assert.equal(launches, 1);
+  assert.deepEqual(engine.received.map(r => r.params.method ?? r.method), ['ping', 'press_key']);
+  assert.ok(engine.executes()[0].nativeCall);
 });
 
 test('cold startup is part of the same deadline and a late launch cannot publish a released connection', async t => {

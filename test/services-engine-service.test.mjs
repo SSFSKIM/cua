@@ -286,6 +286,177 @@ test('an element index becomes the lineage\'s token, every execute carrying its 
   assert.equal(engine.executes().at(-1).args.element, undefined);
 });
 
+test('#724: approval cannot turn a first bare key into input to a replacement at the same path', async t => {
+  const {sky, nodeRepl, engine, meta} = await session(t, {identity: {...ENGINE, appOwnership: 1}, handlers: {
+    'execute:resolve_app': () => ({...APPS.TextEdit, resolvedProcess: '501:100'}),
+    'execute:press_key': ({resolvedProcess}) => {
+      if (resolvedProcess && resolvedProcess !== '501:101') throw new EngineFailure(-10005, 'Relaunched', 'appChangedByPeer',
+        {meta: {beforeInput: true}});
+      return {meta: INPUT_META};
+    },
+  }});
+  const approval = Promise.withResolvers(), resume = Promise.withResolvers();
+  nodeRepl.createElicitation = () => { approval.resolve(); return resume.promise; };
+  const result = sky.press_key({app: 'TextEdit', key: 'x', resolvedProcess: '501:101'});
+  await approval.promise;
+  resume.resolve({action: 'accept'});
+  await assert.rejects(result, /Relaunched/);
+  assert.equal(engine.executes().at(-1).resolvedProcess, '501:100');
+  assert.equal(meta['cua/beforeInput'], true);
+});
+
+test('#724: a failed observation can have partial effects without being an input', async t => {
+  const {getApp, meta} = await session(t, {handlers: {'execute:get_app_state': () => {
+    throw new EngineFailure(-10005, 'Helper busy', 'inputBusy', {meta: {ownershipEffects: ['launch', 'enablement', 'unknown']}});
+  }}});
+  await assert.rejects(getApp('TextEdit'), /Helper busy/);
+  assert.deepEqual(meta['cua/ownershipEffects'], ['enablement', 'launch']);
+  assert.equal(meta['cua/actionInterval'], null);
+});
+
+test('#724: ordinary input proves the rendered revision, not an alias, supplied argument or failed reply', async t => {
+  let revision = 0;
+  const {getApp, sky, engine, meta} = await session(t, {identity: {...ENGINE, appOwnership: 1}, handlers: {
+    'execute:get_app_state': () => {
+      if (++revision === 2) throw new EngineFailure(-10005, 'frame refused', 'responseTooLarge');
+      return scene(APPS.TextEdit, {revision});
+    },
+    'execute:press_key': ({observedRevision}) => {
+      if (observedRevision !== revision) throw new EngineFailure(-10005, 'Observe again.', 'appChangedByPeer',
+        {meta: {beforeInput: true, startedAt: null, endedAt: null}});
+      return {meta: INPUT_META};
+    },
+  }});
+  const {app} = await getApp('TextEdit');
+  await sky.press_key({app: APPS.TextEdit.bundleIdentifier, key: 'Return', observedRevision: 37, observed_revision: 37});
+  const key = engine.executes().at(-1);
+  assert.deepEqual([key.lineage, key.observedRevision, key.args], ['L-TextEdit', 1, {app: APPS.TextEdit.appPath, key: 'Return'}]);
+  await assert.rejects(app.getAXState({emit: false}), /frame refused/);
+  await assert.rejects(app.pressKey('a'), /Observe again/);
+  assert.equal(engine.executes().at(-1).observedRevision, 1);
+  assert.equal(meta['cua/errorName'], 'appChangedByPeer');
+  assert.equal(meta['cua/beforeInput'], true);
+  await app.getAXState({emit: false});
+  await app.click(1);
+  assert.equal(engine.executes().at(-1).observedRevision, 3);
+  assert.ok(engine.executes().filter(r => ['resolve_app', 'get_app_state'].includes(r.method)).every(r => !('observedRevision' in r)));
+});
+
+test('#724: input delayed by approval cannot borrow an observation taken while it waited', async t => {
+  const {getApp, nodeRepl, trees, engine, meta} = await session(t, {identity: {...ENGINE, appOwnership: 1}});
+  const {app} = await getApp('TextEdit');
+  const pending = Promise.withResolvers(), resume = Promise.withResolvers();
+  const approve = nodeRepl.createElicitation;
+  nodeRepl.createElicitation = request => {
+    if (request.meta.tool_name !== 'press_key') return approve(request);
+    pending.resolve();
+    return resume.promise;
+  };
+  const old = app.pressKey('Return');
+  await pending.promise;
+  trees.set(APPS.TextEdit.appPath, scene(APPS.TextEdit, {revision: 2}));
+  await app.getAXState({emit: false});
+  resume.resolve({action: 'accept'});
+  await assert.rejects(old, /observation|observe/i);
+  assert.equal(meta['cua/beforeInput'], true);
+  assert.equal(engine.executes().filter(r => r.method === 'press_key').length, 0);
+  await app.pressKey('a');
+  assert.equal(engine.executes().at(-1).observedRevision, 2);
+});
+
+test('#724: a pending substitution cannot inherit a newer observation even through another name', async t => {
+  const pending = Promise.withResolvers(), resume = Promise.withResolvers();
+  const secrets = {get SYNTHETIC() { pending.resolve(); return resume.promise; }};
+  const {getApp, sky, engine, trees} = await session(t, {secrets});
+  const {app} = await getApp('TextEdit');
+  const old = sky.type_text({app: 'TextEdit', text: '{{secret:SYNTHETIC}}'});
+  await pending.promise;
+  trees.set(APPS.TextEdit.appPath, scene(APPS.TextEdit, {revision: 2}));
+  await app.getAXState({emit: false});
+  resume.resolve('fixture-only');
+  await assert.rejects(old, error => /nothing was entered/.test(error.message) && !error.message.includes('fixture-only'));
+  assert.equal(engine.executes().filter(r => r.method === 'type_text').length, 0);
+});
+
+test('#724: the native reply alone cannot clear a handoff when the public screenshot fails', async t => {
+  const {getApp, sky, engine, trees, meta, shot} = await session(t, {identity: {...ENGINE, appOwnership: 1}});
+  const {app} = await getApp('TextEdit');
+  const path = APPS.TextEdit.appPath;
+  trees.set(path, scene(APPS.TextEdit, {handoff: true, revision: 2}));
+  await assert.rejects(app.getScreenshot({emit: false}), /unavailable/);
+  await assert.rejects(app.pressKey('a'), /observe/i);
+  assert.equal(meta['cua/beforeInput'], true);
+  assert.equal(meta['cua/errorName'], 'appChangedByPeer');
+  trees.set(path, scene(APPS.TextEdit, {handoff: true, revision: 3, screenshot: {url: pathToFileURL(shot + '.missing').href}}));
+  await assert.rejects(app.getAXStateAndScreenshot({emit: false}), /ENOENT/);
+  await assert.rejects(app.pressKey('b'), /observe/i);
+  assert.equal(engine.executes().filter(r => r.method === 'press_key').length, 0);
+  trees.set(path, scene(APPS.TextEdit, {handoff: true, revision: 4}));
+  assert.match(await app.getAXState({emit: false}), /Cancel/, 'do not diff against an undelivered observation');
+  await app.pressKey('c');
+  assert.equal(engine.executes().at(-1).observedRevision, 4);
+  assert.equal(meta['cua/nativeEngine'].appOwnership, 1);
+  trees.set(path, scene(APPS.TextEdit, {handoff: true, revision: 5}));
+  const raw = await sky.get_app_state({app: path});
+  assert.deepEqual(Object.keys(raw).sort(), ['app', 'screenshot', 'screenshotUnavailable', 'text'].filter(k => k !== 'screenshotUnavailable' || raw[k]));
+  await sky.press_key({app: 'TextEdit', key: 'd'});
+  assert.equal(engine.executes().at(-1).observedRevision, 5);
+});
+
+test('#724: delivery receipts cannot cross apps, survive supersession or be replayed', async t => {
+  const {service, engine, trees} = await session(t, {identity: {...ENGINE, appOwnership: 1}});
+  const app = APPS.TextEdit.appPath;
+  const read = revision => {
+    trees.set(app, scene(APPS.TextEdit, {handoff: true, revision}));
+    return service.handleRpc({type: 'execute', method: 'get_app_state', args: [{app}]});
+  };
+  const ack = (receipt, target = app) => service.handleRpc({type: 'observation_received', app: target, receipt});
+  const key = () => service.handleRpc({type: 'execute', method: 'press_key', args: [{app, key: 'a', observedRevision: 2}]});
+  const first = await read(1), next = await read(2);
+  assert.equal(await ack(first.handoffReceipt), false);
+  assert.equal(await ack(next.handoffReceipt, APPS.Finder.appPath), false);
+  assert.equal(await ack(undefined), false);
+  await assert.rejects(key(), {errorName: 'appChangedByPeer'});
+  assert.equal(await ack(next.handoffReceipt), true);
+  assert.equal(await ack(next.handoffReceipt), false);
+  await key();
+  assert.equal(engine.executes().at(-1).observedRevision, 2);
+});
+
+test('#724: stale-owner failure after effects names only known effects and does not claim nothing was sent', async t => {
+  const {getApp, meta} = await session(t, {handlers: {'execute:press_key': () => {
+    throw new EngineFailure(-10005, 'Could not continue input.', 'appChangedByPeer',
+      {meta: {startedAt: 21, endedAt: 25, ownershipEffects: ['focus', 'value', 'unknown-value', 'launch', 'focus']}});
+  }}});
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(app.pressKey('a'), /Could not continue/);
+  assert.deepEqual(meta['cua/ownershipEffects'], ['focus', 'value', 'launch']);
+  assert.equal(meta['cua/beforeInput'], null);
+  assert.deepEqual(meta['cua/actionInterval'], {startedAt: 21, endedAt: 25});
+  await app.click(1);
+  assert.equal(meta['cua/ownershipEffects'], null);
+});
+
+test('#724: a contradictory ownership record cannot prove a concealed request entered nothing', async t => {
+  const {sky} = await session(t, {secrets: {SYNTHETIC: 'fixture-only'}, handlers: {'execute:type_text': () => {
+    throw new EngineFailure(-10005, 'fixture-only', 'appChangedByPeer',
+      {meta: {beforeInput: true, ownershipEffects: ['input']}});
+  }}});
+  await assert.rejects(sky.type_text({app: 'TextEdit', text: '{{secret:SYNTHETIC}}'}), error => {
+    assert.doesNotMatch(error.message, /fixture-only|nothing was entered|observe again/i);
+    assert.match(error.message, /may have been entered/);
+    return true;
+  });
+});
+
+test('#724: a legacy ping never represents an ownership guarantee or receives new fields', async t => {
+  const {getApp, engine, meta} = await session(t);
+  const {app} = await getApp('TextEdit');
+  await app.pressKey('a');
+  assert.equal(meta['cua/nativeEngine'].appOwnership, undefined);
+  assert.equal(Object.hasOwn(engine.executes().at(-1), 'observedRevision'), false);
+});
+
 // #721: drive the advertised raw methods through the same facade, policy, client and wire as ordinary input.
 test('#721: modified clicks and held keys keep the approved app, lineage, exact gesture and input metadata', async t => {
   const {getApp, sky, engine, meta, record} = await session(t, {handlers: {

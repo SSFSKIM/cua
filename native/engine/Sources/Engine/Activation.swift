@@ -319,7 +319,7 @@ struct ActivationSystem {
   var isInFront: (CGWindowID, CGWindowID, Int?) -> Bool = { windowIsInFront($0, of: $1, layerBefore: $2) }
   /// A window's layer on the on-screen window list; nil when it is not listed.
   var windowLayer: (CGWindowID) -> Int? = onScreenWindowLayer
-  var raise: (AXUIElement) -> Void = { _ = gatedPerform($0, kAXRaiseAction) }
+  var raise: (AXUIElement) -> Void = { _ = systemPerform($0, kAXRaiseAction) }
   var activationPoint: (AXUIElement) -> CGPoint? = { point(attribute($0, "AXActivationPoint")) }
   /// The window's frame and number as an activation reads them (the paste's; the unit tests place a window of their own).
   var windowPlacement: (AXUIElement, pid_t) -> (frame: CGRect?, id: CGWindowID?) = { window, pid in
@@ -484,10 +484,13 @@ final class ScreenUpdateReleases: @unchecked Sendable {
   func hold(_ raw: () -> () -> Void) -> () -> Void {
     let held = timingSignposts.isEnabled ? timingSignposts.beginInterval("route3.hold", id: timingSignposts.makeSignpostID()) : nil
     let release = raw()
+    let cleanup = NativeStop.current?.cleanup
+    cleanup?.screenHoldBegan()
     let queue = queue
     return {
       queue.async {
         signposted("route3.release") { release() }
+        cleanup?.screenHoldEnded()
         if let held { timingSignposts.endInterval("route3.hold", held) }
       }
     }
@@ -910,6 +913,7 @@ final class FakeActivation {
   /// reads that window from the window list: no Accessibility call on any other app (the menu's held activation).
   let restoresByActivationOnly: Bool
   private let system: ActivationSystem
+  private let stillRunning: () -> Bool
   private(set) var activated = false
   /// How long the guard held after the activation pair, for the result's meta; nil when no guard ran.
   private(set) var guardMs: Double?
@@ -926,6 +930,7 @@ final class FakeActivation {
   init(pid: pid_t, appPid: pid_t? = nil, window: AXUIElement, windowFrame: CGRect?, windowID: CGWindowID?, sparing: CGRect? = nil,
        restoresByActivationOnly: Bool = false, system: ActivationSystem = ActivationSystem()) {
     self.pid = pid
+    stillRunning = AppRequest.current?.lifetime([pid]) ?? { true }
     self.sparing = sparing
     self.restoresByActivationOnly = restoresByActivationOnly
     self.appPid = appPid ?? pid
@@ -963,6 +968,7 @@ final class FakeActivation {
   /// open with its own left mouse down, are going out (`postAction`); an inert click waits until they are out.
   private let armLock = NSCondition()
   private var kind: ActivationClickKind?
+  private let cleanup = NativeStop.current?.cleanup
   private var armSet = false
   private var armClaimed = false
   private var keptInert: (point: CGPoint, place: InertClickPoint)?
@@ -1008,6 +1014,7 @@ final class FakeActivation {
     let planned = planClick()
     if refusesPointerWithoutActivationPointClick, planned.kind != .activationPoint { throw PointerRefused() }
     guard let user = system.frontmost(), user != pid else {
+      try NativeStop.check()
       postActivation(planned)
       return
     }
@@ -1022,6 +1029,7 @@ final class FakeActivation {
     let layerBefore = layerBefore
     let holdStarted = system.now()
     let stamp = ReenableStamp()
+    try NativeStop.check()
     let release = OnceRelease(system.holdScreenUpdates(stamp))
     var keepsHold = false
     defer { if !keepsHold { release() } }
@@ -1029,6 +1037,7 @@ final class FakeActivation {
     // #324: a hold kept until the order reads back is timed at its ceiling here; its cap after the events is set once
     // they go (`deliver`).
     system.scheduleHoldRelease(untilOrderReadsBack ? activationPointHoldCeilingMs : activationHoldCapMs) { release() }
+    try NativeStop.check()
     postActivation(planned)
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
@@ -1049,6 +1058,7 @@ final class FakeActivation {
             throw activationFailed("the app came to the front after the person's own input, and was left in front")
           }
           let restored = system.reactivate(user)
+          if !restored { NativeStop.current?.cleanup.uncertain() }
           if restored, let watches {
             let refusedAt = PersonInput(system)
             watches.begin(AfterActionWatch(system: system, user: guarded, pid: pid, appPid: appPid, window: windowID, layerBefore: layerBefore,
@@ -1188,6 +1198,7 @@ final class FakeActivation {
       let guarded = guardedUser(user)
       let started = system.now()
       let stamp = ReenableStamp()
+      try NativeStop.check()
       let release = OnceRelease(system.holdScreenUpdates(stamp))
       let opened = OpenHold(release: release, startedAt: started, user: guarded, stamp: stamp,
                             untilOrderReadsBack: pointer && clickKind == .activationPoint)
@@ -1302,6 +1313,7 @@ final class FakeActivation {
     outcome.guardMs = round(system.now() - posted)
     outcome.screenHoldMs = round(min(system.now() - hold.startedAt, capMs))
     outcome.raiseLeft = targetFront || targetAbove
+    if outcome.raiseLeft && !outcome.personInput && !outcome.otherAppFront { NativeStop.current?.cleanup.uncertain() }
     let ended = system.now()
     if let raiseSeen {
       let readBackInsideHold = orderReadBack.map { $0 - hold.startedAt < capMs } ?? false
@@ -1331,10 +1343,18 @@ final class FakeActivation {
   /// and its event could not be made (the app may still believe itself active).
   @discardableResult
   func deactivate() -> Bool {
-    guard activated, system.frontmost() != pid else { return true }
+    guard activated else { return true }
+    guard stillRunning() else { cleanup?.uncertain(); NativeStop.current?.cleanup.uncertain(); return false }
+    guard system.frontmost() != pid else { return true }
     consumeArm(.release)
-    guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else { return false }
+    if armLock.withLock({ armSet }) { cleanup?.uncertain() }  // no safe point with which to disarm
+    guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else {
+      cleanup?.uncertain()
+      NativeStop.current?.cleanup.uncertain()
+      return false
+    }
     ActivationPosts.current.deactivations += 1
+    AppRequest.current?.note("activationRelease", pid: pid)
     activated = false
     return true
   }
@@ -1347,7 +1367,10 @@ final class FakeActivation {
   /// click goes to the process alone: the agent cursor is told of an action's own events by its route (`announce`),
   /// never of this one.
   private func postActivation(_ planned: PlannedClick) {
-    if post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue) { ActivationPosts.current.activations += 1 }
+    if post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue) {
+      ActivationPosts.current.activations += 1
+      AppRequest.current?.note("activation", pid: pid)
+    }
     activated = true
     epoch = realEpoch?()  // right after subtype 1: a real event from here on supersedes this activation
     activatedAt = system.now()
@@ -1388,11 +1411,13 @@ final class FakeActivation {
   }
 
   private func postClick(at point: CGPoint) {
+    guard stillRunning() else { cleanup?.uncertain(); NativeStop.current?.cleanup.uncertain(); return }
     let target = ClickTarget(point: point, windowFrame: windowFrame, windowID: windowID, pid: pid)
     let events = system.activationClickEvents(target)
+    guard events.count == 2 else { cleanup?.uncertain(); return }
     _ = postToProcess(events, pid: pid, post: system.post)
-    // #212: counted only when its events went; AppKit can make none.
-    if !events.isEmpty { ActivationPosts.current.clicks += 1 }
+    ActivationPosts.current.clicks += 1
+    AppRequest.current?.note("activationClick", pid: pid)
     clickPostedAt = system.now()
   }
 
@@ -1424,20 +1449,21 @@ final class FakeActivation {
   /// first, under the arm's lock, and an inert click waits until the events are out (`consumeArm`); true when this one
   /// consumed it. A holder stopped before its events never claims, and the arm stays set for the release's inert click.
   @discardableResult
-  func postAction(_ events: [CGEvent], _ post: () -> Void) -> Bool {
+  func postAction(_ events: [CGEvent], _ post: () -> Bool) -> Bool {
     let claimed = events.contains(where: { $0.type == .leftMouseDown && $0.getIntegerValueField(eventField(91)) != 0 }) && armLock.withLock {
       while armClaimed { armLock.wait() }
       guard armSet else { return false }
       armClaimed = true
       return true
     }
-    post()
+    let posted = post()
     guard claimed else { return false }
     armLock.withLock {
-      (armSet, kind, keptInert, armClaimed) = (false, .action, nil, false)
+      if posted { (armSet, kind, keptInert) = (false, .action, nil) }
+      armClaimed = false
       armLock.broadcast()
     }
-    return true
+    return posted
   }
 
   @discardableResult
@@ -1446,6 +1472,7 @@ final class FakeActivation {
                                          timestamp: 0, windowNumber: Int(windowID ?? 0), context: nil, subtype: subtype, data1: 0, data2: 0)?.cgEvent
     else { return false }
     event.timestamp = DispatchTime.now().uptimeNanoseconds
+    guard stillRunning() else { cleanup?.uncertain(); NativeStop.current?.cleanup.uncertain(); return false }
     system.post(event, pid)
     return true
   }
@@ -1508,6 +1535,7 @@ final class AfterActionWatch: @unchecked Sendable {
   /// the cursor as it began, so a click the person made while the press ran is theirs too (#683's review).
   private let person: PersonInput
   private weak var sink: AfterActionWatches?
+  private let cleanup = NativeStop.current?.cleanup
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
                    postedAt: Int64, repairWindow: RepairWindow?, afterMenuPress: Bool = false, person: PersonInput, sink: AfterActionWatches) {
@@ -1525,7 +1553,18 @@ final class AfterActionWatch: @unchecked Sendable {
     self.sink = sink
   }
 
-  fileprivate func start() { next() }
+  private var stillRunning: () -> Bool = { true }
+
+  fileprivate func start() {
+    if let request = AppRequest.current {
+      let pids: Set<pid_t> = [pid, appPid, user.pid]
+      stillRunning = request.lifetime(pids)
+      for pid in pids {
+        request.park(self, pid: pid, kind: .repair) { [weak self] in self?.cancel() }
+      }
+    }
+    next()
+  }
 
   /// Ends the watch, waiting out a sample in progress.
   func cancel() { lock.withLock { cancelled = true } }
@@ -1553,7 +1592,7 @@ final class AfterActionWatch: @unchecked Sendable {
   private func sample() -> Bool {
     let system = system
     endReason = "window"
-    guard inWindow(system.now()) else { return false }
+    guard stillRunning(), inWindow(system.now()) else { return false }
     let front = signposted("route3.afterAction.frontmost") { system.frontmost() }
     let targetFront: Bool
     if front != user.pid {
@@ -1588,8 +1627,9 @@ final class AfterActionWatch: @unchecked Sendable {
     }
     if targetFront {
       endReason = "refused"
-      guard system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on
+      guard stillRunning(), system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on
         refusals += 1
+        cleanup?.uncertain()
         return afterMenuPress
       }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
@@ -1599,7 +1639,7 @@ final class AfterActionWatch: @unchecked Sendable {
     }
     // Each raise made only inside the watch's window just before it (#701's high review: a sample begun inside it may
     // spend its follow's reads past its end).
-    if user.window?.restore(while: { !stops() && inWindow(system.now()) }) == true {
+    if user.window?.restore(while: { stillRunning() && !stops() && inWindow(system.now()) }) == true {
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window")
     }
     return true
@@ -1683,6 +1723,7 @@ final class AfterActionWatches: @unchecked Sendable {
   }
 
   fileprivate func begin(_ watch: AfterActionWatch) {
+    NativeStop.current?.ownsWatch = true
     cancel()
     lock.withLock { live = watch }
     watch.start()
@@ -1730,8 +1771,8 @@ final class AfterActionWatches: @unchecked Sendable {
 /// The after-action watches of connections that have closed (#237). A client's close (end_task closes the session's
 /// connection) does not end its connection's live watch: the watch runs to its natural end under its own rules (the
 /// repair window, the person's input, a third app in front, a refused re-activation), so a raise that comes after the
-/// client has gone is still repaired, and the next request that acts or observes, on any connection, ends it first
-/// (Methods.swift `execute`): a later client's work is never answered by an earlier client's watch. The registry holds
+/// client has gone is still repaired. The next request on any connection applies the same cancellation rule as on a
+/// live connection (Methods.swift `execute`): only a menu guard can outlast an observation. The registry holds
 /// the watches until then, and lets go of them when the watch ends; the closed connection's other state is gone already.
 /// An engine shutting down ends them all (Server.swift `stopAndExit`).
 final class ClosedConnectionWatches: @unchecked Sendable {
@@ -1750,15 +1791,15 @@ final class ClosedConnectionWatches: @unchecked Sendable {
     if !live { drop(key) }
   }
 
-  /// Ends every closed connection's watch, each waiting out its sample in progress: no repair of theirs starts once this
-  /// returns, whichever drain took them.
-  func cancelAll() {
+  /// Join closed connections' watches too. An observation leaves menu guards
+  /// registered until their own end, the same as on an open connection.
+  func cancelAll(observing: Bool = false) {
     draining.withLock {
       let all = lock.withLock { () -> [AfterActionWatches] in
-        defer { held = [:] }
+        defer { if !observing { held = [:] } }
         return Array(held.values)
       }
-      for watches in all { watches.cancel() }
+      for watches in all { watches.cancel(observing: observing) }
     }
   }
 

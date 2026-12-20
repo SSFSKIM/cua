@@ -188,7 +188,7 @@ const GENERAL_RULES = {
   'call end_task when the task is done': /Call end_task as soon as the task is done, before your final reply/,
   'an end_task error spends the connection': /An error spends the connection: report it/,
   'one serial controller': /One controller per task, one js call at a time\./,
-  'only timeout_ms stops a running cell': /Only timeout_ms stops a running cell, not cancelling/,
+  'cancellation is not cleanup': /timeout_ms bounds running JavaScript. Cancelling does not end it or prove cleanup/,
   'observe, act, verify': /Observe, act, verify: a call returning is not success/,
   'stop after an unchanged state': /If the state is unchanged, stop and find out why rather than repeat/,
   'batch deterministic steps': /Batch deterministic steps\./,

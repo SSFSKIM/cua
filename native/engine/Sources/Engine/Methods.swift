@@ -33,6 +33,14 @@ private let keyboardOnlyMethods: Set<String> = ["press_key", "type_text", "paste
 
 private let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
 
+/// Only the prologue knows that an interrupted request never reached its method.
+/// Absence of a method's meta after dispatch isn't proof that input was withheld.
+private func checkBeforeDispatch(_ method: String, _ context: @autoclosure () -> ExecutionContext) throws {
+  guard NativeStop.current?.requested == true else { return }
+  if inputMethods.contains(method) { throw withMeta(nativeStopRequested, .beforeInput(context())) }
+  throw nativeStopRequested
+}
+
 /// The methods that only observe, which leave a menu press's after-action watch running (#683).
 let observingMethods: Set<String> = ["get_app_state", "list_apps", "resolve_app"]
 
@@ -45,6 +53,9 @@ final class Engine: @unchecked Sendable {
   /// The intervention tap and its ledger (Intervention.swift).
   let intervention: InterventionMonitor
   let inputAdmission = InputAdmission()
+  let ownership = AppOwnership()
+  let readProcess: (pid_t) -> AppProcess?
+  let processPath: (pid_t) -> String?
   /// The owner's per-app route-4 override, `routes` in engine.json as read at launch (Config.swift).
   let routes: [String: Int]
   /// Route 3's consecutive guard failures per app, for `routeAdvice` and status (Routes.swift).
@@ -101,7 +112,11 @@ final class Engine: @unchecked Sendable {
        cursorDebug: CursorDebug? = nil, enablementRecord: EnablementRecord? = nil,
        clock: @escaping () -> Double = monotonicMilliseconds, sleep: @escaping (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) },
        keyTargetReads: KeyTargetReads = .live(), screenshotLimits: ScreenshotLimitSetting = ScreenshotLimitSetting(),
+       readProcess: @escaping (pid_t) -> AppProcess? = AppProcess.read,
+       processPath: @escaping (pid_t) -> String? = { NSRunningApplication(processIdentifier: $0)?.bundleURL?.path },
        appInventory: (() -> [[String: Any]])? = nil) {
+    self.processPath = processPath
+    self.readProcess = readProcess
     self.paths = paths
     self.screenshotLimits = screenshotLimits
     self.keyTargetReads = keyTargetReads
@@ -127,6 +142,7 @@ final class Engine: @unchecked Sendable {
 
   func handle(_ request: Request, on connection: ConnectionState, receivedAt: Int64) -> Outcome {
     do {
+      try server?.admit(request, on: connection)
       switch request.method {
       case "ping": return Outcome(result: .success(try ping(request.params, connection)))
       case "status": return Outcome(result: .success(status(connection)))
@@ -135,13 +151,17 @@ final class Engine: @unchecked Sendable {
         let holders = server?.beginShutdown(connection) ?? []
         if !holders.isEmpty { throw EngineError(name: "busy", "busy", extra: ["connections": holders.count, "holders": holders]) }
         return Outcome(result: .success([String: Any]()), exitAfter: true)
-      case "execute": return Outcome(result: .success(try execute(request.params, connection, receivedAt)))
+      case "execute":
+        return Outcome(result: .success(try connection.nativeExecute(request) {
+          try execute(request.params, connection, receivedAt)
+        }))
+      case "stopNative": return Outcome(result: .success(try connection.stopNative(request)))
       case "discoverApps": return Outcome(result: .success(try discoverApps(request.params, receivedAt)))
       case "cursor": return Outcome(result: .success(try cursorRequest(request.params, connection)))
       // end_task (#292): the session's task ended, so the enablement no other connection observes goes now, not after
       // the close's grace. The service sends it just before it closes the connection; an older engine answers
       // methodNotFound and the close's grace applies.
-      case "endTask": return Outcome(result: .success(["released": webAccessibility.release(connection: connection.id, immediately: true)]))
+      case "endTask": return Outcome(result: .success(connection.endTask(web: webAccessibility)))
       default: throw EngineError(rpc: .methodNotFound, "Method not found: \(request.method.prefix(64))")
       }
     } catch let error as EngineError {
@@ -182,7 +202,8 @@ final class Engine: @unchecked Sendable {
       }
       connection.desktop = mode
     }
-    var identity: [String: Any] = ["serverApiVersion": serverApiVersion, "engineVersion": engineVersion, "build": engineBuild]
+    var identity: [String: Any] = ["serverApiVersion": serverApiVersion, "engineVersion": engineVersion, "build": engineBuild, "appOwnership": 1]
+    identity["nativeStop"] = 1
     if let engineVariant { identity["variant"] = engineVariant }
     return identity
   }
@@ -260,12 +281,25 @@ final class Engine: @unchecked Sendable {
     // Even an observation can end a held activation in the prologue. Admit before cancelling
     // watches, taking locks or resolving a target, not just around the final event posts.
     do {
+      try checkBeforeDispatch(ordinary ?? requested, ExecutionContext(connection: connection, receivedAt: receivedAt,
+                                                                     hidIdleMs: hidIdleMilliseconds(), deadline: receivedAt,
+                                                                     lineage: params["lineage"] as? String))
       return try inputAdmission.withRequest(exclusive: ordinary != nil) {
         var normalized = params
         if let ordinary { normalized["method"] = ordinary }
         return try admittedExecute(normalized, connection, receivedAt, enhanced: ordinary == nil ? nil : requested, dispatch: dispatch)
       }
-    } catch let error as EngineError where error.errorName == "inputBusy" && (ordinary != nil || inputMethods.contains(requested)) {
+    } catch let error as EngineError where error.errorName == "permissionsPending" {
+      // The permission checks only preflight. Never wait on the system prompt
+      // with a process reservation or the engine's held-input exclusion.
+      try NativeStop.check()
+      switch (error.extra["meta"] as? [String: Any])?["permission"] as? String {
+      case "accessibility": _ = gatedAccessibilityPrompt()
+      case "screenRecording": _ = gatedScreenCaptureRequest()
+      default: break
+      }
+      throw error
+    } catch let error as EngineError where error.errorName == "inputBusy" && error.extra["meta"] == nil && (ordinary != nil || inputMethods.contains(requested)) {
       let context = ExecutionContext(connection: connection, receivedAt: receivedAt, hidIdleMs: hidIdleMilliseconds(),
                                      deadline: receivedAt, lineage: params["lineage"] as? String)
       throw withMeta(error, .beforeInput(context))
@@ -277,7 +311,28 @@ final class Engine: @unchecked Sendable {
     let released = connection.menuSpan.released + connection.focusHold.released
     let activationPosts = ActivationPosts.reading
     do {
-      return try executeRequest(params, connection, receivedAt, enhanced: enhanced, dispatch: dispatch ?? dispatchMethod)
+      let method = params["method"] as? String ?? ""
+      guard inputMethods.contains(method) || method == "get_app_state" else {
+        return try AppRequest.$current.withValue(nil) {
+          try executeRequest(params, connection, receivedAt, enhanced: enhanced, dispatch: dispatch ?? dispatchMethod)
+        }
+      }
+      let request = AppRequest(engine: self, connection: connection, params: params, paired: enhanced != nil)
+      return try AppRequest.$current.withValue(request) {
+        do {
+          let result = try executeRequest(params, connection, receivedAt, enhanced: enhanced, dispatch: dispatch ?? dispatchMethod)
+          // A successful action can close its own app; only an observation
+          // needs that process to have survived the entire read.
+          if let veto = request.veto { throw veto }
+          if request.observing { try request.validate() }
+          let sequence = request.finish()
+          return request.answer(result, sequence: sequence)
+        } catch {
+          _ = request.finish()
+          guard let error = error as? EngineError else { throw error }
+          throw request.failure(error, input: inputMethods.contains(method), receivedAt: receivedAt)
+        }
+      }
     } catch let error as EngineError where error.interruption != nil {
       // Activation posts the method's meta could not see, made while the request joined or unwound a hold.
       let ended: [InputEffect] = connection.menuSpan.released + connection.focusHold.released != released ? [.activationRelease] : []
@@ -291,8 +346,9 @@ final class Engine: @unchecked Sendable {
     // action is made once this request, which may act or observe, has begun; its own guard takes over. So does every
     // closed connection's watch still running (#237): another client's request is never answered by it either. A request
     // that only observes leaves a menu press's watch running (#683, `AfterActionWatches.cancel(observing:)`).
-    connection.afterAction.cancel(observing: (params["method"] as? String).map(observingMethods.contains) ?? false)
-    closedWatches.cancelAll()
+    let observing = (params["method"] as? String).map(observingMethods.contains) ?? false
+    connection.afterAction.cancel(observing: observing)
+    closedWatches.cancelAll(observing: observing)
     // The deadline first, before anything is dispatched (the vendor's order, F §8.9); a settle or a launch wait still
     // running when it passes is cancelled as timeoutReached (cua's addition, Skyshot.swift).
     let deadline = (params["deadlineUnixMilliseconds"] as? NSNumber)?.int64Value ?? receivedAt + 120_000
@@ -348,6 +404,15 @@ final class Engine: @unchecked Sendable {
     } catch let error as EngineError where inputMethods.contains(method) {
       throw withMeta(error, .beforeInput(context))
     }
+    if let target {
+      // resolve_app precedes approval and has no AppRequest of its own.
+      if let stop = NativeStop.current {
+        stop.apps.insert(target.key)
+        if let process = target.process { stop.track([process], in: ownership) }
+      }
+      try AppRequest.current?.admit(target)
+    }
+    try checkBeforeDispatch(method, context)
     // The cursor's activity (the spec's Design, "Hooks"): every request counts, a keyboard-only one may bring a faded
     // cursor back at its last point in the app; the 5 s idle runs from the end of the last request.
     // An input to a process is activity for the release of its web enablement, and in a Chromium-family process takes
@@ -374,11 +439,13 @@ final class Engine: @unchecked Sendable {
     let step = menuSpanStep(method: method, app: target?.key, heldApp: connection.menuSpan.app,
                             inRecordedMenu: target.map { connection.inRecordedMenu(args, app: $0.key, lineage: context.lineage) } ?? false)
     do {
+      try NativeStop.check()
       try connection.enterMenuSpan(step)
     } catch let error as EngineError where inputMethods.contains(method) {
       throw withMeta(error, .beforeInput(context))
     }
     // The focus hold ends before anything aimed at another app.
+    try checkBeforeDispatch(method, context)
     if focusHoldEndsBefore(app: target?.key, heldApp: connection.focusHold.app) { connection.endFocusHold() }
     // #366: an element action into a Chromium-family app waits out the rest of 2.5 s after the engine's last enablement
     // write, before the method takes any hold, within the request's deadline (ChromiumReadiness.swift): a window the
@@ -413,6 +480,8 @@ final class Engine: @unchecked Sendable {
         }
       }
     }
+    try AppRequest.current?.validate()
+    try checkBeforeDispatch(method, context)
     let dispatched = monotonicMilliseconds()
     let answer: Any
     if let gesture {
@@ -432,7 +501,9 @@ final class Engine: @unchecked Sendable {
     case "resolve_app":
       let app = try target ?? resolveApp(args)  // resolved once, above, for the menu span's decision too
       apps.recordUse(app)
-      return app.wire
+      var result = app.wire
+      result["resolvedProcess"] = app.process?.resolutionID ?? "unavailable"
+      return result
     case "get_app_state": return try getAppState(args, context)
     case "click": return try click(args, context)
     case "press_key": return try pressKey(args, context)
@@ -450,6 +521,8 @@ final class Engine: @unchecked Sendable {
 
   /// The app a request names, by `app` (bundle id, name or path) or `pid`.
   func resolveApp(_ args: [String: Any]) throws -> ResolvedApp {
+    // All method bodies use the exact resolution admitted by the prologue.
+    if let target = AppRequest.current?.target { return target }
     if let app = args["app"] as? String { return try apps.resolve(app) }
     if let pid = args["pid"] as? NSNumber { return try apps.resolve(pid: pid_t(truncatingIfNeeded: pid.int64Value)) }
     throw EngineError.invalidArguments("app is required")
@@ -458,13 +531,13 @@ final class Engine: @unchecked Sendable {
   /// Fails `permissionsPending` without the Accessibility grant, asking for it once with the system prompt
   /// (Permissions.swift: the by-hand steps and `meta.permission`).
   func requireAccessibility() throws {
-    try EnginePermission.accessibility.require(granted: { AXIsProcessTrusted() }, request: { _ = gatedAccessibilityPrompt() })
+    try EnginePermission.accessibility.require(granted: { AXIsProcessTrusted() }, request: {})
   }
 
   /// Fails `permissionsPending` without the Screen Recording grant, asking for it with the system prompt; macOS applies
   /// a new grant only to a relaunched engine, which the service does on the next screenshot.
   func requireScreenRecording() throws {
-    try EnginePermission.screenRecording.require(granted: { CGPreflightScreenCaptureAccess() }, request: { _ = gatedScreenCaptureRequest() })
+    try EnginePermission.screenRecording.require(granted: { CGPreflightScreenCaptureAccess() }, request: {})
   }
 
 }

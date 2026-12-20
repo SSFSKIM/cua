@@ -452,7 +452,7 @@ function installedRow(selection, facts, settings, device, builds) {
     parts.push(facts.status.canPostHid === true ? 'the probe mode can post HID events (cua-engine --probe keystroke)' : 'the probe mode cannot post HID events, so the harnesses\' keystroke cells refuse');
     if (report.actualPid === true) parts.push('keys reach remote-view panels such as Open and Save (_AXUIElementGetActualPid)');
     if (report.actualPid === false)
-      parts.push(say('warn', '_AXUIElementGetActualPid is unavailable on this macOS, so keys for a remote-view panel (an Open or Save panel) go to its app, which never passes them on: pressKey and typeText there do nothing'));
+      parts.push(say('warn', '_AXUIElementGetActualPid is unavailable on this macOS. The engine cannot verify who serves a focused control such as a remote-view Open or Save panel. It may refuse keys and paste; older engines may send them to the underlying app instead'));
   }
   parts.push(...routeWords(report, settings, facts.status, say));
   parts.push(...cursorWords(report, settings, facts.status));

@@ -469,11 +469,11 @@ final class EngineInterventionTests: XCTestCase {
 
   /// The process an action's events go to is driven for the app from then on, so the user's events on it stop the
   /// action in flight, even when no observation met it.
-  func testAnActionsTargetProcessCountsInFlight() {
+  func testAnActionsTargetProcessCountsInFlight() throws {
     engine.observationBegins(app, pid: appPid, connection: connection)
     let guarding = engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: connection)
     XCTAssertNoThrow(try guarding.checkBeforePosting())
-    engine.actionTargets(panelService, app: app, connection: connection)
+    try engine.actionTargets(panelService, app: app, connection: connection)
     XCTAssertNoThrow(try guarding.checkInFlight())
     userClick(on: panelService)
     XCTAssertThrowsError(try guarding.checkInFlight()) { error in
@@ -482,12 +482,12 @@ final class EngineInterventionTests: XCTestCase {
   }
 
   /// With detection off nothing is driven for the app, observation or target alike.
-  func testWithDetectionOffNothingIsDriven() {
+  func testWithDetectionOffNothingIsDriven() throws {
     let off = Engine(paths: ServerPaths(socket: "/tmp/x.sock", directory: "/tmp", lock: "/tmp/x.lock", usage: "/tmp/cua-engine-test-usage.json"),
                      intervention: InterventionMonitor(listenGranted: { false }))
     let start1 = off.observationBegins(app, pid: appPid, connection: connection)
     answer(off.observationAnswered(off.observationRead(app, since: start1, owners: [panelService], connection: connection), connection: connection) { [:] })
-    off.actionTargets(panelService, app: app, connection: connection)
+    try off.actionTargets(panelService, app: app, connection: connection)
     XCTAssertTrue(connection.interventionProcesses.isEmpty)
     XCTAssertFalse(off.intervention.ledger.isDriven(panelService))
   }

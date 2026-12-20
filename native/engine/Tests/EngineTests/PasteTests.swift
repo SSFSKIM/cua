@@ -57,7 +57,7 @@ private final class ClearThenFail: PasteboardAccess {
     cleared = true
     return PasteboardWrite(own: board.prepareForNewContents(with: .currentHostOnly), written: false)
   }
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool { inner.restore(snapshot, expecting: own) }
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome { inner.restore(snapshot, expecting: own) }
 }
 
 /// A pasteboard on which the user copies after the engine's last change-count read and before its restore runs: the race
@@ -74,7 +74,7 @@ private final class CopyBeforeRestore: PasteboardAccess {
   var changeCount: Int { inner.changeCount }
   func snapshot() -> PasteboardState { inner.snapshot() }
   func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite? { inner.write(item, expecting: expected) }
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool {
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome {
     copy()
     return inner.restore(snapshot, expecting: own)
   }

@@ -36,7 +36,11 @@ func midpointShows(_ frame: CGRect?, in visible: CGRect?) -> Bool {
 @discardableResult
 func positionElement(_ element: AXUIElement, ax: AXOps, beforeMutating: () throws -> Void = {}, effects: InputEffects? = nil) throws -> PositionOutcome {
   if midpointShows(ax.frame(element), in: ax.visible(element)) { return .visible }
-  guard try scrollIntoView(element, ax: ax, beforeMutating: { try beforeMutating(); effects?.note(.scroll) }) else { return .unscrollable }
+  let scrolled = try scrollIntoView(element, ax: ax) { operation in
+    try beforeMutating()
+    return try InputEffects.preparing(.scroll, effects: effects, operation)
+  }
+  guard scrolled else { return .unscrollable }
   let started = ax.now()
   while true {
     if midpointShows(ax.frame(element), in: ax.visible(element)) { return .scrolled }
@@ -45,16 +49,13 @@ func positionElement(_ element: AXUIElement, ax: AXOps, beforeMutating: () throw
   }
 }
 
-/// The operations of `scrollToVisible(frame:)` (0x10078d8f4); true when one succeeded. `beforeMutating` runs before
-/// each action or write.
-func scrollIntoView(_ element: AXUIElement, ax: AXOps, beforeMutating: () throws -> Void = {}) throws -> Bool {
+/// The operations of `scrollToVisible(frame:)` (0x10078d8f4); true when one succeeded.
+private func scrollIntoView(_ element: AXUIElement, ax: AXOps, mutate: (() -> AXError) throws -> AXError) throws -> Bool {
   if ax.actions(element).contains("AXScrollToVisible") {
-    try beforeMutating()
-    return ax.perform(element, "AXScrollToVisible") == .success
+    return try mutate { ax.perform(element, "AXScrollToVisible") } == .success
   }
   if ax.role(element) == kAXCellRole, ax.isSettable(element, "AXScrollToVisible") {
-    try beforeMutating()
-    return ax.write(element, "AXScrollToVisible", kCFBooleanTrue) == .success
+    return try mutate { ax.write(element, "AXScrollToVisible", kCFBooleanTrue) } == .success
   }
   var scrolled = false
   var current = ax.parent(element)
@@ -63,7 +64,7 @@ func scrollIntoView(_ element: AXUIElement, ax: AXOps, beforeMutating: () throws
     let role = ax.role(node) ?? ""
     if role == kAXApplicationRole || scrollBoundaryRoles.contains(role) { break }
     // The target's frame is read again at each level: an inner scroll has moved it.
-    if role == kAXScrollAreaRole, let target = ax.frame(element), try scrollArea(node, toShow: target, ax: ax, beforeMutating: beforeMutating) {
+    if role == kAXScrollAreaRole, let target = ax.frame(element), try scrollArea(node, toShow: target, ax: ax, mutate: mutate) {
       scrolled = true
     }
     current = ax.parent(node)
@@ -77,21 +78,19 @@ private let scrollBoundaryRoles: Set<String> = [kAXWindowRole, kAXSheetRole, kAX
 
 /// One scroll area's operation: each bar whose axis does not show the target set to the fraction that does; where no
 /// bar could be set and the target lies outside the area, AXMakeScreenRectVisible set to the target's rect.
-private func scrollArea(_ area: AXUIElement, toShow target: CGRect, ax: AXOps, beforeMutating: () throws -> Void) throws -> Bool {
+private func scrollArea(_ area: AXUIElement, toShow target: CGRect, ax: AXOps, mutate: (() -> AXError) throws -> AXError) throws -> Bool {
   guard let viewport = ax.frame(area) else { return false }
   let content = elementList(ax.read(area, kAXContentsAttribute)).first.flatMap(ax.frame)
   var scrolled = false
   for (axis, attribute) in [(ScrollAxis.vertical, kAXVerticalScrollBarAttribute), (.horizontal, kAXHorizontalScrollBarAttribute)] {
     guard let content, let fraction = scrollBarFraction(showing: target, viewport: viewport, content: content, axis: axis),
           let bar = ax.element(area, attribute), ax.isSettable(bar, kAXValueAttribute) else { continue }
-    try beforeMutating()
-    if ax.write(bar, kAXValueAttribute, NSNumber(value: fraction)) == .success { scrolled = true }
+    if try mutate({ ax.write(bar, kAXValueAttribute, NSNumber(value: fraction)) }) == .success { scrolled = true }
   }
   if !scrolled && !viewport.contains(target) {
     var rect = target
     if let value = AXValueCreate(.cgRect, &rect) {
-      try beforeMutating()
-      if ax.write(area, "AXMakeScreenRectVisible", value) == .success { scrolled = true }
+      if try mutate({ ax.write(area, "AXMakeScreenRectVisible", value) }) == .success { scrolled = true }
     }
   }
   return scrolled

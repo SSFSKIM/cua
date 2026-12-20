@@ -19,6 +19,9 @@ export const PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '202
 export const SANDBOX_CAPABILITY = 'codex/sandbox-state-meta';
 // Private proxy -> supervisor notification. Unlike a cancellation, this ends the controller's lifetime.
 export const CONTROLLER_CLOSED = 'notifications/cua/controller_closed';
+// Private supervisor -> proxy evidence, distinct from the opt-in client notification.
+export const NATIVE_FENCE = 'notifications/cua/nativeFence';
+export const NATIVE_STOP = 'notifications/cua/nativeStop';
 export const SERVER_INSTRUCTIONS = 'Use `js` for `node_repl` execution with persistent, redeclarable top-level bindings, `js_reset` to clear bindings, and `js_add_node_module_dir` to add package directories.';
 export const DEFAULT_TIMEOUT_MS = 30_000;
 

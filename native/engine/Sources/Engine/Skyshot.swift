@@ -93,12 +93,15 @@ func prepareTarget<Running>(pid: pid_t?, deadline: Int64, now: () -> Int64, slee
   let timeout = EngineError(name: "timeoutReached", "timeoutReached")
   func openNow() throws -> (opened: Bool, running: Running?, pid: pid_t) {
     guard now() < deadline else { throw timeout }
-    let (running, openedPid) = try open(min(deadline, now() + launchWindowWaitMs))
+    let cutoff = min(deadline, now() + launchWindowWaitMs)
+    try NativeStop.check()
+    let (running, openedPid) = try open(cutoff)
     return (true, running, openedPid)
   }
   guard now() < deadline else { throw timeout }
   guard let pid else { return try openNow() }
   while true {
+    try NativeStop.check()
     let found = read(pid)
     guard now() < deadline else { throw timeout }  // a read that ends past the deadline is not accepted
     switch found {
@@ -156,9 +159,10 @@ final class PendingCapture<Value>: @unchecked Sendable {
   private var timings = Timings()
 
   init(_ body: @escaping @Sendable (inout Timings) throws -> Value) {
+    let stop = NativeStop.current
     let thread = Thread { [self] in
       var recorded = Timings()
-      let outcome = Result { try body(&recorded) }
+      let outcome = NativeStop.$current.withValue(stop) { Result { try body(&recorded) } }
       timings = recorded
       result = outcome
       done.signal()
@@ -208,11 +212,16 @@ extension Engine {
     }
     if let running = target.running {
       timings.set(app.isRunning ? "reopened" : "launched", true)
-      app = ResolvedApp(appPath: app.appPath, bundleIdentifier: running.bundleIdentifier ?? app.bundleIdentifier, displayName: running.localizedName ?? app.displayName, running: running)
+      app = ResolvedApp(appPath: app.appPath, bundleIdentifier: running.bundleIdentifier ?? app.bundleIdentifier, displayName: running.localizedName ?? app.displayName,
+                        running: running, process: AppProcess.read(running.processIdentifier))
+      try AppRequest.current?.admit(app)
     }
+    NativeStop.current?.apps.insert(app.key)
+    try NativeStop.check()
     let opened = target.opened
     let appPid = target.pid
-    let observedStart = processStartMicros(pid: appPid)
+    try AppRequest.current?.validate()
+    let observedStart = app.process?.start ?? processStartMicros(pid: appPid)
     let application = prepare(AXUIElementCreateApplication(appPid))
     let connection = context.connection
     // The connection drives the app from here: a user event during the observation keeps the re-query flag set.
@@ -239,7 +248,8 @@ extension Engine {
     let enablementsBefore = webAccessibility.enablements(pid: appPid, launched: generation)
     // When the settles began reading the tree: a settled tree read before the process's Chromium readiness is not adopted.
     let settlesFrom = monotonicClock()
-    for kind in observationSettles(opened: opened, armed: connection.needsSettle.contains(app.key), forced: args["settle"] as? Bool) {
+    let settles = observationSettles(opened: opened, armed: connection.needsSettle.contains(app.key), forced: args["settle"] as? Bool)
+    for kind in settles {
       let prefix = kind == .afterOpen ? "openSettle" : "settle"
       let settleCosts = FetchCosts()
       let requestDeadline = monotonicMilliseconds() + Double(context.deadline - unixMilliseconds())
@@ -262,6 +272,7 @@ extension Engine {
       if let quietAt = report.quietAtMs { timings.set(prefix + "QuietAtMs", (quietAt * 1000).rounded() / 1000) }
       if report.capped { settleMarker = "capped" }
     }
+    try NativeStop.check()
     connection.needsSettle.remove(app.key)
 
     var enabledNow = false
@@ -277,6 +288,7 @@ extension Engine {
         enabledNow = true
       }
     }
+    try NativeStop.check()
     let enablementsAfter = webAccessibility.enablements(pid: appPid, launched: generation)
     // Whether this observation enabled the process's accessibility (#312): its enablement step set the process's
     // `freshSince`, as the process's first observation or a write does. Firefox's accessibility comes on at that first
@@ -291,6 +303,7 @@ extension Engine {
         awaitObservationReadiness(app: app, pid: appPid, launched: generation, budgetMs: Double(context.deadline - unixMilliseconds()))
       }
     }
+    try NativeStop.check()
     if readiness.waitedMs > 0 { timings.set("chromiumReadyWaitMs", readiness.waitedMs) }
     if case .deadline = readiness { timings.set("chromiumReady", "deadline") }
     let readyAt = chromiumReadyAt(engine: webAccessibility.pageEngine(app.appPath),
@@ -327,6 +340,7 @@ extension Engine {
       waited = true
     }
 
+    try NativeStop.check()
     if args["disableDiff"] as? Bool == true { connection.lineages[app.key] = nil }
     for key in connection.lineages.keys where key.hasPrefix(app.appPath + "#") && key != app.key { connection.lineages[key] = nil }
     if let observedStart, connection.lineages[app.key]?.observedStart != observedStart { connection.lineages[app.key] = nil }
@@ -361,11 +375,15 @@ extension Engine {
       // the walk's own reads of the same window on this thread do.
       nonisolated(unsafe) let captureWindow = window
       let capturePid = pid(of: window)
+      try NativeStop.check()
       pendingCapture = PendingCapture { [self] timings in
         try capture(window: captureWindow, pid: capturePid, frame: windowFrame, into: outputDirectory!, name: displayName,
                     revision: captureRevision, timings: &timings)
       }
     }
+    // A newly discovered helper can refuse the observation before the
+    // screenshot join below. Do not hand off with that capture still running.
+    defer { if let pendingCapture { _ = pendingCapture.wait() } }
     // The settle's reads stand for the tree only when nothing changed it since (adoptsSettledTree).
     let source: ElementSource
     if let settled, let reused = settled.source, let busyWindow = settled.window, !(readyAt.map { settlesFrom < $0 } ?? false),
@@ -407,6 +425,7 @@ extension Engine {
     var selectedText: Any = NSNull()
     var selectedElements: [String] = []
     var focusRead: String?
+    var focusOwner: pid_t?
     timings.time("focus") {
       // The vendor's focus is the application's AXFocusedUIElement (ApplicationUIElement.focusedUIElementContext()
       // 0x100774a9c, tolerating no value and an unsupported attribute; F §1.7), with no fallback. Why a read answered
@@ -418,6 +437,7 @@ extension Engine {
         return
       }
       let element = prepare(value as! AXUIElement)
+      focusOwner = keyTargetReads.actualPid?(element) ?? keyTargetReads.publicPid(element)
       if let token = walk.token(of: element) { focused = token } else { focusRead = "outsideTheWalk" }
       if let text = focusedSelectedText(request: { fetchAttributes(element, $0) }) { selectedText = text }
       // The selected elements the trailer names: the focused element's selected children, else its selected rows.
@@ -427,6 +447,19 @@ extension Engine {
       }
     }
     if let focusRead { timings.set("focusRead", focusRead) }
+    // Admit helpers whose elements were actually read, not a clipped subtree
+    // carried over from an older walk. The private pid can differ from every
+    // public pid in the tree (a remote-view service).
+    if let request = AppRequest.current {
+      var helpers: Set<pid_t> = []
+      if let focusOwner, focusOwner > 0 { helpers.insert(focusOwner) }
+      for entry in walk.revision.entries.values where entry.recordedAt == walk.revision.recordedAt {
+        if entry.identity.pid > 0 { helpers.insert(entry.identity.pid) }
+        if let pid = keyTargetReads.actualPid?(entry.element), pid > 0 { helpers.insert(pid) }
+      }
+      for helper in helpers where helper != appPid { try request.include(helper) }
+      try request.observed(app: app, lineage: lineage, settled: settles.contains(.afterAction), helpers: helpers)
+    }
     lineage.commit(walk.revision)
     // A process the walk met for the first time (a panel's service) is watched from now on; it cannot vouch for the time
     // since its elements were read, so it invalidates until the next observation.
@@ -434,12 +467,14 @@ extension Engine {
     timings.set("watchedProcesses", lineage.watched)
     // The re-query flag's clearing, taken at the read and applied only once the observation answers (Intervention.swift;
     // R/sky-behaviour.md §23.4); the processes the walk met count as the app's from now on (a panel's service).
-    let clearing = observationRead(app, since: observationStart, owners: walk.revision.owners, connection: connection)
+    let driven = walk.revision.owners.union(AppRequest.current.map { Set($0.processes.keys) } ?? [])
+    let clearing = observationRead(app, since: observationStart, owners: driven, connection: connection)
 
     return try observationAnswered(clearing, connection: connection) {
       let screenshot: Any = try {
-        guard let pendingCapture else { return NSNull() }
-        let joined = timings.time("screenshotJoin") { pendingCapture.wait() }
+        guard let capture = pendingCapture else { return NSNull() }
+        pendingCapture = nil
+        let joined = timings.time("screenshotJoin") { capture.wait() }
         timings.merge(joined.timings)
         let image = try joined.result.get()
         guard let window else { return NSNull() }  // a capture runs only for a window

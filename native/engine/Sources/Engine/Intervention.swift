@@ -1,6 +1,7 @@
 import CoreFoundation
 import CoreGraphics
 import Foundation
+import ApplicationServices
 
 // User intervention (the spec's Design, "User intervention"; R/F-helper-logic.md §9, R/sky-behaviour.md §18 and §23.4).
 // The engine yields to the human: a listen-only event tap at the annotated session level on the vendor's five event
@@ -310,7 +311,7 @@ final class InterventionLedger: @unchecked Sendable {
 /// One input request's intervention checks, the one place every input method calls: `checkBeforePosting` before anything
 /// is posted (refusing while the debounce is live or the re-query flag is set), then `checkInFlight` between the events
 /// of a sequence (stopping at the first event attributed since the check). The reading is taken once, when the guard is
-/// made, so the input meta can carry it (`hidIdleMs`) on a refusal too. With detection off both pass and the meta says so.
+/// made, so the input meta can carry it (`hidIdleMs`) on a refusal too. Detection off skips only the person check, never the native stop.
 struct InterventionGuard {
   let detection: Bool
   /// What the rule answered when the guard was made.
@@ -327,7 +328,7 @@ struct InterventionGuard {
   /// A gap invalidates even a guard that saw no attributed event. The point is frozen for this request.
   var covered: () -> Bool = { true }
 
-  /// Detection off (no Input Monitoring grant): every check passes.
+  /// Detection off (no Input Monitoring grant): no person check.
   static func off(app: String) -> InterventionGuard {
     InterventionGuard(detection: false, verdict: .proceed, app: app, start: 0, latest: { nil }, lastAtCheck: nil)
   }
@@ -348,7 +349,9 @@ struct InterventionGuard {
 
   /// The pre-action check: throws the vendor's sentence when the verdict refuses, before any step of the action.
   func checkBeforePosting() throws {
+    try AppRequest.current?.validate()
     try checkCoverage(.beforeAction)
+    try NativeStop.check()
     switch verdict {
     case .stillInteracting: throw stillInteracting(app)
     case .userChanged: throw userChanged(app, phase: .beforeAction)
@@ -358,7 +361,9 @@ struct InterventionGuard {
 
   /// Between two events of a sequence: an event attributed to the app since the check stops the action, part-way.
   func checkInFlight() throws {
+    try AppRequest.current?.validate()
     try checkCoverage(.inFlight)
+    try NativeStop.check()
     guard detection, (latest()?.sequence ?? 0) != start else { return }
     throw userChanged(app, phase: .inFlight)
   }
@@ -559,10 +564,17 @@ extension Engine {
   /// The process an action's events go to (the owner of its target element, the keyboard's focused process), driven for
   /// `app` from now on when detection is on: the user's own events on it then stop the action in flight and count against
   /// the next one.
-  func actionTargets(_ owner: pid_t, app: ResolvedApp, connection: ConnectionState) {
-    guard let processes = connection.interventionProcesses[app.key], !processes.contains(owner),
-          intervention.drive(owner, connection: connection.id) != nil else { return }
-    connection.driveProcesses(app.key, [owner])
+  func actionTargets(_ owner: pid_t, element: AXUIElement? = nil, app: ResolvedApp, connection: ConnectionState) throws {
+    // Reservation is independent of the Input Monitoring grant. Public AX pids
+    // alone miss remote views (e.g. the shared Open/Save panel service).
+    if let request = AppRequest.current {
+      try request.include(owner)
+      if let element { try request.include(element, expected: owner) }
+    }
+    guard let processes = connection.interventionProcesses[app.key] else { return }
+    let targets = AppRequest.current.map { Set($0.processes.keys) } ?? [owner]
+    let added = targets.subtracting(processes).filter { intervention.drive($0, connection: connection.id) != nil }
+    connection.driveProcesses(app.key, added)
   }
 
   /// An observation of `app` begins: the connection drives it from now on (events during the observation count).

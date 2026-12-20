@@ -857,7 +857,7 @@ test('the debug engine: launched by the client through the relay when nothing an
   const socket = join(scratchDir(t), 'engine.sock');
   const {client, launches} = clientFor(socket, {expected: SOURCE_IDENTITY(), launchWaitMs: 15_000, launch: () => startEngine(t, bin, {socket})});
   t.after(() => client.close());
-  assert.deepEqual(await client.connect(), {serverApiVersion: 'cua-engine-1', ...SOURCE_IDENTITY()});
+  assert.deepEqual(await client.connect(), {appOwnership: 1, serverApiVersion: 'cua-engine-1', ...SOURCE_IDENTITY()});
   assert.equal(launches.length, 1);
   const status = await client.status();
   assert.equal(status.connections, 0);

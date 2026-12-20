@@ -256,7 +256,7 @@ extension Engine {
         }
         if movesFocusByItself(press) { focusBefore = reads.state(focusReadTimeoutMs) }
         let keys = try finalKeyTarget(application, pid: appPid, app: app, context: context)
-        guard keys.pid == appPid, !keys.walkCutOff, let focused = keyTargetReads.focused(application),
+        guard keys.pid == appPid, !keys.walkCutOff, let focused = try keyTargetReads.focused(application),
               keyTargetReads.publicPid(focused) == appPid, keyTargetReads.actualPid?(focused) == appPid,
               let window = elementAttribute(application, kAXFocusedWindowAttribute), pid(of: window) == appPid,
               let id = axWindowNumber(window), onScreenWindowList().contains(where: { $0.number == id && $0.owner == appPid }),

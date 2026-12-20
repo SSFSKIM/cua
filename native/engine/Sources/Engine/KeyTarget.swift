@@ -11,8 +11,10 @@ import Foundation
 // actual pid is classified by its running application (`processType(for:)` 0x10077c8e8); an element whose pid cannot be
 // read, or whose process is no finished-launching running application, is passed over, and the first that classifies
 // ends the walk. Its pid becomes the keys' target only when its activation policy is prohibited and it is not the app's
-// pid; any other first answer keeps the app. The symbol is resolved with dlsym, never linked; absent, the keys go where
-// they went before #582, and `status` says so (`actualPid`).
+// pid; any other first answer keeps the app. The symbol is resolved with dlsym, never linked (`status`: `actualPid`).
+// This best-effort walk is not authority to post: see reservedKeyTarget for the stricter ownership check.
+
+private let unknownKeyTarget = EngineError(name: "appChangedByPeer", "The keyboard destination could not be established.")
 
 /// `_AXUIElementGetActualPid`: the private pid of the process that actually serves an element. Resolved once with dlsym;
 /// nil when this macOS does not export it.
@@ -111,7 +113,7 @@ func keyboardTarget<Element>(focused: Element?, appPid: pid_t, publicOwner: (Ele
 /// The reads keyboard targeting makes: the live ones, replaced in the unit tests (a fake tree, the symbol forced missing,
 /// a fake clock, a forbidden process).
 struct KeyTargetReads {
-  var focused: (AXUIElement) -> AXUIElement?
+  var focused: (AXUIElement) throws -> AXUIElement?
   /// An element's parent, read within the milliseconds given.
   var parent: (AXUIElement, Double) -> AXUIElement?
   /// AXUIElementGetPid's answer, 0 when it has none.
@@ -124,9 +126,17 @@ struct KeyTargetReads {
   /// The forbidden list on the keys' process (OwnerPolicy.swift): throws Policy's refusal.
   var refuseForbidden: (pid_t) throws -> Void = { try refuseForbiddenOwner($0) }
 
+  /// Only noValue says there is no focused element. An app that cannot report
+  /// focus (including an unsupported attribute) may still have a remote panel.
+  static func keyboardFocus(_ read: (value: CFTypeRef?, error: AXError)) throws -> AXUIElement? {
+    if read.error == .noValue { return nil }
+    guard read.error == .success, let value = read.value, CFGetTypeID(value) == AXUIElementGetTypeID() else { throw unknownKeyTarget }
+    return prepare(value as! AXUIElement)
+  }
+
   /// The live reads over `function`, this process's resolution by default.
   static func live(actualPid function: ActualPid.Function? = ActualPid.resolved) -> KeyTargetReads {
-    KeyTargetReads(focused: { elementAttribute($0, kAXFocusedUIElementAttribute) }, parent: { element, leftMs in
+    KeyTargetReads(focused: { try keyboardFocus(copyAttribute($0, kAXFocusedUIElementAttribute)) }, parent: { element, leftMs in
       guard let timeout = boundedMessagingTimeout(leftMs: leftMs) else { return nil }
       AXUIElementSetMessagingTimeout(element, timeout)
       defer { AXUIElementSetMessagingTimeout(element, elementMessagingTimeout) }
@@ -139,7 +149,7 @@ struct KeyTargetReads {
   func target(_ application: AXUIElement, appPid: pid_t, budgetMs: Double = keyTargetWalkBudgetMs) -> KeyTarget {
     let cutoff = now() + budgetMs
     var cutOff = false
-    let pid = keyboardTarget(focused: focused(application), appPid: appPid, publicOwner: { owner in
+    let pid = keyboardTarget(focused: try? focused(application), appPid: appPid, publicOwner: { owner in
       let pid = publicPid(owner)
       return pid > 0 ? pid : appPid
     }, parent: parent, actualPid: actualPid, kind: kind, leftMs: { cutoff - now() }, cutOff: { cutOff = true })
@@ -242,14 +252,40 @@ extension Engine {
     return keyTargetReads.target(application, appPid: pid, budgetMs: min(keyTargetWalkBudgetMs, left))
   }
 
+  /// Use the exact owner readings that were admitted. A panel's *window*
+  /// can belong to the app, so falling back to a parent cannot prove who
+  /// serves an unreadable or unclassified focused view.
+  private func reservedKeyTarget(_ application: AXUIElement, pid: pid_t, context: ExecutionContext) throws -> KeyTarget {
+    guard let request = AppRequest.current else { return keyTarget(application, fallback: pid, deadline: context.deadline) }
+    guard let focused = try keyTargetReads.focused(application) else {
+      // A no-value answer after activation doesn't prove a known panel closed.
+      guard request.processes.keys.allSatisfy({ $0 == pid }) else { throw unknownKeyTarget }
+      try request.validate()
+      return KeyTarget(pid: pid)
+    }
+    let (owner, actual) = try request.include(focused)
+    guard let actual else {
+      // The application object itself has independent identity. A descendant's
+      // public pid alone, even one matching the app, is not such evidence.
+      guard owner == pid, CFEqual(focused, application) else { throw unknownKeyTarget }
+      return KeyTarget(pid: pid)
+    }
+    if actual == owner { return KeyTarget(pid: owner) }
+    switch keyTargetReads.kind(actual) {
+    case .prohibited: return KeyTarget(pid: actual == pid ? owner : actual)
+    case .application: return KeyTarget(pid: owner)
+    case .unknown: throw unknownKeyTarget
+    }
+  }
+
   /// Before anything is touched (ruling 1206): the keys' process as it reads now, refused when a forbidden process serves
   /// it, else driven for the app by the intervention detector from now on (ruling 1207), so a person's key into it while
   /// the action waits for its lock or activation stops the action. The keys themselves go to `finalKeyTarget`'s answer.
   @discardableResult
   func earlyKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> pid_t {
-    let target = keyboardTarget(application, fallback: pid, deadline: context.deadline)
+    let target = try reservedKeyTarget(application, pid: pid, context: context).pid
     try keyTargetReads.refuseForbidden(target)
-    actionTargets(target, app: app, connection: context.connection)
+    try actionTargets(target, app: app, connection: context.connection)
     return target
   }
 
@@ -258,9 +294,9 @@ extension Engine {
   /// process): refused when a forbidden process serves it, then driven for the app as well. Only this read's process gets
   /// the keys. The activation itself stays the app's.
   func finalKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> KeyTarget {
-    let target = keyTarget(application, fallback: pid, deadline: context.deadline)
+    let target = try reservedKeyTarget(application, pid: pid, context: context)
     try keyTargetReads.refuseForbidden(target.pid)
-    actionTargets(target.pid, app: app, connection: context.connection)
+    try actionTargets(target.pid, app: app, connection: context.connection)
     return target
   }
 }

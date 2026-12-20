@@ -319,7 +319,9 @@ test('#721: modified clicks and held keys keep the approved app, lineage, exact 
 });
 
 test('#721: a modified click carries only the service’s latest observation; missing pixels cannot reuse an old shot', async t => {
-  const {getApp, sky, engine, trees} = await session(t, {handlers: {'execute:modified_click': () => ({meta: INPUT_META})}});
+  const {getApp, sky, engine, trees, meta} = await session(t, {handlers: {'execute:modified_click': () => ({meta: INPUT_META})}});
+  await assert.rejects(sky.modified_click({app: 'TextEdit', x: 4, y: 5, key: 'shift'}), /Read the app state/);
+  assert.equal(meta['cua/errorName'], 'heldInputUnavailable');
   const {app} = await getApp('TextEdit');
   const path = APPS.TextEdit.appPath;
   const gesture = {app: path, key: 'shift', x: 2, y: 3};

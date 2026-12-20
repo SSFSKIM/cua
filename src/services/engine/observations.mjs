@@ -102,7 +102,7 @@ export function createObservations() {
     clickRevision(app, needsPixels) {
       const shot = latest.get(app)?.skyshot;
       if (!shot?.lineage || !Number.isSafeInteger(shot.revision) || shot.revision < 1) {
-        throw refused('observationRequired', 'Read the app state before a modified click.');
+        throw refused('heldInputUnavailable', 'Read the app state before a modified click.');
       }
       if (needsPixels && !shot.screenshot?.url) {
         throw refused('noScreenshotForCoordinates', 'Get a fresh screenshot before a modified click at coordinates.');

@@ -60,7 +60,7 @@ import {realpathSync, statSync} from 'node:fs';
 import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
-import {createInputAdmission} from './engine/client.mjs';
+import {browserDiscoveryRequest, createInputAdmission} from './engine/client.mjs';
 import {errorNameOf} from './engine/error-names.mjs';
 import {checkGestureRequest, isHeldInput} from './engine/held-input.mjs';
 import {APPROVAL_META, createLinuxPolicy, toolSurface} from './engine/policy.mjs';
@@ -240,7 +240,12 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     const started = now();
     let errorName = null;
     try {
-      if (admit && request?.type === 'execute') return await admit(request.method, () => delegate(request));
+      if (admit && request?.type === 'execute') {
+        const method = request.method;
+        const discovery = browserDiscoveryRequest(method, request.args);
+        if (discovery) return await delegate(discovery);
+        return await admit(method, () => delegate(request));
+      }
       return await delegate(request);
     } catch (error) {
       errorName = errorNameOf(error);

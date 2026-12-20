@@ -8,7 +8,8 @@ An agent can extend a selection with Shift-click, open a link with Command-click
 
 - [x] 2026-12-20: owner chose modifier clicks and long mouse and key presses, with refusal on an unverifiable point.
 - [x] Architecture review of 4ec5f4316: separate public operations, controller loss, first-effect cleanup and two-sided timing.
-- [ ] Implementation, hosted receiver proof and whole-branch review.
+- [x] Implementation, high whole-branch review and fix check through 47253cae4. Focused review of the receiver-driven changes through cf9ac6920; 91397ee36 tests completion relative to down for both devices.
+- [x] Hosted receiver proof of the native route at cf9ac6920. The release build and private worker bridge are rechecked separately from the default PR checks.
 
 ## Architecture & Binding Commitments
 
@@ -31,4 +32,8 @@ A distinct method protects against an older serviceable engine silently ignoring
 
 ## Outcomes & Retrospective
 
-Pending.
+`ci-gate cf9ac6920ff470768effd734ab7c9b7e3cdedcf4 --gates held-input` ([run 50581008038](https://github.com/SSFSKIM/cua/actions/runs/50581008038)) passed. A controlled foreground AppKit view received Shift-left on its element and Shift-right at a screenshot point (304.3 ms), then ordinary left, Shift+A (301.8 ms) and ordinary S. Both requests were 300 ms. No AXPress, unexpected dispatch or foreground loss; replacing the button at the same pixel was refused before input. This measures a warmed view, not cold app startup, background delivery (#728), or a latency guarantee for arbitrary apps.
+
+The receiver exposed two differences from a sender-only test. A display-sized window can appear above the verified target in WindowServer order. Only a full-display surface at Dock level from the system Dock executable can be discounted, and only if AppKit independently predicts that the same window will receive the mouse down. A window level alone is never sufficient. Also, dispatching a modifier change took part of the intended key hold. Preparation is interruptible and budgeted separately, and the hold starts after submitting down.
+
+The first integration run (50579008634) caught an extra method on the frozen native pipe. Supervision now follows the exact socket by object identity inside the trusted worker, preserving the four-method pipe and the existing service import roots; an unregistered pipe cannot send a gesture. The test for the original socket contract and the 15 held-input lifecycle and admission cases passed after correction. The release build uses `ci-gate 25e88193543d381add72982644595e169c0bdc51 --gates held-input` ([run 50583474307](https://github.com/SSFSKIM/cua/actions/runs/50583474307)); require that run and the PR verdict before merging.

@@ -150,7 +150,7 @@ struct EnablementAccess: @unchecked Sendable {
         _ = AXUIElementCopyMultipleAttributeValues(application, names, AXCopyMultipleAttributeOptions(rawValue: 0), &values)
       },
       read: { bool(attribute(application, $0)) },
-      write: { gatedWrite(application, $0, ($1 ? kCFBooleanTrue : kCFBooleanFalse)!) },
+      write: { gatedWrite(application, $0, ($1 ? kCFBooleanTrue : kCFBooleanFalse)!, restoringEnablement: !$1) },
       current: {
         NSRunningApplication(processIdentifier: pid).map { !$0.isTerminated && processGeneration(launchDate: $0.launchDate, pid: pid) == launched } ?? false
       })
@@ -508,6 +508,12 @@ final class WebAccessibility: @unchecked Sendable {
       return (nil, prior, nil)
     }
     let written = entry.access.write(name, true)
+    // A refused leaf returns cannotComplete too, but no call went out.
+    // Don't arm a reset or roll back a write we never submitted.
+    if AppRequest.current?.veto != nil {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
+    }
     AppRequest.current?.note("enablement", pid: pid)
     let writtenAt = now()
     lock.lock()
@@ -537,6 +543,7 @@ final class WebAccessibility: @unchecked Sendable {
         lock.lock()
         writtenBack.remove(key)
         lock.unlock()
+        NativeStop.current?.cleanup.uncertain()
         releaseFailed("enablement write uncertain and its rollback failed: \(name) on pid \(pid); kept owned for a later release")
       }
       return (nil, prior, written)

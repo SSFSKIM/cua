@@ -1198,6 +1198,7 @@ final class FakeActivation {
       let guarded = guardedUser(user)
       let started = system.now()
       let stamp = ReenableStamp()
+      try NativeStop.check()
       let release = OnceRelease(system.holdScreenUpdates(stamp))
       let opened = OpenHold(release: release, startedAt: started, user: guarded, stamp: stamp,
                             untilOrderReadsBack: pointer && clickKind == .activationPoint)

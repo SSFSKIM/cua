@@ -141,6 +141,7 @@ struct InputMeta {
   /// a path that posts nothing it stamps. Sent as `beforeInput: true` only when set; the secret wrapper says nothing was
   /// entered only on it (src/services/sky.mjs).
   var beforeInput = false
+  var nativeCleanupUnconfirmed = false
   /// The per-app route-4 override named once route 3's guard has failed three actions in a row for the app.
   var routeAdvice: String?
   /// Route 4 only: whether the user's key window is the one it was before the foreground assist (ForegroundAssist).
@@ -276,6 +277,7 @@ struct InputMeta {
     if let concealedRefusal { wire["concealedRefusal"] = concealedRefusal.rawValue }
     if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
     if beforeInput { wire["beforeInput"] = true }
+    if nativeCleanupUnconfirmed { wire["nativeCleanupUnconfirmed"] = true }
     // Only once keys were posted: a refusal before them claims nothing about where keys went.
     if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
     if let routeAdvice { wire["routeAdvice"] = routeAdvice }
@@ -325,6 +327,7 @@ func withMeta(_ error: EngineError, _ meta: InputMeta) -> EngineError {
   if let permission = (error.extra["meta"] as? [String: Any])?["permission"] { wire["permission"] = permission }
   if let gone = error.targetGone { wire["targetGone"] = gone.rawValue }
   if (error.extra["meta"] as? [String: Any])?["heldCleanupUnconfirmed"] as? Bool == true { wire["heldCleanupUnconfirmed"] = true }
+  if (error.extra["meta"] as? [String: Any])?["nativeCleanupUnconfirmed"] as? Bool == true { wire["nativeCleanupUnconfirmed"] = true }
   error.extra["meta"] = wire
   return error.interrupted(adding: meta.effects.reached)
 }

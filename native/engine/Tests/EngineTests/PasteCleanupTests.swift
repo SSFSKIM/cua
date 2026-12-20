@@ -1,0 +1,78 @@
+import AppKit
+import XCTest
+@testable import Engine
+
+// No connection to a pasteboard server. Only an unbound provider item and a synthetic owner.
+final class PasteCleanupTests: XCTestCase {
+  private final class Board: PasteboardAccess {
+    var changeCount = 1
+    var item: NSPasteboardItem?
+    var restored = 0
+    var newer = false
+    func snapshot() -> PasteboardState { PasteboardState(items: [[PasteRepresentation(type: .string, data: Data([66]))]], changeCount: changeCount) }
+    func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite? {
+      guard expected == changeCount else { return nil }
+      changeCount += 1
+      self.item = item
+      return PasteboardWrite(own: changeCount, written: true)
+    }
+    func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome {
+      restored += 1
+      if newer { changeCount += 1 }
+      return restoreContents(snapshot, expecting: own, count: { changeCount },
+        clear: { changeCount += 1; return changeCount }, write: { _ in
+          XCTAssertFalse(newer, "must not overwrite a later copy")
+          return false
+        })
+    }
+  }
+
+  private func attempt(_ board: Board, stop: () throws -> Void = {}) -> (error: Error?, meta: InputMeta) {
+    var meta = InputMeta(ExecutionContext(connection: ConnectionState(id: 1, fd: -1), receivedAt: 0, hidIdleMs: 0, deadline: 100, lineage: nil))
+    var entered = 0, count = 0
+    let effect = PasteEffect(source: .trusted, read: { EffectReading(range: [count, 0], characters: count) })
+    do {
+      _ = try runPaste([.content([PasteRepresentation(type: .string, data: Data([65]))], units: 1)],
+        pasteboard: board, effect: effect, readTimeoutMs: 0, mainProbe: { $0() }, checkInFlight: stop,
+        postPaste: { _ = board.item?.data(forType: .string); count = 1; return true }, postReturn: { XCTFail(); return false },
+        entered: &entered, meta: &meta)
+      return (nil, meta)
+    } catch { return (error, meta) }
+  }
+
+  func testFailureAfterClearDoesNotPassForANewerCopy() {
+    let board = Board()
+    let result = attempt(board)
+    XCTAssertEqual(board.restored, 1)
+    XCTAssertEqual((result.error as? EngineError)?.errorName, "clipboardRestoreFailed")
+    XCTAssertEqual(result.meta.paste?.restore?.rawValue, "failed")
+    XCTAssertEqual(result.meta.wire["nativeCleanupUnconfirmed"] as? Bool, true)
+    let changed = Board()
+    changed.newer = true
+    let copy = attempt(changed)
+    XCTAssertNil(copy.error)
+    XCTAssertEqual(copy.meta.paste?.restore?.rawValue, "skippedChanged")
+    XCTAssertNil(copy.meta.wire["nativeCleanupUnconfirmed"])
+  }
+
+  func testCleanupFailureSurvivesAnotherStopWithoutReplacingIt() throws {
+    let board = Board()
+    let result = attempt(board) { throw userChanged("fixture") }
+    XCTAssertEqual(board.restored, 1)
+    let error = try XCTUnwrap(result.error as? EngineError)
+    let answer = withMeta(error, result.meta)
+    XCTAssertEqual(answer.errorName, "userIntervened")
+    let wire = try XCTUnwrap(answer.extra["meta"] as? [String: Any])
+    XCTAssertEqual(wire["nativeCleanupUnconfirmed"] as? Bool, true)
+    XCTAssertEqual(wire["beforeInput"] as? Bool, true)
+  }
+
+  func testUnexpectedErrorCannotSkipRestoration() {
+    struct Stop: Error {}
+    let board = Board()
+    let result = attempt(board) { throw Stop() }
+    XCTAssertTrue(result.error is Stop)
+    XCTAssertEqual(board.restored, 1)
+    XCTAssertEqual(result.meta.wire["nativeCleanupUnconfirmed"] as? Bool, true)
+  }
+}

@@ -382,10 +382,9 @@ enum ReadOutcome: String {
   case handedOver, released, timeout, deadline
 }
 
-/// The restore's outcome: done, skipped because someone else wrote the pasteboard since the engine did, or not needed
-/// since the pasteboard was never taken.
+/// Only a verified ownership change before the clear qualifies as a clean skip.
 enum RestoreOutcome: String {
-  case restored, skippedChanged, notTaken
+  case restored, skippedChanged, notTaken, failed
 }
 
 /// The Return that opened a line (#187, the slot of 2026-11-01), on that line's diagnostics: how its settle ended (an
@@ -569,6 +568,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   var posts: [PastePost] = []
   /// The answer's diagnostics: the main thread's lag as of now, the restore's outcome and the keys posted.
   func finish(_ restored: RestoreOutcome) {
+    if restored == .failed { meta.nativeCleanupUnconfirmed = true }
     guard meta.paste != nil else { return }
     meta.paste?.posts = posts
     if let probe {
@@ -758,7 +758,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         entered += units
       }
     }
-  } catch let error as EngineError {
+  } catch {
     // #602: stopped before its first ⌘V or Return went out (a write refused, the guard, the deadline, a first event that
     // could not be created), nothing of the text was posted.
     if !anyPosted { meta.beforeInput = true }
@@ -767,9 +767,15 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
     let moved = own.map { pasteboard.changeCount != $0 } ?? false
     let pasting = meta.paste?.stage != "returnEffect"
     finish(restore(snapshot, own: own, on: pasteboard))
-    throw moved && pasting && [clipboardReadTimedOut.errorName, pasteUnconfirmed.errorName].contains(error.errorName) ? clipboardConflict : error
+    if moved && pasting, let failure = error as? EngineError,
+       [clipboardReadTimedOut.errorName, pasteUnconfirmed.errorName].contains(failure.errorName) { throw clipboardConflict }
+    throw error
   }
-  finish(restore(snapshot, own: own, on: pasteboard))
+  let restored = restore(snapshot, own: own, on: pasteboard)
+  finish(restored)
+  if restored == .failed {
+    throw EngineError(name: "clipboardRestoreFailed", "The previous clipboard contents could not be restored. Input may already have arrived; do not retry blindly.")
+  }
   return outcome
 }
 
@@ -794,7 +800,7 @@ func pasteUnconfirmedNote(_ outcome: PasteOutcome) -> String? {
 /// restore itself checks at its clear.
 private func restore(_ snapshot: PasteboardSnapshot?, own: Int?, on pasteboard: PasteboardAccess) -> RestoreOutcome {
   guard let own else { return .notTaken }
-  return pasteboard.restore(snapshot, expecting: own) ? .restored : .skippedChanged
+  return pasteboard.restore(snapshot, expecting: own)
 }
 
 /// type_text's paste-route error, for the two whose delivery is unknown, with what was confirmed: the units entered

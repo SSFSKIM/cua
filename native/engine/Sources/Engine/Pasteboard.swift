@@ -44,9 +44,9 @@ protocol PasteboardAccess: AnyObject {
   func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite?
   /// Clears the pasteboard and, unless the snapshot was empty, writes its items back, only while the change count is
   /// still `own`, the engine's own (checked in the same main-thread operation, immediately before the clear); when it
-  /// moved, someone else wrote the pasteboard since and their contents are left alone. True when it restored.
+  /// moved, someone else wrote the pasteboard since and their contents are left alone. An unsuccessful restore is not evidence of a new owner.
   @discardableResult
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome
 }
 
 /// An NSPasteboard: the general one for the engine, a uniquely named one in the unit tests.
@@ -82,21 +82,34 @@ final class SystemPasteboard: PasteboardAccess, @unchecked Sendable {
   }
 
   @discardableResult
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool {
-    if general && !DesktopGate.allows("NSPasteboard.general restore") { return false }
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome {
+    if general && !DesktopGate.allows("NSPasteboard.general restore") { return .failed }
     return onMain {
-      guard pasteboard.changeCount == own else { return false }
-      pasteboard.clearContents()
-      guard let snapshot else { return true }
-      let items = snapshot.map { representations in
-        let item = NSPasteboardItem()
-        for representation in representations { item.setData(representation.data, forType: representation.type) }
-        return item
-      }
-      pasteboard.writeObjects(items)
-      return true
+      restoreContents(snapshot, expecting: own, count: { pasteboard.changeCount },
+                      clear: { pasteboard.clearContents() }, write: { pasteboard.writeObjects($0) })
     }
   }
+}
+
+/// Keep the ownership check next to the clear. A copy after that clear also wins, but the
+/// previous contents were already removed by us: never turn a failed write into a clean skip.
+func restoreContents(_ snapshot: PasteboardSnapshot?, expecting own: Int, count: () -> Int,
+                     clear: () -> Int, write: ([NSPasteboardItem]) -> Bool) -> RestoreOutcome {
+  guard count() == own else { return .skippedChanged }
+  let cleared = clear()
+  guard cleared != own else { return .failed }
+  guard let snapshot else { return .restored }
+  var items: [NSPasteboardItem] = []
+  for representations in snapshot {
+    let item = NSPasteboardItem()
+    guard !representations.isEmpty else { return .failed }
+    for representation in representations {
+      guard item.setData(representation.data, forType: representation.type) else { return .failed }
+    }
+    items.append(item)
+  }
+  guard count() == cleared, write(items) else { return .failed }
+  return .restored
 }
 
 /// The lazy data provider of one written item. A request for a type hands that type's data over, and only a hand-over

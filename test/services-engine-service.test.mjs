@@ -297,7 +297,8 @@ test('#721: modified clicks and held keys keep the approved app, lineage, exact 
   const expect = async (action, method, args) => {
     assert.equal(await action, undefined);
     const sent = engine.executes().at(-1);
-    assert.deepEqual([sent.method, sent.args, sent.lineage], [method, {app: path, ...args}, 'L-TextEdit']);
+    const proof = method === 'modified_click' ? {observed_revision: 1} : {};
+    assert.deepEqual([sent.method, sent.args, sent.lineage], [method, {app: path, ...args, ...proof}, 'L-TextEdit']);
     assert.equal(record.elicitations.at(-1).meta.tool_params.app, APPS.TextEdit.bundleIdentifier);
     assert.equal(meta['cua/approval'].answeredBy, 'memory');
     assert.equal(meta['cua/inputRoute'], 3);
@@ -315,6 +316,20 @@ test('#721: modified clicks and held keys keep the approved app, lineage, exact 
   assert.equal(record.asked.length, 1, 'the app approval covers every method');
   await assert.rejects(app.modifiedClick(9, {key: 'cmd'}), /invalid element ID/);
   assert.equal(engine.executes().filter(p => p.method === 'modified_click').length, 4);
+});
+
+test('#721: a modified click carries only the service’s latest observation; missing pixels cannot reuse an old shot', async t => {
+  const {getApp, sky, engine, trees} = await session(t, {handlers: {'execute:modified_click': () => ({meta: INPUT_META})}});
+  const {app} = await getApp('TextEdit');
+  const path = APPS.TextEdit.appPath;
+  const gesture = {app: path, key: 'shift', x: 2, y: 3};
+  await assert.rejects(sky.modified_click({...gesture, observed_revision: 9}), /Unexpected field/);
+  trees.set(path, scene(APPS.TextEdit, {revision: 2, screenshot: null}));
+  await app.getAXState({emit: false});
+  await assert.rejects(app.modifiedClick([2, 3], {key: 'shift'}), /screenshot/i);
+  await app.modifiedClick(1, {key: 'shift'});
+  assert.deepEqual(engine.executes().filter(p => p.method === 'modified_click').map(p => p.args),
+    [{app: path, key: 'shift', element: 't1', observed_revision: 2}]);
 });
 
 test('#721: a decline stops raw gestures, and a native refusal retains its input metadata', async t => {

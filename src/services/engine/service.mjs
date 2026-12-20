@@ -382,6 +382,7 @@ export function createService({nodeRepl, client = null}) {
     // After a view refused once the engine had observed, nothing is sent until an observation succeeds (#658).
     observations.ready(target.appPath);
     let lineage = observations.lineage(target.appPath);
+    if (method === 'modified_click') args.observed_revision = observations.clickRevision(target.appPath, index === undefined);
     if (index !== undefined) {
       const element = observations.element(target.appPath, index);
       args.element = element.token;

@@ -56,19 +56,20 @@ export function createObservations() {
   function read(app, skyshot, {disableDiff = false, root, depth, floor = 0} = {}) {
     const previous = latest.get(app) ?? null;
     const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot, floor)};
+    let rendered;
     if (root !== undefined || depth !== undefined) {
       if (root !== undefined) {
         const refusal = previous?.numbering.lineage !== skyshot.lineage ? refused('elementNoLongerValid', NO_LONGER_VALID) : rootRefusal(current.numbering, root);
         if (refusal) { stale.add(app); throw refusal; }
       }
-      latest.set(app, current);
-      stale.delete(app);
-      return {text: renderView(skyshot, current.numbering, {root, depth}), outline: null};
+      rendered = {text: renderView(skyshot, current.numbering, {root, depth}), outline: null};
+    } else {
+      const text = disableDiff ? render(skyshot, current.numbering) : diff(previous, current);
+      rendered = {text, outline: text.length > OUTLINE_CAP ? renderOutline(skyshot, current.numbering, text.length) : null};
     }
     latest.set(app, current);
     stale.delete(app);
-    const text = disableDiff ? render(skyshot, current.numbering) : diff(previous, current);
-    return {text, outline: text.length > OUTLINE_CAP ? renderOutline(skyshot, current.numbering, text.length) : null};
+    return rendered;
   }
 
   return {
@@ -94,6 +95,19 @@ export function createObservations() {
       if (named.state === 'invalid') throw refused('invalidElementID', `${index} is an invalid element ID`);
       if (named.state === 'retired') throw refused('elementNoLongerValid', NO_LONGER_VALID);
       return {token: named.token, lineage: numbering.lineage};
+    },
+
+    // #721: an engine that failed to return a frame can already have advanced its tree and screenshot.
+    // An action must name the revision we rendered, not merely the lineage shared by both revisions.
+    clickRevision(app, needsPixels) {
+      const shot = latest.get(app)?.skyshot;
+      if (!shot?.lineage || !Number.isSafeInteger(shot.revision) || shot.revision < 1) {
+        throw refused('observationRequired', 'Read the app state before a modified click.');
+      }
+      if (needsPixels && !shot.screenshot?.url) {
+        throw refused('noScreenshotForCoordinates', 'Get a fresh screenshot before a modified click at coordinates.');
+      }
+      return shot.revision;
     },
 
     lineage(app) {

@@ -381,6 +381,9 @@ latest screenshot. `await app.holdKey("space", {durationMs: 300})` holds one key
 remaining request budget and requires Input Monitoring. These operations require cua's own macOS host and engine.
 They do not raise a window, substitute an ordinary click for an unverified target, or leave a key down for a later
 call to release. If interrupted, the target may already have acted: check its state before deciding what to do next.
+While the engine owns a gesture, another session's app action or observation can fail with `inputBusy` rather
+than interfere with release. Wait for the gesture to finish, then observe the target again. A disconnected
+controller ends a hold; cancelling one running JS call is not a disconnect and does not guarantee a stop.
 Do not pass these options to `click` or `pressKey`: older versions can ignore them and send ordinary input.
 
 **Screenshot size.** Claude Code shows any image over 2000 pixels a side smaller, and the model API resizes one over

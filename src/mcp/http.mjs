@@ -260,18 +260,18 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
   function deliverServerMessage(session, msg) {
     // A withdrawn prompt must not appear on reconnect. A buffered request never
     // reached the client; a streamed one still needs the cancellation notification.
-    if (msg.method === 'notifications/cancelled' && msg.id === undefined) {
-      const key = idKey(msg.params?.requestId);
-      if (session.serverPending.get(key)?.method === 'elicitation/create') {
-        session.serverPending.delete(key);
-        const index = session.buffer.findIndex(item => item.method === 'elicitation/create' && idKey(item.id) === key);
-        if (index >= 0) {
-          const [removed] = session.buffer.splice(index, 1);
-          session.bufferBytes -= Buffer.byteLength(JSON.stringify(removed));
-          return;
-        }
-        for (const stream of session.streams.values()) stream.events = stream.events.filter(e => e.approval !== key);
+    if (msg.method === 'notifications/cancelled' && msg.id === undefined && msg.params?.requestId !== undefined) {
+      const key = idKey(msg.params.requestId);
+      // A racing answer retires the diagnostics entry even when the proxy
+      // has already stopped the call and correctly ignored the answer.
+      if (session.serverPending.get(key)?.method === 'elicitation/create') session.serverPending.delete(key);
+      const index = session.buffer.findIndex(item => item.method === 'elicitation/create' && idKey(item.id) === key);
+      if (index >= 0) {
+        const [removed] = session.buffer.splice(index, 1);
+        session.bufferBytes -= Buffer.byteLength(JSON.stringify(removed));
+        return;
       }
+      for (const stream of session.streams.values()) stream.events = stream.events.filter(e => e.approval !== key);
     }
     if (msg.id !== undefined) session.serverPending.set(idKey(msg.id), {method: msg.method, at: Date.now()});
     if (session.gone) return;
@@ -464,6 +464,10 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
     const session = sessions.get(sessionId);
     if (!session) return rpcError(res, 404, -32001, 'cua: no such session; initialize a new one');
     const requests = messages.filter(isRequest);
+    // Reject before assigning a stream: the proxy answers an invalid js id
+    // with null, which could never reach a route keyed by the original id.
+    if (requests.some(m => m.method === 'tools/call' && m.params?.name === 'js' && typeof m.id !== 'string' && !Number.isSafeInteger(m.id)))
+      return rpcError(res, 400, -32600, 'cua: invalid request id');
     const keys = requests.map(m => idKey(m.id));
     if (new Set(keys).size !== keys.length || keys.some(k => session.routes.has(k)))
       return rpcError(res, 400, -32600, 'cua: a request id is already in use on this session');

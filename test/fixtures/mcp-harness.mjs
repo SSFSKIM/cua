@@ -155,7 +155,7 @@ export const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 // version the runtime answers initialize with.
 const UPSTREAM_INIT = {protocolVersion: '2025-06-18', capabilities: {tools: {}}, serverInfo: {name: 'rmcp', version: '1.5.0'}, instructions: 'Upstream.'};
 
-export function inProcessConnections() {
+export function inProcessConnections(options = {}) {
   const opened = [];
   const open = async ({sessionId, input, output, onWithdrawn}) => {
     if (open.failWith) throw Object.assign(new Error('open failed in /Users/someone/runtime'), {code: open.failWith, ...(open.failNotice ? {engineNotice: open.failNotice} : {})});
@@ -166,7 +166,7 @@ export function inProcessConnections() {
       if (msg.method === 'initialize') queueMicrotask(() => upstream.reply(msg, {...UPSTREAM_INIT, ...(open.negotiate ? {protocolVersion: open.negotiate} : {})}));
       if (msg.method === 'tools/list') queueMicrotask(() => upstream.reply(msg, {tools: UPSTREAM_TOOLS}));
     };
-    const server = createServer({input, output, upstream, sessionId, onWithdrawn, diagnostics: () => {}, completionDeadlineMs: 100, teardownBudgetMs: 100});
+    const server = createServer({...options, input, output, upstream, sessionId, onWithdrawn, diagnostics: () => {}, completionDeadlineMs: 100, teardownBudgetMs: 100});
     const closed = server.closed.then(result => ({...result, listingLeftover: false}));
     const connection = {sessionId, closed, upstream, close: reason => { server.close(reason); return closed; }, get state() { return server.state; }};
     opened.push(connection);

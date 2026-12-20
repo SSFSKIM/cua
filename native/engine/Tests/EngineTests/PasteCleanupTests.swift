@@ -67,10 +67,23 @@ final class PasteCleanupTests: XCTestCase {
     XCTAssertEqual(wire["beforeInput"] as? Bool, true)
   }
 
-  func testUnexpectedErrorCannotSkipRestoration() {
+  func testUnexpectedErrorCannotSkipRestoration() throws {
     struct Stop: Error {}
     let board = Board()
-    let result = attempt(board) { throw Stop() }
+    var pair = [Int32](repeating: -1, count: 2)
+    XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair), 0)
+    defer { for fd in pair where fd >= 0 { close(fd) } }
+    let connection = ConnectionState(id: 1, fd: pair[0])
+    let tag = UUID().uuidString.lowercased()
+    let request = Request(id: 1, method: "execute", params: ["method": "paste", "nativeCall": tag])
+    var result: (error: Error?, meta: InputMeta)!
+    XCTAssertThrowsError(try connection.nativeExecute(request) {
+      result = attempt(board) { throw Stop() }
+      if let error = result.error { throw error }
+      return [String: Any]()
+    })
+    let receipt = try connection.stopNative(Request(id: -1, method: "stopNative", params: ["nativeCall": tag, "after": 1]))
+    XCTAssertEqual(receipt["cleanupConfirmed"] as? Bool, false)
     XCTAssertTrue(result.error is Stop)
     XCTAssertEqual(board.restored, 1)
     XCTAssertEqual(result.meta.wire["nativeCleanupUnconfirmed"] as? Bool, true)

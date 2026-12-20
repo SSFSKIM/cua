@@ -51,21 +51,37 @@ final class Receiver: NSApplication {
   }
 }
 
+// #724: the replacement's ordinary AXPress must still be executing when the
+// competing call answers. Release from a different queue: AppKit is in the action
+// on the main thread. A missing acknowledgement fails before AX's 1 s timeout.
+signal(SIGHUP, SIG_IGN)
+let peerAnswered = DispatchSemaphore(value: 0)
+let releasePress = DispatchSource.makeSignalSource(signal: SIGHUP, queue: .global())
+releasePress.setEventHandler { peerAnswered.signal() }
+releasePress.resume()
+
 // Leaf buttons with real AXPress actions but no tracking loops or context menu.
-// The left one stays first responder, including while the right one is replaced.
+// Only after the stale-point swap can an ordinary D move focus to the other pad.
 final class Pad: NSView {
   let name: String
+  weak var other: Pad?
   init(_ name: String, _ x: CGFloat) {
     self.name = name
     super.init(frame: NSRect(x: x, y: 40, width: 120, height: 100))
   }
   required init?(coder: NSCoder) { fatalError() }
-  override var acceptsFirstResponder: Bool { name == "ElementPad" }
+  override var acceptsFirstResponder: Bool { name != "PointPad" }
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .button }
   override func accessibilityTitle() -> String? { name }
   override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
-  override func accessibilityPerformPress() -> Bool { log("axPress", ["pad": name]); return true }
+  override func accessibilityPerformPress() -> Bool {
+    log("axPress", ["pad": name])
+    guard name == "ReplacementPad" else { return true }
+    let answered = peerAnswered.wait(timeout: .now() + .milliseconds(900)) == .success
+    log("pressEnded", ["peerAnswered": answered])
+    return answered
+  }
   override func draw(_ dirtyRect: NSRect) {
     NSColor.systemTeal.setFill()
     bounds.fill()
@@ -76,7 +92,10 @@ final class Pad: NSView {
   override func rightMouseDown(with event: NSEvent) { input(event, pad: name) }
   override func rightMouseUp(with event: NSEvent) { input(event, pad: name) }
   override func keyDown(with event: NSEvent) { input(event, pad: name) }
-  override func keyUp(with event: NSEvent) { input(event, pad: name) }
+  override func keyUp(with event: NSEvent) {
+    input(event, pad: name)
+    if event.keyCode == 2, let other { window?.makeFirstResponder(other) }
+  }
 }
 
 let app = Receiver.shared
@@ -100,7 +119,8 @@ window.makeFirstResponder(element)
 
 let reportFront: @MainActor @Sendable (String) -> Void = { event in
   log(event, ["front": Int(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1),
-              "active": app.isActive, "key": window.isKeyWindow, "focused": window.firstResponder === element])
+              "active": app.isActive, "key": window.isKeyWindow, "focused": window.firstResponder === element,
+              "pad": (window.firstResponder as? Pad)?.name ?? "none"])
 }
 for notification in [NSApplication.didResignActiveNotification, NSWindow.didResignKeyNotification] {
   NotificationCenter.default.addObserver(forName: notification, object: nil, queue: .main) { _ in
@@ -114,7 +134,10 @@ let swapPad = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
 swapPad.setEventHandler {
   MainActor.assumeIsolated {
     point.removeFromSuperview()
-    content.addSubview(Pad("ReplacementPad", 160))
+    let replacement = Pad("ReplacementPad", 160)
+    element.other = replacement
+    replacement.other = element
+    content.addSubview(replacement)
     window.displayIfNeeded()
     log("swapped")
   }

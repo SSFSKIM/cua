@@ -196,7 +196,8 @@ test('#582: the row says whether keys reach remote-view panels; _AXUIElementGetA
   const missing = await row({CUA_NATIVE_ENGINE: 'cua'}, {read: facts({status: status({actualPid: false})})});
   assert.equal(missing.row.status, 'warn', missing.row.detail);
   assert.equal(missing.report.actualPid, false);
-  assert.match(missing.row.detail, /_AXUIElementGetActualPid is unavailable on this macOS, so keys for a remote-view panel \(an Open or Save panel\) go to its app/);
+  assert.match(missing.row.detail, /_AXUIElementGetActualPid is unavailable.*cannot verify.*remote-view.*may refuse/i);
+  assert.doesNotMatch(missing.row.detail, /go to its app/);
   const older = await row({CUA_NATIVE_ENGINE: 'cua'}, {read: facts()});
   assert.equal(older.row.status, 'pass', older.row.detail);
   assert.equal(older.report.actualPid, null);

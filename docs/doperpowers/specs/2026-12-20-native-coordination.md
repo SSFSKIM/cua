@@ -27,9 +27,9 @@ Keep the production changes independent of probes. Architecture review for O; fo
 
 | Child | Base | Artifact | Status |
 | --- | --- | --- | --- |
-| O | c72858f25 | #724 / #369 | Design |
+| O | c72858f25 | [Design](2026-12-20-native-action-ownership-design.md) (#724 / #369) | A: handoff, B: stop; implementation in progress |
 | P | c72858f25 | [Synthetic comparison](https://github.com/SSFSKIM/cua/blob/e20a6f09bc2656689a2b2562a8976439ecba7f16/docs/doperpowers/ledgers/2026-12-20-paste-restore-256.md) (#256) | Complete: discard rolling quiet |
-| D | c72858f25 | #725 (bounded lookup only) | Implemented; independent review fixes through `89c29ac36` |
+| D | c72858f25 | [#735](https://github.com/SSFSKIM/cua/pull/735) (bounded lookup only) | Landed at `259131ad2` |
 
 ## Outcomes & Retrospective
 

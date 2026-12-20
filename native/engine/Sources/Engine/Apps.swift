@@ -13,7 +13,9 @@ struct ResolvedApp {
   let displayName: String
   let running: NSRunningApplication?
 
-  var pid: pid_t? { running?.processIdentifier }
+  // Frozen with resolution, not recomputed from a reusable pid when a request dispatches.
+  var process: AppProcess? = nil
+  var pid: pid_t? { process?.pid ?? running?.processIdentifier }
   var isRunning: Bool { running != nil }
 
   /// The lineage key: the bound path plus the process, so a relaunched app starts a new lineage.
@@ -44,7 +46,8 @@ final class ResolutionCache: @unchecked Sendable {
   /// Whether the cached process still exists (`kill(pid, 0)`, no signal sent); an app resolved while not running has
   /// no process to outlive. A relaunch that reuses the pid is caught by the launch notification.
   static func alive(_ app: ResolvedApp) -> Bool {
-    guard let pid = app.pid else { return true }
+    guard let pid = app.running?.processIdentifier else { return true }
+    if let process = app.process, processStartMicros(pid: pid) != process.start { return false }
     return kill(pid, 0) == 0 || errno == EPERM
   }
 
@@ -102,7 +105,7 @@ final class AppDirectory: @unchecked Sendable {
   private static func resolved(_ app: NSRunningApplication) -> ResolvedApp {
     let path = standardPath(app.bundleURL!)
     return ResolvedApp(appPath: path, bundleIdentifier: app.bundleIdentifier,
-                       displayName: app.localizedName ?? displayName(ofBundleAt: path), running: app)
+                       displayName: app.localizedName ?? displayName(ofBundleAt: path), running: app, process: AppProcess.read(app.processIdentifier))
   }
 
   private static func displayName(ofBundleAt path: String) -> String {
@@ -128,7 +131,7 @@ final class AppDirectory: @unchecked Sendable {
     let app = app.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !app.isEmpty else { throw EngineError.invalidArguments("app is required") }
     try Policy.check(app)
-    if let cached = cache.lookup(app) {
+    if let cached = cache.lookup(app), cached.running == nil || AppRequest.current == nil {
       try Policy.check(cached.bundleIdentifier)
       return cached
     }
@@ -157,7 +160,8 @@ final class AppDirectory: @unchecked Sendable {
     let running = runningRegularApps()
     if app.hasPrefix("/") {
       let path = Self.standardPath(URL(fileURLWithPath: app))
-      let matches = running.filter { Self.standardPath($0.bundleURL!) == path }
+      let key = launchKey(path)
+      let matches = running.filter { launchKey(Self.standardPath($0.bundleURL!)) == key }
       if matches.count > 1 { throw Self.ambiguous(app, matches.map { "pid \($0.processIdentifier)" }, kind: "path") }
       if let only = matches.first { return Self.resolved(only) }
       var isDirectory: ObjCBool = false
@@ -243,9 +247,20 @@ final class AppDirectory: @unchecked Sendable {
     configuration.allowsRunningApplicationSubstitution = false
     configuration.addsToRecentItems = false
     configuration.promptsUserIfNeeded = false
+    // A cached absence can outlast a launch notification. Never turn it into
+    // a reopen. Resolve again only on the caller's next request, not this one.
+    let key = launchKey(app.appPath)
+    guard !NSWorkspace.shared.runningApplications.contains(where: {
+      !$0.isTerminated && $0.bundleURL.map { launchKey($0.path) == key } == true
+    }) else {
+      cache.invalidate()
+      throw EngineError(name: "appChangedByPeer", "The application started during resolution.")
+    }
+    let claim = try AppRequest.current?.willOpen()
     let box = Box<Result<NSRunningApplication, Error>>()
     let done = DispatchSemaphore(value: 0)
-    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app.appPath), configuration: configuration) { running, error in
+    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app.appPath), configuration: configuration) { [claim] running, error in
+      defer { withExtendedLifetime(claim) {} }
       box.value = running.map { .success($0) } ?? .failure(error ?? EngineError(name: "launchFailed", "The app did not launch"))
       done.signal()
     }
@@ -253,7 +268,13 @@ final class AppDirectory: @unchecked Sendable {
       throw EngineError(name: "timeoutReached", "timeoutReached")
     }
     switch outcome {
-    case .success(let running): return running
+    case .success(let running):
+      cache.invalidate()
+      guard running.bundleURL.map({ launchKey($0.path) }) == key, !running.isTerminated else {
+        throw EngineError(name: "appChangedByPeer", "The launch returned a different application.")
+      }
+      try Policy.check(running.bundleIdentifier)
+      return running
     case .failure(let error as EngineError): throw error
     case .failure(let error): throw EngineError(name: "launchFailed", "The app could not be launched: \(error.localizedDescription)")
     }

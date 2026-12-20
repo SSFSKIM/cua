@@ -115,6 +115,10 @@ export function ownershipProblems(id, shot, record) {
   return problems;
 }
 
+// Direct callers bypass the public service. Carry exactly the proof from the read used for this action;
+// EngineClient omits observedRevision for a historical engine that did not negotiate handoff.
+export const inputProof = shot => ({lineage: shot.lineage, observedRevision: shot.revision});
+
 // One get_app_state as cua's service sends it (always with the screenshot), the image removed once the answer is in.
 // `options` are the request's (deadlineMs: the engine's deadline for it; the client's default otherwise).
 async function getState(client, record, screenshots, extra, options) {
@@ -192,9 +196,9 @@ export async function act({id, record, client, screenshots, expect, sleep, now})
   // cua's own rendering of the settled state (its lane: #526's escaped multi-line values).
   const index = actionIndex(observations.observe(record.app, before, {disableDiff: true}), SCENES[id].action, 'cua');
   if (index === null) return refused([{code: 'target_missing', message: 'the action\'s target is not in cua\'s rendering of the settled fixed state; nothing was clicked'}], {settle});
-  const {token, lineage} = observations.element(record.app, index);
+  const {token} = observations.element(record.app, index);
   let clicked;
-  try { clicked = await client.execute('click', {app: record.app, element: token}, {lineage}); } catch (error) {
+  try { clicked = await client.execute('click', {app: record.app, element: token}, inputProof(before)); } catch (error) {
     return refused([{code: 'click_failed', message: `the engine refused the click: ${error.errorName ?? error.name}: ${String(error.message).slice(0, 300)}`}]);
   }
   const after = await getState(client, record, screenshots, {});
@@ -224,15 +228,29 @@ function stepsOf(id, phase, {record, run, io}) {
 // shown, toggles}]}.
 export async function runSteps({id, phase, run, record, client, io, screenshots = join(run ?? '.', SCREENSHOT_DIR)}) {
   const sleep = io.sleep ?? sleepFor, saved = io.savedPreferencesFile ?? SAVED_PREFERENCES;
+  let proof;
   const press = async (key, guard) => {
-    const out = await sendIfFrontmost({target: guard, keys: [key], frontmost: io.frontmost, send: () => client.execute('press_key', {app: record.app, key})});
-    if (!out.sent) throw new Error(`${key} not sent: its target (pid ${guard?.pid}${guard?.window ? `, window ${guard.window}` : ''}) is not in front; no further step was sent`);
+    const guarded = async send => {
+      const out = await sendIfFrontmost({target: guard, keys: [key], frontmost: io.frontmost, send});
+      if (!out.sent) throw new Error(`${key} not sent: its target (pid ${guard?.pid}${guard?.window ? `, window ${guard.window}` : ''}) is not in front; no further step was sent`);
+      return out.result;
+    };
+    // Setup, reset and teardown each start a new connection. Guard the first read as well as the actual key:
+    // the read can take time and may itself affect the app. Never retry a refused key.
+    if (!proof) {
+      const {result} = await guarded(() => client.execute('get_app_state', {pid: record.pid, includeScreenshot: false}));
+      const problems = ownershipProblems(id, result, record);
+      if (problems.length) throw new Error(`${key} not sent: the run's window could not be observed: ${problems.map(p => p.code).join(', ')}`);
+      proof = inputProof(result);
+    }
+    const out = await guarded(() => client.execute('press_key', {app: record.app, key}, proof));
     await sleep(STEP_SETTLE_MS);
-    return out.result.result?.meta?.inputRoute ?? null;
+    return out.result?.meta?.inputRoute ?? null;
   };
   const chromeShown = async () => {
     const read = await settledState({id, record, client, screenshots, sleep, now: io.now, strict: true, check: ownershipProblems});
     if (read.problems.length) throw new Error(`the run's Finder window could not be observed: ${read.problems.map(p => p.code).join(', ')}; no further step was sent`);
+    proof = inputProof(read.shot);
     return finderChromeShown(read.shot, finderOwned(record));
   };
   const done = [], frames = [];

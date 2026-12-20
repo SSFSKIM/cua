@@ -540,7 +540,7 @@ extension Engine {
         if unixMilliseconds() >= context.deadline { throw overlayDeadlinePassed }
         let owner = ownerPid(of: row, fallback: appPid)
         try refuseForbiddenOwner(owner)
-        actionTargets(owner, app: app, connection: context.connection)
+        try actionTargets(owner, element: row, app: app, connection: context.connection)
         try guarding.checkInFlight()
       }, beforePress: {
         if unixMilliseconds() >= context.deadline { throw overlayDeadlinePassed }

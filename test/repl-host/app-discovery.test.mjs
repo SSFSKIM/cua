@@ -86,8 +86,10 @@ function fixture(t) {
     const pipe = new EventEmitter();
     pipe.write = bytes => {
       const request = {...JSON.parse(bytes.subarray(4)), pipe};
-      if (request.method === 'ping') reply(request, {serverApiVersion: API_VERSION, ...identity});
-      else {
+      if (request.method === 'ping') {
+        pipe.inventoryOnly = request.params.inventoryOnly === true;
+        reply(request, {serverApiVersion: API_VERSION, ...identity});
+      } else {
         requests.push(request);
         if (request.params.method === 'resolve_app') reply(request, {appPath: '/fixture.app', displayName: 'Editor', bundleIdentifier: 'com.example.Editor', isRunning: true, pid: 123});
         if (request.params.method === 'held_press_key') reply(request, {});
@@ -149,6 +151,7 @@ test('an older engine cannot safely discover apps; only explicit listing uses th
   const discovered = list();
   await flush();
   assert.equal(requests[0].method, 'discoverApps');
+  assert.equal(requests[0].pipe.inventoryOnly, true);
   assert.deepEqual(Object.keys(requests[0].params), ['deadlineUnixMilliseconds']);
   reply(requests[0], null, {code: -32601, message: 'Method not found', errorName: 'methodNotFound'});
   await assert.rejects(discovered, /ignore.*browser.*cua\.listApps\(\)/i);
@@ -157,6 +160,7 @@ test('an older engine cannot safely discover apps; only explicit listing uses th
   await flush();
   assert.equal(requests[1].method, 'execute');
   assert.equal(requests[1].params.method, 'list_apps');
+  assert.equal(requests[1].pipe.inventoryOnly, false);
   reply(requests[1], rows);
   assert.deepEqual(await explicit, rows);
 });

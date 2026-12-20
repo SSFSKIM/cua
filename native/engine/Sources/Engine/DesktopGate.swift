@@ -60,6 +60,7 @@ enum DesktopGate {
 
 /// Posts `event` to process `pid`.
 func gatedPost(_ event: CGEvent, _ pid: pid_t) {
+  guard AppRequest.current?.allowsPost(to: pid) != false else { return }
   if DesktopGate.allows("CGEvent.postToPid") { event.postToPid(pid) }
 }
 
@@ -70,12 +71,19 @@ func gatedPostToHIDTap(_ event: CGEvent) {
 
 /// Performs an Accessibility action; `.cannotComplete` when refused.
 func gatedPerform(_ element: AXUIElement, _ action: String) -> AXError {
+  guard AppRequest.current?.allowsMutation(of: element) != false else { return .cannotComplete }
+  return systemPerform(element, action)
+}
+
+/// The foreground guard repairs the person's window, never an input target.
+func systemPerform(_ element: AXUIElement, _ action: String) -> AXError {
   DesktopGate.allows("AXUIElementPerformAction(\(action))") ? AXUIElementPerformAction(element, action as CFString) : .cannotComplete
 }
 
 /// Writes an Accessibility attribute; `.cannotComplete` when refused.
 func gatedWrite(_ element: AXUIElement, _ attribute: String, _ value: CFTypeRef) -> AXError {
-  DesktopGate.allows("AXUIElementSetAttributeValue(\(attribute))") ? AXUIElementSetAttributeValue(element, attribute as CFString, value) : .cannotComplete
+  guard AppRequest.current?.allowsMutation(of: element) != false else { return .cannotComplete }
+  return DesktopGate.allows("AXUIElementSetAttributeValue(\(attribute))") ? AXUIElementSetAttributeValue(element, attribute as CFString, value) : .cannotComplete
 }
 
 /// Asks for the Accessibility grant with the system prompt; refused, the non-prompting reading.

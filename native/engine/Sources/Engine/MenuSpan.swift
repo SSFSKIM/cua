@@ -132,6 +132,12 @@ final class ActivationSpan: @unchecked Sendable {
     }
   }
 
+  /// A handoff is an early expiry. The old connection clears its own record
+  /// when it next runs; a subsequent span must not be released by this drain.
+  func retire(serial: Int) {
+    locked { if holds == serial { lapseNow() } }
+  }
+
   private func lapseNow() {
     guard let app = held?.app else { return }
     releaseHeld()

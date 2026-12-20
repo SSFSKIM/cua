@@ -11305,7 +11305,11 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
        `valueClassification`): `liveSelectionRead` reads the marker range in the same batch as the classification, and
        `webTextMayShift` classifies before each of its two reads.
     2. A secure or unreadable field never reaches marker code: a batch that classifies closed is dropped whole, and
-       `webTextMayShift` takes a field that classifies so for one that may shift without asking.
+       `webTextMayShift` answers a field that classifies so as closed, read and written no further
+       (`selectClosedAfterWrite`). Until the fix of 2026-12-19 (#715's high review, item 7) it took such a field for
+       one that may shift, so a caret request wrote into it again and read its selected marker range: a gap in
+       conditions 2 and 4 on main from #717's merge (3a745f145, 2026-12-19) until that fix; covered since by
+       `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift`.
     3. A marker is never decoded (no read of the marker's bytes or length as a marker value; AXLengthForTextMarkerRange
        reads the length of the text a range spans, not the marker's own), emitted, logged, or kept past the call.
     4. If the classification flips to secure mid-sequence, the path stops at once with no further marker call.
@@ -11321,7 +11325,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     field whose marker text is not its value): each edge is located by a bounded walk from the index's nearest marker
     (AXTextMarkerForIndex, then AXNextTextMarkerForTextMarker and AXPreviousTextMarkerForTextMarker, each position
     measured as the length of AXStringForTextMarkerRange of a range built with AXTextMarkerRangeCreate from the field's
-    start, out of AXTextMarkerRangeForUIElement, or the document's, AXStartTextMarker). A block's end comes from
+    start, out of AXTextMarkerRangeForUIElement; AXTextMarkerRangeForUnorderedTextMarkers holds each inside the field). A block's end comes from
     AXParagraphTextMarkerRangeForTextMarker, then AXLineTextMarkerRangeForTextMarker and
     AXNextLineEndTextMarkerForTextMarker; two markers are the same place by CFEqual, else by a zero
     AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers between them, and a line's place by the
@@ -11339,43 +11343,76 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     focus, and a field the focus's pending-click wait read as a password field is asked nothing more on either path,
     even if it then reads open (`selectTextSecure`). The search refuses a secure field before the route is planned, so
     one never reaches it.
+    Containment (the high review of 3a745f14..3eb958a7, item 3, binding on this path): classification guards the
+    field, not what a range read spans, and a password field before the editor in the same document lies in the index
+    space the locator searches (WebKit reads a secure field's masked text at its length, the #395 probe). So every
+    marker a read passes or spans is first held between the field's own ends in document order (`MarkerField.side`):
+    one of the ends (CFEqual), or a marker that AXTextMarkerRangeForUnorderedTextMarkers puts after the start and before
+    the end, the reply's ends compared with CFEqual (Chromium orders two markers by their positions, WebKit's
+    `AXTextMarkerRange` by its markers: their sources, read 2026-12-19). The route first shows the app orders markers so
+    (the field's ends, asked end first, come back start first); where it does not, nothing but the ends is held
+    inside and nothing is built (`miss: field`), so the range path runs. A text, length, walk, paragraph or line read
+    takes no other marker; no read starts from the document (the route read the document's start before), and no step
+    leaves the field by its ends. AXTextMarkerForIndex can give a marker outside the field (the search's probes, which
+    gallop from the field's own AXIndexForTextMarker, a hint only: the two attributes count differently in both
+    engines, run 50555244596, where a span of AXIndexForTextMarker built nothing past the first editor); the order
+    places it before or after the field, and no other read takes it. Covered by
+    `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor` (a password field right before the editor, the index
+    drifting and its two counts apart, Chromium and WebKit: from the read log, no text, length, walk, paragraph or line
+    read takes a place in it or a range with an end there; only the index and the order touch it), and on the hosted
+    gates by a password field right before the rich editors, which no engine's answer may quote.
     Condition 4 is covered by `testAFieldThatTurnsSecureMidSequenceStopsTheRouteAtOnce` (a field turned secure after
     each of a whole route's classifications in turn, for good or for that one classification only: no marker call
     after the flip, none without a classification of its own, nothing written when the flip comes first), conditions 2 and 3 by
     `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
     a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
-  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715.
+  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715, and for its high
+  review (containment; condition 2's gap).
 
 - Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
   WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
   selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
-  0.4.19, plugin 0.33.26. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  0.4.20, plugin 0.33.27. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
   `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
-  `rangeBecause` and `unbuilt`), `macos/typing.md`.
+  `rangeBecause`, `unbuilt`, `replanned` and `changedAfter`), `macos/typing.md`.
   - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's
     are out), the field's AXSelectedTextMarkerRange is settable, and its marker text (AXStringForTextMarkerRange of
     AXTextMarkerRangeForUIElement) is not its value (an input's and a text area's are: the range path). The match,
     found as before in the value or the attributed string, is aligned with the marker text (ruling 1708's third
     point): breaks and U+FFFC pair with nothing, text unit for unit, and at a block's start the list marker WebKit's
-    marker text shows and its value does not is passed over; the value's alignment says where those are when the
-    match was found in the attributed string, which shows them. A match whose edge takes part of a run of breaks is
-    not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
+    marker text shows and its value does not ("2. ", "• ", "iv. ") is passed over where the item's whole text follows
+    it; Chromium's value shows its list markers, so it passes none, and any other difference leaves the request
+    unplanned. The value's alignment says where the list markers are when the match was found in the attributed
+    string, which shows them. The selection's text units are held to the request's. A match whose edge takes part of
+    a run of breaks is not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
+    The field's text is read again after the focus, on both paths; where it changed (a focus handler's render), the
+    request is found, planned and placed again in it, and one no longer there is `textNotFound` with nothing written.
   - The build, after the focus, from the field's own markers only (the ruling's second point): each edge is the
-    marker AXTextMarkerForIndex gives nearest its offset, searched by the document's marker-text length up to each
-    index's marker (at most 48 probes), then walked by AXNextTextMarkerForTextMarker (at most 32 steps), each held to
+    marker AXTextMarkerForIndex gives nearest its offset, searched by the field's marker-text length up to each index's
+    marker inside the field (at most 64 probes, each placed against the field first: the containment rule in the
+    entry above), then walked by AXNextTextMarkerForTextMarker (at most 32 steps), each held to
     its offset by the field's marker text up to it. An edge at a block break is the end of
     AXParagraphTextMarkerRangeForTextMarker, else AXNextLineEndTextMarkerForTextMarker, of the marker before its
     unit, when that is exactly the offset, and never a step where the break has no unit (Chromium: a step there is
-    the next block's start). A start that no marker holds (a WebKit list item's first character) is one step back
-    from past that character. The built range's text must be the plan's, or the plan's with the item's marker before
-    it, which WebKit's range from an item's start reads, before anything is written.
+    the next block's start). An edge right before a unit beside a break is that unit's start in its own block, one
+    step back from past it: in Chromium a block's end and the next block's start are zero units apart, so the marker
+    the search reaches at that offset can be the block before (run 50559675030: such a start read back on the block
+    before's line), and no marker at all holds a WebKit list item's first character; so is a start at offset 0
+    behind a blank paragraph the marker text does not count (Chromium), since the field's own start lies in that
+    paragraph. The built range's text must be the plan's, or the plan's with the item's marker before it, which
+    WebKit's range from an item's start reads, before anything is written.
   - The read-back (the spike's rule): the field's AXSelectedTextMarkerRange, in one classified batch every 15 ms for
     at most 500 ms. Its text must be the built text; then its ends are the markers written (CFEqual: WebKit gives
     them back), or the same places by a zero AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers
     between each pair, with each edge beside a break on the line it must read on, by position (the ruling's third
     point: AXLineTextMarkerRangeForTextMarker's ends compared the same way; Chromium gives fresh markers, and a
     block's end and the next block's start are zero units apart). A caret is the collapsed range, written once its
-    text confirmed and read back the same way. Anything else is `selectUnconfirmed`; never ok with a note.
+    text confirmed and read back the same way. An edge that is the field's own start or end reads on its own line (a
+    blank paragraph there); any other reads on its unit's line, taken from that unit's start in its own block (a step
+    past a Chromium block's only unit, or its last, can be the next block's start). Once confirmed, the field's text is read once
+    more and must still be the text the plan was made in (the record's `changedAfter` otherwise). Anything else is
+    `selectUnconfirmed`; never ok with a note. With no AXSelectedTextRange read in the confirming batch, it is read
+    again, else type_text's guard (#359) holds a range no field reads, so a `type_text` right after types nothing.
   - Kept: in Chromium, text ending right before an inline image, and a caret right after it, are refused as
     `selectionNotSettable` before anything is written (no marker holds the place; the answer names a click and
     shift+Right per character, checked). A request planned but not built takes #214's range path, with its

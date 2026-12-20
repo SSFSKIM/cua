@@ -16,11 +16,13 @@ export class UnreachableCaseError extends Error {
   }
 }
 
-export async function get_apps(computer) {
+export async function get_apps(computer, discover = false) {
   const target = computer.target;
   switch (target) {
     case 'mac':
-      return computer.list_apps();
+      // #725: the kernel drains every RPC. Bound optional discovery in the engine client,
+      // not around the facade's promise, which would still leave the cell waiting on that drain.
+      return discover ? computer.list_apps({forBrowserState: true}) : computer.list_apps();
     case 'linux':
       return (await computer.list_apps()).map(app => {
         const {id, name, windows} = app;
@@ -62,9 +64,9 @@ export async function get_browsers(browsers) {
   return {browsers: settled.map(entry => entry.browser), errors};
 }
 
-export async function get_state({computer, browsers}) {
+export async function get_state({computer, browsers, discover = false}) {
   let apps = Promise.resolve([]);
-  if (computer) apps = get_apps(computer);
+  if (computer) apps = get_apps(computer, discover);
   let browserInventory = Promise.resolve({browsers: [], errors: []});
   if (browsers !== undefined) browserInventory = get_browsers(browsers);
   const [appsSettled, browsersSettled] = await Promise.allSettled([apps, browserInventory]);

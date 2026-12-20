@@ -11312,10 +11312,29 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
        `valueClassification`): `liveSelectionRead` reads the marker range in the same batch as the classification, and
        `webTextMayShift` classifies before each of its two reads.
     2. A secure or unreadable field never reaches marker code: a batch that classifies closed is dropped whole, and
-       `webTextMayShift` takes a field that classifies so for one that may shift without asking.
+       `webTextMayShift` answers a field that classifies so as closed, read and written no further
+       (`selectClosedAfterWrite`). Until the fix of 2026-12-19 (#715's high review, item 7) it took such a field for
+       one that may shift, so a caret request wrote into it again and read its selected marker range: a gap in
+       conditions 2 and 4 on main from #717's merge (3a745f145, 2026-12-19) until that fix; covered since by
+       `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift`.
     3. A marker is never decoded (no read of the marker's bytes or length as a marker value; AXLengthForTextMarkerRange
        reads the length of the text a range spans, not the marker's own), emitted, logged, or kept past the call.
     4. If the classification flips to secure mid-sequence, the path stops at once with no further marker call.
+  - *Amended 2026-12-19 (#715's high review of 3a745f14..3eb958a7, item 7; fixed on main ahead of #715, engine
+    0.4.20, plugin 0.33.27).* The gap: from #214's merge as #717 (3a745f145, 2026-12-19) until this fix, a field that
+    classified as a password field, or one whose kind could not be read, before either of `webTextMayShift`'s two
+    reads was taken for one that may shift, and `select_text` went on as if it were open. A caret request
+    (`cursor_before`, `cursor_after`) wrote the caret into it and read its AXSelectedTextMarkerRange in the read-back's
+    batch, which only then closed it; a text request was answered by the occurrence rule (ok, or `selectIndistinct`)
+    instead of as a closed field. The fix: `webTextMayShift` answers `WebTextShift`, `closed` for such a field, `holds`
+    where the marker length is the value's and `mayShift` where it differs or a read fails, and on `closed`
+    `select_text` answers `selectClosedAfterWrite` at once, with no further write or marker read. The proof:
+    `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift` in `SelectTextReadbackTests` (closed before the first read,
+    and before the second, each answers `closed` with nothing more read) fails on both closed cases with main's
+    answer (`mayShift`) and passes with the fix; on 282a8014a, gates `select-text` and `select-text-fallback` (run
+    50565839876) and the default set (run 50565840254), all GREEN. No gate row closes a field between the read-back and
+    the shift check, so the live lanes show the open fields' path unchanged, Safari's `shiftGuard` reading included,
+    not the closed one.
   - Why: an open field's text is already readable through AXValue, so a marker's identity and position there reveal
     nothing new. Ruling 824's concern was a secure field's caret and length, which WebKit's markers carry (the #395
     probe, item 1), and the four conditions keep every marker call off a secure field.

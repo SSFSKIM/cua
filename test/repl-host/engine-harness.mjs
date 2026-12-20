@@ -38,7 +38,7 @@ export function scratch(t) {
 export async function setup(t, execute, {handlers = {}, capabilities = {}, source = service, intercept, launchServices = async () => { throw Error('no launches'); }} = {}) {
   const cwd = scratch(t);
   const path = join(cwd, 'engine.sock');
-  const engine = await startFakeEngine(t, path, {identity, handlers: {execute, endTask: () => ({}), ...handlers}});
+  const engine = await startFakeEngine(t, path, {identity, handlers: {execute, endTask: () => ({released: 0, cleanupConfirmed: true}), ...handlers}});
   const module = join(cwd, 'service.mjs');
   writeFileSync(module, source);
   const env = {

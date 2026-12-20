@@ -571,6 +571,9 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         return self.relay.handle(message);
       case 'native_answered': return native.answered(self, message);
       case 'native_receipt': return native.received(self, message);
+      // Only the worker's registered writer, after checking the matching endTask
+      // answer, can retire this pipe. Hook completion alone means nothing.
+      case 'native_released': return self.nativeReleases?.delete(message.connection_id);
       default:
         // A privileged request this host does not serve (the vendor's config, fetch and telemetry bridges, which the
         // ported worker never sends) is refused rather than left waiting.

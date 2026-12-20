@@ -38,12 +38,20 @@ final class HeldProcesses: @unchecked Sendable {
   private final class Lease {
     private let lock = NSLock()
     private var release: (() -> Bool)?
-    init(_ release: @escaping () -> Bool) { self.release = release }
+    let generation: ActivationGeneration
+    init(_ generation: ActivationGeneration, _ release: @escaping () -> Bool) {
+      self.generation = generation
+      self.release = release
+    }
     var live: Bool { lock.withLock { release != nil } }
     @discardableResult func end() -> Bool {
       lock.withLock {
         defer { release = nil }
-        return release?() ?? true
+        guard release?() == false else { return true }
+        // A peer can drain this lease directly, bypassing releaseAll and the span.
+        generation.cleanup?.uncertain()
+        NativeStop.current?.cleanup.uncertain()
+        return false
       }
     }
   }
@@ -55,10 +63,18 @@ final class HeldProcesses: @unchecked Sendable {
     return releases[pid]?.live == true
   }
 
-  func add(_ pid: pid_t, release: @escaping () -> Bool) {
-    let lease = Lease(release)
+  func add(_ pid: pid_t, generation: ActivationGeneration = ActivationGeneration(), release: @escaping () -> Bool) {
+    let lease = Lease(generation, release)
     lock.withLock { releases[pid] = lease }
     AppRequest.current?.park(lease, pid: pid) { [weak lease] in lease?.end() }
+  }
+
+  /// Release just this invocation's shares. End the span when it lost its last one.
+  func stop(_ cleanup: NativeCleanup) -> Bool {
+    let all = lock.withLock { Array(releases.values) }
+    let matching = all.filter { $0.generation.cleanup === cleanup }
+    for lease in matching { lease.end() }
+    return !matching.isEmpty && !all.contains { $0.live }
   }
 
   /// Releases every process; false when a deactivation that was due could not post.
@@ -98,18 +114,17 @@ func holdFocus(app key: String, pid: pid_t, connection: ConnectionState, activat
   if joining && connection.focusHeld.contains(pid) {
     // Held already; re-established when a real activation cycle cleared it since, and its arm consumed if still set.
     try activations.refresh(pid: pid, watches: connection.afterAction, beforeActivating: beforeActivating, make: activation, meta: &meta)
-    if meta.activationJoin == .replacedSpent { connection.focusHold.adopt() }
     return
   }
-  let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id), watches: connection.afterAction,
+  let generation = ActivationGeneration()
+  let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id, generation: generation), watches: connection.afterAction,
                                         beforeActivating: beforeActivating, make: activation, meta: &meta)
   if joining {
-    connection.focusHeld.add(pid, release: release)
-    connection.focusHold.adopt()
+    connection.focusHeld.add(pid, generation: generation, release: release)
     return
   }
   let processes = HeldProcesses()
-  processes.add(pid, release: release)
+  processes.add(pid, generation: generation, release: release)
   connection.focusHeld = processes
   connection.focusHold.hold(app: key) { processes.releaseAll() }
 }

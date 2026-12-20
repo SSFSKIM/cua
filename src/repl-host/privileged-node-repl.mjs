@@ -296,6 +296,7 @@ function createNativePipeBridge({ execContext, send }) {
     return registerNativeWriter(pipe, {
       write,
       onStop(arm) { connection.arm = arm; },
+      released() { send({ type: "native_released", connection_id: connectionId }); },
     });
   }
 

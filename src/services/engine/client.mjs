@@ -49,12 +49,11 @@
 // still waits for fails at once, and it is sent `{hide: true}` (when the session has a cursor, unawaited) and then
 // `endTask` (#292), which tells the engine the task ended, so it writes back at once the web enablement no other
 // connection holds, where a close alone (a transport failure) leaves it for the engine's grace. The connection closes
-// once endTask is answered, or after at most a second (`endTaskWaitMs`), or on an error: the relay closes fully, and
+// once endTask is answered, at its bound, or on an error: the relay closes fully, and
 // the engine stops reading a connection whose answer it could not write, so closing before endTask was read could
-// lose it (the review of d2568c76..96c6f093). An older engine answers methodNotFound, which nothing reads. So
-// end_task frees the engine for other clients (its `status` stops counting the connection, and `cua engine approve`
-// and `stop` proceed) within that second. The engine reads the hide before the close, so the cursor fades and its
-// panel goes once the fade is over, and an after-action watch still running finishes on the engine's side. Nothing is
+// lose it (the review of d2568c76..96c6f093). Legacy and discovery-only releases are best effort (one second).
+// After tagged app work the engine drains holds and the remaining repair window before its receipt. The trusted
+// writer confirms this pipe to the supervisor only on a positive answer, independent of the best-effort hook. Nothing is
 // connected or launched for it, and a connect or request of the ended task still pending never reaches the engine
 // (the client's generation).
 import {readFileSync} from 'node:fs';
@@ -80,6 +79,8 @@ const SHUTDOWN_WAIT_MS = 10_000;
 const CURSOR_MS = 5_000;
 // The bound on end_task's wait for endTask's answer before the close (#292).
 const END_TASK_MS = 1_000;
+// A menu repair can still be protecting the person's window for up to 3 s.
+const NATIVE_END_TASK_MS = 4_000;
 const METHOD_NOT_FOUND = -32601;
 const UNIFIED_LOG = 'log show --last 10m --info --predicate \'subsystem == "io.github.ssfskim.cua.engine"\'';
 
@@ -220,7 +221,7 @@ class Connection {
         // The engine may still be working on it; a fresh connection is the only state the next request can trust.
         if (!optional) this.close(new SkyComputerUseTransportError('cua engine connection closed after a timed-out request'));
       }, waitMs);
-      const waiter = {resolve, reject, timer};
+      const waiter = {resolve, reject, timer, release: method === 'endTask' && Boolean(this.answered)};
       this.pending.set(id, waiter);
       try {
         if (this.writer && (app || method === 'shutdown')) {
@@ -261,6 +262,15 @@ class Connection {
     if (waiter.nativeCall) this.answered = {id: message.id, nativeCall: waiter.nativeCall};
     const meta = (message.error ?? message.result)?.meta;
     waiter.acknowledge?.(meta?.heldCleanupUnconfirmed !== true && meta?.nativeCleanupUnconfirmed !== true);
+    if (waiter.release) {
+      const result = message.result;
+      if (message.method !== undefined || result?.cleanupConfirmed !== true || !Number.isSafeInteger(result.released) ||
+          result.released < 0 || meta?.nativeCleanupUnconfirmed === true || meta?.heldCleanupUnconfirmed === true) {
+        waiter.reject(new SkyComputerUseTransportError('cua engine did not confirm native cleanup'));
+        return;
+      }
+      this.writer.released();
+    }
     if (Object.hasOwn(message, 'result')) waiter.resolve(message.result);
     else waiter.reject(serverError(message.error));
   }
@@ -308,7 +318,7 @@ function within(promise, ms, message) {
 // `minimumVersion` the oldest engine it drives (MIN_ENGINE_VERSION): a bundle older than it, read at the connect, is
 // refused before anything is connected to or launched, since the bundle may have changed since the selection read it.
 export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFor(appPath), expected = () => bundleIdentity(appPath), minimumVersion = MIN_ENGINE_VERSION,
-  firstConnectMs = FIRST_CONNECT_MS, launchWaitMs = LAUNCH_WAIT_MS, deadlineGraceMs = DEADLINE_GRACE_MS, cursor = null, cursorWaitMs = CURSOR_MS, endTaskWaitMs = END_TASK_MS,
+  firstConnectMs = FIRST_CONNECT_MS, launchWaitMs = LAUNCH_WAIT_MS, deadlineGraceMs = DEADLINE_GRACE_MS, cursor = null, cursorWaitMs = CURSOR_MS, endTaskWaitMs,
   shutdownWaitMs = SHUTDOWN_WAIT_MS, desktop = null, log = line => process.stderr.write(`cua engine client: ${line}\n`)}) {
   const runtime = nativeRuntime(nodeRepl);
   let connection = null;
@@ -453,11 +463,30 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     return target;
   }
 
+  // A checked app answer, including an ordinary error, can leave obligations on this pipe.
+  // No tagged app answer: legacy/inventory, or the supervisor already counts a lost write.
+  async function endTask(target) {
+    const required = Boolean(target.answered);
+    try {
+      await target.call('endTask', {}, endTaskWaitMs ?? (required ? NATIVE_END_TASK_MS : END_TASK_MS), {optional: true});
+    } catch (error) {
+      if (required) {
+        target.close();
+        throw error;
+      }
+    }
+  }
+
   // The owed relaunch (see the header): shutdown on `target`, the checked connection, the engine's close awaited, then a
   // launch, none of it for a task that ended meanwhile: end_task leaves the pipe open until endTask is answered, so the
   // generation is checked before each frame or launch.
   async function relaunchForPermissions(target, born) {
     releasedSince(born);
+    if (target.answered) {
+      // Before intentionally losing a capable pipe, settle its own obligations.
+      await endTask(target);
+      releasedSince(born);
+    }
     try { await target.call('shutdown', {}, shutdownWaitMs); } catch (error) {
       if (error instanceof SkyComputerUseError && error.errorName === 'busy') throw permissionsPending.error;
       throw error;
@@ -537,8 +566,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       connection = null;
       target.abandon(new SkyComputerUseTransportError('cua engine connection closed by end_task before response'));
       if (cursor && !target.noCursor) sendCursor(target, {hide: true});
-      try { await target.call('endTask', {}, endTaskWaitMs, {optional: true}); } catch { /* answered or not, the close follows */ }
-      target.close();
+      try { await endTask(target); } finally { target.close(); }
     },
     close() { connection?.close(); },
   };

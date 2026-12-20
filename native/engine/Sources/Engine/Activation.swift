@@ -484,13 +484,13 @@ final class ScreenUpdateReleases: @unchecked Sendable {
   func hold(_ raw: () -> () -> Void) -> () -> Void {
     let held = timingSignposts.isEnabled ? timingSignposts.beginInterval("route3.hold", id: timingSignposts.makeSignpostID()) : nil
     let release = raw()
-    let releases = NativeStop.current?.cleanup.screenReleases
-    releases?.enter()
+    let cleanup = NativeStop.current?.cleanup
+    cleanup?.screenHoldBegan()
     let queue = queue
     return {
       queue.async {
         signposted("route3.release") { release() }
-        releases?.leave()
+        cleanup?.screenHoldEnded()
         if let held { timingSignposts.endInterval("route3.hold", held) }
       }
     }

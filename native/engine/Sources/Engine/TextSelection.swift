@@ -966,6 +966,7 @@ extension Engine {
       // The person's intervention checked again right before the write: a marker build that came to nothing, and the
       // placement after it, read the field for a while (the high review of 3a745f14..3eb958a7).
       try guarding.checkInFlight()
+      try NativeStop.check()  // the marker classification above can block
       cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
         meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(CFRange(location: textRange.location, length: textRange.length))); return true }
         return written == .success

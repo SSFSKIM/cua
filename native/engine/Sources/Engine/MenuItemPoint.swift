@@ -350,6 +350,7 @@ func deliverMenuItem<Element>(_ target: MenuItemTarget<Element>, app: String, re
     record.refused = .relabelled
     throw menuItemRefused(app: app, .relabelled)
   }
+  try NativeStop.check()  // the last title read can block
   record.action = target.action
   let error = perform(target.action)
   if error != .success {

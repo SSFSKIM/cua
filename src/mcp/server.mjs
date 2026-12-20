@@ -93,7 +93,7 @@ import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs
 import {realHome} from '../runtime/layout.mjs';
 import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
 import {jsonLine, lines} from '../repl-host/jsonl.mjs';
-import {CONTROLLER_CLOSED} from '../repl-host/tools.mjs';
+import {CONTROLLER_CLOSED, NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
 import {INDEX_FLOORS_META, raiseFloors} from '../services/engine/index-floors.mjs';
@@ -176,6 +176,10 @@ export function createServer({
   // The connection's computer-use app approvals (./approval-memory.mjs), stamped with their provenance only for cua's own
   // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
   const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
+  const owned = replHost === 'cua' && engine === 'cua' && platform === 'darwin' && surfaces.includes('computer');
+  // MCP request IDs cannot repeat within a session. In particular, a late cancellation must
+  // never target a successor bearing an earlier js ID. Numbers and strings are distinct.
+  const jsIds = new Set();
   const localReplies = new Set();      // local tool replies still being computed (profiles_list may take a launch)
 
   // The client transport. Losing it closes the connection like EOF; callers are still settled internally, just not
@@ -201,10 +205,23 @@ export function createServer({
     }, sandboxState);
   };
 
+  function publish(requestId, state, jsSettled) {
+    if (clientInitialize?.capabilities?.experimental?.['cua/nativeStop'] === true)
+      write({jsonrpc: '2.0', method: NATIVE_STOP, params: {requestId, state, jsSettled}});
+  }
+
+  function report(entry, state, jsSettled) {
+    if (!entry?.stop || (entry.stop.jsSettled && !jsSettled)) return;
+    if (entry.stop.state === 'confirmed' || entry.stop.state === 'unconfirmed') state = entry.stop.state;
+    if (entry.stop.state === state && entry.stop.jsSettled === jsSettled) return;
+    entry.stop = {state, jsSettled};
+    publish(JSON.parse(entry.clientKey), state, jsSettled);
+  }
+
   function upstreamRequest(method, params, {clientKey} = {}) {
     const id = ++nextUpstreamId;
     return new Promise(resolve => {
-      upstreamPending.set(id, {resolve, clientKey});
+      upstreamPending.set(id, {resolve, clientKey, js: method === 'tools/call' && params.name === 'js'});
       if (clientKey !== undefined) upstreamIdOf.set(clientKey, id);
       if (upstream.send({jsonrpc: '2.0', id, method, params}) === false) settleUpstream(id, {error: {code: -32000, message: 'cua: the runtime is not running'}});
     });
@@ -214,6 +231,7 @@ export function createServer({
     const entry = upstreamPending.get(id);
     if (!entry) return;
     upstreamPending.delete(id);
+    if (entry.stop) report(entry, 'unconfirmed', Boolean(reply.result));
     if (entry.clientKey !== undefined && upstreamIdOf.get(entry.clientKey) === id) upstreamIdOf.delete(entry.clientKey);
     entry.resolve(reply);
   }
@@ -423,8 +441,15 @@ export function createServer({
       if (msg.method !== 'initialize') return respondError(msg.id, -32601, `cua: ${msg.method} is not available before initialize`);
       initializeSeen = true;
     }
+    const key = idKey(msg.id);
+    if (jsIds.has(key) || queuedWork.has(key) || waiting.has(key) || upstreamIdOf.has(key))
+      return respondError(msg.id, -32600, 'cua: request id already used');
     if (msg.method === 'tools/call') {
       const name = msg.params?.name;
+      if (name === 'js') {
+        if (typeof msg.id !== 'string' && !Number.isSafeInteger(msg.id)) return respondError(null, -32600, 'cua: invalid request id');
+        jsIds.add(key);
+      }
       if (target && DEVICE_TOOLS.has(name)) {
         if (terminal()) return respond(msg.id, noMoreWork());
         return pendingReply(name === 'devices_list' ? target.list(msg) : target.use(msg));
@@ -447,12 +472,26 @@ export function createServer({
   }
 
   function onNotification(msg) {
-    if (lifecycle.state === 'failed' || msg.method === CONTROLLER_CLOSED) return;
+    if (lifecycle.state === 'failed' || [CONTROLLER_CLOSED, NATIVE_STOP, NATIVE_FENCE].includes(msg.method)) return;
     if (msg.method === 'notifications/cancelled') {
-      if (target?.cancel(msg.params)) return;                // a call routed to a device
-      const key = idKey(msg.params?.requestId);
-      if (queuedWork.get(key)?.cancel() || waiting.delete(key)) return onWithdrawn(msg.params.requestId);   // withdrawn before it reached the runtime: never answered
+      const requestId = msg.params?.requestId;
+      const key = idKey(requestId);
+      if (target?.cancel(msg.params)) {
+        if (jsIds.has(key)) { publish(requestId, 'requested', false); publish(requestId, 'unconfirmed', false); }
+        return;
+      }
+      if (queuedWork.get(key)?.cancel() || waiting.delete(key)) {
+        if (jsIds.has(key)) { publish(requestId, 'requested', false); publish(requestId, 'unconfirmed', true); }
+        return onWithdrawn(requestId);
+      }
       const upstreamId = upstreamIdOf.get(key);
+      const entry = upstreamPending.get(upstreamId);
+      if (entry?.js) {
+        if (entry.stop) return;
+        entry.stop = {};
+        report(entry, 'requested', false);
+        if (!owned) report(entry, 'unconfirmed', false);
+      }
       if (upstreamId !== undefined) upstream.send({...msg, params: {...msg.params, requestId: upstreamId}});
       return;                                                 // end_task and local tools are not cancellable
     }
@@ -465,7 +504,13 @@ export function createServer({
     if (lifecycle.state === 'failed') return;
     const key = idKey(msg.id);
     const pending = elicitations.get(key);
-    if (!pending) return void upstream.send(msg);
+    if (!pending) {
+      // The owned host asks only mapped elicitations. Never route raw ids into another generation.
+      if (owned || (typeof msg.id === 'string' && msg.id.startsWith('cua-elicitation-'))) return;
+      return void upstream.send(msg);
+    }
+    // Do not let a late answer enter approval memory while the supervisor's withdrawal is in flight.
+    if (pending.origin?.stop) return;
     elicitations.delete(key);
     if (msg.result) msg = {...msg, result: persistAccepted(msg.result, persist)};
     // The answer is the connection's, for the app it was asked about, even when the runtime or worker that asked is gone.
@@ -492,13 +537,25 @@ export function createServer({
   upstream.onMessage(msg => {
     if (msg.method !== undefined) {
       if (lifecycle.state === 'failed') return;
+      if (msg.method === NATIVE_STOP) return;
+      if (msg.method === NATIVE_FENCE) {
+        if (!owned || msg.id !== undefined) return;
+        const {requestId, state, jsSettled} = msg.params ?? {};
+        const entry = upstreamPending.get(requestId);
+        if (!entry?.stop || !['pending', 'confirmed', 'unconfirmed'].includes(state) || typeof jsSettled !== 'boolean') return;
+        if (state === 'confirmed' && entry.stop.state !== 'pending' && entry.stop.state !== 'confirmed') return;
+        return report(entry, state, jsSettled);
+      }
       if (msg.id !== undefined && msg.method === 'elicitation/create') {
+        const {native_request, ...publicRequest} = msg;
+        const origin = owned && upstreamPending.get(native_request);
+        if (origin?.stop) return;
         // An app the connection already answered is answered from its memory; the client is not asked again.
         const remembered = approvals.recall(msg.params, generation);
         if (remembered) return void upstream.send({jsonrpc: '2.0', id: msg.id, result: remembered});
         const id = `cua-elicitation-${++elicitationCount}`;
-        elicitations.set(idKey(id), {upstreamId: msg.id, generation, params: msg.params});
-        return write({...msg, id});
+        elicitations.set(idKey(id), {upstreamId: msg.id, generation, params: msg.params, origin});
+        return write({...publicRequest, id});
       }
       // The runtime withdrawing an elicitation it asked (its client-closed drain) names it by the client's id.
       if (msg.method === 'notifications/cancelled') {
@@ -507,6 +564,7 @@ export function createServer({
           elicitations.delete(entry[0]);
           return write({...msg, params: {...msg.params, requestId: JSON.parse(entry[0])}});
         }
+        if (owned) return;
       }
       return write(msg);
     }
@@ -544,7 +602,7 @@ export function createServer({
       upstream.closing?.();
       // The normal completion waits for the running cell. The host must interrupt a held gesture before
       // that wait, on loss of the connection itself (not a cancellation or an individual HTTP stream).
-      if (replHost === 'cua' && engine === 'cua' && platform === 'darwin')
+      if (owned)
         upstream.send({jsonrpc: '2.0', method: CONTROLLER_CLOSED});
       const {completion} = failed ? {completion: 'failed'} : await lifecycle.close();
       lifecycle.abandon();

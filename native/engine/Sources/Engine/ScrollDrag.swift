@@ -195,7 +195,7 @@ extension Engine {
       if stale.refusal == nil, let fresh = stale.verdict.hit { try actionTargets(owner, element: fresh, app: app, connection: context.connection) }
       try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
         try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
-          try deliverPointer(to: owner, route: route, activation: activation, activations: heldActivations, postsLeftMouseDown: true,
+          try deliverPointer(to: owner, route: route, activation: activation, activations: heldActivations, postsLeftMouseDown: true, dragWindow: window,
                              foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
                              beforeActivating: guarding.checkInFlight, beforePosting: guarding.checkInFlight,
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .drag([start.point, end.point])) },

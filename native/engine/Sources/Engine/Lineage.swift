@@ -30,6 +30,9 @@ func tokenNumber(_ token: String) -> Int? {
 final class ConnectionState: @unchecked Sendable {
   let id: Int
   let fd: Int32
+  var lastNativeRequest = 0
+  var nativeStop: NativeStop?
+  let taskCleanup = NativeCleanup()
   /// The peer's pid at accept (LOCAL_PEERPID), which `status` names this connection by to the others (#237); nil when it
   /// could not be read.
   let peerPid: pid_t?

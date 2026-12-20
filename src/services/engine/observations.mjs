@@ -50,6 +50,7 @@ export const publishedThrough = () => publication;
 
 export function createObservations() {
   const latest = new Map();   // app -> {skyshot, numbering}
+  const stopped = new Map(); // app -> index floor, the only part that survives native stop
   const stale = new Set();    // apps whose last observation was a refused view
 
   function rootRefusal(numbering, root) {
@@ -61,6 +62,7 @@ export function createObservations() {
 
   function read(app, skyshot, {disableDiff = false, root, depth, floor = 0} = {}) {
     const previous = latest.get(app) ?? null;
+    floor = Math.max(floor, stopped.get(app) ?? 0);
     const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot, floor)};
     let rendered;
     if (root !== undefined || depth !== undefined) {
@@ -81,12 +83,20 @@ export function createObservations() {
     } else current.published = ++publication;
     latest.set(app, current);
     stale.delete(app);
+    stopped.delete(app);
     return rendered;
   }
 
   return {
     observe: (app, skyshot, options) => read(app, skyshot, options).text,
     read,
+
+    // A stop retires even a delivered observation. Keep its index floor but neither reuse
+    // the tokens on the next read nor let a late handoff receipt restore authority.
+    invalidate(app) {
+      stopped.set(app, latest.get(app)?.numbering.next ?? stopped.get(app) ?? 0);
+      latest.delete(app);
+    },
 
     checkRoot(app, root) {
       const numbering = latest.get(app)?.numbering;
@@ -114,6 +124,7 @@ export function createObservations() {
     },
 
     ready(app) {
+      if (stopped.has(app)) throw refused('observationRequired', 'Native work was stopped. Fresh app state is required before input.');
       if (stale.has(app)) throw refused('observationRequired', OBSERVE_FIRST);
     },
 
@@ -146,7 +157,7 @@ export function createObservations() {
     },
 
     floors() {
-      return Object.fromEntries([...latest].map(([app, {numbering}]) => [app, numbering.next]));
+      return Object.fromEntries([...stopped, ...[...latest].map(([app, {numbering}]) => [app, numbering.next])]);
     },
 
     focus(app) {

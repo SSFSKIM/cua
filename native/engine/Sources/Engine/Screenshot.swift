@@ -23,11 +23,13 @@ func shareableContent() throws -> SCShareableContent {
   try DesktopGate.check("SCShareableContent")
   let box = Box<Result<SCShareableContent, Error>>()
   let done = DispatchSemaphore(value: 0)
+  try NativeStop.check()
   SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, error in
     box.value = content.map { .success($0) } ?? .failure(error ?? screenCaptureFailed("No shareable content."))
     done.signal()
   }
   guard done.wait(timeout: .now() + .seconds(captureTimeoutSeconds)) == .success, let outcome = box.value else {
+    NativeStop.current?.cleanup.uncertain()
     throw screenCaptureFailed("Listing the shareable content timed out.")
   }
   switch outcome {
@@ -81,11 +83,13 @@ func captureImage(_ filter: SCContentFilter, _ configuration: SCStreamConfigurat
   try DesktopGate.check("SCScreenshotManager.captureImage")
   let box = Box<Result<CGImage, Error>>()
   let done = DispatchSemaphore(value: 0)
+  try NativeStop.check()
   SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { image, error in
     box.value = image.map { .success($0) } ?? .failure(error ?? screenCaptureFailed("No image."))
     done.signal()
   }
   guard done.wait(timeout: .now() + .seconds(captureTimeoutSeconds)) == .success, let outcome = box.value else {
+    NativeStop.current?.cleanup.uncertain()
     throw screenCaptureFailed("The capture timed out.")
   }
   switch outcome {
@@ -373,6 +377,7 @@ extension Engine {
     })
     timings.add("screenshotWindowsListed", listedMs)
     guard let data = timings.time("screenshotEncode", { jpegData(image) }) else { throw screenCaptureFailed("The image could not be encoded.") }
+    try NativeStop.check()
     let path = try timings.time("screenshotWrite") { try writePrivately(data, into: directory, name: screenshotFileName(revision: revision)) }
     return CapturedScreenshot(url: URL(fileURLWithPath: path).absoluteString, width: image.width, height: image.height, frame: frame, scale: scale,
                               windowList: lookup.onScreen, windowsListed: listed, windowNumber: number)
@@ -388,6 +393,7 @@ func captureSamplingList<Image, List>(cached: Bool, list: () -> List, capture: (
     let listed = list()
     return (try capture(), listed)
   } catch where cached {
+    if NativeStop.current?.requested == true { throw error }
     try refresh()
     let listed = list()
     return (try capture(), listed)

@@ -127,6 +127,7 @@
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {EFFECT_PHRASES} from './interruption.mjs';
 import {browserDiscoveryRequest, createEngineClient, createInputAdmission} from './client.mjs';
+import {nativeRuntime} from './native-call.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations, publishedThrough} from './observations.mjs';
@@ -248,8 +249,8 @@ export function desktopMode(env) {
   if (!DESKTOP_MODES.includes(desktop)) throw new Error(`cua: CUA_DESKTOP_MODE must be ${DESKTOP_MODES.join(' or ')} [invalid_setting]`);
   return desktop;
 }
-// How long end_task's hook may take (it writes two frames and waits at most 1 s for endTask's answer, #292).
-const TURN_ENDED_MS = 2_000;
+// Leave room for the client's 4 s native drain inside the public 5 s budget.
+const TURN_ENDED_MS = 4_500;
 
 // An observation of another bundle than the approved one (internal: the call is redone once).
 class IdentityChanged extends Error {}
@@ -307,7 +308,7 @@ export function createService({nodeRepl, client = null}) {
   };
   // end_task: the cursor fades, the engine is told the task ended (its web enablement goes at once, #292), and the engine
   // connection closes, if this session's client ever reached the engine; the next engine-bound request reconnects
-  // (client.mjs `release`, #237). The hook waits at most 1 s, for endTask's answer before the close.
+  // (client.mjs `release`, #237). A capable app pipe waits for its cleanup receipt.
   nodeRepl?.addTurnEndedHandler?.({timeoutMs: TURN_ENDED_MS, run: () => client?.release?.()});
   // A non-shipping build names its variant (#187's control build), so a sitting attests the half that answered.
   const nativeEngine = identity => ({engine: 'cua', version: identity.engineVersion, build: identity.build,
@@ -344,7 +345,24 @@ export function createService({nodeRepl, client = null}) {
   }
   const forget = (app, pending) => { if (identities.get(app) === pending) identities.delete(app); };
 
-  const policy = createPolicy({nodeRepl, resolve: identityFor});
+  const runtime = nativeRuntime(nodeRepl);
+  const policy = createPolicy({nodeRepl, resolve: async app => {
+    const scope = runtime?.current();
+    const target = await identityFor(app);
+    if (scope) {
+      const {signal} = scope.controller;
+      if (!scope.apps) {
+        scope.apps = new Set();
+        signal.addEventListener('abort', () => {
+          for (const path of scope.apps) observations.invalidate(path);
+        }, {once: true});
+      }
+      scope.apps.add(target.appPath);
+      if (signal.aborted) observations.invalidate(target.appPath);
+      signal.throwIfAborted();
+    }
+    return target;
+  }});
 
   // The launcher's screenshot directory (src/runtime/launch.mjs), passed on for the engine to create: nothing here writes.
   function screenshotDirectory() {
@@ -366,6 +384,7 @@ export function createService({nodeRepl, client = null}) {
     if (root !== undefined) observations.checkRoot(target.appPath, root);
     const args = {app: target.appPath, includeScreenshot: true, outputDirectory};
     const skyshot = await call('get_app_state', args);
+    runtime?.current();
     const seen = skyshot.app ?? {};
     if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null) || (seen.pid ?? null) !== (target.pid ?? null)) {
       forget(given, identities.get(given));
@@ -460,7 +479,9 @@ export function createService({nodeRepl, client = null}) {
   async function handleRpc(request, admitted = publishedThrough()) {
     switch (request?.type) {
       case 'setup': return {target: 'mac', methods: [...METHODS]};
-      case 'observation_received': return observations.received(request.app, request.receipt);
+      case 'observation_received':
+        runtime?.current();
+        return observations.received(request.app, request.receipt);
       case 'execute': {
         const method = request.method;
         if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);

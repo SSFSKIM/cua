@@ -178,6 +178,7 @@ final class ForegroundAssist {
     try refuseWhilePressing()  // before the user's window is read: a refusal reads nothing of it
     let userWindow = system.userWindow(previous)
     try refuseWhilePressing()  // again immediately before the activation, after that read's wait
+    try NativeStop.check()
     activated = true
     var refusedInFront = false  // the reading at the posting boundary refused: its answer already names the press
     var postedAt: Double?
@@ -213,6 +214,7 @@ final class ForegroundAssist {
     let restored = restore(previous, window: userWindow?.element) { if cameToFront { readPressesAfter(postedAt: postedAt) } }
     self.restored = restored
     readKeyWindow(previous, before: userWindow?.id)
+    if !restored || keyWindowRestored == false { NativeStop.current?.cleanup.uncertain() }
     let pressed = pressedWhileInFront == true && !refusedInFront
     if case .failure(let error) = delivered {
       guard let error = error as? EngineError else { throw error }

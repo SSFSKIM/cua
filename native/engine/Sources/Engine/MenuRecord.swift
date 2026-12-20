@@ -24,13 +24,13 @@ func menuOfMenuBarItem(_ element: AXUIElement, ax: AXOps) -> AXUIElement? {
 extension ConnectionState {
   /// Records `item` for the app (by its lineage key) with the span `release` ends, replacing any earlier record and
   /// ending its span: a connection drives one menu at a time.
-  func recordMenu(_ item: AXUIElement, app key: String, release: @escaping () -> Bool) {
+  func recordMenu(_ item: AXUIElement, app key: String, generation: ActivationGeneration = ActivationGeneration(), release: @escaping () -> Bool) {
     endMenuInteraction()
     menuRecords = [key: item]
     // The span is reused for the whole connection. Only this hold, through
     // its actual release, can conflict with a peer's passive observation.
     let lease = NSObject()
-    menuSpan.hold(app: key) { withExtendedLifetime(lease) { release() } }
+    menuSpan.hold(app: key, generation: generation) { withExtendedLifetime(lease) { release() } }
     if let request = AppRequest.current, let pid = request.target?.pid {
       let serial = menuSpan.serial
       request.park(lease, pid: pid) { [weak menuSpan] in menuSpan?.retire(serial: serial) }

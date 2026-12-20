@@ -256,15 +256,17 @@ final class AppDirectory: @unchecked Sendable {
       cache.invalidate()
       throw EngineError(name: "appChangedByPeer", "The application started during resolution.")
     }
-    let claim = try AppRequest.current?.willOpen()
     let box = Box<Result<NSRunningApplication, Error>>()
     let done = DispatchSemaphore(value: 0)
+    try NativeStop.check()
+    let claim = try AppRequest.current?.willOpen()
     NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app.appPath), configuration: configuration) { [claim] running, error in
       defer { withExtendedLifetime(claim) {} }
       box.value = running.map { .success($0) } ?? .failure(error ?? EngineError(name: "launchFailed", "The app did not launch"))
       done.signal()
     }
     guard done.wait(timeout: .now() + .milliseconds(Int(max(0, deadline - unixMilliseconds())))) == .success, let outcome = box.value else {
+      NativeStop.current?.cleanup.uncertain()  // the submitted open may still finish
       throw EngineError(name: "timeoutReached", "timeoutReached")
     }
     switch outcome {

@@ -382,10 +382,9 @@ enum ReadOutcome: String {
   case handedOver, released, timeout, deadline
 }
 
-/// The restore's outcome: done, skipped because someone else wrote the pasteboard since the engine did, or not needed
-/// since the pasteboard was never taken.
+/// Only a verified ownership change before the clear qualifies as a clean skip.
 enum RestoreOutcome: String {
-  case restored, skippedChanged, notTaken
+  case restored, skippedChanged, notTaken, failed
 }
 
 /// The Return that opened a line (#187, the slot of 2026-11-01), on that line's diagnostics: how its settle ended (an
@@ -554,7 +553,9 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
               deliver: (() -> Void) throws -> DeliveryGuardOutcome? = { $0(); return nil },
               beforePart: ((Int) throws -> Void)? = nil, transport: PasteTransport? = nil, unixNow: () -> Int64 = unixMilliseconds,
               checkInFlight: () throws -> Void, beforeFirstKey: () throws -> Void = {}, postPaste: () -> Bool, postReturn: () -> Bool,
+              keyFailure: () -> EngineError? = { nil },
               entered: inout Int, meta: inout InputMeta) throws -> PasteOutcome {
+  try NativeStop.check()
   let state = pasteboard.snapshot()
   let snapshot = state.items
   var own: Int?
@@ -569,6 +570,10 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   var posts: [PastePost] = []
   /// The answer's diagnostics: the main thread's lag as of now, the restore's outcome and the keys posted.
   func finish(_ restored: RestoreOutcome) {
+    if restored == .failed {
+      meta.nativeCleanupUnconfirmed = true
+      NativeStop.current?.cleanup.uncertain()
+    }
     guard meta.paste != nil else { return }
     meta.paste?.posts = posts
     if let probe {
@@ -628,7 +633,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // The intervention check runs again as the last step before the events (the whole-branch review's scalpel-5#1):
         // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
         // write, and a person's event during them stops the key it would otherwise go after.
-        do { try checkInFlight() } catch { gated = error; return }
+        do { try checkInFlight(); try NativeStop.check() } catch { gated = error; return }
         let at = unixNow()
         posted = meta.posting(events)
         let doneAt = unixNow()
@@ -638,6 +643,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         }
       }) { meta.delivery = outcome }
       if let gated { throw gated }
+      if !posted, let failure = keyFailure() { throw failure }
       return posted
       }
       }
@@ -648,7 +654,13 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   // pasted line is not, since no later baseline depends on it.
   let lastContent = parts.lastIndex { if case .content = $0 { return true } else { return false } }
   do {
+    // Do not even post a leading Return if a later line would require
+    // destroying data we cannot restore. Return-only input needs no take.
+    if lastContent != nil && !state.complete {
+      throw EngineError(name: "clipboardSnapshotIncomplete", "The clipboard could not be saved in full. It was left untouched and no paste or Return was sent.")
+    }
     for (index, part) in parts.enumerated() {
+      try NativeStop.check()
       // #600: whether the part after this one is a Return, which a stop after this part's waits withholds.
       let returnNext: Bool
       if index + 1 < parts.count, case .returnKey = parts[index + 1] { returnNext = true } else { returnNext = false }
@@ -667,7 +679,11 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // for the first line, its own write's for a later one), checked at the take itself: a human copy at any moment
         // before it, the baseline's reads included, stops the paste as the conflict, and the restore below, guarded by
         // the same count, leaves their contents alone.
-        guard let write = pasteboard.write(item, expecting: own ?? state.changeCount) else { throw clipboardConflict }
+        try NativeStop.check()
+        guard let write = pasteboard.write(item, expecting: own ?? state.changeCount) else {
+          try NativeStop.check()
+          throw clipboardConflict
+        }
         // Taking the pasteboard cleared it: the restore is armed from here, whether or not the item was written.
         own = write.own
         guard write.written else { throw clipboardWriteFailed }
@@ -757,8 +773,10 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         }
         entered += units
       }
+      // A committed paste still owns the clipboard through the read/effect waits.
+      if let failure = keyFailure() { throw failure }
     }
-  } catch let error as EngineError {
+  } catch {
     // #602: stopped before its first ⌘V or Return went out (a write refused, the guard, the deadline, a first event that
     // could not be created), nothing of the text was posted.
     if !anyPosted { meta.beforeInput = true }
@@ -767,9 +785,15 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
     let moved = own.map { pasteboard.changeCount != $0 } ?? false
     let pasting = meta.paste?.stage != "returnEffect"
     finish(restore(snapshot, own: own, on: pasteboard))
-    throw moved && pasting && [clipboardReadTimedOut.errorName, pasteUnconfirmed.errorName].contains(error.errorName) ? clipboardConflict : error
+    if moved && pasting, let failure = error as? EngineError,
+       [clipboardReadTimedOut.errorName, pasteUnconfirmed.errorName].contains(failure.errorName) { throw clipboardConflict }
+    throw error
   }
-  finish(restore(snapshot, own: own, on: pasteboard))
+  let restored = restore(snapshot, own: own, on: pasteboard)
+  finish(restored)
+  if restored == .failed {
+    throw EngineError(name: "clipboardRestoreFailed", "The previous clipboard contents could not be restored. Input may already have arrived; do not retry blindly.")
+  }
   return outcome
 }
 
@@ -794,7 +818,7 @@ func pasteUnconfirmedNote(_ outcome: PasteOutcome) -> String? {
 /// restore itself checks at its clear.
 private func restore(_ snapshot: PasteboardSnapshot?, own: Int?, on pasteboard: PasteboardAccess) -> RestoreOutcome {
   guard let own else { return .notTaken }
-  return pasteboard.restore(snapshot, expecting: own) ? .restored : .skippedChanged
+  return pasteboard.restore(snapshot, expecting: own)
 }
 
 /// type_text's paste-route error, for the two whose delivery is unknown, with what was confirmed: the units entered
@@ -1030,13 +1054,23 @@ extension Engine {
       let keyboard = keys.pid
       try refuseLateKeys(deadline: context.deadline)
       pasting = true
-      // A press's four events go back to back, all of them, so its modifiers are always restored; it counts as posted
-      // when any of them went. They go to the keys' target through route 3's post, as the activation's own events do.
+      // Only a down can trigger the paste. Restore flags even on a stop before it, and
+      // keep the normal paste waits when a release failed after the down.
       let poster = EventPoster(source: CGEventSource(stateID: .hidSystemState)) { system.post($0, keyboard) }
+      var keyFailure: EngineError?
       func press(_ key: KeyPress) -> Bool {
-        let sent = keyPressEvents(key).map { poster.post($0) }.contains(true)
-        if sent { typing?.posted() }
-        return sent
+        var down = false
+        do {
+          try postKeyUnit(keyPressEvents(key), post: { event in
+            guard poster.post(event) else { return false }
+            if event.kind == .down { down = true }
+            return true
+          })
+        } catch {
+          keyFailure = error as? EngineError ?? EngineError(name: "eventCreationFailed", "A key event could not be created.")
+        }
+        if down { typing?.posted() }
+        return down
       }
       let outcome = try runPaste(parts, pasteboard: pasteboardAccess(), effect: effect,
                    remainingMs: { Double(context.deadline - unixMilliseconds()) },
@@ -1046,6 +1080,7 @@ extension Engine {
                    checkInFlight: target.guarding.checkInFlight,
                    beforeFirstKey: { try refuseLateKeys(deadline: context.deadline) },
                    postPaste: { press(commandV) }, postReturn: { press(KeyPress(keyCode: returnKeyCode, modifiers: [])) },
+                   keyFailure: { keyFailure },
                    entered: &entered, meta: &meta)
       // #361: the final poll (a field the snapshot could not read answers its reason here) once the pasteboard is
       // restored, but while the activation still holds: a background Safari or Electron names no focused element once it

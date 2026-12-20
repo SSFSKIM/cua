@@ -29,6 +29,27 @@ struct PasteboardWrite: Equatable {
 struct PasteboardState {
   let items: PasteboardSnapshot?
   let changeCount: Int
+
+  var complete = true
+
+  // AppKit returns nil on a retrieval error and an empty list for an empty
+  // board. A promised type that fails to materialize is not an empty type.
+  static func capture(_ source: [NSPasteboardItem]?, at count: Int) -> PasteboardState {
+    let incomplete = PasteboardState(items: nil, changeCount: count, complete: false)
+    guard let source else { return incomplete }
+    var items: PasteboardSnapshot = []
+    for item in source {
+      let types = item.types
+      guard !types.isEmpty else { return incomplete }
+      var representations: [PasteRepresentation] = []
+      for type in types {
+        guard let data = item.data(forType: type) else { return incomplete }
+        representations.append(PasteRepresentation(type: type, data: data))
+      }
+      items.append(representations)
+    }
+    return PasteboardState(items: items.isEmpty ? nil : items, changeCount: count)
+  }
 }
 
 protocol PasteboardAccess: AnyObject {
@@ -44,9 +65,9 @@ protocol PasteboardAccess: AnyObject {
   func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite?
   /// Clears the pasteboard and, unless the snapshot was empty, writes its items back, only while the change count is
   /// still `own`, the engine's own (checked in the same main-thread operation, immediately before the clear); when it
-  /// moved, someone else wrote the pasteboard since and their contents are left alone. True when it restored.
+  /// moved, someone else wrote the pasteboard since and their contents are left alone. An unsuccessful restore is not evidence of a new owner.
   @discardableResult
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome
 }
 
 /// An NSPasteboard: the general one for the engine, a uniquely named one in the unit tests.
@@ -62,10 +83,7 @@ final class SystemPasteboard: PasteboardAccess, @unchecked Sendable {
   func snapshot() -> PasteboardState {
     onMain {
       let count = pasteboard.changeCount
-      let items = (pasteboard.pasteboardItems ?? []).map { item in
-        item.types.compactMap { type in item.data(forType: type).map { PasteRepresentation(type: type, data: $0) } }
-      }
-      return PasteboardState(items: items.isEmpty ? nil : items, changeCount: count)
+      return PasteboardState.capture(pasteboard.pasteboardItems, at: count)
     }
   }
 
@@ -74,29 +92,43 @@ final class SystemPasteboard: PasteboardAccess, @unchecked Sendable {
 
   func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite? {
     if general && !DesktopGate.allows("NSPasteboard.general write") { return nil }
+    let stop = NativeStop.current  // the main queue does not inherit the request's task locals
     return onMain {
-      guard pasteboard.changeCount == expected else { return nil }
+      guard pasteboard.changeCount == expected, stop?.requested != true else { return nil }
       let own = pasteboard.prepareForNewContents(with: .currentHostOnly)
-      return PasteboardWrite(own: own, written: pasteboard.writeObjects([item]))
+      return PasteboardWrite(own: own, written: stop?.requested != true && pasteboard.writeObjects([item]))
     }
   }
 
   @discardableResult
-  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> Bool {
-    if general && !DesktopGate.allows("NSPasteboard.general restore") { return false }
+  func restore(_ snapshot: PasteboardSnapshot?, expecting own: Int) -> RestoreOutcome {
+    if general && !DesktopGate.allows("NSPasteboard.general restore") { return .failed }
     return onMain {
-      guard pasteboard.changeCount == own else { return false }
-      pasteboard.clearContents()
-      guard let snapshot else { return true }
-      let items = snapshot.map { representations in
-        let item = NSPasteboardItem()
-        for representation in representations { item.setData(representation.data, forType: representation.type) }
-        return item
-      }
-      pasteboard.writeObjects(items)
-      return true
+      restoreContents(snapshot, expecting: own, count: { pasteboard.changeCount },
+                      clear: { pasteboard.clearContents() }, write: { pasteboard.writeObjects($0) })
     }
   }
+}
+
+/// Keep the ownership check next to the clear. A copy after that clear also wins, but the
+/// previous contents were already removed by us: never turn a failed write into a clean skip.
+func restoreContents(_ snapshot: PasteboardSnapshot?, expecting own: Int, count: () -> Int,
+                     clear: () -> Int, write: ([NSPasteboardItem]) -> Bool) -> RestoreOutcome {
+  guard count() == own else { return .skippedChanged }
+  let cleared = clear()
+  guard cleared != own else { return .failed }
+  guard let snapshot else { return .restored }
+  var items: [NSPasteboardItem] = []
+  for representations in snapshot {
+    let item = NSPasteboardItem()
+    guard !representations.isEmpty else { return .failed }
+    for representation in representations {
+      guard item.setData(representation.data, forType: representation.type) else { return .failed }
+    }
+    items.append(item)
+  }
+  guard count() == cleared, write(items) else { return .failed }
+  return .restored
 }
 
 /// The lazy data provider of one written item. A request for a type hands that type's data over, and only a hand-over
@@ -177,7 +209,11 @@ final class FIFOLock: @unchecked Sendable {
     nextTicket += 1
     line.append(ticket)
     while held || line.first != ticket {
-      if !condition.wait(until: deadline), held || line.first != ticket {
+      // Stay in FIFO order while checking a tagged request's control frame. A
+      // cancelled waiter never needs another app's paste to finish before leaving.
+      let stop = NativeStop.current
+      let wake = stop == nil ? deadline : min(deadline, Date(timeIntervalSinceNow: 0.02))
+      if stop?.requested == true || (!condition.wait(until: wake) && wake == deadline && (held || line.first != ticket)) {
         line.removeAll { $0 == ticket }
         condition.broadcast()
         return false
@@ -206,9 +242,12 @@ final class FIFOLock: @unchecked Sendable {
 /// Runs `body` holding the paste lock, waiting no later than the request's `deadline` (Unix ms); a wait the deadline
 /// ends is `timeoutReached` with nothing done.
 func withPasteLock<T>(_ lock: FIFOLock, deadline: Int64, _ body: () throws -> T) throws -> T {
+  try NativeStop.check()
   guard lock.acquire(until: Date(timeIntervalSince1970: Double(deadline) / 1000)) else {
+    try NativeStop.check()
     throw EngineError(name: "timeoutReached", "timeoutReached: another paste held the clipboard until the request's deadline. Nothing was pasted.")
   }
   defer { lock.release() }
+  try NativeStop.check()
   return try body()
 }

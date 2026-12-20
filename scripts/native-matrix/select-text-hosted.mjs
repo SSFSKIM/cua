@@ -1036,7 +1036,7 @@ export function render(report) {
       const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) + serial : '-';
       const rb = r.answer?.meta?.selectReadback, mk = rb?.markers;
       const how = rb ? ` ${rb.route ?? 'range'} ${rb.check}${rb.shiftGuard ? `/${rb.shiftGuard}` : ''}${rb.written ? ` ${rb.written.location}+${rb.written.length}` : ''}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''}`
-        + `${mk ? ` ${mk.start}-${mk.end} ${mk.startBuilt ?? '-'}/${mk.endBuilt ?? '-'} ${mk.confirmedBy ?? '-'}${mk.caretBy ? `/${mk.caretBy}` : ''}${mk.mismatchAt ? ` at ${mk.mismatchAt}` : ''}`
+        + `${mk ? ` ${mk.start}-${mk.end} ${mk.startBuilt ?? '-'}/${mk.endBuilt ?? '-'} ${mk.confirmedBy ?? '-'}${mk.caretBy ? `/${mk.caretBy}` : ''}${mk.mismatchAt ? ` at ${mk.mismatchAt}` : ''}${mk.lineSeen ? ` seen ${q(mk.lineSeen)}` : ''}`
           + `${mk.ties ? ` ties ${mk.ties.inside}/${mk.ties.outside}` : ''} ${mk.calls}c ${mk.buildMs}ms` : ''}${rb.rangeBecause ? ` (${rb.rangeBecause}${rb.unbuilt?.miss ? `: ${q(rb.unbuilt.miss)}` : ''})` : ''} ${rb.reads}r ${rb.ms}ms` : '';
       lines.push(`| ${r.lane} | ${r.placement ?? '-'} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${how} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
     }

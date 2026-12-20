@@ -11427,8 +11427,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     AXParagraphTextMarkerRangeForTextMarker, else AXNextLineEndTextMarkerForTextMarker, of the marker before its
     unit, when that is exactly the offset and inside the field, and never a step where the break has no unit (Chromium:
     a step there is the next block's start); at the marker text's end, where the match ends at its source's end, it is
-    the field's own end marker. An edge right before a unit beside a break is that unit's start in its own block, one
-    step back from past it: in Chromium a block's end and the next block's start are zero units apart, so the marker
+    the field's own end marker. An edge right before a unit beside a break is that unit's start in its own block: the
+    first stand-in (below) whose own line holds the unit, else one step back from past it: in Chromium a block's end and the next block's start are zero units apart, so the marker
     the search reaches at that offset can be the block before (run 50559675030: such a start read back on the block
     before's line), and no marker at all holds a WebKit list item's first character; so is a start at offset 0
     behind a blank paragraph the marker text does not count (Chromium), since the field's own start lies in that
@@ -11450,7 +11450,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     blank paragraph there); any other reads on its unit's line, the line of the first stand-in that holds the unit (the
     build, above). Once confirmed, the field's text is read once more and must still be the text the plan was made
     in, by the same test as after the focus (the record's `changedAfter` otherwise). Anything else is
-    `selectUnconfirmed`; never ok with a note, and the record names the check the last read failed (`mismatchAt`).
+    `selectUnconfirmed`; never ok with a note, and the record names the check the last read failed (`mismatchAt`)
+    and, for an edge's line, the offsets of the edge read, its line, the written marker's line and the line due
+    (`lineSeen`).
     type_text's guard (#359) expects the AXSelectedTextRange the confirming batch read; where that batch read none, it
     is handed a range no field reads, so a `type_text` right after answers unconfirmed and types nothing: a later read
     could show a late click's caret, which nothing judged (the final re-review, item 4).

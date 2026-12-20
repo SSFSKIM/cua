@@ -1359,6 +1359,9 @@ extension SelectTextReadbackTests {
     let outcome = try route(across, "11", suffix: "1.00")
     XCTAssertEqual(check(outcome), .mismatch, String(describing: record(outcome)))
     XCTAssertEqual(record(outcome)?.mismatchAt, .startLine)
+    // The record shows where: written on its own line, the start read back on the line before ("Z"); offsets only.
+    XCTAssertEqual(record(outcome)?.lineSeen, MarkerLineSeen(edge: 20, own: [19, 20], written: [20, 26], want: [20, 26]))
+    XCTAssertEqual(record(outcome)?.startBuilt, .located, "the step back read the line before: the marker at its offset is written")
   }
 
   func testAnEditorsEndThatTheNextElementHoldsIsTheFieldsOwn() throws {

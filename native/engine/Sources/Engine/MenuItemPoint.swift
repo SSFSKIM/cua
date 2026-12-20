@@ -148,9 +148,13 @@ func recordedMenuItem<Element>(_ verdict: StalePointVerdict<Element>) -> Recorde
 
 /// The recorded node of one of `roles` at the point, as the guard found it (`recordedMenuItem`'s search, which #458's
 /// pop-up button shares): the recorded node itself (its handle as found now), else its nearest recorded ancestor of such
-/// a role, else #433's recorded control beneath it. Nil when the record names none there.
+/// a role, else #433's recorded control beneath it. Nil when the record names none there, and (#709) from a refused
+/// verdict: a refusal is terminal (#521's label veto of the control beneath among them, whose `underlying` stays the
+/// refused control for the sentence), so no route takes a target from it. The click's routes read only a kept first
+/// check (Input.swift), so this changes no answer; it holds wherever a verdict is read.
 func recordedAtPoint<Element>(_ verdict: StalePointVerdict<Element>, roles: Set<String>)
   -> (element: Element, role: String, title: String?, titleUnread: Bool)? {
+  guard !verdict.refused else { return nil }
   func unread(_ node: ScreenshotNode<Element>) -> Bool { node.strictLabel(.title) != .text(node.title) }
   if let node = verdict.node {
     if roles.contains(node.role) { return (verdict.current ?? node.element, node.role, node.title, unread(node)) }
@@ -180,7 +184,8 @@ struct RecordedMenuItems<Element> {
 
 func recordedMenuItems<Element>(_ verdict: StalePointVerdict<Element>) -> RecordedMenuItems<Element> {
   var found = RecordedMenuItems(identified: recordedMenuItem(verdict))
-  guard let point = verdict.point else { return found }
+  // #709: a refused verdict names none, and no recorded row holding the point stands in for it (`recordedAtPoint`).
+  guard !verdict.refused, let point = verdict.point else { return found }
   let shown = CGPoint(x: point.x - verdict.windowShift.dx, y: point.y - verdict.windowShift.dy)
   found.holding = verdict.nodes.filter { $0.role == kAXMenuItemRole && $0.shown.map { holdsPoint($0, shown) } == true }
     .map { RecordedMenuItem(element: $0.element, title: $0.title, titleUnread: $0.strictLabel(.title) != .text($0.title)) }

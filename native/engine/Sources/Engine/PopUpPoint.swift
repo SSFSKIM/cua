@@ -342,8 +342,10 @@ func isOpenedWindow(_ window: ListedWindow, kind: PopUpControl, pids: Set<pid_t>
 
 /// Whether the observation recorded `element` at the point (#463's agreement for a browser view's button, as
 /// `recordedPopUp`'s is for a pop-up button): the deepest recorded node there (its handle now or the
-/// recorded one), one of its recorded ancestors, or the recorded control beneath it (`underlying`).
+/// recorded one), one of its recorded ancestors, or the recorded control beneath it (`underlying`); nothing from a refused
+/// verdict (#709, as `recordedAtPoint`).
 func recordedHolds<Element>(_ verdict: StalePointVerdict<Element>, same: @escaping (Element, Element) -> Bool) -> (Element) -> Bool {
+  guard !verdict.refused else { return { _ in false } }
   var held: [Element] = []
   if let node = verdict.node {
     held.append(node.element)

@@ -1381,3 +1381,16 @@ last sentence of the `macos/typing` paragraph of #214's amendment, "`typeText` i
 now reads:
 
 > `typeText` then reads its text back in a Chromium-based app's rich text as anywhere else; in Safari's rich text, past its first paragraph, it cannot tell where the text should be, so it fails with `typeUnconfirmed` although the text may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.
+
+### Table 3 amendment (2026-12-19, #715)
+
+#715 (the own native engine spec's Decision Log, the #715 entry) has `selectText` select rich text in a Chromium-based
+app or in Safari by the field's own text markers, so the rows #214's amendment named as refused or unconfirmed are
+selected exactly and confirmed; only a Chromium end right before an inline image stays refused. `macos/typing`, after
+the sentence ending "the result's text says the selection could not be confirmed.", now reads:
+
+> In rich text (an editor such as ProseMirror, or any other editable area of a web page) in a Chromium-based app or in Safari, `selectText` places the selection by the page's own text positions, so text that ends at the end of a paragraph or list item, or starts with the line break before one, and a caret right after such text, are selected exactly there and confirmed. One place stays out of reach: in a Chromium-based app, text that ends right before an inline image, and a caret right after such text; there `selectText` selects nothing and fails with `selectionNotSettable`. What works there instead, and wherever `selectText` fails with `selectUnconfirmed`, with the app in front or behind another window: click just before the text's first character, then extend the selection with `pressKey("shift+Right")` once per character (an emoji with its skin tone, or the line break between two paragraphs, counts as one), or, only if the requested text ends the line, with `pressKey("super+shift+Right")`, which otherwise runs on past an inline image and the text after it, and check the selection before typing over it, in a screenshot where the field is Safari's (there the selected text `getAXState()` reports can be other text than is selected); for a caret after the text, move it with `pressKey("Right")` (or, only if the text ends the line, `pressKey("super+Right")`) instead, or click just after its last character, and check where the caret is before typing. A Chrome page behind another window takes neither, as `macos/background-web-pages` says, and there `selectText`'s errors name neither: ask the person to bring Chrome to the front, or observe the app and choose another way.
+
+The fallback it names for that case and for any `selectUnconfirmed` is the click and keys the dispatch gate
+`select-text-fallback` measured (#214), with the check before typing; the occurrence clause of #214's wording is gone
+with the Safari answers it described.

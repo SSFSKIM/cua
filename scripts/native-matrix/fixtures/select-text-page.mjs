@@ -36,6 +36,26 @@ export const AREA_VALUE = 'first line\nsecond line with \u{1F44D}\u{1F3FD} here\
 export const MINI_HTML = '<p>Z</p><p>111.00</p>';
 export const AREA2_VALUE = 'header\nthe cat sat; the cat ran\n\nso so good';
 export const SECURE_VALUE = 'open sesame words';
+// #715's high review: a password field right before the rich editors in the document, which no marker read may reach;
+// an editor with blank paragraphs at its start and end, a one-character block before the last, and an ordered list
+// whose item text begins with its own number; and an editor whose focus handler renders its blocks anew, moving a block
+// break so that Chromium's marker text (no unit per block break) reads the same before and after.
+export const PASSWORD_VALUE = 'hunter2 swordfish';
+export const EDGE_HTML = '<p><br></p><p>Hello there</p><ol><li><p>1 of 3</p></li><li><p>2 of 3</p></li></ol><p>alpha</p><p>Z</p><p><br></p>';
+export const REFLOW_HTML = '<p>one two</p><p>three</p>';
+export const REFLOWED_HTML = '<p>one</p><p> twothree</p>';
+// #715's last re-review, a row per case: an editor with a password field right before and right after it, nothing
+// between (Chromium's marker order puts a block's end and the next block's start at one place, so the editor's ends tie
+// the passwords'); an editor whose focus handler moves its bold from the first of two like words to the second (the same
+// text, another Markdown rendering; two paragraphs, so WebKit's marker text is not its value and the marker route takes
+// it); an editor whose list items hold their text bare, with no paragraph.
+export const TIE_BEFORE_VALUE = 'crimson lantern';
+export const TIE_AFTER_VALUE = 'velvet harbor';
+export const PASSWORDS = Object.freeze([PASSWORD_VALUE, TIE_BEFORE_VALUE, TIE_AFTER_VALUE]);
+export const TIE_HTML = '<p>Top line here</p><p>bottom words</p>';
+export const BOLD_HTML = '<p>one <strong>cat</strong> and cat</p><p>end</p>';
+export const BOLD_MOVED_HTML = '<p>one cat and <strong>cat</strong></p><p>end</p>';
+export const BARE_HTML = '<ul><li>first bare</li><li>bare item end</li></ul><p>after list</p>';
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);
@@ -49,15 +69,24 @@ export const PAGE = `<!doctype html>
 .ed h2{font-size:13px;margin:2px 0}.ed p{margin:1px 0}.ed ul,.ed ol{margin:1px 0;padding-left:20px}
 .callout{display:flex;gap:4px;background:#eef;border-radius:4px;padding:1px 4px;margin:1px 0}.callout-body{flex:1}
 input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}
-.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:300px;height:34px}.row #secure{width:200px}</style>
+.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:240px;height:34px}.row #secure{width:180px}
+.row #bold{width:160px}
+.row #edge{width:200px}.stack{display:flex;flex-direction:column;gap:4px;width:180px}.stack input{width:100%}
+#pw{display:block;width:200px;margin:3px 0}</style>
 </head><body>
 <label for="input">Plain input</label><input id="input" type="text" aria-label="Plain input" autocomplete="off" spellcheck="false">
 <label for="area">Plain textarea</label><textarea id="area" aria-label="Plain textarea" spellcheck="false"></textarea>
+<input id="pw" type="password" aria-label="Password" autocomplete="off">
 <div class="cols"><div class="col"><label>PM editor</label><div id="pmMount"></div></div>
 <div class="col"><label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div></div></div>
 <div class="row"><div id="mini" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mini editor" spellcheck="false"></div>
 <textarea id="area2" aria-label="Second textarea" spellcheck="false"></textarea>
-<input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false"></div>
+<input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false">
+<div id="bold" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bold editor" spellcheck="false"></div></div>
+<div class="row"><div id="edge" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Edge editor" spellcheck="false"></div>
+<div class="stack"><div id="reflow" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Reflow editor" spellcheck="false"></div>
+<div id="bare" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bare list editor" spellcheck="false"></div></div>
+<div class="stack"><input id="pwA" type="password" aria-label="Password before" autocomplete="off"><div id="tie" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Tie editor" spellcheck="false"></div><input id="pwB" type="password" aria-label="Password after" autocomplete="off"></div></div>
 <script type="module">
 const DOC_HTML = ${JSON.stringify(DOC_HTML)};
 const INPUT_VALUE = ${JSON.stringify(INPUT_VALUE)};
@@ -65,11 +94,29 @@ const AREA_VALUE = ${JSON.stringify(AREA_VALUE)};
 const MINI_HTML = ${JSON.stringify(MINI_HTML)};
 const AREA2_VALUE = ${JSON.stringify(AREA2_VALUE)};
 const SECURE_VALUE = ${JSON.stringify(SECURE_VALUE)};
+const PASSWORD_VALUE = ${JSON.stringify(PASSWORD_VALUE)};
+const EDGE_HTML = ${JSON.stringify(EDGE_HTML)};
+const REFLOW_HTML = ${JSON.stringify(REFLOW_HTML)};
+const REFLOWED_HTML = ${JSON.stringify(REFLOWED_HTML)};
+const TIE_BEFORE_VALUE = ${JSON.stringify(TIE_BEFORE_VALUE)};
+const TIE_AFTER_VALUE = ${JSON.stringify(TIE_AFTER_VALUE)};
+const TIE_HTML = ${JSON.stringify(TIE_HTML)};
+const BOLD_HTML = ${JSON.stringify(BOLD_HTML)};
+const BOLD_MOVED_HTML = ${JSON.stringify(BOLD_MOVED_HTML)};
+const BARE_HTML = ${JSON.stringify(BARE_HTML)};
 const lane = new URLSearchParams(location.search).get('lane') || '?';
 const doc = crypto.randomUUID();
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({lane, doc, ...body}));
 const ce = document.getElementById('ce'), input = document.getElementById('input'), area = document.getElementById('area');
 const mini = document.getElementById('mini'), area2 = document.getElementById('area2'), secure = document.getElementById('secure');
+const pw = document.getElementById('pw'), edge = document.getElementById('edge'), reflow = document.getElementById('reflow');
+const pwA = document.getElementById('pwA'), pwB = document.getElementById('pwB'), tie = document.getElementById('tie');
+const bold = document.getElementById('bold'), bare = document.getElementById('bare');
+// The reflowing editor: rendered anew once, in its own focus handler, after each reset; the bold editor likewise, its
+// bold moved to the other word.
+let reflowed = 0, moved = 0;
+reflow.addEventListener('focus', () => { if (!reflowed) { reflow.innerHTML = REFLOWED_HTML; reflowed++; } });
+bold.addEventListener('focus', () => { if (!moved) { bold.innerHTML = BOLD_MOVED_HTML; moved++; } });
 // The turning input: a password field from the moment it takes focus (its type switched in the focus handler itself).
 let turned = 0;
 secure.addEventListener('focus', () => { if (secure.type !== 'password') { secure.type = 'password'; turned++; } });
@@ -159,8 +206,21 @@ const reset = mode => {
   secure.type = 'text';
   secure.value = SECURE_VALUE;
   turned = 0;
+  pw.value = PASSWORD_VALUE;
+  edge.innerHTML = EDGE_HTML;
+  reflow.innerHTML = REFLOW_HTML;
+  reflowed = 0;
+  pwA.value = TIE_BEFORE_VALUE;
+  pwB.value = TIE_AFTER_VALUE;
+  tie.innerHTML = TIE_HTML;
+  bold.innerHTML = BOLD_HTML;
+  moved = 0;
+  bare.innerHTML = BARE_HTML;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   getSelection().removeAllRanges();
+  // Every row starts from the page's top: a focus that scrolled an editor into view leaves no field above off the page
+  // (run 50567729408: the plain input off the page after the bottom editors' rows).
+  window.scrollTo(0, 0);
 };
 const within = (el, node) => !!node && (el === node || el.contains(node));
 // The CE editors' wrong modes: the browser's own insertion of typed text, taken over before it lands.
@@ -262,7 +322,8 @@ const select = (which, from, to) => {
   getSelection().setBaseAndExtent(a[0], a[1], b[0], b[1]);
   return null;
 };
-const editorOf = which => (which === 'pm' ? pm && pm.view.dom : which === 'ce' ? ce : which === 'mini' ? mini : null);
+const EDITORS = {ce, mini, edge, reflow, tie, bold, bare};
+const editorOf = which => (which === 'pm' ? pm && pm.view.dom : EDITORS[which] ?? null);
 // Where a click lands just before the first character of \`want\` (edge 'start': in that character's left quarter) or
 // just after its last (edge 'end': 3 px right of it; inside the narrow last character, as a period, the click fell
 // before it in run 49988018867), in the page's own coordinates, with the editor's box: the harness places it on the
@@ -291,11 +352,13 @@ const state = which => {
     Object.assign(out, editorSelection(pm.view.dom), {pm: {from, to, empty, text: between(from, to), before: between(from - 12, from), after: between(to, to + 12), focused: pm.view.hasFocus()}});
     const {at, ...kept} = serial(pm.view.dom);
     out.serial = kept;
-  } else if (which === 'ce' || which === 'mini') {
-    const el = which === 'ce' ? ce : mini;
+  } else if (Object.hasOwn(EDITORS, which)) {
+    const el = editorOf(which);
     Object.assign(out, editorSelection(el));
     const {at, ...kept} = serial(el);
     out.serial = kept;
+    if (which === 'reflow') out.reflowed = reflowed;
+    if (which === 'bold') out.moved = moved;
   } else if (which === 'input' || which === 'area' || which === 'area2') {
     const el = which === 'input' ? input : which === 'area' ? area : area2, s = el.selectionStart, e = el.selectionEnd;
     Object.assign(out, {value: el.value, start: s, end: e, domText: el.value.slice(s, e), collapsed: s === e, inside: document.activeElement === el,

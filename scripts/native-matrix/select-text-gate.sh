@@ -1,14 +1,17 @@
 #!/bin/sh
-# The select-text gate (#214; ./select-text-hosted.mjs): on a GitHub-hosted runner, main's engine and this checkout's,
-# each built and approved in a disposable home of its own, run the same cells with this checkout's harness, main's
-# first; then the two are judged together. Main's engine is built by main's own checkout (a worktree at BASE, the commit
-# this fix branched from). The engines share one bundle id, so each approval takes over the TCC rows: they run one after
-# the other, never side by side. SELECT_TEXT_PHASES (default `cells`) adds `probe`, the root-cause reading, on this
-# checkout's engine first. `fallback` runs instead ./select-text-fallback.mjs, the agent's own sequences where select_text
-# refuses or cannot confirm, on this checkout's engine alone (gate `select-text-fallback`); `attrs` the attribute probe.
-#   sh scripts/native-matrix/select-text-gate.sh [fallback|attrs]
+# The select-text gates (#214, #715; ./select-text-hosted.mjs): on a GitHub-hosted runner, three engines, each built and
+# approved in a disposable home of its own, run the same cells with this checkout's harness on the gate's lanes, one
+# after the other: main's (#214's base, the control that shows the defect), #214's head's (the control that shows the
+# rows #715 lifts) and this checkout's; then the three are judged together. Main's and #214's engines are built by their
+# own checkouts (worktrees at BASE and PR214). The engines share one bundle id, so each approval takes over the TCC rows:
+# they never run side by side. SELECT_TEXT_PHASES (default `cells`) adds `probe`, the root-cause reading, on this
+# checkout's engine first. `fallback` runs instead ./select-text-fallback.mjs, the agent's own sequences and a type_text
+# after select_text's own selection, on this checkout's engine alone (gate `select-text-fallback`); `attrs` the
+# attribute probe.
+#   sh scripts/native-matrix/select-text-gate.sh [cells [lanes]|fallback|attrs]    (lanes: chrome,electron,safari,textedit)
 set -eu
 BASE=0d5426aeee55f198a704e810924651f0d00605fa  # #214's base (main with #708)
+PR214=cd3dc5fd9746f73e5839b85f7ad23bf00b8b3307  # #214's head (PR #717), the control #715's lifts are judged against
 PHASES="${SELECT_TEXT_PHASES:-cells}"
 OUT="$PWD/select-text-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
@@ -49,14 +52,20 @@ if [ "${1:-}" = attrs ]; then
   exit $?
 fi
 
+LANES="${2:-chrome,electron,safari,textedit}"
 MAIN="$RUNNER_TEMP/st-main"
+P214="$RUNNER_TEMP/st-214"
 git worktree add --detach "$MAIN" "$BASE"
+git worktree add --detach "$P214" "$PR214"
 ln -s "$PWD/node_modules" "$MAIN/node_modules"
+ln -s "$PWD/node_modules" "$P214/node_modules"
 
 HB=$(engine "$PWD" branch)
 case " $PHASES " in *" probe "*) HOME="$HB" node scripts/native-matrix/select-text-hosted.mjs probe --out "$OUT/probe" || true ;; esac
 HM=$(engine "$MAIN" main)
-HOME="$HM" node scripts/native-matrix/select-text-hosted.mjs cells --label main --reps 1 --out "$OUT/cells-main" || true
+HOME="$HM" node scripts/native-matrix/select-text-hosted.mjs cells --label main --reps 1 --lanes "$LANES" --out "$OUT/cells-main" || true
+HP=$(engine "$P214" 214)
+HOME="$HP" node scripts/native-matrix/select-text-hosted.mjs cells --label 214 --reps 1 --lanes "$LANES" --out "$OUT/cells-214" || true
 approve "$PWD" "$HB"
-HOME="$HB" node scripts/native-matrix/select-text-hosted.mjs cells --label branch --out "$OUT/cells-branch" || true
+HOME="$HB" node scripts/native-matrix/select-text-hosted.mjs cells --label branch --lanes "$LANES" --out "$OUT/cells-branch" || true
 node scripts/native-matrix/select-text-hosted.mjs judge --out "$OUT"

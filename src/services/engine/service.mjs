@@ -197,8 +197,9 @@ const NOTE_CHARS = 500;
 // press was not taken, `pressSinceEnablementMs` the time from the engine's enablement write to its decision, #654 phase 2(b);
 // `targetGone`: "removed" or "replaced", on a clickUnconfirmed or valueUnconfirmed whose control or field was seen gone
 // just after the action, often the action's own effect, #665; `selectReadback`: select_text's read-back of its selection
-// from the element, {written {location, length}, check "confirmed" | "mismatch" | "unread", reads, ms, lastRange?},
-// ranges only, never a text, #214).
+// from the element, {route "range" | "markers", written? {location, length}, check "confirmed" | "mismatch" | "unread",
+// reads, ms, lastRange?, markers? {start, end, startBuilt, endBuilt, beside, confirmedBy, caretBy, probes, steps, calls,
+// buildMs}, rangeBecause?}, ranges, offsets and kinds only, never a text or a marker, #214 and #715).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
   'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
   'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle', 'pressRoute', 'pressRouteDeclined', 'pressSinceEnablementMs', 'targetGone', 'selectReadback'];

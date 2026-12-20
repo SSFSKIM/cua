@@ -335,6 +335,10 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   function settle(current, result) {
     if (current.settled) return;
     current.settled = true;
+    // An async fatal exec_result or a dead kernel skips the usual RPC drain. Fence even
+    // work still in an approval or connect, before it can become a native write.
+    if (worker && [...worker.pending.values()].some(request => request.execId === current.id))
+      native.abandon(current.native);
     current.budget?.stop();
     current.cancelDrainDeadline?.();
     worker?.suspensions.delete(current);
@@ -358,7 +362,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       throw error;
     }
     if (!self) return answer({ok: false, error: TRUSTED_EXIT_SENTENCE});
-    self.pending.set(message.id, kernelSelf);
+    self.pending.set(message.id, {kernelSelf, execId: current.id});
     const sent = self.post(sortedJson({
       type: hooks ? 'run_hooks' : 'service', id: message.id, exec_id: current.id,
       ...(hooks ? {} : {service: message.service, request: message.request}),
@@ -476,7 +480,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     native.workerEnded(self);
     self.relay.closeAll();
     // The service requests it held fail for whichever kernel still waits on them; its turn handlers are over.
-    for (const [id, kernelSelf] of self.pending) {
+    for (const [id, {kernelSelf}] of self.pending) {
       kernelSelf.child.send({type: 'trusted_service_response', id, ok: false, error: sentence, output: [], content_items: []});
       hooksAnswered(id);
     }
@@ -512,8 +516,9 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         self.deadlines = {afterCode: Number(message.after_code_ms) || 0, turnEnded: Number(message.turn_ended_ms) || 0};
         return;
       case 'trusted_service_response': {
-        const kernelSelf = self.pending.get(message.id);
-        if (!kernelSelf) return;
+        const request = self.pending.get(message.id);
+        if (!request) return;
+        const {kernelSelf} = request;
         self.pending.delete(message.id);
         answered(self, message.id);
         hooksAnswered(message.id);

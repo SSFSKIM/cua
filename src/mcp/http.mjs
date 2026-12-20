@@ -195,7 +195,7 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
   const sseEvent = (stream, msg) => {
     const n = ++stream.n;
     const event = `id: ${stream.id}-${n}\ndata: ${stringify(msg)}\n\n`;
-    stream.events.push({n, event});
+    stream.events.push({n, event, approval: msg.method === 'elicitation/create' ? idKey(msg.id) : null});
     stream.res?.write(event);
   };
   const toGet = (session, msg) => session.get.res.write(`data: ${stringify(msg)}\n\n`);
@@ -258,6 +258,21 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
   }
 
   function deliverServerMessage(session, msg) {
+    // A withdrawn prompt must not appear on reconnect. A buffered request never
+    // reached the client; a streamed one still needs the cancellation notification.
+    if (msg.method === 'notifications/cancelled' && msg.id === undefined) {
+      const key = idKey(msg.params?.requestId);
+      if (session.serverPending.get(key)?.method === 'elicitation/create') {
+        session.serverPending.delete(key);
+        const index = session.buffer.findIndex(item => item.method === 'elicitation/create' && idKey(item.id) === key);
+        if (index >= 0) {
+          const [removed] = session.buffer.splice(index, 1);
+          session.bufferBytes -= Buffer.byteLength(JSON.stringify(removed));
+          return;
+        }
+        for (const stream of session.streams.values()) stream.events = stream.events.filter(e => e.approval !== key);
+      }
+    }
     if (msg.id !== undefined) session.serverPending.set(idKey(msg.id), {method: msg.method, at: Date.now()});
     if (session.gone) return;
     const stream = [...session.streams.values()].find(s => s.res);

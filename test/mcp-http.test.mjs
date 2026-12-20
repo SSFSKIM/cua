@@ -414,6 +414,34 @@ test('the agent log records each server request sent to the client and how it wa
   for (const line of diagnostics) assert.ok(!line.includes('Calculator') && !line.includes('hunter2') && !line.includes('password'), line);
 });
 
+test('a withdrawn approval cannot surface from the buffer or a resumed stream', async t => {
+  const {http, send, initialize, upstreamOf} = setup(t);
+  const session = await initialize(), upstream = upstreamOf(0);
+  const running = send({session, body: call(1, 'js', {code: 'one'})});
+  const js = await upstream.nextCall('js');
+  const ask = id => upstream.emit({jsonrpc: '2.0', id, method: 'elicitation/create',
+    params: {message: 'fixture', requestedSchema: {type: 'object', properties: {}}}});
+  const withdraw = requestId => upstream.emit({jsonrpc: '2.0', method: 'notifications/cancelled', params: {requestId}});
+  ask('sent');
+  await until(() => running.res.messages().length === 1, 'an approval on the open stream');
+  const [priming] = running.res.primings();
+  running.abort();
+  await tick(5);
+  ask('buffered');
+  withdraw('sent');
+  withdraw('buffered');
+  ask('other');
+  upstream.text(js, 'finished');
+  const resumed = send({method: 'GET', session, headers: {'last-event-id': priming}});
+  await until(() => resumed.res.ended, 'the resumed stream to settle');
+  const messages = resumed.res.messages();
+  assert.deepEqual(messages.filter(m => m.method === 'elicitation/create').map(m => m.id), ['cua-elicitation-3']);
+  assert.deepEqual(messages.filter(m => m.method === 'notifications/cancelled').map(m => m.params.requestId), ['cua-elicitation-1']);
+  assert.equal(http.sessions.get(session).serverPending.size, 1);
+  assert.equal(http.sessions.get(session).bufferBytes, 0);
+  assert.ok(messages.some(m => m.id === 1 && m.result));
+});
+
 test('a server request held in the buffer is logged as sent when it reaches a stream', async t => {
   const {send, initialize, upstreamOf, diagnostics} = setup(t);
   const session = await initialize();

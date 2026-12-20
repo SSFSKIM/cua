@@ -166,7 +166,7 @@ final class KeyLayout: @unchecked Sendable {
 // MARK: press_key's grammar
 
 /// The vendor's modifier names (F §6.4), exact and case-sensitive.
-private let modifierNames: [String: CarbonModifiers] = [
+let modifierNames: [String: CarbonModifiers] = [
   "Shift_L": .shift, "Shift_R": .shift, "shift": .shift,
   "Control_L": .control, "Control_R": .control, "ctrl": .control,
   "Alt_L": .option, "Alt_R": .option, "alt": .option,

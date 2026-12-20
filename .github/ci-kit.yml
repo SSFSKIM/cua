@@ -764,6 +764,28 @@ gates:
     timeout: 90
     run: sh scripts/native-matrix/nonbmp-keys-gate.sh
     artifacts: ["nonbmp-keys-out/**"]
+  # #721: the public app methods through the owned host to an AppKit foreground receiver. Its log
+  # checks both click targets, flags, 300 ms mouse and key holds, ordinary controls and stale refusal.
+  # Dispatch only: `ci-gate <sha> --gates held-input`.
+  - name: held-input
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "held-input: unexpected decision pin" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-hi.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/held-input-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/held-input-hosted.mjs
+    artifacts: ["held-input-out/**"]
   # #695: which of the engine's own actions move the HID system state's any-event clock, the person-input clock route 3's
   # delivery guard, the after-action watch and #463's pop-up signals read (scripts/native-matrix/input-clock-hosted.mjs,
   # ./input-clock-gate.sh): this checkout's engine built and approved in a disposable home, the person's TextEdit in front

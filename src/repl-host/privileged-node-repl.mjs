@@ -14,6 +14,7 @@
 // clean-room rewrite replaces this port before distribution.
 
 import { Buffer } from "node:buffer";
+import { registerGestureWriter } from "../services/engine/gesture-writer.mjs";
 import {
   isPlainObject,
   makeRejectedThenable,
@@ -160,8 +161,8 @@ function createNativePipeBridge({ execContext, send }) {
   const pendingClosures = new Map();
   let requestCounter = 0;
 
-  function request(op, payload = {}) {
-    const id = `native-pipe-${requestCounter++}`;
+  const nextId = () => `native-pipe-${requestCounter++}`;
+  function request(op, payload = {}, id = nextId()) {
     send({
       type: "native_pipe_request",
       id,
@@ -230,30 +231,34 @@ function createNativePipeBridge({ execContext, send }) {
       if (!connection.closed) {
         connections.set(connectionId, connection);
       }
-      return Object.freeze({
-        write(data) {
-          if (connection.closed) {
-            return;
-          }
-          const current = execContext.getOptional();
-          if (current != null) {
-            connection.execState = current;
-          }
-          const bytes = toByteArray(data);
-          if (!bytes) {
-            throw new Error("native pipe write expected bytes");
-          }
-          void request("write", {
-            connection_id: connectionId,
-            data_base64: Buffer.from(bytes).toString("base64"),
-          }).catch((error) => {
-            // Either a rejected write or a close event is terminal.
-            closeConnection(
-              connection,
-              error instanceof Error ? error : new Error(String(error)),
-            );
-          });
-        },
+      function write(data, gesture) {
+        if (connection.closed) {
+          return;
+        }
+        const current = gesture ? execContext.getCurrent() : execContext.getOptional();
+        if (current != null) {
+          connection.execState = current;
+        }
+        const bytes = toByteArray(data);
+        if (!bytes) {
+          throw new Error("native pipe write expected bytes");
+        }
+        const id = nextId();
+        void request(gesture ? "write_gesture" : "write", {
+          connection_id: connectionId,
+          data_base64: Buffer.from(bytes).toString("base64"),
+          ...(gesture ? { exec_id: current.id } : {}),
+        }, id).catch((error) => {
+          // Either a rejected write or a close event is terminal.
+          closeConnection(
+            connection,
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        });
+        if (gesture) return () => send({ type: "gesture_answered", id });
+      }
+      const pipe = Object.freeze({
+        write(data) { write(data, false); },
         on(event, listener) {
           if (event !== "data" && event !== "close" && event !== "error") {
             throw new Error(`unsupported native pipe event: ${String(event)}`);
@@ -285,6 +290,7 @@ function createNativePipeBridge({ execContext, send }) {
           );
         },
       });
+      return registerGestureWriter(pipe, data => write(data, true));
     },
   });
 

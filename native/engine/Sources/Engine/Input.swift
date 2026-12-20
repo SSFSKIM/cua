@@ -324,6 +324,7 @@ func withMeta(_ error: EngineError, _ meta: InputMeta) -> EngineError {
   var wire = meta.wire
   if let permission = (error.extra["meta"] as? [String: Any])?["permission"] { wire["permission"] = permission }
   if let gone = error.targetGone { wire["targetGone"] = gone.rawValue }
+  if (error.extra["meta"] as? [String: Any])?["heldCleanupUnconfirmed"] as? Bool == true { wire["heldCleanupUnconfirmed"] = true }
   error.extra["meta"] = wire
   return error.interrupted(adding: meta.effects.reached)
 }

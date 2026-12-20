@@ -268,11 +268,23 @@ final class HeldActivations: @unchecked Sendable {
 
   /// Whether a real activation or deactivation of its process came after the activation read the epoch.
   private func isStale(_ activation: FakeActivation) -> Bool {
-    activation.epoch.map { $0 != epoch(activation.pid) } ?? false
+    isSpent(pid: activation.pid, epoch: activation.epoch, withdrawn: false)
   }
 
   /// Whether the entry's activation is to be replaced, never deactivated: stale, or withdrawn.
-  private func isSpent(_ entry: Entry) -> Bool { entry.withdrawn || isStale(entry.activation) }
+  private func isSpent(_ entry: Entry) -> Bool {
+    isSpent(pid: entry.activation.pid, epoch: entry.activation.epoch, withdrawn: entry.withdrawn)
+  }
+
+  func isSpent(pid: pid_t, epoch saved: Int?, withdrawn: Bool) -> Bool {
+    withdrawn || (saved.map { $0 != epoch(pid) } ?? false)
+  }
+
+  /// Outstanding holders of a withdrawn or superseded activation cannot arm a click
+  /// or deactivate the app on release. Only a live lease conflicts with a held pair.
+  func hasLiveActivation(_ pid: pid_t) -> Bool {
+    lock.withLock { held[pid].map { !isSpent($0) } ?? false }
+  }
 
   /// Whether a pointer holder `joining` re-arms the entry's activation rather than sharing it: its arm was spent early,
   /// and no other connection's holder (which may be mid-action under it) nor a recorded menu (which the withdrawal could

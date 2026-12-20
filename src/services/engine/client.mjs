@@ -59,8 +59,10 @@
 // (the client's generation).
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {gestureWriter} from './gesture-writer.mjs';
+import {isHeldInput} from './held-input.mjs';
 import {
-  CLIENT_API_VERSION, FrameDecoder, SkyComputerUseError, SkyComputerUseTransportError, encodeFrame, serverError, validResponse,
+  CLIENT_API_VERSION, FrameDecoder, SkyComputerUseError, SkyComputerUseTransportError, VENDOR_CODES, encodeFrame, serverError, validResponse,
 } from './protocol.mjs';
 
 export {SkyComputerUseError, SkyComputerUseTransportError};
@@ -82,6 +84,26 @@ const METHOD_NOT_FOUND = -32601;
 const UNIFIED_LOG = 'log show --last 10m --info --predicate \'subsystem == "io.github.ssfskim.cua.engine"\'';
 
 export const socketPathFor = appPath => join(dirname(appPath), 'engine.sock');
+
+// Match the engine's execute admission: even an observation can end an activation hold. Never enqueue
+// a competing request to run on changed state. The sky wrapper covers substitution, a standalone
+// service covers policy waits, and the client covers the socket queue. Separate scopes let a service
+// call resolve its own target without mistaking that nested operation for a competing request.
+export function createInputAdmission(onBusy) {
+  let active = 0;
+  let exclusive = false;
+  return async (method, run) => {
+    const held = isHeldInput(method);
+    if (exclusive || (held && active > 0)) {
+      onBusy?.();
+      throw new SkyComputerUseError({code: VENDOR_CODES.unknownError, errorName: 'inputBusy',
+        reason: 'Another input is in progress. Nothing was sent and nothing was entered.', meta: {beforeInput: true}});
+    }
+    active++;
+    exclusive = held;
+    try { return await run(); } finally { active--; exclusive = false; }
+  };
+}
 
 // MIN_ENGINE_VERSION, the oldest cua's engine this service drives (#117 M5, R4: Linux's rule, #171 F5). engineVersion
 // stood at 0.1.0 through some fifty-five engine changes and moves with every change to the engine's program from 0.2.0
@@ -174,6 +196,10 @@ class Connection {
   // to it is dropped.
   call(method, params, waitMs, {optional = false} = {}) {
     if (this.closed) return Promise.reject(new SkyComputerUseTransportError('cua engine connection is closed'));
+    const gesture = method === 'execute' && isHeldInput(params.method);
+    const writeGesture = gesture && gestureWriter(this.pipe);
+    if (gesture && !writeGesture)
+      return Promise.reject(new SkyComputerUseTransportError('cua engine: modified clicks and held keys require the cua REPL host'));
     const id = this.nextId++;
     let bytes;
     try { bytes = encodeFrame({jsonrpc: '2.0', id, method, params}); } catch (error) { return Promise.reject(error); }
@@ -184,8 +210,16 @@ class Connection {
         // The engine may still be working on it; a fresh connection is the only state the next request can trust.
         if (!optional) this.close(new SkyComputerUseTransportError('cua engine connection closed after a timed-out request'));
       }, waitMs);
-      this.pending.set(id, {resolve, reject, timer});
-      this.pipe.write(bytes);
+      const waiter = {resolve, reject, timer};
+      this.pending.set(id, waiter);
+      try {
+        if (writeGesture) waiter.acknowledge = writeGesture(bytes);
+        else this.pipe.write(bytes);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -194,6 +228,9 @@ class Connection {
     if (!waiter) return;
     this.pending.delete(message.id);
     clearTimeout(waiter.timer);
+    // The engine reports even a skipped release (e.g. the original process exited). Only a valid
+    // answer to this exact request with cleanup confirmed retires the supervisor's obligation.
+    if (message.error?.meta?.heldCleanupUnconfirmed !== true) waiter.acknowledge?.();
     if (Object.hasOwn(message, 'result')) waiter.resolve(message.result);
     else waiter.reject(serverError(message.error));
   }
@@ -241,6 +278,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
   let identity = null;
   let connecting = null;
   let tail = Promise.resolve();
+  const admit = createInputAdmission();
   // The Screen Recording failure a relaunch is owed for: {error, pid} of the engine that answered it, or null.
   let permissionsPending = null;
   // The task's generation: `release` (end_task) starts a new one, and a connect or a queued request of an older one
@@ -435,7 +473,8 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     // `execute {method, args, deadlineUnixMilliseconds, lineage?}` -> {result, engineMs}.
     execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, suspend = true} = {}) {
       const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {})});
-      return call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend, screenshot: method === 'get_app_state' && args?.includeScreenshot === true});
+      return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
+        screenshot: method === 'get_app_state' && args?.includeScreenshot === true}));
     },
     // The engine's `status` answer (its identity, grants and other connections).
     async status() {

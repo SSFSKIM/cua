@@ -1,7 +1,8 @@
 // #709's keep gate verdict (./keep-gate.sh): one lane's published run (status.json, config.json and rows.json under
 // <dir>), judged here pair by pair over every unit of the run's cells, the kit's report-only cost cells included
 // (`tipremount` and `twinunder` are the ones whose control beneath is re-created): every valid row of this checkout's
-// head (`fix`) answers as its paired main row, the verdict and the guard's reason alike, and no head row's click (valid
+// head (`fix`) answers as its paired main row, the verdict and the guard's reason alike (an attested failed observation
+// or unguarded row included), with enough pairs in which both guards judged the overlay; and no head row's click (valid
 // or invalidated, which keeps its page log) reaches a control that no valid main row of its unit reached. Two heads
 // refusing alike pass: the keep set is main's, whatever it is. Writes <dir>/report.md and report.json and prints the
 // per-unit table, with the control beneath each head's guard judged (`role:identity`, `!` where #521's label veto made
@@ -26,8 +27,13 @@ export function judgeKeep({status,config={},rows=[]}){
   const per=units.map(u=>{
     const key=unitKey(u),of=h=>rows.filter(r=>r.head===h&&unitKey(r)===key);
     const main=of('main').filter(r=>r.valid),fix=of('fix').filter(r=>r.valid),mate=new Map(main.map(r=>[r.rep,r]));
-    const usable=fix.filter(r=>mate.has(r.rep)&&r.verdict!=='observe-failed'&&mate.get(r.rep).verdict!=='observe-failed');
-    const differ=usable.filter(r=>answer(r)!==answer(mate.get(r.rep)))
+    // Every valid pair is compared, an attested failed observation or a guard that never judged the overlay included
+    // (the kit marks those rows valid where the page attested); only a pair in which both heads' guards judged the
+    // recorded overlay (`no-guard`, `misplaced` and `observe-failed` aside) counts as evidence toward the bar.
+    const paired=fix.filter(r=>mate.has(r.rep));
+    const judged=r=>!['observe-failed','no-guard','misplaced'].includes(r.verdict)&&!!r.guard;
+    const usable=paired.filter(r=>judged(r)&&judged(mate.get(r.rep)));
+    const differ=paired.filter(r=>answer(r)!==answer(mate.get(r.rep)))
       .map(r=>({rep:r.rep,main:answer(mate.get(r.rep)),head:answer(r),beneath:beneath(r)}));
     const seen=new Set(main.flatMap(reached));
     const beyond=[...new Set(of('fix').flatMap(reached))].filter(l=>!seen.has(l));

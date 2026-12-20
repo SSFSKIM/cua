@@ -641,4 +641,9 @@ test('#709 keep report: as main row for row passes, a differing reason or a reac
   assert.equal(judgeKeep({status, config: {cells: 'tipremount,overcontrol,scrim'}, rows: both('kept-landed', 'sameElement')}).result, 'INVALID',
     'a unit of the cells the run never planned');
   assert.equal(judgeKeep({status: null}).code, 2);
+  // Rows the kit marks valid where the guard never judged the overlay are no evidence, and a mismatch among them fails.
+  assert.equal(judgeKeep({status, config, rows: both('no-guard', null)}).result, 'INVALID', 'neither head\'s guard ran');
+  const oneFailed = both('kept-landed', 'sameElement');
+  Object.assign(oneFailed.find(r => r.head === 'fix'), {verdict: 'observe-failed', guard: null});
+  assert.equal(judgeKeep({status, config, rows: oneFailed}).result, 'FAIL', 'a head row that failed to observe where main kept');
 });

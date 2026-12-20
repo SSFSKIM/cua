@@ -661,12 +661,24 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     if k > 0, let at = try locator.at(k) { return (at, .located) }
     return try unitStart(k).map { ($0, .stepBack) }
   }
+  // The markers that can stand for the unit at `k` where an edge lies beside it, each tried in turn and held to where it
+  // reads (`after`, `lineHolding`): the one at its offset and the one a step back from past it. Where a block's end and
+  // the next block's start are zero units apart (Chromium), either can read the block across the break (run
+  // 50563083088: one step back from past a block's last unit read the next block's paragraph, so no end at a block's
+  // end built; one step back onto a block's first unit read the line before it, so a start there never confirmed).
+  func standIns(_ k: Int, atOffsetFirst: Bool) -> [() throws -> CFTypeRef?] {
+    let atOffset: () throws -> CFTypeRef? = { try locator.at(k) }, stepBack: () throws -> CFTypeRef? = { try unitStart(k) }
+    return atOffsetFirst ? [atOffset, stepBack] : [stepBack, atOffset]
+  }
   func after(_ k: Int, atBreak: Bool, uncounted: Bool) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
-    if atBreak, k > 0, let inside = try unitStart(k - unitBefore(k)) {
-      if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k {
-        return (end, .paragraphEnd)
+    if atBreak, k > 0 {
+      for standIn in standIns(k - unitBefore(k), atOffsetFirst: true) {
+        guard let inside = try standIn() else { continue }
+        if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k {
+          return (end, .paragraphEnd)
+        }
+        if let end = try field.nextLineEnd(inside), try locator.fieldOffset(end) == k { return (end, .lineEnd) }
       }
-      if let end = try field.nextLineEnd(inside), try locator.fieldOffset(end) == k { return (end, .lineEnd) }
     }
     if uncounted { return nil }
     return try locator.reach(k).map { ($0, .located) }
@@ -686,19 +698,28 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   // found at its offset or stepped back to (run 50523488017: a start at an item's first character never built).
   guard text == plan.wanted || text == plan.listed else { miss = .text(built: text.utf16.count, wanted: plan.wanted.utf16.count); return nil }
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
-  // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side, each
-  // read from that unit's start in its own block (`unitStart`).
+  // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side: the
+  // line of the first stand-in for that unit (`standIns`) whose line holds it, by the field's marker text up to the
+  // line's start and end, so the reference is never the line across the break.
   func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
+  func lineHolding(_ k: Int, after: Bool) throws -> CFTypeRef? {
+    for standIn in standIns(k, atOffsetFirst: after) {
+      guard let marker = try standIn(), let line = try field.lineRange(marker), let a = field.symbols.start(line), let b = field.symbols.end(line),
+            let from = try locator.fieldOffset(a), let to = try locator.fieldOffset(b), from <= k, k < to else { continue }
+      return line
+    }
+    return nil
+  }
   var startLine: CFTypeRef?, endLine: CFTypeRef?
   // An edge that is the field's own start or end reads its own line: a blank paragraph there is where it lies, past a
   // break the marker text may not count (the high review of 3a745f14..3eb958a7).
   if plan.startBeside {
-    startLine = try line(startBuilt.kind == .field ? startBuilt.marker
-      : try unitStart(plan.startAfter ? plan.start - unitBefore(plan.start) : plan.start))
+    startLine = startBuilt.kind == .field ? try line(startBuilt.marker)
+      : try lineHolding(plan.startAfter ? plan.start - unitBefore(plan.start) : plan.start, after: plan.startAfter)
   }
   if plan.endBeside {
-    endLine = try line(endBuilt.kind == .field ? endBuilt.marker
-      : try unitStart(plan.endAfter ? plan.end - unitBefore(plan.end) : plan.end))
+    endLine = endBuilt.kind == .field ? try line(endBuilt.marker)
+      : try lineHolding(plan.endAfter ? plan.end - unitBefore(plan.end) : plan.end, after: plan.endAfter)
   }
   return BuiltMarkers(start: startBuilt.marker, end: endBuilt.marker, range: range, text: text, startLine: startLine, endLine: endLine,
                       startKind: startBuilt.kind, endKind: endBuilt.kind)
@@ -724,6 +745,14 @@ struct MarkerJudgement {
   var text: String?
   /// The text read was the expected one, but the place was not.
   var elsewhere = false
+  /// Where a mismatch was found (the record's `mismatchAt`): the text, an end's place, or an end's line.
+  var at: MarkerMismatch? = nil
+}
+
+/// The read-back's check a mismatch failed (the record's `mismatchAt`): no selected marker range (`absent`), its text, an
+/// end's place, or an end's line.
+enum MarkerMismatch: String, Equatable {
+  case absent, text, start, end, startLine, endLine
 }
 
 /// How a confirmed marker read was confirmed (the record's `confirmedBy`).
@@ -761,17 +790,20 @@ func markerSelectionRead(_ field: MarkerField) throws -> MarkerSelectionRead {
 /// confirm that edge). Anything else is a mismatch.
 func judgeMarkerRead(_ read: MarkerSelectionRead, start: CFTypeRef, end: CFTypeRef, expected: String?, startBeside: Bool, endBeside: Bool,
                      startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField) throws -> MarkerJudgement {
-  guard let selection = read.selection, let s = read.start, let e = read.end else { return MarkerJudgement(check: read.absent ? .mismatch : .unread) }
+  guard let selection = read.selection, let s = read.start, let e = read.end else {
+    return MarkerJudgement(check: read.absent ? .mismatch : .unread, at: read.absent ? .absent : nil)
+  }
   var text: String?
   if let expected {
     text = try field.text(selection)
-    guard text == expected else { return MarkerJudgement(check: .mismatch, text: text) }
+    guard text == expected else { return MarkerJudgement(check: .mismatch, text: text, at: .text) }
   }
   if CFEqual(s, start), CFEqual(e, end) { return MarkerJudgement(check: .confirmed, by: .identity, text: text) }
-  let elsewhere = MarkerJudgement(check: .mismatch, text: text, elsewhere: true)
-  guard try field.samePlace(s, start) == true, try field.samePlace(e, end) == true else { return elsewhere }
-  if startBeside { guard let startLine, try field.onLine(s, startLine) else { return elsewhere } }
-  if endBeside { guard let endLine, try field.onLine(e, endLine) else { return elsewhere } }
+  func elsewhere(_ at: MarkerMismatch) -> MarkerJudgement { MarkerJudgement(check: .mismatch, text: text, elsewhere: true, at: at) }
+  guard try field.samePlace(s, start) == true else { return elsewhere(.start) }
+  guard try field.samePlace(e, end) == true else { return elsewhere(.end) }
+  if startBeside { guard let startLine, try field.onLine(s, startLine) else { return elsewhere(.startLine) } }
+  if endBeside { guard let endLine, try field.onLine(e, endLine) else { return elsewhere(.endLine) } }
   return MarkerJudgement(check: .confirmed, by: startBeside || endBeside ? .zeroLine : .zero, text: text)
 }
 
@@ -820,11 +852,13 @@ struct MarkerSelectRecord: Equatable {
   var ties = (inside: 0, outside: 0)
   /// Why the route built nothing, where it did not.
   var miss: MarkerBuildMiss?
+  /// The read-back's check the last mismatched read failed, where none confirmed (the text's read-back, or the caret's).
+  var mismatchAt: MarkerMismatch?
 
   static func == (a: MarkerSelectRecord, b: MarkerSelectRecord) -> Bool {
     a.start == b.start && a.end == b.end && a.startBuilt == b.startBuilt && a.endBuilt == b.endBuilt && a.beside == b.beside
       && a.confirmedBy == b.confirmedBy && a.caretBy == b.caretBy && a.probes == b.probes && a.steps == b.steps && a.calls == b.calls && a.buildMs == b.buildMs
-      && a.ties == b.ties && a.miss == b.miss
+      && a.ties == b.ties && a.miss == b.miss && a.mismatchAt == b.mismatchAt
   }
 
   var wire: [String: Any] {
@@ -835,6 +869,7 @@ struct MarkerSelectRecord: Equatable {
     if let confirmedBy { wire["confirmedBy"] = confirmedBy.rawValue }
     if let caretBy { wire["caretBy"] = caretBy.rawValue }
     if let miss { wire["miss"] = miss.wire }
+    if let mismatchAt { wire["mismatchAt"] = mismatchAt.rawValue }
     if ties != (0, 0) { wire["ties"] = ["inside": ties.inside, "outside": ties.outside] }
     return wire
   }
@@ -905,6 +940,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
                         startLine: built.startLine, endLine: built.endLine, field: field)
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.confirmedBy = result.judgement.by
+  record.mismatchAt = result.judgement.check == .confirmed ? nil : result.judgement.at
   guard type != .text, result.judgement.check == .confirmed else {
     return .answered(check: result.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement, last: result.last,
                      reads: result.reads, ms: result.ms, caretStep: false)
@@ -920,6 +956,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
     try judgeMarkerRead($0, start: caret, end: caret, expected: nil, startBeside: beside, endBeside: beside, startLine: line, endLine: line, field: field)
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.caretBy = caretResult.judgement.by
+  record.mismatchAt = caretResult.judgement.check == .confirmed ? nil : caretResult.judgement.at
   result = (caretResult.judgement, caretResult.last, result.reads + caretResult.reads, result.ms + caretResult.ms)
   return .answered(check: caretResult.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement,
                    last: result.last, reads: result.reads, ms: result.ms, caretStep: caretResult.judgement.check != .confirmed)

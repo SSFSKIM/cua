@@ -548,8 +548,9 @@ final class SelectTextReadbackTests: XCTestCase {
 /// stands for a password field before the editor in the same document.
 final class FakeMarkerText {
   enum Kind { case chromium, webkit }
-  /// `deep`: an item's first character given past its list marker (`deepItemStarts`).
-  struct Place: Equatable { var block: Int; var offset: Int; var deep = false }
+  /// `deep`: an item's first character given past its list marker (`deepItemStarts`). `lean`: the block whose line,
+  /// paragraph and next line end the place reads, from its own (`stepBackReadsNext`, `stepBackReadsBefore`).
+  struct Place: Equatable { var block: Int; var offset: Int; var deep = false; var lean = 0 }
   let kind: Kind
   let blocks: [[UInt16]]
   /// AXTextMarkerForIndex(i) gives the place at document offset i + drift (Chromium's drifts a unit between fields).
@@ -572,6 +573,12 @@ final class FakeMarkerText {
   /// WebKit: AXTextMarkerForIndex gives an item's first character past its list marker, its text from the field's start
   /// counting the marker and a range from it showing the marker as well.
   var deepItemStarts = false
+  /// Chromium's steps back across a break, as run 50563083088 met them (a place zero units from the next block's start
+  /// can read either block): one step back from the next block's start gives this block's last unit, read on the next
+  /// block's line and paragraph (`stepBackReadsNext`); one step back onto a block's first unit gives it, read on the line
+  /// before (`stepBackReadsBefore`). Neither moves where a write lands, nor what a selection reads back.
+  var stepBackReadsNext = false
+  var stepBackReadsBefore = false
   /// Classifications answered open before the field reads as a password field (nil: never).
   var closeAfter: Int?
   private(set) var classified = 0
@@ -643,11 +650,16 @@ final class FakeMarkerText {
   }
   func previous(_ p: Place) -> Place? {
     if p.deep { return previous(Place(block: p.block, offset: 0)) }
-    if p.offset > 0 { return Place(block: p.block, offset: p.offset - unitBefore(p)) }
+    if p.offset > 0 {
+      let back = p.offset - unitBefore(p)
+      return Place(block: p.block, offset: back, lean: kind == .chromium && stepBackReadsBefore && back == 0 && p.block > 1 ? -1 : 0)
+    }
     guard p.block > 0 else { return nil }
     let end = blocks[p.block - 1].count
-    return kind == .chromium ? Place(block: p.block - 1, offset: max(0, end - 1)) : Place(block: p.block - 1, offset: end)
+    return kind == .chromium ? Place(block: p.block - 1, offset: max(0, end - 1), lean: stepBackReadsNext ? 1 : 0) : Place(block: p.block - 1, offset: end)
   }
+  /// The block a place's line and paragraph are read in.
+  private func readBlock(_ p: Place) -> Int { p.lean == 0 ? p.block : min(max(1, p.block + p.lean), blocks.count - 1) }
   func text(_ a: Place, _ b: Place) -> String {
     let (first, last) = offset(a) <= offset(b) ? (a, b) : (b, a)
     let (x, y) = (textStart(first), offset(last))
@@ -655,12 +667,15 @@ final class FakeMarkerText {
   }
 
   // Markers: "m|block|offset|generation" strings, ranges two-marker arrays.
-  func marker(_ p: Place) -> CFTypeRef { "m|\(p.block)|\(p.offset)|\(generation)\(p.deep ? "|deep" : "")" as CFString }
+  func marker(_ p: Place) -> CFTypeRef {
+    "m|\(p.block)|\(p.offset)|\(generation)\(p.deep ? "|deep" : "")\(p.lean > 0 ? "|next" : p.lean < 0 ? "|before" : "")" as CFString
+  }
   func place(_ marker: CFTypeRef?) -> Place? {
     guard let marker, CFGetTypeID(marker) == CFStringGetTypeID() else { return nil }
     let parts = (marker as! String).split(separator: "|")
-    guard parts.count == 4 || parts.count == 5, parts[0] == "m", let b = Int(parts[1]), let o = Int(parts[2]) else { return nil }
-    return Place(block: b, offset: o, deep: parts.count == 5)
+    guard (4...6).contains(parts.count), parts[0] == "m", let b = Int(parts[1]), let o = Int(parts[2]) else { return nil }
+    let flags = parts.dropFirst(4)
+    return Place(block: b, offset: o, deep: flags.contains("deep"), lean: flags.contains("next") ? 1 : flags.contains("before") ? -1 : 0)
   }
   func ends(_ range: CFTypeRef?) -> (Place, Place)? {
     guard let range, CFGetTypeID(range) == CFArrayGetTypeID(), let pair = range as? [CFTypeRef], pair.count == 2,
@@ -707,10 +722,12 @@ final class FakeMarkerText {
     case "AXUIElementForTextMarker": return place(parameter).map { "el|\($0.block)" as CFString }
     case "AXParagraphTextMarkerRangeForTextMarker", "AXLineTextMarkerRangeForTextMarker":
       guard name == "AXLineTextMarkerRangeForTextMarker" || paragraphs, let p = place(parameter) else { return nil }
-      return [marker(Place(block: p.block, offset: 0)), marker(Place(block: p.block, offset: blocks[p.block].count))] as CFArray
+      let b = readBlock(p)
+      return [marker(Place(block: b, offset: 0)), marker(Place(block: b, offset: blocks[b].count))] as CFArray
     case "AXNextLineEndTextMarkerForTextMarker":
       guard lineEnds, let p = place(parameter) else { return nil }
-      return marker(Place(block: p.block, offset: blocks[p.block].count))
+      let b = readBlock(p)
+      return marker(Place(block: b, offset: blocks[b].count))
     case "AXLengthForTextMarkerRange": return ends(parameter).map { NSNumber(value: abs(offset($0.1) - offset($0.0))) }
     case "AXTextMarkerRangeForUnorderedTextMarkers":
       guard let pair = parameter as? [CFTypeRef], pair.count == 2, let a = place(pair[0]), let b = place(pair[1]) else { return nil }
@@ -741,7 +758,9 @@ final class FakeMarkerText {
     note("write")
     writes += 1
     guard let (a, b) = ends(range) else { return .illegalArgument }
-    selected = landing(a, b)
+    // The field's own selection holds the places written, read on their own lines.
+    let own = { (p: Place) in Place(block: p.block, offset: p.offset, deep: p.deep) }
+    selected = landing(own(a), own(b))
     if let pair = range as? [CFTypeRef], selected! == (a, b) { writtenMarkers = (pair[0], pair[1]) } else { writtenMarkers = nil }
     return .success
   }
@@ -1287,6 +1306,41 @@ extension SelectTextReadbackTests {
       XCTAssertEqual(route.reachedBefore.filter { !["AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker", "AXTextMarkerForIndex",
                                                      "AXIndexForTextMarker"].contains($0) }, [], "\(type)")
     }
+  }
+
+  func testAnEdgesStandInIsHeldToTheBlockItReads() throws {
+    // Run 50563083088: in Chromium one step back from past a block's last unit read the next block's paragraph, so no end
+    // at a block's end built, and one step back onto a block's first unit read the line before it, so a start right after
+    // a break never confirmed. An edge's stand-in is held to the block it reads: the marker at its offset where the step
+    // back reads across the break.
+    let rows: [(text: String, prefix: String, suffix: String, type: TextSelectionType, start: Place, end: Place)] = [
+      ("beta step", "", "", .text, Place(block: 2, offset: 0), Place(block: 2, offset: 9)),
+      ("step", "beta ", "", .cursorAfter, Place(block: 2, offset: 9), Place(block: 2, offset: 9)),
+      ("11", "", "1.00", .text, Place(block: 4, offset: 0), Place(block: 4, offset: 2)),
+      ("111", "", "", .cursorBefore, Place(block: 4, offset: 0), Place(block: 4, offset: 0)),
+      ("Z", "", "", .text, Place(block: 3, offset: 0), Place(block: 3, offset: 1)),
+      ("\nZ", "", "", .text, Place(block: 2, offset: 9), Place(block: 3, offset: 1)),
+    ]
+    for (next, before) in [(true, false), (false, true), (true, true)] {
+      for row in rows {
+        let fake = FakeMarkerText(.chromium, field: ["alpha step", "beta step", "Z", "111.00"])
+        fake.stepBackReadsNext = next
+        fake.stepBackReadsBefore = before
+        let at = "\(row.text.debugDescription) (\(row.type)), reading next \(next), before \(before)"
+        let outcome = try route(fake, row.text, prefix: row.prefix, suffix: row.suffix, type: row.type)
+        XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
+        XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [row.start, row.end], at)
+        XCTAssertNil(record(outcome)?.mismatchAt, at)
+      }
+    }
+    // A selection whose start lands across the break is never confirmed: its line is not the one its stand-in reads.
+    let across = FakeMarkerText(.chromium, field: ["alpha step", "beta step", "Z", "111.00"])
+    across.stepBackReadsBefore = true
+    let zEnd = Place(block: 3, offset: 1)
+    across.landing = { a, b in (a == Place(block: 4, offset: 0) ? zEnd : a, b) }
+    let outcome = try route(across, "11", suffix: "1.00")
+    XCTAssertEqual(check(outcome), .mismatch, String(describing: record(outcome)))
+    XCTAssertEqual(record(outcome)?.mismatchAt, .startLine)
   }
 
   func testBlankParagraphsAtTheFieldsEdgesAreWhereTheyLie() throws {

@@ -880,9 +880,14 @@ extension Engine {
                                          reach: reach, meta: &meta, replanned: replanned, unchanged: unchanged, unbuilt: &unbuilt) {
           return answer
         }
-        // Planned, but not built after the focus: #214's range path, with its placement and refusals now.
+        // Planned, but not built after the focus: #214's range path, with its placement and refusals now. A refusal there
+        // carries the route's record, whose `miss` says what did not build (run 50563083088 refused with none).
         rangeBecause = .unbuilt
-        try place()
+        do { try place() } catch {
+          meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, rangeBecause: .unbuilt,
+                                                     unbuilt: unbuilt, replanned: replanned)
+          throw error
+        }
       }
       // #214: the text's own range is written first, for a caret too, and read back from the element itself (never the
       // app's focused element, which a minimized window does not answer) until it shows exactly the match's text; a caret

@@ -45,6 +45,9 @@ final class ConnectionState: @unchecked Sendable {
   /// Apps acted on since their last observation, whose next get_app_state settles first (the vendor's deferred
   /// settle, F §8.6). An input method calls `markActed` once its events are posted.
   var needsSettle: Set<String> = []
+  var peerSettle: Set<String> = []
+  /// Explicit handoffs affect only this controller and process incarnation.
+  var handoffFloors: [AppProcess: UInt64] = [:]
   /// Per app (by lineage key), the menu-bar item a plain click recorded, at which observations root their walk
   /// (MenuRecord.swift).
   var menuRecords: [String: AXUIElement] = [:]
@@ -248,6 +251,8 @@ final class Lineage {
   let id: String
   /// The observation's process incarnation. A path and PID alone cannot authorize a held pair.
   let observedStart: Int64?
+  var proof: ObservationProof?
+  private var handoffReadFloor: Double?
   private(set) var revision = 0
   private(set) var nextNumber = 0
   private(set) var current: Revision?
@@ -286,6 +291,7 @@ final class Lineage {
 
   /// Ends an observation: `next` becomes the revision actions resolve against.
   func commit(_ next: Revision) {
+    if AppRequest.current?.handoff == true { handoffReadFloor = next.recordedAt }
     revision += 1
     current = next
   }
@@ -375,6 +381,9 @@ final class Lineage {
   /// entry is left as recorded.
   func resolve(_ token: String, resolver: ElementResolver, refetch: Refetch = .ifNeeded, readiness: EntryReadiness? = nil) throws -> LineageEntry {
     guard let number = tokenNumber(token), let entry = entry(number), let observed = current else { throw ElementErrors.noLongerValid }
+    // A clipped walk carries old tokens to preserve index continuity. It did
+    // not observe them on the new side of the handoff.
+    if let floor = handoffReadFloor, (entry.recordedAt ?? -.infinity) < floor { throw ElementErrors.noLongerValid }
     if let readiness, recordedBeforeReadiness(entry.recordedAt, readyAt: readiness.readyAt) {
       return try refreshFromHandle(number, entry, inMenu: observed.menu.contains(number), resolver: resolver, now: readiness.now)
     }

@@ -28,6 +28,10 @@ extension ConnectionState {
     endMenuInteraction()
     menuRecords = [key: item]
     menuSpan.hold(app: key, release: release)
+    if let request = AppRequest.current, let pid = request.target?.pid {
+      let serial = menuSpan.serial
+      request.park(menuSpan, pid: pid) { [weak menuSpan] in menuSpan?.retire(serial: serial) }
+    }
   }
 
   /// Clears the app's record, ending its span.

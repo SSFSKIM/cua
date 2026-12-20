@@ -81,7 +81,10 @@ final class InputEffects {
   private var counts: [InputEffect: Int] = [:]
   private let activationPostsAtStart = ActivationPosts.reading
 
-  func note(_ effect: InputEffect) { counts[effect, default: 0] += 1 }
+  func note(_ effect: InputEffect) {
+    counts[effect, default: 0] += 1
+    AppRequest.current?.note(effect.rawValue)
+  }
 
   /// The effects noted and the activation posts made, in `InputEffect`'s order.
   var reached: [InputEffect] {
@@ -927,7 +930,7 @@ extension Engine {
         let hit = hitOutcome.element
         try signposted("click.owner") {
           try refuseForbiddenOwner(owner)
-          actionTargets(owner, app: app, connection: context.connection)
+          try actionTargets(owner, element: hit, app: app, connection: context.connection)
         }
         let windowID = signposted("click.windowNumber") { windowNumber(of: placed.window, pid: appPid, frame: placed.windowFrame) }
         let target = ClickTarget(point: placed.point, windowFrame: placed.windowFrame, windowID: windowID, pid: owner)
@@ -1004,7 +1007,7 @@ extension Engine {
               // The item's own process (a helper's menu can be served by another than main's bounded hit).
               let owner = ownerPid(of: item, fallback: appPid)
               try refuseForbiddenOwner(owner)
-              actionTargets(owner, app: app, connection: context.connection)
+              try actionTargets(owner, element: item, app: app, connection: context.connection)
             }, checkInFlight: guarding.checkInFlight,
               announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
               perform: { gatedPerform($0, $1) }, meta: &meta)
@@ -1043,7 +1046,7 @@ extension Engine {
                              windows: onScreenWindowListRead, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) },
                              deadlinePassed: { unixMilliseconds() >= context.deadline }, person: .live, hold: { element, meta in
                 try refuseForbiddenOwner(pressOwner)
-                actionTargets(pressOwner, app: app, connection: context.connection)
+                try actionTargets(pressOwner, element: element, app: app, connection: context.connection)
                 // The element click's route: its focus hold when the app does not believe it has focus, then the guard's
                 // last check on the button, as #282's element route makes it.
                 if pressRoute == .activation {
@@ -1112,6 +1115,7 @@ extension Engine {
         // boundary: the window's frame unchanged (the events carry its first frame's window-local point), the point's
         // hit the one route 3 refused (or none as before) and served by the same process, and the screenshot's guard
         // passing at the point again.
+        if stale.refusal == nil, let pointerHit { try actionTargets(owner, element: pointerHit, app: app, connection: context.connection) }
         let refusedHit = pointerHit
         func fallbackTargetHolds() -> Bool {
           guard frame(of: placed.window) == placed.windowFrame else { return false }

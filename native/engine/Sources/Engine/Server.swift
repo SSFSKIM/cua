@@ -259,7 +259,7 @@ final class Server: @unchecked Sendable {
           writeFrame(connection.fd, responseBody(id: failure.id, outcome: .failure(failure.error)))
         case .success(let request):
           let outcome = engine.handle(request, on: connection, receivedAt: receivedAt)
-          let written = writeFrame(connection.fd, responseBody(id: request.id, outcome: outcome.result))
+          let written = writeResponse(id: request.id, outcome: outcome.result) { writeFrame(connection.fd, $0) }
           // An accepted shutdown has closed the listener: the engine exits whether or not the answer reached the client.
           if outcome.exitAfter { stopAndExit() }
           guard written else {

@@ -273,7 +273,7 @@ extension Engine {
     try refuseForbiddenOwner(owner)
     // #664 (Placement.swift): nothing is sent to an element whose window is on another Space.
     try refuseElementOnAnotherSpace(entry.element, role: entry.identity.role, appPid: appPid, app: app.displayName)
-    actionTargets(owner, app: app, connection: context.connection)
+    try actionTargets(owner, element: entry.element, app: app, connection: context.connection)
     return ElementTarget(entry: entry, owner: owner)
   }
 
@@ -357,6 +357,7 @@ extension Engine {
     }
     meta.pointUnconfirmed = pointing.relation.unconfirmed
     let owner = pointing.owner
+    try actionTargets(owner, element: pointing.hitElement, app: app, connection: context.connection)
     let connection = context.connection.id
     return try deliverFrontmostFieldClick(ClickTarget(point: point, windowFrame: pointing.windowFrame, windowID: pointing.windowID, pid: owner),
                                           appPid: appPid, frontmost: frontmostPid, beforePosting: guarding.checkInFlight,
@@ -412,7 +413,7 @@ extension Engine {
         pointer.elementRoute = { [self] meta in
           let owner = ownerPid(of: field, fallback: appPid)
           try refuseForbiddenOwner(owner)
-          actionTargets(owner, app: app, connection: context.connection)
+          try actionTargets(owner, element: field, app: app, connection: context.connection)
           try focusFallbackByPress(role: attribute(field, kAXRoleAttribute) as? String ?? "", actions: establishedActionNames(of: field),
                                    app: app.displayName, effects: meta.effects, press: { action in
             try elementActionClick(field, owner: owner, action: action, route: actionRoute(owner: owner, app: app, connection: context.connection),
@@ -425,6 +426,7 @@ extension Engine {
     }
     let sparing = activationSparing(button: button, target: pointing.visible)
     let owner = pointing.owner
+    try actionTargets(owner, element: pointerHit, app: app, connection: context.connection)
     func activation() -> FakeActivation {
       if let window = pointing.window {
         return FakeActivation(pid: owner, appPid: appPid, window: window, windowFrame: pointing.windowFrame, windowID: pointing.windowID, sparing: sparing)
@@ -612,7 +614,7 @@ extension Engine {
       try checkStalePoint(stalePoint, pressing: control, waited: waited, meta: &meta)
       let owner = ownerPid(of: control, fallback: appPid)
       try refuseForbiddenOwner(owner)
-      actionTargets(owner, app: app, connection: context.connection)
+      try actionTargets(owner, element: control, app: app, connection: context.connection)
       meta.elementClick = ElementClickRecord(plan: .action(action), reason: .webArea, hit: nil, pressedRole: role, pressedAncestor: resolved.ancestor,
                                              walk: walk)
       // #665: a value-checked control's parent, read before the press, against which it is found gone after.
@@ -677,7 +679,7 @@ extension Engine {
       }
       let owner = ownerPid(of: target.element, fallback: appPid)
       try refuseForbiddenOwner(owner)
-      actionTargets(owner, app: app, connection: context.connection)
+      try actionTargets(owner, element: target.element, app: app, connection: context.connection)
       meta.pressRoute = "axpress"
       meta.elementClick = ElementClickRecord(plan: .action(kAXPressAction), reason: .webArea, hit: nil, pressedRole: target.role,
                                              pressedAncestor: target.climbed, pressWalk: walk)
@@ -784,7 +786,7 @@ extension Engine {
       }
       let owner = ownerPid(of: field, fallback: appPid)
       try refuseForbiddenOwner(owner)
-      actionTargets(owner, app: app, connection: context.connection)
+      try actionTargets(owner, element: field, app: app, connection: context.connection)
       do {
         try pressFocusingField(role: target.role, actions: establishedActionNames(of: field), app: app.displayName, press: { action in
           meta.elementClick = ElementClickRecord(plan: .action(action), reason: .webArea, hit: nil, pressedRole: target.role,
@@ -849,7 +851,7 @@ extension Engine {
       }
       let owner = ownerPid(of: field, fallback: appPid)
       try refuseForbiddenOwner(owner)
-      actionTargets(owner, app: app, connection: context.connection)
+      try actionTargets(owner, element: field, app: app, connection: context.connection)
       meta.inputRoute = .action
       meta.elementClick = ElementClickRecord(plan: .action(kAXFocusedAttribute), reason: .focusField, pressedRole: target.role,
                                              pressedAncestor: target.ancestor, walk: walk)

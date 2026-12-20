@@ -728,7 +728,7 @@ extension PopUpRestoreSystem where Window == AXUIElement {
     }, resolve: { persons, left in
       resolveByNumber(persons, left: left, windowsOf: { attribute(prepare(AXUIElementCreateApplication($0)), kAXWindowsAttribute) as? [AXUIElement] },
                       number: axWindowNumber)
-    }, raise: { gatedPerform($0, kAXRaiseAction) == .success }, hold: { system.holdScreenUpdates(ReenableStamp()) },
+    }, raise: { systemPerform($0, kAXRaiseAction) == .success }, hold: { system.holdScreenUpdates(ReenableStamp()) },
        scheduleRelease: system.scheduleHoldRelease)
   }
 }

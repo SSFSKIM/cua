@@ -108,7 +108,7 @@ test('assemble builds an LSUIElement bundle signed with hardened runtime and no 
   const direct = await startEngine(t, executable, {socket: join(work.dir, 'direct.sock')});
   const wire = await Wire.connect(join(work.dir, 'direct.sock'));
   const ping = await wire.result('ping', {clientApiVersion: API_VERSION});
-  assert.deepEqual(ping, {serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build});
+  assert.deepEqual(ping, {appOwnership: 1, serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build});
   const status = await wire.result('status');
   assert.equal(status.bundlePath, bundle);
   assert.deepEqual(await wire.result('shutdown'), {});

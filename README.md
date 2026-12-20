@@ -373,6 +373,14 @@ change at the next session): `{"<bundle id>": 3}` keeps the app in the backgroun
 (`backgroundClickRefused`, nothing sent) where they cannot land there, and `{"<bundle id>": 4}` brings it forward for
 every click the engine synthesizes. Any other value stops the engine at start. `cua doctor`'s `engine` row lists both.
 
+**Sharing a macOS app.** With cua's own host and an engine reporting `appOwnership: 1` in `cua/nativeEngine`,
+an action and its cleanup reserve the app, not the whole task. A conflicting call can fail with `inputBusy`;
+it is not queued to run later. Between actions another session can use the app. If it changes the selection,
+for example, typing from your old view fails with `appChangedByPeer`. Check the error for any effects already
+sent, then get fresh app state and decide again. Listing apps is not a fresh observation. Never inspect a field
+that may contain a secret. Ordinary actions on unrelated apps can proceed; gesture and clipboard safeguards
+still apply. Older engines do not provide this handoff check.
+
 **Modifier clicks and long presses.** In an already-frontmost macOS app, use
 `await app.modifiedClick(index, {key: "cmd"})` for a Command-click, or
 `await app.modifiedClick([x, y], {key: "shift", durationMs: 300})` to hold a Shift-click at a point from the

@@ -180,6 +180,7 @@ enum EnablementPrior: Equatable {
 private final class EnabledProcess: @unchecked Sendable {
   let io = NSLock()
   let access: EnablementAccess
+  let pid: pid_t
   /// The attribute the process lists (`enablementAttribute`), once its names could be read; `.some(nil)`: neither.
   var listed: String??
   /// The attribute the engine set after reading it false, which it releases and, until then, neither reads nor writes
@@ -198,7 +199,8 @@ private final class EnabledProcess: @unchecked Sendable {
   /// is filed under, nil without a record or when it could not be read.
   let start: Int64?
 
-  init(access: EnablementAccess, generationKnown: Bool, start: Int64? = nil) {
+  init(pid: pid_t, access: EnablementAccess, generationKnown: Bool, start: Int64? = nil) {
+    self.pid = pid
     self.access = access
     self.generationKnown = generationKnown
     self.start = start
@@ -231,6 +233,34 @@ final class WebAccessibility: @unchecked Sendable {
   /// Per process, the token of the grace release armed at its last activity (#292); absent when none is armed. Every
   /// observation and input replaces it, so only the newest armed timer may release.
   private var pendingRelease: [String: Int] = [:]
+  private var reserved = Set<pid_t>()
+
+  // Pin before the first settle/read, including for helper processes. A release
+  // past its last token check must finish before we observe; one still pending
+  // sees the new observer and cannot reset midway through a long action.
+  func beginUse(_ process: AppProcess, connection: Int) {
+    let entries = lock.withLock {
+      reserved.insert(process.pid)
+      return processes.compactMap { key, entry -> EnabledProcess? in
+        guard entry.pid == process.pid, entry.start == nil || entry.start == process.start else { return nil }
+        observers[key, default: []].insert(connection)
+        pendingRelease[key] = nil
+        return entry
+      }
+    }
+    for entry in entries { entry.io.withLock {} }
+  }
+
+  func endUse(_ process: AppProcess) {
+    let timers = lock.withLock {
+      reserved.remove(process.pid)
+      return processes.compactMap { key, entry -> (String, Int?)? in
+        guard !stopping, entry.pid == process.pid, entry.start == nil || entry.start == process.start else { return nil }
+        return (key, armLocked(key))
+      }
+    }
+    for (key, token) in timers { scheduleLapse(key, token) }
+  }
   private var releaseTokens = 0
   /// Set, under `lock`, once the engine stops (`releaseAll`): from then on no enablement is written and no activity is
   /// recorded, so a request still running on a connection's thread cannot re-enable a process after the stop's reset.
@@ -430,7 +460,7 @@ final class WebAccessibility: @unchecked Sendable {
       lock.unlock()
       return (nil, nil, nil)
     }
-    let entry = processes[key] ?? EnabledProcess(access: access, generationKnown: launched != nil, start: record?.startTime(pid))
+    let entry = processes[key] ?? EnabledProcess(pid: pid, access: access, generationKnown: launched != nil, start: record?.startTime(pid))
     processes[key] = entry
     observers[key, default: []].insert(connection)
     let token = armLocked(key)
@@ -472,7 +502,15 @@ final class WebAccessibility: @unchecked Sendable {
         return (nil, prior, nil)
       }
     }
+    AppRequest.current?.willMutate(pid)
     let written = entry.access.write(name, true)
+    // A refused leaf returns cannotComplete too, but no call went out.
+    // Don't arm a reset or roll back a write we never submitted.
+    if AppRequest.current?.veto != nil {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
+    }
+    AppRequest.current?.note("enablement", pid: pid)
     let writtenAt = now()
     lock.lock()
     freshSinceByProcess[key] = writtenAt
@@ -642,7 +680,7 @@ final class WebAccessibility: @unchecked Sendable {
       guard unobserved(key) else { return }
     case .grace(let token):
       lock.lock()
-      let current = pendingRelease[key] == token && !stopping
+      let current = pendingRelease[key] == token && !stopping && !reserved.contains(entry.pid)
       if current { pendingRelease[key] = nil }
       lock.unlock()
       guard current else { return }

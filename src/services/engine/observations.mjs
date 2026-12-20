@@ -33,6 +33,7 @@
 //
 // The refusals are the engine's sentences under its error form (-10005 with the vendor's envelope), so the model reads
 // one form whichever side refuses.
+import {randomUUID} from 'node:crypto';
 import {diff} from './diff.mjs';
 import {advanceNumbering, indexState, render, renderOutline, renderView} from './render.mjs';
 import {OUTLINE_CAP} from './view.mjs';
@@ -41,6 +42,11 @@ import {SkyComputerUseError} from './protocol.mjs';
 const NO_LONGER_VALID = 'The element ID is no longer valid. Try to get the on-screen content again and see if that resolves the issue.';
 const OBSERVE_FIRST = 'The app was observed for a view that was then refused, so nothing is sent until it is observed again: call getAXState() first.';
 const refused = (errorName, reason) => new SkyComputerUseError({code: -10005, reason, errorName});
+
+// Local to this worker. Compare publication order rather than timestamps (or the
+// model's app spelling): resolution, substitution and approval can all yield.
+let publication = 0;
+export const publishedThrough = () => publication;
 
 export function createObservations() {
   const latest = new Map();   // app -> {skyshot, numbering}
@@ -64,9 +70,15 @@ export function createObservations() {
       }
       rendered = {text: renderView(skyshot, current.numbering, {root, depth}), outline: null};
     } else {
-      const text = disableDiff ? render(skyshot, current.numbering) : diff(previous, current);
+      const text = disableDiff || previous?.receipt || skyshot.handoff === true ? render(skyshot, current.numbering) : diff(previous, current);
       rendered = {text, outline: text.length > OUTLINE_CAP ? renderOutline(skyshot, current.numbering, text.length) : null};
     }
+    if (skyshot.handoff === true) {
+      // Return a one-use receipt, never an observation number the caller can choose.
+      // Failed screenshot reads and failed output leave this observation pending.
+      current.receipt = randomUUID();
+      rendered.handoffReceipt = current.receipt;
+    } else current.published = ++publication;
     latest.set(app, current);
     stale.delete(app);
     return rendered;
@@ -80,6 +92,25 @@ export function createObservations() {
       const numbering = latest.get(app)?.numbering;
       const refusal = numbering ? rootRefusal(numbering, root) : refused('elementNoLongerValid', NO_LONGER_VALID);
       if (refusal) throw refusal;
+    },
+
+    received(app, receipt) {
+      const current = latest.get(app);
+      if (!current?.receipt || current.receipt !== receipt) return false;
+      delete current.receipt;
+      current.published = ++publication;
+      return true;
+    },
+
+    revisionForInput(app, admitted) {
+      const current = latest.get(app);
+      if (current?.receipt || current?.published > admitted) {
+        throw new SkyComputerUseError({code: -10005, errorName: current.receipt ? 'appChangedByPeer' : 'inputBusy',
+          reason: 'The observation changed or was not delivered. Nothing was sent. Observe the app again before acting.',
+          meta: {beforeInput: true}});
+      }
+      const revision = current?.skyshot.revision;
+      return Number.isSafeInteger(revision) && revision > 0 ? revision : undefined;
     },
 
     ready(app) {

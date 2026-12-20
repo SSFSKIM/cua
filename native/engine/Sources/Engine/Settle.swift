@@ -39,7 +39,10 @@ enum ObservationSettle: Equatable {
 /// Nothing else settles: a first observation of a running app whose window is there captures at once, web-shaped or
 /// not, and nothing waits for web content to fill (Decision Log, "M2a vendor reading" item 1).
 func observationSettles(opened: Bool, armed: Bool, forced: Bool?) -> [ObservationSettle] {
-  (opened ? [.afterOpen] : []) + ((forced ?? armed) ? [.afterAction] : [])
+  // An old controller may have exited without observing the delayed effects
+  // of its last post. Its settle obligation travels with the handoff.
+  let handoff = AppRequest.current?.requiresSettle == true
+  return (opened ? [.afterOpen] : []) + ((handoff || (forced ?? armed)) ? [.afterAction] : [])
 }
 
 /// A settle's sampling interval: the open's 50 ms as given; an action's by the app's shape (F §8.1).

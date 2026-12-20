@@ -1,0 +1,234 @@
+import ApplicationServices
+import XCTest
+@testable import Engine
+
+// Synthetic process generations and opaque AX tokens only. Exercise the same
+// request reservation and leaf veto as execute, without dispatching any input.
+final class AdmissionBoundaryTests: XCTestCase {
+  private let application = AXUIElementCreateApplication(70_100)
+  private let field = AXUIElementCreateApplication(70_101)
+  private let app = ResolvedApp(appPath: "/Synthetic.app", bundleIdentifier: nil, displayName: "Synthetic",
+                                running: nil, process: AppProcess(pid: 10, start: 100))
+  private var focused: AXUIElement?
+  private var focusError: AXError?
+  private var actual: pid_t? = 10
+  private var kind = OwningProcessKind.prohibited
+  private let a = ConnectionState(id: 1, fd: -1)
+  private let b = ConnectionState(id: 2, fd: -1)
+
+  private func engine(spi: Bool = true) -> Engine {
+    var reads = KeyTargetReads(focused: { [unowned self] _ in
+      if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
+      return focused
+    }, parent: { _, _ in nil }, publicPid: { _ in 10 }, actualPid: { [unowned self] _ in actual },
+       kind: { [unowned self] in $0 == 10 ? .application : kind }, refuseForbidden: { _ in })
+    if !spi { reads.actualPid = nil }
+    return Engine(paths: ServerPaths(socket: "/unused", directory: "/unused", lock: "/unused", usage: "/unused"),
+                  intervention: InterventionMonitor(listenGranted: { false }), screenLocked: { false },
+                  cursorEnabled: false, keyTargetReads: reads,
+                  readProcess: { AppProcess(pid: $0, start: Int64($0) * 10) }, processPath: { _ in nil })
+  }
+
+  private func request(_ engine: Engine, _ who: ConnectionState) -> AppRequest {
+    AppRequest(engine: engine, connection: who, params: ["method": "press_key"], paired: false)
+  }
+
+  private func withApp(_ engine: Engine, _ body: (ExecutionContext) throws -> Void) throws {
+    let active = request(engine, a)
+    defer { _ = active.finish() }
+    try active.admit(app)
+    try AppRequest.$current.withValue(active) {
+      try body(ExecutionContext(connection: a, receivedAt: 1, hidIdleMs: 0, deadline: unixMilliseconds() + 60_000, lineage: nil))
+    }
+  }
+
+  private func refused<T>(_ name: String, _ operation: @autoclosure () throws -> T, line: UInt = #line) {
+    XCTAssertThrowsError(try operation(), line: line) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, name, line: line)
+    }
+  }
+
+  func testFailedOrMalformedFocusCannotAuthorizeAnAppKey() throws {
+    let engine = engine()
+    try withApp(engine) { context in
+      for error in [AXError.cannotComplete, .invalidUIElement, .attributeUnsupported, .success] {
+        focusError = error
+        refused("appChangedByPeer", try engine.earlyKeyTarget(application, pid: 10, app: app, context: context))
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+      }
+      focusError = .noValue
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: app, context: context).pid, 10)
+    }
+  }
+
+  func testMissingOrUnclassifiedServingProcessIsNotEvidenceForThePublicPID() throws {
+    focused = field
+    for spi in [false, true] {
+      let engine = engine(spi: spi)
+      try withApp(engine) { context in
+        actual = 20
+        kind = .unknown
+        refused("appChangedByPeer", try engine.earlyKeyTarget(application, pid: 10, app: app, context: context))
+        actual = nil
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+      }
+    }
+  }
+
+  func testAppItselfAndNoFocusDoNotRequireThePrivateSymbol() throws {
+    let engine = engine(spi: false)
+    try withApp(engine) { context in
+      XCTAssertEqual(try engine.earlyKeyTarget(application, pid: 10, app: app, context: context), 10)
+      focused = application
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: app, context: context).pid, 10)
+    }
+  }
+
+  func testAKnownPanelNeedsPositiveEvidenceOfANewDestination() throws {
+    let engine = engine()
+    try withApp(engine) { context in
+      focused = field
+      actual = 20
+      XCTAssertEqual(try engine.earlyKeyTarget(application, pid: 10, app: app, context: context), 20)
+      let peer = request(engine, b)
+      defer { _ = peer.finish() }
+      refused("inputBusy", try peer.include(20))
+      focusError = .cannotComplete
+      refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+      focusError = .noValue
+      refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+      // A verified new focus after activation is different from a missing answer.
+      focusError = nil
+      actual = 10
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: app, context: context).pid, 10)
+    }
+  }
+
+  func testObservationBecomingAWriteJoinsOnlyItsAXDestinations() throws {
+    let engine = engine()
+    actual = 20
+    let writer = request(engine, b)
+    var joined = Set<pid_t>()
+    for pid: pid_t in [10, 20, 30] {
+      try writer.include(pid)
+      writer.park(b, pid: pid, kind: .repair) { joined.insert(pid) }
+    }
+    _ = writer.finish()
+    let read = AppRequest(engine: engine, connection: a, params: ["method": "get_app_state"], paired: false)
+    defer { _ = read.finish() }
+    try read.include(30)
+    try read.include(field)
+    XCTAssertTrue(joined.isEmpty)
+    XCTAssertTrue(read.allowsMutation(of: field))
+    XCTAssertEqual(joined, [10, 20])
+  }
+
+  func testBusyHelperDoesNotArmResetForAnUnsentEnablement() throws {
+    let engine = engine()
+    actual = 20
+    let busy = request(engine, b)
+    defer { _ = busy.finish() }
+    try busy.include(20)
+    let read = AppRequest(engine: engine, connection: a, params: ["method": "get_app_state"], paired: false)
+    defer { _ = read.finish() }
+    try read.include(10)
+    let access = EnablementAccess(listed: { ["AXManualAccessibility"] }, readRole: {}, read: { _ in false }, write: { _, on in
+      guard on else { XCTFail("no enablement to roll back"); return .success }
+      return read.allowsMutation(of: self.field) ? .success : .cannotComplete
+    }, current: { true })
+    let result = AppRequest.$current.withValue(read) {
+      engine.webAccessibility.enableReporting(pid: 10, launched: nil, connection: a.id, access: access)
+    }
+    XCTAssertEqual(read.veto?.errorName, "inputBusy")
+    XCTAssertNil(result.write)
+    XCTAssertNil(engine.webAccessibility.lastEnablementAttempt(pid: 10, launched: nil))
+  }
+
+  func testBusyScrollAndFocusAreNotAttemptsAndCannotInvalidateAnotherController() throws {
+    for scroll in [true, false] {
+      let engine = engine()
+      let busy = request(engine, b)
+      try busy.include(20)
+      actual = 20
+      let effects = InputEffects()
+      try withApp(engine) { _ in
+        var ax = AXOps()
+        ax.frame = { _ in nil }
+        ax.actions = { _ in [] }
+        ax.role = { _ in scroll ? kAXCellRole : kAXTextFieldRole }
+        ax.isSettable = { _, _ in true }
+        ax.read = { _, _ in kCFBooleanFalse }
+        // The real gatedWrite must stop at the busy service, before DesktopGate.
+        if scroll {
+          refused("inputBusy", try positionElement(field, ax: ax, effects: effects))
+        } else {
+          refused("inputBusy", try focusFieldIfNeeded(field, bundleIdentifier: nil, ax: ax, effects: effects) {
+            XCTFail("a veto cannot fall through to a click")
+          })
+        }
+        XCTAssertEqual(effects.reached, [])
+      }
+      _ = busy.finish()
+      let successor = request(engine, b)
+      defer { _ = successor.finish() }
+      XCTAssertNoThrow(try successor.admit(app))
+    }
+  }
+
+  func testALeafVetoIsNotAPostEvenWhenTheCallReportsPossibleSuccess() throws {
+    let engine = engine()
+    let busy = request(engine, b)
+    defer { _ = busy.finish() }
+    try busy.include(20)
+    actual = 20
+    try withApp(engine) { context in
+      var meta = InputMeta(context)
+      meta.posting {
+        _ = gatedWrite(field, kAXFocusedAttribute, kCFBooleanTrue)
+        return true
+      }
+      XCTAssertTrue(meta.effects.reached.isEmpty)
+      XCTAssertNil(meta.startedAt)
+      XCTAssertEqual(a.inputsPosted, 0)
+    }
+  }
+
+  func testAMidBatchVetoDoesNotEraseAnEarlierPost() throws {
+    let engine = engine()
+    let busy = request(engine, b)
+    defer { _ = busy.finish() }
+    try busy.include(20)
+    actual = 20
+    try withApp(engine) { context in
+      let active = try XCTUnwrap(AppRequest.current)
+      var meta = InputMeta(context)
+      meta.posting {
+        XCTAssertTrue(active.allowsPost(to: 10))
+        XCTAssertFalse(active.allowsMutation(of: field))
+        return true
+      }
+      XCTAssertEqual(meta.effects.reached, [.input])
+      XCTAssertNotNil(meta.startedAt)
+      XCTAssertEqual(a.inputsPosted, 1)
+    }
+    let successor = request(engine, b)
+    defer { _ = successor.finish() }
+    refused("appChangedByPeer", try successor.admit(app))
+  }
+
+  func testAnAttemptReturningAnAXErrorStillInvalidates() throws {
+    let engine = engine()
+    try withApp(engine) { _ in
+      var ax = AXOps()
+      ax.frame = { _ in nil }
+      ax.actions = { _ in ["AXScrollToVisible"] }
+      ax.perform = { _, _ in .cannotComplete }
+      let effects = InputEffects()
+      XCTAssertEqual(try positionElement(field, ax: ax, effects: effects), .unscrollable)
+      XCTAssertEqual(effects.reached, [.scroll])
+    }
+    let successor = request(engine, b)
+    defer { _ = successor.finish() }
+    refused("appChangedByPeer", try successor.admit(app))
+  }
+}

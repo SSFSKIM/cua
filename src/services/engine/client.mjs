@@ -318,6 +318,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     }
     // `variant`: a non-shipping build's name (#187's control build, `control-no-inert-click`), absent for a release.
     return {serverApiVersion: answer.serverApiVersion, engineVersion: answer.engineVersion, build: answer.build,
+      ...(answer.appOwnership === 1 ? {appOwnership: 1} : {}),
       ...(typeof answer.variant === 'string' ? {variant: answer.variant.slice(0, 64)} : {})};
   }
 
@@ -500,7 +501,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     flight.target = target;
     try {
       checkActive();
-      const answer = await target.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS);
+      const answer = await target.call('ping', {clientApiVersion: CLIENT_API_VERSION, inventoryOnly: true, ...(desktop ? {desktop} : {})}, PING_MS);
       check(answer, want);
       checkActive();
       const started = performance.now();
@@ -546,10 +547,12 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     get connected() { return Boolean(connection && !connection.closed); },
     get identity() { return identity; },
     connect,
-    // `execute {method, args, deadlineUnixMilliseconds, lineage?}` -> {result, engineMs}.
-    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, suspend = true, discovery = false} = {}) {
+    // `execute {method, args, deadlineUnixMilliseconds, lineage?, observedRevision?}` -> {result, engineMs}.
+    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, observedRevision, resolvedProcess, suspend = true, discovery = false} = {}) {
       if (method === 'list_apps' && discovery === true) return discoverApps();
-      const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {})});
+      const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {}),
+        ...(resolvedProcess !== undefined && identity?.appOwnership === 1 ? {resolvedProcess} : {}),
+        ...(lineage && identity?.appOwnership === 1 && observedRevision !== undefined ? {observedRevision} : {})});
       return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
         screenshot: method === 'get_app_state' && args?.includeScreenshot === true}));
     },

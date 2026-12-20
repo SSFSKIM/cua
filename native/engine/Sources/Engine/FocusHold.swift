@@ -33,18 +33,32 @@ let focusHoldIdleMs: Double = 120_000
 /// connection's thread or the idle bound's timer.
 final class HeldProcesses: @unchecked Sendable {
   private let lock = NSLock()
-  private var releases: [pid_t: () -> Bool] = [:]
+  // A handoff drains only this process, never an unrelated helper's share.
+  // A close racing the drain joins it even if it already removed the lease.
+  private final class Lease {
+    private let lock = NSLock()
+    private var release: (() -> Bool)?
+    init(_ release: @escaping () -> Bool) { self.release = release }
+    var live: Bool { lock.withLock { release != nil } }
+    @discardableResult func end() -> Bool {
+      lock.withLock {
+        defer { release = nil }
+        return release?() ?? true
+      }
+    }
+  }
+  private var releases: [pid_t: Lease] = [:]
 
   func contains(_ pid: pid_t) -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    return releases[pid] != nil
+    return releases[pid]?.live == true
   }
 
   func add(_ pid: pid_t, release: @escaping () -> Bool) {
-    lock.lock()
-    defer { lock.unlock() }
-    releases[pid] = release
+    let lease = Lease(release)
+    lock.withLock { releases[pid] = lease }
+    AppRequest.current?.park(lease, pid: pid) { [weak lease] in lease?.end() }
   }
 
   /// Releases every process; false when a deactivation that was due could not post.
@@ -53,7 +67,7 @@ final class HeldProcesses: @unchecked Sendable {
     let all = releases
     releases = [:]
     lock.unlock()
-    return all.values.reduce(true) { $1() && $0 }
+    return all.values.reduce(true) { $1.end() && $0 }
   }
 }
 

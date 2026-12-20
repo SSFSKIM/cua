@@ -27,7 +27,14 @@ extension ConnectionState {
   func recordMenu(_ item: AXUIElement, app key: String, release: @escaping () -> Bool) {
     endMenuInteraction()
     menuRecords = [key: item]
-    menuSpan.hold(app: key, release: release)
+    // The span is reused for the whole connection. Only this hold, through
+    // its actual release, can conflict with a peer's passive observation.
+    let lease = NSObject()
+    menuSpan.hold(app: key) { withExtendedLifetime(lease) { release() } }
+    if let request = AppRequest.current, let pid = request.target?.pid {
+      let serial = menuSpan.serial
+      request.park(lease, pid: pid) { [weak menuSpan] in menuSpan?.retire(serial: serial) }
+    }
   }
 
   /// Clears the app's record, ending its span.

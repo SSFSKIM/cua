@@ -307,7 +307,7 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
     // may now show it (#414), or text not confirmed where it went, which every other such failure gets too.
     const mayShow = (method === 'type_text' && error?.name === 'SkyComputerUseError' ? secretMayShow(error.meta) : null) ?? 'unplaced';
-    // The user intervened: which of its two sentences, so the model knows whether to wait or to re-query.
+    // Distinguish a live debounce, a user change and an interruption of monitoring itself (#723).
     // #212: cua's engine's account of where it stopped and what may have taken effect, when it gives one; read from cua's
     // engine alone, as its record is, and only described: what was entered is `unentered` (ruling 1268).
     const intervened = kind === 'userIntervened' ? interventionKind(error.message) : null;

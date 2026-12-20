@@ -5,7 +5,7 @@
 // (the case #205's dogfood met: 131 clicks, each one element off, each answered ok) is driven the way a cell drives it:
 // cua's facade (src/cua-api/create-tinysky-alt.mjs, its Sky proxy and the macOS binder) over cua's engine service
 // (src/services/engine/service.mjs, its approvals accepted) over the engine's client, one engine connection per round.
-// Two lanes share the engine and Calculator, their rounds interleaved: `fix`, this checkout's facade, service and
+// Two lanes share the engine build and Calculator, their rounds interleaved: `fix`, this checkout's facade, service and
 // client; and `control`, the same files of main before the fix (CONTROL_COMMIT, extracted from this repository's
 // history, or the tree --control names), which numbers a full read from 0 again.
 //
@@ -202,6 +202,29 @@ async function laneStack(root) {
   return {root, createService, createEngineClient, facade: null, load};
 }
 
+class IsolationError extends Error {}
+
+// Both lanes start a fresh bind or round on a fresh disposable engine. Only the historical stack needs isolation across
+// its own release and service restart: it cannot prove a handoff. Keep Calculator and all client code intact;
+// launches occur on the unmeasured first bind, never in a measured read. The fix still exercises real handoffs.
+export function roundClients(lane, connect, stop) {
+  const isolate = () => {
+    const {status} = stop();
+    if (status !== 0) throw new IsolationError(`could not stop the hosted engine before a ${lane} connection (status ${status})`);
+  };
+  isolate();
+  const client = connect(lane);
+  const renew = async () => {
+    await client.release();
+    if (lane === 'control') isolate();
+  };
+  const restart = async floors => {
+    await renew();
+    return connect(lane, {requestMeta: floors ? {'cua/indexFloors': floors} : {}});
+  };
+  return {client, renew, restart};
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, control: {type: 'string'}, rounds: {type: 'string'}, reads: {type: 'string'}}});
   if (!values.out) { console.error('usage: full-read-index-hosted.mjs --out <dir> [--control <tree>] [--rounds <n>] [--reads <n>]'); return 2; }
@@ -293,7 +316,7 @@ export async function main(argv = process.argv.slice(2)) {
       } finally { await client.release(); client.close(); }
       await sleep(500);
       for (const [lane, key] of [['control', 'control'], ['fix', 'fix'], ['control', 'controlAgain']]) {
-        const c = connect(lane);
+        const {client: c} = roundClients(lane, connect, stopEngine);
         try { report.run.freshBind[key] = (await timed(lane, () => facadeOf(lane).getApp(CALCULATOR), {record: false})).text; } finally { await c.release(); c.close(); }
       }
       write();
@@ -303,7 +326,7 @@ export async function main(argv = process.argv.slice(2)) {
       for (const lane of r % 2 === 0 ? ['control', 'fix'] : ['fix', 'control']) {
         const round = {lane, round: r};
         report.run.rounds.push(round);
-        const client = connect(lane);
+        const {client, renew, restart} = roundClients(lane, connect, stopEngine);
         try {
           const cua = facadeOf(lane);
           const first = await timed(lane, () => cua.getApp(CALCULATOR), {record: false});
@@ -329,7 +352,7 @@ export async function main(argv = process.argv.slice(2)) {
           round.third = (await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}), {kind: 'afterAction'})).text;
           for (let i = 0; i < extraReads; i++) await timed(lane, () => again.getAXState({disableDiffing: true, emit: false}));
           // The engine connection released (end_task), the app read again on a new lineage, and the cached index clicked.
-          await client.release();
+          await renew();
           const renewed = await timed(lane, () => again.getAXState({emit: false}), {record: false});
           round.afterRelease = {text: renewed.text, firstIndex: elementLines(renewed.text)[0]?.index ?? null, chars: renewed.text?.length ?? null,
             addressed: round.seven == null ? null : lineAt(renewed.text, round.seven)};
@@ -341,8 +364,7 @@ export async function main(argv = process.argv.slice(2)) {
           // The runtime restarted after idling: a new service on a new engine connection, its request carrying the
           // floors the MCP connection kept (main's service reports none and reads none), the app bound again, and the
           // kept index clicked once more.
-          await client.release();
-          const restartClient = connect(lane, {requestMeta: floors ? {'cua/indexFloors': floors} : {}});
+          const restartClient = await restart(floors);
           try {
             const rebound = await timed(lane, () => cua.getApp(CALCULATOR), {record: false});
             round.afterRestart = {text: rebound.text, floors, firstIndex: elementLines(rebound.text)[0]?.index ?? null,
@@ -351,6 +373,7 @@ export async function main(argv = process.argv.slice(2)) {
             round.afterRestart.after = (await timed(lane, () => rebound.value.getAXState({disableDiffing: true, emit: false}), {record: false})).text;
           } finally { await restartClient.release(); restartClient.close(); }
         } catch (error) {
+          if (error instanceof IsolationError) throw error;
           round.problem = String(error?.message ?? error).slice(0, 400);
         } finally {
           try { await client.release(); } catch {}

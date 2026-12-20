@@ -285,6 +285,9 @@ enum ReadbackMarkerMiss: String, Equatable {
   case unread
   /// The value did not align with the marker text, an edge had no place, or the places outnumbered the bound.
   case unaligned
+  /// The range read with the markers was not the snapshot's: the selection moved between the two reads. Under
+  /// select_text's range the snapshot is refused (`selectionChanged`), nothing typed.
+  case moved
   /// The marker functions are not exported.
   case symbols
 }
@@ -452,7 +455,7 @@ struct ReadbackReads<Element> {
   /// field as the snapshot's (R1), a false from it ending the placement at once (`MarkerFieldClosed`). Nil where it
   /// places nothing (and the range stays the value's, as before). Never for a concealed request (the snapshot's
   /// `markers`), nor where it is nil: Safari's only, with the marker symbols resolved.
-  var markerPlacement: ((Element, _ value: [UInt16], _ open: @escaping () -> Bool) throws -> ReadbackMarkerPlaced)? = nil
+  var markerPlacement: ((Element, _ value: [UInt16], _ range: NSRange, _ open: @escaping () -> Bool) throws -> ReadbackMarkerPlaced)? = nil
   /// #590: the AXError of the latest role, subrole, value or range read that answered nothing (its raw code; 0 for a
   /// read that succeeded with a value of the wrong type), read straight after that read. Nil when not known (a fake
   /// that does not say).
@@ -549,13 +552,13 @@ extension ReadbackReads where Element == AXUIElement {
       var asked = CFRange(location: range.location, length: range.length)
       guard range.location >= 0, range.length >= 0, let parameter = AXValueCreate(.cfRange, &asked) else { return nil }
       return plainText(ax.copyParameterized(element, kAXStringForRangeParameterizedAttribute, parameter).value)
-    }, rangeCountsLikeMarkers: markerRoute, markerPlacement: !markerRoute ? nil : { element, value, open in
+    }, rangeCountsLikeMarkers: markerRoute, markerPlacement: !markerRoute ? nil : { element, value, range, open in
       // #719: the field's own markers, each call classified by the read-back's R1 just before it (`open`); reads only.
       guard let symbols = SelectMarkerSymbols.live else { return .missed(.symbols) }
       let field = MarkerField(MarkerAX(element: element, classify: { open() ? readbackMarkerOpenRead() : nil },
                                        parameterized: { ax.copyParameterized(element, $0, $1).value }, batch: { ax.batch(element, $0) },
                                        symbols: symbols, contains: MarkerAX.live(element, ax: .live, symbols: symbols).contains))
-      return readbackMarkerPlaced(try markerSelectionOffsets(field, value: value), value: value)
+      return readbackMarkerPlaced(try markerSelectionOffsets(field, value: value), value: value, range: range)
     }, lastError: { failed.last },
        effect: { effectSample(of: $0, withinMs: $1, focused: { element($0, kAXFocusedUIElementAttribute) }, batch: { ax.batch($0, $1) }) },
        applicationFocus: { read($0, kAXFocusedUIElementAttribute, asElement) },
@@ -885,16 +888,18 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
   // reads), a plain request's only: no concealed request takes it (`markers`, the coordinator's fifth condition on ruling
   // 1708). The selection placed by the field's own text markers, every marker call made only once R1 classifies the field
   // as the snapshot's, so a field that closes there is refused and latched with nothing typed and no marker call after
-  // the flip. Placed nothing, the range stays as it was.
+  // the flip. Placed nothing, the range stays as it was; a selection that moved between the snapshot's range read and
+  // the markers' is never adopted, and under select_text's range it is refused, nothing typed.
   if markers, placement == .same, let markerPlacement = reads.markerPlacement, readbackRangeNearGap(value: Array(before.utf16), range: range) {
     var closed: TypeReadbackReason?
     do {
-      let placed = try markerPlacement(field, Array(before.utf16), {
+      let placed = try markerPlacement(field, Array(before.utf16), range, {
         if closed == nil, let why = retry.fieldClosed(field, identity: identity) { closed = why }
         return closed == nil
       })
       marked = placed
       if case .placed(let ranges) = placed { placement = .marked(ranges) }
+      if case .missed(.moved) = placed, case .selection? = baseline { return .refused(.selectionChanged) }
     } catch {
       return .refused(closed ?? .fieldUnreadable)
     }

@@ -290,38 +290,67 @@ struct ReadbackPlacementClosed: Error {
 
 // MARK: #719: Safari's rich text, placed by its text markers
 
-/// #719: the places in `value` that offset `k` in the field's marker text can be, the value aligned with that text by
-/// #715's `markerAlignment` (WebKit's: one break per block where the value shows two, U+FFFC for an image the value shows
-/// nothing for, a list item's marker the value does not show). The marker units the value has nothing for at all (the
-/// list markers passed over, U+FFFC) are taken out, and #716's `readbackOffsets` places `k` in what is left. An offset
-/// that touches a character, with nothing but such units between, is that character's own place, one end of those
-/// places: a selection's marker stands at a character, so one at the end of a block lies before its break and one at the
-/// next block's start after it, where the value's two breaks would otherwise leave either side. Nil where it has no place.
-func readbackMarkerOffsets(_ k: Int, alignment: MarkerAlignment, value: [UInt16], marker: [UInt16]) -> ClosedRange<Int>? {
-  guard k >= 0, k <= marker.count, alignment.map.count == value.count else { return nil }
+/// #719: the marker units the value has nothing for at all, by #715's `markerAlignment` of the two: the list markers it
+/// passed over and U+FFFC (an image the value shows nothing for).
+func readbackMarkerDropped(_ alignment: MarkerAlignment, marker: [UInt16]) -> [Bool] {
   var dropped = [Bool](repeating: false, count: marker.count)
   for run in alignment.passed { for j in run where j < marker.count { dropped[j] = true } }
   for (j, unit) in marker.enumerated() where unit == 0xFFFC { dropped[j] = true }
+  return dropped
+}
+
+/// #719: the places in `value` that offset `k` in the field's marker text can be, the value aligned with that text by
+/// #715's `markerAlignment` (WebKit's: one break per block where the value shows two, U+FFFC for an image the value shows
+/// nothing for, a list item's marker the value does not show). The marker units the value has nothing for at all
+/// (`readbackMarkerDropped`) are taken out, and #716's `readbackOffsets` places `k` in what is left. An offset that
+/// touches a character, with nothing but such units between, is that character's own place, one end of those places: a
+/// selection's marker stands at a character, so one at the end of a block lies before its break and one at the next
+/// block's start after it, where the value's two breaks would otherwise leave either side. One inside a run of breaks,
+/// no character beside it, is bounded by the breaks' widths (`readbackBreakWidths`). Nil where it has no place.
+func readbackMarkerOffsets(_ k: Int, alignment: MarkerAlignment, value: [UInt16], marker: [UInt16]) -> ClosedRange<Int>? {
+  guard k >= 0, k <= marker.count, alignment.map.count == value.count else { return nil }
+  let dropped = readbackMarkerDropped(alignment, marker: marker)
   var before = [Int](repeating: 0, count: marker.count + 1)  // the dropped units before each offset
   for j in marker.indices { before[j + 1] = before[j] + (dropped[j] ? 1 : 0) }
   var paired = [Bool](repeating: false, count: marker.count)
   for case let j? in alignment.map where j < marker.count { paired[j] = true }
   let kept = RangeSpaceAlignment(map: alignment.map.map { $0.map { $0 - before[$0] } }, ambiguous: [], owners: [:])
-  guard let places = readbackOffsets(k - before[k], alignment: kept, value: value, rangedCount: marker.count - before[marker.count],
-                                     rangedEnded: true) else { return nil }
+  let reduced = marker.indices.filter { !dropped[$0] }.map { marker[$0] }
+  guard let places = readbackOffsets(k - before[k], alignment: kept, value: value, rangedCount: reduced.count, rangedEnded: true) else { return nil }
   var next = k
   while next < marker.count, dropped[next] { next += 1 }
   if next < marker.count, paired[next] { return places.upperBound...places.upperBound }
   var last = k
   while last > 0, dropped[last - 1] { last -= 1 }
   if last > 0, paired[last - 1] { return places.lowerBound...places.lowerBound }
-  return places
+  return readbackBreakWidths(k - before[k], kept: kept, value: value, reduced: reduced, places: places)
+}
+
+/// #719: an offset inside a run of breaks with no character beside it (`readbackMarkerOffsets`), `k` in the marker text
+/// with the dropped units out (`reduced`), bounded by what each break can stand for: WebKit's marker text shows one break
+/// per block where its value shows two, and a hard break one in each, so each of the run's marker breaks is one or two
+/// value units, and the `j` before `k` of the run's `m` are between `j` and `2j` of its `v`, the rest between `m - j` and
+/// `2(m - j)` (the review of 44a4352c..ee8b71a1, item 2: every place in the run let text typed into another empty block
+/// confirm, and a selected block break collide with its own Return). A run whose units are not all breaks, or whose
+/// widths fall outside that, keeps `places` (#716's: every place the run leaves).
+func readbackBreakWidths(_ k: Int, kept: RangeSpaceAlignment, value: [UInt16], reduced: [UInt16], places: ClosedRange<Int>) -> ClosedRange<Int> {
+  var low = -1, lowMapped = -1, upper = value.count, highMapped = reduced.count
+  for (i, paired) in kept.map.enumerated() {
+    guard let paired else { continue }
+    if paired < k { low = i; lowMapped = paired } else { upper = i; highMapped = paired; break }
+  }
+  let m = highMapped - lowMapped - 1, v = upper - low - 1, j = k - lowMapped - 1
+  guard m > 0, j >= 0, j <= m, m <= v, v <= 2 * m, reduced[(lowMapped + 1)..<highMapped].allSatisfy(isGapUnit),
+        value[(low + 1)..<upper].allSatisfy(isGapUnit) else { return places }
+  let first = max(places.lowerBound, low + 1 + max(j, v - 2 * (m - j))), last = min(places.upperBound, low + 1 + min(2 * j, v - (m - j)))
+  return first <= last ? first...last : places
 }
 
 /// #719: the field's selection, `start` to `end` in its marker text (`markerSelectionOffsets`), placed in `value`'s
 /// units (`readbackMarkerOffsets`): each place of its start before each of its end, a caret's every place, at most
-/// `typeReadbackPlacements`. Nil where the value does not align with the marker text, an edge has no place, or the places
-/// outnumber the bound: the read-back then keeps its range as before.
+/// `typeReadbackPlacements`; a selection of units the value has nothing for (an image alone) is the one place they
+/// share, an empty range there (the review of 44a4352c..ee8b71a1, item 3). Nil where the value does not align with the
+/// marker text, an edge has no place, or the places outnumber the bound: the read-back then keeps its range as before.
 func readbackMarkerPlacement(value: [UInt16], marker: [UInt16], start: Int, end: Int) -> [NSRange]? {
   guard start >= 0, start <= end, end <= marker.count, let alignment = markerAlignment(source: value, marker: marker, engine: .other),
         let starts = readbackMarkerOffsets(start, alignment: alignment, value: value, marker: marker),
@@ -331,8 +360,10 @@ func readbackMarkerPlacement(value: [UInt16], marker: [UInt16], start: Int, end:
   if start == end {
     ranges = starts.map { NSRange(location: $0, length: 0) }
   } else {
+    let dropped = readbackMarkerDropped(alignment, marker: marker)
+    let nothingShown = (start..<end).allSatisfy { dropped[$0] }
     for a in starts {
-      for b in ends where a < b {
+      for b in ends where a < b || (nothingShown && a == b) {
         ranges.append(NSRange(location: a, length: b - a))
         if ranges.count > typeReadbackPlacements { return nil }
       }
@@ -342,12 +373,14 @@ func readbackMarkerPlacement(value: [UInt16], marker: [UInt16], start: Int, end:
 }
 
 /// #719: what the snapshot keeps of the marker read (`markerSelectionOffsets`): the selection placed in `value`'s units
-/// (`readbackMarkerPlacement`), or why not.
-func readbackMarkerPlaced(_ offsets: MarkerSelectionOffsets, value: [UInt16]) -> ReadbackMarkerPlaced {
+/// (`readbackMarkerPlacement`), or why not. The markers stand for the snapshot's selection only where the range read with
+/// them is the snapshot's `range`; another is a selection that moved between the two reads (`moved`).
+func readbackMarkerPlaced(_ offsets: MarkerSelectionOffsets, value: [UInt16], range: NSRange) -> ReadbackMarkerPlaced {
   switch offsets {
   case .plain: return .missed(.plain)
   case .unread: return .missed(.unread)
-  case let .offsets(marker, start, end):
+  case let .offsets(marker, start, end, selected):
+    guard selected == range else { return .missed(.moved) }
     return readbackMarkerPlacement(value: value, marker: marker, start: start, end: end).map { .placed($0) } ?? .missed(.unaligned)
   }
 }

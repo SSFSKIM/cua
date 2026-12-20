@@ -57,19 +57,20 @@ test('the branch: ok over right text, Safari past its first block included; type
   assert.equal(textOf(CONTROLS[0]), 'XQ');
 });
 
+const OK = {ok: true, meta: {typeReadback: {confirmed: true}}};
 const UNPLACED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'selectionUnplaced'}}};
 const CONCEALED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'concealedMismatch', concealed: true}}};
 // A pair of reports where every placement types right and wrong rows in both editors, as the gate needs: main (with
 // #716) unplaced in Safari past the first block, ok in Chromium; a concealed row each.
-function reports({branchAnswer = () => ({ok: true}), mainAnswer = lane => (lane === 'safari' ? UNPLACED : {ok: true})} = {}) {
+function reports({branchAnswer = () => (OK), mainAnswer = lane => (lane === 'safari' ? UNPLACED : OK)} = {}) {
   const rows = engine => PLACEMENTS.flatMap(([lane, placement]) => RICH_TARGETS.flatMap(target => [
-    {lane, placement, target, cell: 'firstMid', truth: 'right', rep: 0, type: {ok: true}},
-    {lane, placement, target, cell: 'returnFirst', truth: 'right', rep: 0, type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : {ok: true}},
+    {lane, placement, target, cell: 'firstMid', truth: 'right', rep: 0, type: OK},
+    {lane, placement, target, cell: 'returnFirst', truth: 'right', rep: 0, type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : OK},
     {lane, placement, target, cell: 'blockEnd', truth: 'right', rep: 0, type: engine === 'main' ? mainAnswer(lane) : branchAnswer(lane)},
     {lane, placement, target, cell: 'dropLater', truth: 'wrong', rep: 0, type: {ok: false, errorName: 'typeUnconfirmed'}},
     {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: lane !== 'safari', rep: 0,
-      type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : {ok: true}},
-    {lane, placement, target, cell: 'secretLater', truth: 'right', concealed: true, rep: 0, type: lane === 'safari' ? CONCEALED : {ok: true}},
+      type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : OK},
+    {lane, placement, target, cell: 'secretLater', truth: 'right', concealed: true, rep: 0, type: lane === 'safari' ? CONCEALED : OK},
   ]));
   const lanes = Object.fromEntries(PLACEMENTS.map(([lane]) => [lane, {done: true}]));
   return {main: {label: 'main', reps: 1, lanes, rows: rows('main')}, branch: {label: 'branch', reps: 3, lanes, rows: rows('branch')}};
@@ -78,18 +79,23 @@ const failuresOf = pair => cellsVerdict(pair).failures.join('\n');
 
 test('the verdict: main shows Safari\'s fault past the first block, the branch answers as it must', () => {
   assert.deepEqual(cellsVerdict(reports()).failures, []);
-  assert.match(failuresOf(reports({mainAnswer: () => ({ok: true})})), /main safari .* ok, so the control does not show the fault/);
-  assert.doesNotMatch(failuresOf(reports({mainAnswer: () => ({ok: true})})), /main chrome/, 'Chromium is no control since #716');
-  assert.match(failuresOf(reports({branchAnswer: lane => (lane === 'safari' ? UNPLACED : {ok: true})})),
+  assert.match(failuresOf(reports({mainAnswer: () => (OK)})), /main safari .* ok, so the control does not show the fault/);
+  assert.doesNotMatch(failuresOf(reports({mainAnswer: () => (OK)})), /main chrome/, 'Chromium is no control since #716');
+  assert.match(failuresOf(reports({branchAnswer: lane => (lane === 'safari' ? UNPLACED : OK)})),
     /branch safari front pm blockEnd rep 0: right, answered typeUnconfirmed selectionUnplaced, wanted ok/);
   const wrongOk = reports();
-  wrongOk.branch.rows.find(r => r.cell === 'dropLater').type = {ok: true};
+  wrongOk.branch.rows.find(r => r.cell === 'dropLater').type = OK;
   assert.match(failuresOf(wrongOk), /dropLater rep 0: wrong, answered ok, wanted typeUnconfirmed/);
   const otherSide = reports();
-  otherSide.branch.rows.find(r => r.lane === 'safari' && r.cell === 'otherSideEnd').type = {ok: true};
+  otherSide.branch.rows.find(r => r.lane === 'safari' && r.cell === 'otherSideEnd').type = OK;
   assert.match(failuresOf(otherSide), /safari front pm otherSideEnd rep 0: wrong, answered ok/, 'a false confirmation in Safari');
+  const noted = reports();
+  noted.branch.rows.find(r => r.lane === 'safari' && r.cell === 'blockEnd').type = {ok: true, meta: {typeReadback: {confirmed: false}}, note: 'not read back'};
+  noted.branch.rows.find(r => r.lane === 'chrome' && r.cell === 'blockEnd').type = {ok: true, meta: {typeReadback: {confirmed: false}}};
+  assert.match(failuresOf(noted), /branch safari front pm blockEnd rep 0: right, answered ok\/unconfirmed, wanted ok/, 'an ok that confirmed nothing is no keep');
+  assert.match(failuresOf(noted), /branch chrome front pm blockEnd rep 0: answered ok\/unconfirmed where main answered ok/);
   const firstReturn = reports();
-  firstReturn.branch.rows.find(r => r.lane === 'safari' && r.cell === 'returnFirst').type = {ok: true};
+  firstReturn.branch.rows.find(r => r.lane === 'safari' && r.cell === 'returnFirst').type = OK;
   assert.match(failuresOf(firstReturn), /safari front pm returnFirst rep 0: right, answered ok, wanted typeUnconfirmed/, 'the residual the docs state');
   const unread = reports();
   unread.branch.rows[0].truth = null;
@@ -112,7 +118,7 @@ test('the verdict: Chromium confirms as main did, and a concealed row answers as
   reason.main.rows.find(r => r.lane === 'chrome' && r.cell === 'dropLater').type = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'valueMismatch'}}};
   assert.deepEqual(cellsVerdict(reason).failures, [], 'a Chromium row is held to main by whether it confirmed');
   const concealedOk = reports();
-  concealedOk.branch.rows.find(r => r.lane === 'safari' && r.cell === 'secretLater').type = {ok: true};
+  concealedOk.branch.rows.find(r => r.lane === 'safari' && r.cell === 'secretLater').type = OK;
   assert.match(failuresOf(concealedOk), /branch safari front pm secretLater rep 0: answered ok where main answered typeUnconfirmed\/concealedMismatch/);
   const concealedChrome = reports();
   concealedChrome.branch.rows.find(r => r.lane === 'chrome' && r.cell === 'secretLater').type = CONCEALED;

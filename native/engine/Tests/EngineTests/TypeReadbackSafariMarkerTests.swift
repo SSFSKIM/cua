@@ -24,6 +24,9 @@ final class SafariField {
   var mangle: (([Token], (Int, Int)) -> ([Token], (Int, Int)))?
   /// The marker placement's answer for a field whose marker text is not read (`unread`), where not nil.
   var markersUnread = false
+  /// A click that lands between the snapshot's range read and the markers' selection read, moving the caret this many
+  /// tokens on.
+  var clickBeforeMarkerSelection: Int?
   var calls: [String] = []
   var clock: Double = 0
 
@@ -98,20 +101,21 @@ final class SafariField {
 
   /// The marker placement as the live one makes it (`markerSelectionOffsets`' calls, each after `open`), with the
   /// field's marker text and selection as this fake holds them.
-  func markerPlacement(_ value: [UInt16], _ open: () -> Bool) throws -> ReadbackMarkerPlaced {
+  func markerPlacement(_ value: [UInt16], _ range: NSRange, _ open: () -> Bool) throws -> ReadbackMarkerPlaced {
     for call in ["field range", "field text"] {
       guard open() else { throw MarkerFieldClosed() }
       calls.append("marker \(call)")
     }
-    if markersUnread { return readbackMarkerPlaced(.unread, value: value) }
+    if markersUnread { return readbackMarkerPlaced(.unread, value: value, range: range) }
     let marker = markerText
-    if marker == value { return readbackMarkerPlaced(.plain, value: value) }
+    if marker == value { return readbackMarkerPlaced(.plain, value: value, range: range) }
     for call in ["order", "order", "selection", "start text", "end text"] {
       guard open() else { throw MarkerFieldClosed() }
+      if call == "selection", let n = clickBeforeMarkerSelection { selection = (selection.end + n, selection.end + n) }
       calls.append("marker \(call)")
     }
     let (a, b) = markerSelection
-    return readbackMarkerPlaced(.offsets(marker: marker, start: a, end: b), value: value)
+    return readbackMarkerPlaced(.offsets(marker: marker, start: a, end: b, selected: reportedRange), value: value, range: range)
   }
 
   var reads: ReadbackReads<SafariField> {
@@ -128,7 +132,7 @@ final class SafariField {
                   range: { f in f.calls.append("range"); return f.reportedRange },
                   rangedString: { f, range in f.calls.append("ranged"); return f.string(range) },
                   rangeCountsLikeMarkers: true,
-                  markerPlacement: { f, value, open in try f.markerPlacement(value, open) },
+                  markerPlacement: { f, value, range, open in try f.markerPlacement(value, range, open) },
                   now: { self.clock }, sleep: { self.clock += $0 })
   }
 }
@@ -147,11 +151,11 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     InputMeta(ExecutionContext(connection: ConnectionState(id: 1, fd: -1), receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
   }
   @discardableResult
-  private func type(_ text: String, into field: SafariField, concealed: Bool = false) -> (EngineError?, [String: Any]) {
+  private func type(_ text: String, into field: SafariField, concealed: Bool = false, baseline: BaselineWait? = nil) -> (EngineError?, [String: Any]) {
     var meta = meta()
     let units = typedUnits(text, press: { unit in unit < 0x80 && unit != 0x0D ? KeyPress(keyCode: CGKeyCode(unit), modifiers: []) : nil })
     do {
-      try keyTextReadBack(units, concealed: concealed, reads: field.reads, checkSource: { _, _ in }, checkIntervention: {},
+      try keyTextReadBack(units, concealed: concealed, baseline: baseline, reads: field.reads, checkSource: { _, _ in }, checkIntervention: {},
                           post: { event in
                             if event.kind == .down, let text = event.text { field.deliver(text) }
                             return true
@@ -195,14 +199,82 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertEqual(readbackMarkerPlacement(value: br, marker: brMarker, start: 6, end: 6), [NSRange(location: 7, length: 0)])
   }
 
-  func testAnOffsetInsideAGapRunHasEveryPlaceThereAndNoOtherTextAligns() {
-    // A caret in an empty block between two: no character beside it, every place the run's units leave.
+  func testAnOffsetInsideARunOfBreaksIsBoundedByTheBreaksWidths() {
+    // A caret in an empty block between two, no character beside it: each marker break is two value units where the run
+    // is all block breaks, so one place, after the first block's break.
     XCTAssertEqual(readbackMarkerPlacement(value: Array("a\n\n\n\nb".utf16), marker: Array("a\n\nb".utf16), start: 2, end: 2),
-                   [NSRange(location: 2, length: 0), NSRange(location: 3, length: 0), NSRange(location: 4, length: 0)])
+                   [NSRange(location: 3, length: 0)])
+    // Two empty blocks: the first one's place only, never the second's (the review of 44a4352c..ee8b71a1, item 2).
+    let empties = Array("a\n\n\n\n\n\nb".utf16), emptiesMarker = Array("a\n\n\nb".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: empties, marker: emptiesMarker, start: 2, end: 2), [NSRange(location: 3, length: 0)])
+    XCTAssertEqual(readbackMarkerPlacement(value: empties, marker: emptiesMarker, start: 3, end: 3), [NSRange(location: 5, length: 0)])
+    // The first block break selected: its two units, one range.
+    XCTAssertEqual(readbackMarkerPlacement(value: Array("a\n\n\n\nb".utf16), marker: Array("a\n\nb".utf16), start: 1, end: 2),
+                   [NSRange(location: 1, length: 2)])
+    // A block break and a hard break, three value units for two marker breaks: which is which is not told, so both
+    // places the widths allow.
+    XCTAssertEqual(readbackMarkerPlacement(value: Array("a\n\n\nb".utf16), marker: Array("a\n\nb".utf16), start: 2, end: 2),
+                   [NSRange(location: 2, length: 0), NSRange(location: 3, length: 0)])
     XCTAssertNil(readbackMarkerPlacement(value: Array("ab\n\ncd".utf16), marker: Array("ab\nce".utf16), start: 3, end: 3), "other text")
     XCTAssertNil(readbackMarkerPlacement(value: Array("ab\n\ncd".utf16), marker: Array("ab\ncd".utf16), start: 3, end: 2), "backwards")
-    XCTAssertNil(readbackMarkerPlacement(value: Array(("a" + String(repeating: "\n", count: 40) + "b").utf16),
-                                         marker: Array(("a" + String(repeating: "\n", count: 20) + "b").utf16), start: 10, end: 10), "past the bound")
+    XCTAssertNil(readbackMarkerPlacement(value: Array(("a" + String(repeating: "\n", count: 60) + "b").utf16),
+                                         marker: Array(("a" + String(repeating: "\n", count: 40) + "b").utf16), start: 20, end: 20), "past the bound")
+  }
+
+  func testAnImageAloneSelectedIsTheEmptyRangeWhereTheValueShowsNothing() {
+    // "b", an image, "c" in the second block: the image selected is the place between "b" and "c" (the review of
+    // 44a4352c..ee8b71a1, item 3), and a selection with text in it keeps its text.
+    let value = Array("a\n\nbc".utf16), marker = Array("a\nb\u{FFFC}c".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 3, end: 4), [NSRange(location: 4, length: 0)])
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 2, end: 4), [NSRange(location: 3, length: 1)])
+    let f = SafariField(blocks: ["Quarterly plan", "Logo \u{FFFC} after image."])
+    f.selection = (f.place("Logo ", end: true), f.place("Logo ", end: true) + 1)
+    let before = f.value, at = f.valueSelection
+    XCTAssertEqual(at.length, 0, "the value shows nothing of the image")
+    let (error, record) = type("XQ", into: f)
+    XCTAssertEqual(f.value, (before as NSString).replacingCharacters(in: at, with: "XQ"), "the page put it in place of the image")
+    XCTAssertNil(error, error?.message ?? "")
+    XCTAssertEqual(record["markers"] as? String, "placed")
+  }
+
+  func testATypedReturnOverASelectedBlockBreakAndAnotherEmptyBlockAreTold() {
+    // The first block break selected, a Return typed: the field reads as before, its caret one on, as main confirms.
+    let separator = SafariField(blocks: ["Quarterly plan", "", "We keep it"])
+    let at = separator.place("Quarterly plan", end: true)
+    separator.selection = (at, at + 1)
+    let (error, record) = type("\n", into: separator)
+    XCTAssertNil(error, "\(error?.message ?? "") \(record)")
+    XCTAssertEqual(record["markers"] as? String, "placed")
+    // A caret in the first of two empty blocks: text the page put into the second is not confirmed.
+    for (name, shift) in [("right", 0), ("the next empty block", 1)] {
+      let f = SafariField(blocks: ["Quarterly plan", "", "", "We keep it"])
+      let caret = f.place("Quarterly plan", end: true) + 1
+      f.selection = (caret, caret)
+      f.mangle = { t, at in (t, (at.0 + shift, at.1 + shift)) }
+      let (error, record) = type("XQ", into: f)
+      XCTAssertEqual(error == nil, shift == 0, "\(name): \(error?.message ?? "") \(record)")
+      XCTAssertEqual(record["markers"] as? String, "placed", name)
+    }
+  }
+
+  func testASelectionThatMovesBeforeTheMarkersAreReadIsNeverAdopted() {
+    // A click lands between the snapshot's range read and the markers' selection read: the markers describe the click's
+    // caret, not the snapshot's selection (the review of 44a4352c..ee8b71a1, item 1). They place nothing, and the text
+    // the click's caret took is not confirmed.
+    let f = field(caret: "no new", end: true)
+    f.clickBeforeMarkerSelection = 3
+    let (error, record) = type("XQ", into: f)
+    XCTAssertEqual(error?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(record["markers"] as? String, "moved")
+    XCTAssertEqual(record["confirmed"] as? Bool, false)
+    // Under select_text's range: refused before any key, nothing typed.
+    let selected = field(from: "italic", false, to: "italic", true)
+    let before = selected.value, written = selected.reportedRange
+    selected.clickBeforeMarkerSelection = 2
+    let (selError, selRecord) = type("XQ", into: selected, baseline: .selection(written))
+    XCTAssertEqual(selError?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(selRecord["reason"] as? String, "selectionChanged", "\(selRecord)")
+    XCTAssertEqual(selected.value, before, "nothing typed")
   }
 
   // MARK: the read-back, whole
@@ -366,7 +438,7 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     let k = (fake.markerText as NSString).range(of: "core")
     let start = Place(fake, k.location), end = Place(fake, k.location + k.length)
     _ = fake.write([fake.marker(start), fake.marker(end)] as CFArray)
-    guard case let .offsets(marker, a, b) = try markerSelectionOffsets(field, value: value) else { return XCTFail("not read") }
+    guard case let .offsets(marker, a, b, _) = try markerSelectionOffsets(field, value: value) else { return XCTFail("not read") }
     XCTAssertEqual(marker, Array(fake.markerText.utf16))
     XCTAssertEqual([a, b], [k.location, k.location + k.length])
     XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: a, end: b),

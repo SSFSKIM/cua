@@ -141,9 +141,13 @@ export function branchWants(row) {
   if (row.unsure) return row.lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed', either: true} : {ok: false, errorName: 'typeUnconfirmed'};
   return {ok: true};
 }
-const answered = (answer, want) => !!answer && ((want.either && answer.ok === true) || (want.ok ? answer.ok === true
+// Ok as the read-back confirmed it (`confirmed`), never ok with the field unread (a note): an ok that confirmed
+// nothing is no keep (the review of 44a4352c..ee8b71a1, item 6).
+export const confirmedOk = a => a?.ok === true && a?.meta?.typeReadback?.confirmed === true;
+const answered = (answer, want) => !!answer && ((want.either && confirmedOk(answer)) || (want.ok ? confirmedOk(answer)
   : answer.ok === false && answer.errorName === want.errorName && (!want.reason || answer.meta?.typeReadback?.reason === want.reason)));
-const answerName = a => (a?.ok ? 'ok' : `${a?.errorName ?? 'error'}${a?.meta?.typeReadback?.reason ? `/${a.meta.typeReadback.reason}` : ''}`);
+const answerName = a => (a?.ok ? (confirmedOk(a) ? 'ok' : 'ok/unconfirmed')
+  : `${a?.errorName ?? 'error'}${a?.meta?.typeReadback?.reason ? `/${a.meta.typeReadback.reason}` : ''}`);
 
 const key = r => `${r.lane} ${r.placement} ${r.target} ${r.cell}`;
 // The gate's verdict. Main is the control (main with #716): every right Safari row past a rich editor's first block
@@ -164,14 +168,14 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   for (const r of main.rows ?? []) {
     if (r.truth !== 'right' || r.residual || r.concealed) continue;
     if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
-    if (!pastFirstBlock(r) && !safariUnconfirmed(r) && !r.type?.ok) failures.push(`main ${key(r)}: ${r.type?.errorName ?? 'error'} on a control row`);
+    if (!pastFirstBlock(r) && !safariUnconfirmed(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
   }
   const mainAnswer = new Map((main.rows ?? []).filter(r => r.truth).map(r => [key(r), r.type]));
   for (const r of branch.rows ?? []) {
     if (!r.truth || !(r.concealed || r.lane !== 'safari')) continue;
     if (!mainAnswer.has(key(r))) { failures.push(`branch ${key(r)} rep ${r.rep}: main has no row to hold it to`); continue; }
     const was = mainAnswer.get(key(r));
-    const differs = r.concealed ? answerName(was) !== answerName(r.type) : (was?.ok === true) !== (r.type?.ok === true);
+    const differs = r.concealed ? answerName(was) !== answerName(r.type) : confirmedOk(was) !== confirmedOk(r.type);
     if (differs) failures.push(`branch ${key(r)} rep ${r.rep}: answered ${answerName(r.type)} where main answered ${answerName(was)} (#719 changes neither Chromium nor a concealed request)`);
     if (r.concealed && r.type?.meta?.typeReadback?.markers !== undefined) failures.push(`branch ${key(r)} rep ${r.rep}: a concealed request's record names a marker read`);
   }
@@ -179,7 +183,7 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
     if (!r.truth) continue;
     const want = branchWants(r);
     if (want && !answered(r.type, want)) {
-      failures.push(`branch ${key(r)} rep ${r.rep}: ${r.truth}, answered ${r.type?.ok ? 'ok' : `${r.type?.errorName ?? 'error'} ${r.type?.meta?.typeReadback?.reason ?? ''}`}, wanted ${want.ok ? 'ok' : `${want.errorName}${want.reason ? ` ${want.reason}` : ''}`}`);
+      failures.push(`branch ${key(r)} rep ${r.rep}: ${r.truth}, answered ${r.type?.ok ? answerName(r.type) : `${r.type?.errorName ?? 'error'} ${r.type?.meta?.typeReadback?.reason ?? ''}`}, wanted ${want.ok ? 'ok' : `${want.errorName}${want.reason ? ` ${want.reason}` : ''}`}`);
     }
   }
   // Every placement typed into both rich editors past their first block, rightly and wrongly.

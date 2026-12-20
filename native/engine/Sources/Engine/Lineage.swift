@@ -33,6 +33,9 @@ final class ConnectionState: @unchecked Sendable {
   /// The peer's pid at accept (LOCAL_PEERPID), which `status` names this connection by to the others (#237); nil when it
   /// could not be read.
   let peerPid: pid_t?
+  /// Fixed on the first request under Server's lock. Unclassified sockets still veto shutdown.
+  enum Role { case ordinary, inventory }
+  var role: Role?
   /// Lineages by app key (`ResolvedApp.key`).
   var lineages: [String: Lineage] = [:]
   /// Per app this connection drives, the ledger sequence its re-query flag was last cleared at (or it began driving the

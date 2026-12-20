@@ -210,20 +210,37 @@ final class Server: @unchecked Sendable {
     open[connection.id] = nil
   }
 
-  /// Accepts a shutdown atomically with accept: with no connection open but `connection`, closes the listener under the
+  /// A disposable inventory can be blocked in an OS read well after its caller gave up.
+  /// Only a first-frame opt-in can surrender the shutdown veto. It irrevocably
+  /// excludes execute, cursor, approval, shutdown and any future privileged method.
+  func admit(_ request: Request, on connection: ConnectionState) throws {
+    let inventory = request.method == "ping" && request.params["inventoryOnly"] as? Bool == true
+    lock.lock()
+    defer { lock.unlock() }
+    if connection.role == nil { connection.role = inventory ? .inventory : .ordinary }
+    if connection.role == .inventory {
+      guard inventory || request.method == "discoverApps" else {
+        throw EngineError(rpc: .invalidParams, "This connection is for app discovery only")
+      }
+    } else if inventory {
+      throw EngineError(rpc: .invalidParams, "Only the first request can select discovery-only mode")
+    }
+  }
+
+  /// Accepts a shutdown atomically with accept: with no other potential controller, closes the listener under the
   /// lock, so no connection can arrive between the count and the exit, and answers no holder; else the holders that make
   /// it busy (`holders(than:)`).
   func beginShutdown(_ connection: ConnectionState) -> [[String: Any]] {
     lock.lock()
     defer { lock.unlock() }
-    let others = holdersLocked(than: connection)
+    let others = holdersLocked(than: connection, vetoesOnly: true)
     guard others.isEmpty else { return others }
     shuttingDown = true
     close(listener)
     return []
   }
 
-  /// Open connections other than `connection`: `status.connections` and shutdown's busy count.
+  /// `status.connections` includes even read-only sockets; only active-capable peers veto shutdown.
   func others(than connection: ConnectionState) -> Int {
     lock.lock()
     defer { lock.unlock() }
@@ -238,8 +255,9 @@ final class Server: @unchecked Sendable {
     return holdersLocked(than: connection)
   }
 
-  private func holdersLocked(than connection: ConnectionState) -> [[String: Any]] {
-    open.values.filter { $0.id != connection.id }.sorted { $0.id < $1.id }.map(holderRow)
+  private func holdersLocked(than connection: ConnectionState, vetoesOnly: Bool = false) -> [[String: Any]] {
+    open.values.filter { $0.id != connection.id && (!vetoesOnly || $0.role != .inventory) }
+      .sorted { $0.id < $1.id }.map(holderRow)
   }
 
   private func serve(_ connection: ConnectionState) {
@@ -276,7 +294,7 @@ final class Server: @unchecked Sendable {
   func stopAndExit() -> Never {
     engine.inputAdmission.stopAndDrain()
     lock.lock()
-    let connections = Array(open.values)
+    let connections = open.values.filter { $0.role != .inventory }
     lock.unlock()
     for connection in connections {  // held activations end before the exit
       connection.menuSpan.end()

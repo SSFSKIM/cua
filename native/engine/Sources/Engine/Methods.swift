@@ -134,6 +134,7 @@ final class Engine: @unchecked Sendable {
 
   func handle(_ request: Request, on connection: ConnectionState, receivedAt: Int64) -> Outcome {
     do {
+      try server?.admit(request, on: connection)
       switch request.method {
       case "ping": return Outcome(result: .success(try ping(request.params, connection)))
       case "status": return Outcome(result: .success(status(connection)))

@@ -201,6 +201,9 @@ final class AppRequest: @unchecked Sendable {
   private(set) var changed = Set<pid_t>()
   private var effects = Set<String>()
   private var submitted = Set<pid_t>()
+  // One interval can contain several leaves. A veto of the second does not
+  // undo the first, even if both targeted an already-recorded pid.
+  private(set) var submissions = 0
   private var launch: LaunchClaim?
 
   init(engine: Engine, connection: ConnectionState, params: [String: Any], paired: Bool) {
@@ -265,19 +268,22 @@ final class AppRequest: @unchecked Sendable {
     try claim(process, path: path)
   }
 
-  func include(_ element: AXUIElement, expected: pid_t? = nil) throws {
+  @discardableResult
+  func include(_ element: AXUIElement, expected: pid_t? = nil) throws -> (owner: pid_t, actual: pid_t?) {
     let owner = reads.publicPid(element)
     guard owner > 0, expected == nil || expected == owner else { throw peerChanged }
     if processes[owner] == nil { try reads.refuseForbidden(owner) }
     try include(owner)
-    if let readActual = reads.actualPid {
-      guard let actual = readActual(element), actual > 0 else { throw peerChanged }
+    let actual = reads.actualPid?(element)
+    if reads.actualPid != nil {
+      guard let actual, actual > 0 else { throw peerChanged }
       if actual != owner {
         if processes[actual] == nil { try reads.refuseForbidden(actual) }
         try include(actual)
       }
     }
     try validate()
+    return (owner, actual)
   }
 
   func allowsPost(to pid: pid_t) -> Bool {
@@ -289,6 +295,7 @@ final class AppRequest: @unchecked Sendable {
     // The interval recorder may group down, drag and up in one posting.
     // Losing the destination midway must not erase the first event.
     submitted.insert(pid)
+    submissions += 1
     return true
   }
 
@@ -299,6 +306,7 @@ final class AppRequest: @unchecked Sendable {
       try validate()
       try include(element)
       submitted.formUnion(processes.keys)
+      submissions += 1
       return true
     } catch {
       veto = error as? EngineError ?? peerChanged

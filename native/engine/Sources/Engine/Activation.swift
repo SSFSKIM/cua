@@ -1559,7 +1559,7 @@ final class AfterActionWatch: @unchecked Sendable {
       let pids: Set<pid_t> = [pid, appPid, user.pid]
       stillRunning = request.lifetime(pids)
       for pid in pids {
-        request.park(self, pid: pid, kind: afterMenuPress ? .menuRepair : .repair) { [weak self] in self?.cancel() }
+        request.park(self, pid: pid, kind: .repair) { [weak self] in self?.cancel() }
       }
     }
     next()

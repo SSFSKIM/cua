@@ -51,7 +51,7 @@ final class AppOwnership: @unchecked Sendable {
   // Non-owning references: a cancelled watch can still be inside a repair, and
   // the timer or close can already be in a release. Drain the same generation,
   // not whatever its connection holds by the time cancellation reaches it.
-  enum IdleKind { case activation, repair, menuRepair }
+  enum IdleKind { case activation, repair }
   private struct Idle {
     weak var object: AnyObject?
     let process: AppProcess
@@ -65,7 +65,7 @@ final class AppOwnership: @unchecked Sendable {
   func park(_ object: AnyObject, process: AppProcess, request: AppRequest, kind: IdleKind, drain: @escaping () -> Void) {
     let refused = lock.withLock {
       idle.removeAll { $0.object == nil || ($0.object === object && $0.process == process) }
-      if let current = active[process.pid], current.id != request.id, !(kind == .menuRepair && current.passive) { return true }
+      if let current = active[process.pid], current.id != request.id, !(kind == .repair && current.passive) { return true }
       if let change = changes[process.pid], change.sequence > request.id { return true }
       idle.append(Idle(object: object, process: process, target: request.target?.process ?? process,
                        owner: request.owner, kind: kind, drain: drain))
@@ -86,9 +86,9 @@ final class AppOwnership: @unchecked Sendable {
     }
   }
 
-  // A menu press can take the front *during* a peer's passive settle (#683).
-  // Keep its guard registered at both ends. Before a write (including an idle
-  // deactivation), close admission to new guards and join existing samples first.
+  // Passive peer reads do not replace the writer's foreground guard. A menu
+  // can still open, or a paste can still post later lines. Before a write
+  // (including an idle deactivation), close admission and join existing samples.
   func drain(_ process: AppProcess, request: AppRequest, mutating: Bool = false) -> Bool {
     var repairs: [() -> Void] = []
     var releases: [() -> Void] = []
@@ -102,7 +102,7 @@ final class AppOwnership: @unchecked Sendable {
       idle.removeAll {
         if $0.object == nil { return true }
         guard foreign($0) else { return false }
-        if $0.kind == .menuRepair && passive && $0.process == process { return false }
+        if $0.kind == .repair && passive && $0.process == process { return false }
         if $0.kind == .activation { releases.append($0.drain) } else { repairs.append($0.drain) }
         return true
       }

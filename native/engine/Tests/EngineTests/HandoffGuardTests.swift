@@ -63,6 +63,38 @@ final class HandoffGuardTests: XCTestCase {
     XCTAssertEqual(seam.reactivated, [20, 20], "the successor's action must not be undone")
   }
 
+  private func duringPaste(_ work: @escaping () throws -> Void) throws {
+    try run(writer, observing: false) { [self] _ in
+      let activation = FakeActivation(pid: 10, window: AXUIElementCreateApplication(10),
+        windowFrame: CGRect(x: 80, y: 60, width: 610, height: 860), windowID: 41, system: seam.system)
+      try activation.activate()
+      let repair = RepairWindow()
+      defer { repair.ended(); _ = activation.deactivate() }
+      _ = try activation.deliver(watches: writer.afterAction, repairWindow: repair, ranBy: activation) {
+        repair.posted(at: seam.clock)
+      }
+      // A multi-line paste can keep posting long after a click's repair window.
+      seam.advance(deliveryRepairWindowMs + 20)
+      try work()
+    }
+  }
+
+  func testPassiveReadCannotEndTheGuardBetweenPasteLines() throws {
+    try duringPaste { [self] in
+      try run(reader, pid: 20) { [self] _ in steal() }
+      XCTAssertEqual(seam.reactivated, [20])
+      try run(reader, pid: 20, observing: false) { [self] _ in steal() }
+      XCTAssertEqual(seam.reactivated, [20], "a conflicting mutation must still join the guard")
+    }
+  }
+
+  func testPasteGuardCanStartDuringAPassiveReadOfThePersonsApp() throws {
+    try run(reader, pid: 20) { [self] _ in
+      try duringPaste { [self] in steal() }
+    }
+    XCTAssertEqual(seam.reactivated, [20])
+  }
+
   func testAlreadyObservingThePersonDoesNotRejectANewGuard() throws {
     try run(reader, pid: 20) { [self] _ in
       try menuPress()

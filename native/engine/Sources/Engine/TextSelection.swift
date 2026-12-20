@@ -7,7 +7,8 @@ import Foundation
 // `suffix` immediately adjacent, overlapping occurrences counted, exactly one match required; a Markdown match maps to
 // the source's UTF-16 offsets with syntax at its edges skipped inward; `selection_type` text, cursor_before or
 // cursor_after gives (L, N), (L, 0) or (L + N, 0), written as AXSelectedTextRange after the settable check and the
-// field's focus (a field needing focus checked again after it, #324). No scroll into view. Route 1, or route 3 when the app does not believe it has focus (its activation
+// field's focus (a field needing focus checked again after it, #324; its text read again after it, and a change, unit for
+// unit, refused before the write, #732). No scroll into view. Route 1, or route 3 when the app does not believe it has focus (its activation
 // held, FocusHold.swift): nothing is posted to the field unless the focus fallback clicks. Within the window of a posted
 // pointer press to the app, the range is let settle before the write, and the range written is what a type_text right
 // after expects (#359, ClickOrdering.swift). A password field is refused before anything of it is read (#405).
@@ -190,13 +191,13 @@ func sameSearchText(_ a: SelectionSearchText, _ b: SelectionSearchText) -> Bool 
     && a.markdown?.offsets == b.markdown?.offsets
 }
 
-/// #715: two texts are the same where their UTF-16 units are, the units every offset in select_text counts: Swift's `==`
-/// is canonical equivalence, under which a precomposed letter equals its decomposed form, so text the focus rendered
-/// in other units, with every offset after it moved, would read as unchanged (the final check of 4892f8aa..71eac3cc).
+/// #715: #732's `sameUnits` for texts a read may not give: the same where both are absent, or both are there with the
+/// same UTF-16 units (the final check of 4892f8aa..71eac3cc: a precomposed letter and its decomposed form are other
+/// text, every offset after them moved).
 func sameUnits(_ a: String?, _ b: String?) -> Bool {
   switch (a, b) {
   case (nil, nil): return true
-  case let (a?, b?): return a.utf16.elementsEqual(b.utf16)
+  case let (a?, b?): return sameUnits(a, b)
   default: return false
   }
 }
@@ -226,6 +227,50 @@ func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps
   guard markdownEligible(classification) else { return (plain, nil, nil) }
   guard let string = attributed(element, length), let markdown = markdownMapped(string) else { return (plain, nil, nil) }
   return (plain, markdown, string.string)
+}
+
+/// #732: whether two texts hold the same UTF-16 units, the rule of every check of what the field did (the read-back,
+/// the text after the focus). Never Swift's ==, which takes canonically equivalent texts ("K" and U+212A KELVIN SIGN,
+/// "é" and "e\u{301}") for one, so a selection on the other could be confirmed.
+func sameUnits(_ a: String, _ b: String) -> Bool { a.utf16.elementsEqual(b.utf16) }
+
+/// What the field's text, read again after the focus and the settle, shows of the text the match was planned in
+/// (`selectionSearchTextHeld`).
+enum SearchTextHeld: Equatable {
+  /// The same UTF-16 units.
+  case held
+  /// Other text.
+  case changed
+  /// The read failed or gave no text: whether the text held is not known.
+  case unread
+}
+
+/// #732: whether the field's text, read again after the focus and the settle, is still the text the match was planned
+/// in (`selectionSearchText`'s plain value, which a Markdown match's offsets and the range space's placement count in
+/// too), unit for unit (`sameUnits`). A field can rewrite its text when it takes focus (a plain input decomposing "é"),
+/// which moves the planned offsets onto other text that may read back the same. The value is read in one batch with
+/// the role and subrole (#405's `classifiedRead`): a field that now classifies as a password field, or whose kind cannot
+/// be read, ends the request as `selectTextSecure` with nothing of it kept. Anything but `held` refuses the write.
+func selectionSearchTextHeld(_ element: AXUIElement, planned: String?, ax: AXOps) throws -> SearchTextHeld {
+  switch classifiedRead([kAXValueAttribute], request: { ax.batch(element, $0) }) {
+  case .closed: throw selectTextSecure
+  case .failed: return .unread
+  case .read(let read):
+    guard let planned, let now = plainText(read.values[kAXValueAttribute]) else { return .unread }
+    return sameUnits(now, planned) ? .held : .changed
+  }
+}
+
+/// #732's answer when the field's text read after the focus is not the text the match was planned in, or could not be
+/// read (`selectionSearchTextHeld`): refused before anything is written, rather than found again in the new text (the
+/// Decision Log's #732 entry says why). The field keeps the focus it was given, so a retry searches the text it holds
+/// then.
+func selectTextChanged(app: String, type: TextSelectionType, held: SearchTextHeld, reach: FallbackReach = .inReach) -> EngineError {
+  let cause = held == .unread
+    ? "\(app)'s field could not be read again once it had focus, so whether it still holds the text the requested text was found in could not be checked"
+    : "\(app)'s field changed its text after the requested text was found in it (as some fields do when they take focus), so where that text is now is not known"
+  return EngineError(name: "selectUnconfirmed",
+    "Nothing was selected: \(cause). Do not type yet. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly; a retry searches the text the field holds then. \(selectByKeys(type, app: app, reach: reach))")
 }
 
 // MARK: #214: the value's offsets moved into the element's range space
@@ -405,7 +450,8 @@ enum SelectionCheck: String, Equatable {
 
 /// The read-back's rule (#214): `written` is the range select_text wrote and `expected` the match's text
 /// (`TextMatch.text`). Confirmed only when the element reads exactly `written` and its selected text is `expected`: the
-/// marker text where the element has one, with each run of line breaks counted as one (WebKit's markers show one break
+/// marker text where the element has one, with each run of line breaks counted as one and every other unit compared
+/// exactly (`sameUnits`, #732) (WebKit's markers show one break
 /// between blocks where its value shows two, and its AXSelectedText answers in other units than its selection, so
 /// there the markers alone are what it selected), else AXSelectedText exactly, unit for unit. Any other range read, or
 /// other text, is a mismatch, and so is a marker range without its text; a read missing the range or the text is
@@ -419,8 +465,8 @@ func selectionCheck(_ read: SelectionRead, written: NSRange, expected: String) -
   // reads on for the window and the answer is selectUnconfirmed, never the note of a field reporting no selection.
   if read.markerUnread { return .mismatch }
   if let marker = read.marker {
-    if singleBreaks(marker) != singleBreaks(expected) { return .mismatch }
-  } else if let text = read.text, text != expected {
+    if !sameUnits(singleBreaks(marker), singleBreaks(expected)) { return .mismatch }
+  } else if let text = read.text, !sameUnits(text, expected) {
     return .mismatch
   }
   return read.range != nil && (read.marker ?? read.text) != nil ? .confirmed : .unread
@@ -687,7 +733,8 @@ func selectUnconfirmed(app: String, type: TextSelectionType, last: SelectionRead
   if last.markerUnread, last.range == written {
     seen = " The field reports a selection where it was written, but does not give its text."
   } else if let range = last.range {
-    if let excerpt = selectionExcerpt(last.marker.flatMap { $0 == last.text ? nil : $0 } ?? last.text) { seen = " The field reports \(excerpt) selected" }
+    // The marker text wherever the field gives one, since it judged the read (#732: never AXSelectedText in its place).
+    if let excerpt = selectionExcerpt(last.marker ?? last.text) { seen = " The field reports \(excerpt) selected" }
     else { seen = " The field reports characters \(range.location + 1) to \(range.location + range.length) selected" }
     seen += range == written ? ", where the selection was written." : "."
   }
@@ -860,11 +907,13 @@ extension Engine {
       // #715 (ruling 1708, condition 4): a field the wait read as a password field is asked nothing more, on either path,
       // even if it reads open again (the medium review of 3a745f14..62c445a6).
       if meta.pendingClick?.wait?.closed == true { throw selectTextSecure }
-      // #715: a request is judged against the text its write is made in (the high review of 3a745f14..3eb958a7). The
-      // field's text is read again after the focus, whose handlers can render it anew (Chromium's marker text shows no
-      // block break, so a break that moved leaves it as it was, and a range placed in the old text selects other text, or
-      // the same text at another place); where it changed, the request is found, planned and placed again in it, and one
-      // no longer found is refused with nothing written.
+      // #732: the match was planned in the text read before the focus; a field that changed it since is refused here.
+      let held = try selectionSearchTextHeld(target.element, planned: searched.plain, ax: ax)
+      if held != .held { throw selectTextChanged(app: app.displayName, type: selectionType, held: held, reach: reach()) }
+      // #715: a request is judged against the text its write is made in (the high review of 3a745f14..3eb958a7). Its
+      // value held (#732, above), the field's attributed string or its Markdown rendering can still have changed with the
+      // focus (bold moved between two like words): where it did, the request is found, planned and placed again in it,
+      // and one no longer found is refused with nothing written.
       var replanned = false
       let now = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax, attributed: attributedValue(of:length:))
       if let again = try refound(text, prefix: prefix, suffix: suffix, then: searched, now: now) {

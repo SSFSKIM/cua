@@ -11421,7 +11421,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
 - Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
   WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
   selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
-  0.4.25, plugin 0.33.32, REPL host 0.5.9. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  0.4.26, plugin 0.33.33, REPL host 0.5.10. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
   `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
   `rangeBecause`, `unbuilt`, `replanned` and `changedAfter`), `macos/typing.md`.
   - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's
@@ -11434,11 +11434,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     unplanned. The value's alignment says where the list markers are when the match was found in the attributed
     string, which shows them. The selection's text units are held to the request's. A match whose edge takes part of
     a run of breaks is not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
-    The field's text is read again after the focus, on both paths; where it changed (a focus handler's render: its
-    value, its attributed string, or its Markdown rendering and that rendering's source offsets, so bold moved between
-    two like words is a change; texts compared unit for unit in UTF-16, as the route's own text checks are, since
-    Swift's `==` holds a precomposed letter equal to its decomposed form, the final check), the request is found, planned and placed again in it, and one no longer there is
-    `textNotFound` with nothing written.
+    The field's text is read again after the focus, on both paths: its value first, by #732's check (one that changed,
+    or could not be read, is refused with nothing written: the #732 entry); then, the value held, its attributed string
+    and its Markdown rendering with that rendering's source offsets, so bold moved between two like words is a change,
+    and where they changed the request is found, planned and placed again in them, one no longer there `textNotFound`
+    with nothing written. Texts are compared unit for unit in UTF-16 (#732's `sameUnits`), as the route's own text
+    checks are, since Swift's `==` holds a precomposed letter equal to its decomposed form (the final check).
   - The build, after the focus, from the field's own markers only (the ruling's second point): each edge is the
     marker AXTextMarkerForIndex gives nearest its offset, searched by the field's marker-text length up to each index's
     marker inside the field (at most 64 probes, each placed against the field first: the containment rule in the
@@ -11647,6 +11648,65 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     past its first block unconfirmed (no reading of its range's units that ruling 824 allows type_text); the
     placement's read from the start.
   Date/Author: 2026-12-19, cursor235's builder for #716.
+
+- Decision (#732, 2026-12-20; found by #715's final high review and reproduced there in pure Swift probes, neither seen
+  live; fixed on main ahead of #715, engine 0.4.24, plugin 0.33.31): **every check `select_text` makes of what the
+  field did compares UTF-16 units, and a field whose text changed between the search and the write is refused before
+  anything is written.** `TextSelection.swift` (`sameUnits`, `selectionCheck`, `selectUnconfirmed`'s excerpt,
+  `selectionSearchTextHeld`, `selectTextChanged`).
+  - Gap 1, the read-back's comparison. `selectionCheck` compared the marker text (after `singleBreaks`) and
+    AXSelectedText with the match's text by Swift's `!=`, which is canonical equivalence: "K" and U+212A KELVIN SIGN,
+    or "é" and "e\u{301}", are one text there. The search (`uniqueMatch`, NSString's default options) is canonical too
+    and answers the value's own units at the match, while the repeat guard (`shiftCouldRepeat`) searches those units
+    literally. So in Safari's rich text "Z", "KK!" with one K the Kelvin sign, "K" after a line break was found at 3,
+    WebKit's write landed a unit late on the other K, the guard saw no repeat, and the read-back confirmed the other K
+    by its marker text; type_text then replaced it. On main since #214 merged as #717 (3a745f145, 2026-12-19; the
+    comparison came in with c24709824 on #214's branch); before #214 `select_text` read nothing back.
+  - Gap 2, offsets planned before the focus. `select_text` finds the request in the text read before the field's focus
+    (so a refusal posts nothing to the field) and writes those offsets after it. A field that rewrites its text when it
+    takes focus (a plain input decomposing "éAA" into "e\u{301}AA") moves the request: "A" after "A", planned at 2, is
+    at 3 after it, and 2 is the first A. The write and the read-back both used 2, so the read-back read "A" where it was
+    written and confirmed the first A. Planned before the focus since the M2a engine (885d7d8ee, 2026-10-21), whose
+    write selected the wrong text with no read-back; confirmed by the read-back since 3a745f145.
+  - The fix. One rule, `sameUnits` (`utf16.elementsEqual`), for the read-back's marker text and AXSelectedText;
+    `singleBreaks` still collapses only runs of breaks, and `selectUnconfirmed` shows the marker text wherever the field
+    gives one (main showed AXSelectedText where the two were canonically equal, other units). After the focus and
+    #359's settle, before the in-flight check and the write, the field's value is read again through #405's
+    `classifiedRead` (one batch with the role and subrole; a field closed there ends as `selectTextSecure` with nothing
+    of it kept) and compared unit for unit with the value the match was planned in (`SearchTextHeld`); a difference
+    answers `selectTextChanged` saying the field changed its text, and a failed read or no text saying its text could not
+    be checked again (both `selectUnconfirmed`, "Nothing was selected: …"), nothing written. A
+    Markdown match's offsets and the range-space placement (`placedMatch`) count in that same value, so the one
+    comparison covers them. The added read is that classified batch alone: no attributed, parameterized or marker
+    read is added (ruling 1708's conditions untouched).
+  - Decision: fail closed, not search again. A search again would need nothing unguarded (`selectionSearchText` and
+    `placedMatch` would run again on their guarded reads), so the choice is on safety. (1) A field just seen changing
+    its text may still be changing it (a page formatting on focus); a plan made from that second read is written
+    against a third that nothing compares, where refusing never plans against text seen moving. (2) Planning again
+    repeats the plan's whole path between the focus and the write (the Markdown read, the placement and its break
+    refusals, the shift guard's value and offset), where one stale input kept by mistake confirms wrong text, the
+    failure this ticket is about. (3) The cost is bounded: a field already focused (the usual case after a click)
+    reads the same text; a field that changes on focus is refused once, keeps the focus, and a retry plans against its
+    text then; and main's read-back already answered `selectUnconfirmed` for most such changes (the planned offsets
+    read other text), which the refusal now gives before the write, naming its cause. Stated cost: a field whose text
+    keeps changing (a text area receiving output) is refused on every call, even where the change lies past the match
+    and main wrote and confirmed it; the answer names the keys fallback (logged). #715's marker route may match again after the
+    focus, under this entry's comparison rule.
+  - Not changed: the search's matching. `uniqueMatch` stays NSString's canonical search (Swift's `==` for its prefix
+    and suffix), so a request finds canonically equal text (a request in NFC finds a field's NFD text, as file names
+    can hold accented letters and Hangul) and uniqueness counts canonical occurrences; it answers the value's own
+    units, which every later check compares literally. No documentation change: `macos/typing.md` already says
+    `selectText` succeeds only once the field reports exactly the requested text selected, else `selectUnconfirmed`.
+  - Proof: `SelectTextUnicodeTests` (3 tests): the Kelvin case in both orders through main's `textMatch`,
+    `shiftCouldRepeat` and `selectionCheck`, AXSelectedText, a decomposed letter, a marker with breaks, the excerpt;
+    the field rewriting "éAA" on focus (the planned offset, the read-back alone confirming the first A, the read after
+    the focus refusing it, any change refusing, a failed read answered as unchecked, not as changed); that read's
+    classification (one batch with the role and subrole, a password field and an unreadable role thrown as
+    `selectTextSecure`, a failed batch refusing). With main's logic (main's `!=` and excerpt, and the plan taken as held
+    after the focus) 13 assertions fail across the three; with `sameUnits` as Swift's `==`, 6 (both gaps); with the
+    fix, none. The medium review of 36fb4d38e..f21ad5d0 found it correct, with the failed read's wording fixed. Hosted
+    gates: the PR's own CI.
+  Date/Author: 2026-12-20, cursor235's builder for #732.
 
 ## Outcomes & Retrospective
 

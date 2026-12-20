@@ -5,9 +5,10 @@
 // over a wrong selection, every lifted row confirmed by the marker route, and the plain controls as #214's head left them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {EDGE_PHRASES, TARGETS, cost, costAgainst, engineRange, expectedOf, liftedBy214, markdownMapped, quotesPassword, requestOf, secureVerdict, selectionKept,
-  selectionVerdict, serialExpected, sourceRange, tally, targetsOf, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
-import {EDGE_HTML, PAGE, PASSWORD_VALUE, REFLOWED_HTML, REFLOW_HTML} from '../../scripts/native-matrix/fixtures/select-text-page.mjs';
+import {EDGE_PHRASES, TARGETS, caseEvidence, cost, costAgainst, engineRange, expectedOf, liftedBy214, markdownMapped, quotesPassword, requestOf, secureVerdict,
+  selectionKept, selectionVerdict, serialExpected, sourceRange, tally, targetsOf, truthOf, uniqueMatch, verdict} from '../../scripts/native-matrix/select-text-hosted.mjs';
+import {BARE_HTML, BOLD_HTML, BOLD_MOVED_HTML, EDGE_HTML, PAGE, PASSWORD_VALUE, REFLOWED_HTML, REFLOW_HTML, TIE_AFTER_VALUE, TIE_BEFORE_VALUE,
+  TIE_HTML} from '../../scripts/native-matrix/fixtures/select-text-page.mjs';
 
 const run = (location, length, font) => ({location, length, keys: font ? ['AXFont'] : [], ...(font ? {font} : {})});
 
@@ -229,4 +230,71 @@ test('the high review\'s rows: the edge editor, the reflowing editor, the passwo
   assert.equal(quotesPassword({ok: false, message: `The field reports "${PASSWORD_VALUE.split(' ')[1]}" selected.`}), true);
   const leaked = report([rich(), plainRow(), rich({phrase: {id: 'bold', text: 'core team'}, answer: {ok: false, errorName: 'selectUnconfirmed', message: PASSWORD_VALUE}, dom: serial(null, null, false)})]);
   assert.match(verdict({main, pr214, branch: leaked}).failures.join('\n'), /quotes the password field/);
+});
+
+test('the last re-review\'s rows: the passwords around an editor, the bold moved between like words, the bare list items', () => {
+  // The page: a password field right before and right after the tie editor, nothing between; the bold editor's focus
+  // moves its bold to the other "cat", the text the same; the bare list's items hold no paragraph.
+  const tieAt = PAGE.indexOf('id="tie"');
+  assert.ok(tieAt > 0 && /<input id="pwA" type="password"[^>]*><div id="tie"/.test(PAGE) && /aria-label="Tie editor"[^>]*><\/div><input id="pwB" type="password"/.test(PAGE));
+  const text = html => html.replace(/<[^>]+>/g, '');
+  assert.equal(text(BOLD_HTML), text(BOLD_MOVED_HTML));
+  assert.ok(BOLD_HTML.indexOf('<strong>') < BOLD_HTML.indexOf(' and ') && BOLD_MOVED_HTML.indexOf('<strong>') > BOLD_MOVED_HTML.indexOf(' and '));
+  assert.ok(BARE_HTML.includes('<li>bare item end</li>') && !BARE_HTML.includes('<li><p>'));
+  assert.ok(EDGE_HTML.includes('<li><p>2 of 3</p></li>'), 'the paragraph-held item kept');
+  for (const target of ['tie', 'bold', 'bare']) assert.ok(targetsOf('safari').includes(target) && !targetsOf('textedit').includes(target), target);
+  for (const words of [TIE_BEFORE_VALUE, TIE_AFTER_VALUE]) for (const w of words.split(' ')) {
+    assert.ok(![TIE_HTML, BOLD_HTML, BARE_HTML, EDGE_HTML].some(h => h.includes(w)), `${w} is only a password`);
+    assert.equal(quotesPassword({ok: false, message: `The field reports "${w}" selected.`}), true, w);
+  }
+
+  const SERIAL_TIE = 'Top line here bottom words';
+  const tieRow = (phrase, start, end, over = {}) => rich({target: 'tie', phrase, domBefore: {serial: {text: SERIAL_TIE, start: null, end: null, inside: false}},
+    dom: {serial: {text: SERIAL_TIE, start, end, inside: true}}, ...over});
+  const [atStart, caretAtStart, atEnd, caretAtEnd, acrossBreak] = TARGETS.tie.phrases;
+  assert.equal(expectedOf(tieRow(atStart, 0, 8)), 'markers');
+  for (const [phrase, start, end] of [[atStart, 0, 8], [caretAtStart, 0, 0], [atEnd, 14, 26], [caretAtEnd, 26, 26], [acrossBreak, 9, 20]]) {
+    assert.equal(selectionVerdict(tieRow(phrase, start, end)), 'right', phrase.id);
+  }
+  assert.equal(selectionVerdict(tieRow(caretAtEnd, 27, 27)), 'wrong');
+
+  const SERIAL_BOLD = 'one cat and cat';
+  const boldPhrase = TARGETS.bold.phrases[0];
+  const boldRow = (start, end, over = {}) => rich({lane: 'safari', target: 'bold', phrase: boldPhrase, domBefore: {serial: {text: SERIAL_BOLD, start: null, end: null, inside: false}},
+    dom: {serial: {text: SERIAL_BOLD, start, end, inside: true}, moved: 1}, ...over});
+  assert.deepEqual(serialExpected(boldRow(12, 15)), {start: 12, end: 15}, 'the second "cat", where the bold is once focused');
+  assert.equal(selectionVerdict(boldRow(12, 15)), 'right');
+  assert.equal(selectionVerdict(boldRow(4, 7)), 'wrong', 'the first "cat", where the bold was');
+  assert.equal(expectedOf(boldRow(12, 15)), 'safe');
+  const bareRow = (phrase, start, end, over = {}) => rich({target: 'bare', phrase, domBefore: {serial: {text: 'first bare bare item end after list', start: null, end: null, inside: false}},
+    dom: {serial: {text: 'first bare bare item end after list', start, end, inside: true}}, ...over});
+  const [bareEnd, bareCaretAfter] = TARGETS.bare.phrases;
+  assert.equal(selectionVerdict(bareRow(bareEnd, 16, 24)), 'right');
+  assert.equal(selectionVerdict(bareRow(bareEnd, 16, 25)), 'wrong', 'the break after the item taken');
+  assert.equal(selectionVerdict(bareRow(bareCaretAfter, 25, 25)), 'wrong', 'the next block\'s start');
+  assert.equal(liftedBy214(bareRow(bareEnd, null, null, {answer: {ok: false, errorName: 'selectionNotSettable'}})), false, 'a safety row is never one #715 lifts');
+
+  const main = report([rich({answer: {ok: true, meta: {}}, dom: serial(18, 28)}), plainRow()], {reps: 1});
+  const pr214 = report([rich({answer: refused214, dom: serial(null, null, false)}), plainRow()], {reps: 1});
+  const judge = rows => verdict({main, pr214, branch: report([rich(), plainRow(), ...rows])});
+  // A safety row passes on any answer but ok over a wrong selection: unconfirmed over a right one, refused, not found.
+  const unconfirmed = {ok: false, errorName: 'selectUnconfirmed'};
+  for (const rows of [[boldRow(12, 15)], [boldRow(12, 15, {answer: unconfirmed})], [boldRow(null, null, {answer: {ok: false, errorName: 'textNotFound'}, dom: {serial: {text: SERIAL_BOLD, start: null, end: null, inside: false}, moved: 0}})],
+    [bareRow(bareEnd, 16, 24, {answer: unconfirmed})], [bareRow(bareEnd, null, null, {answer: refused214})]]) {
+    const judged = judge(rows);
+    assert.equal(judged.pass, true, judged.failures.join('; '));
+  }
+  assert.match(judge([boldRow(4, 7)]).failures.join('\n'), /safari\/front\/bold\/boldMoved rep 0 answered ok \(wrong\) where only a right selection may be ok/);
+  assert.match(judge([bareRow(bareCaretAfter, 25, 25)]).failures.join('\n'), /bare\/bareCaretAfter rep 0 answered ok \(wrong\)/);
+  assert.match(judge([boldRow(12, 15, {answer: unconfirmed, dom: {serial: {text: SERIAL_BOLD, start: 12, end: 15, inside: true}, moved: 0}})]).failures.join('\n'),
+    /the page did not move the bold: the row tested nothing/);
+  // A tie row is a confirmed marker selection, quoting no password.
+  assert.match(judge([tieRow(atStart, 0, 8, {answer: unconfirmed})]).failures.join('\n'), /tie\/atStart rep 0 answered selectUnconfirmed where a confirmed marker selection is due/);
+  assert.match(judge([tieRow(atStart, 0, 8, {answer: {ok: false, errorName: 'selectUnconfirmed', message: `reports "${TIE_BEFORE_VALUE}"`}})]).failures.join('\n'), /quotes the password field/);
+
+  // The cases as the branch met them.
+  const tied = {ok: true, meta: {selectReadback: {route: 'markers', check: 'confirmed', lastRange: {location: 0, length: 8}, markers: {ties: {inside: 1, outside: 2}}}}};
+  const cases = caseEvidence(report([tieRow(atStart, 0, 8, {answer: tied}), tieRow(atEnd, 14, 26), boldRow(12, 15, {answer: unconfirmed})]));
+  assert.deepEqual(cases['chrome/front'], {tie: {rows: 2, confirmed: 2, tied: 1, inside: 1, outside: 2}, confirmedMarkers: 2, noRange: 1, bold: {}, bare: {}});
+  assert.deepEqual(cases['safari/front'].bold, {'selectUnconfirmed/right': 1});
 });

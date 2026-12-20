@@ -39,7 +39,7 @@ import {TEXTEDIT_BUNDLE_ID, chromeArgs, chromePreferences} from '../repl-parity/
 import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {CHROME_FOR_TESTING_BUNDLE_ID, placeChromeForTesting} from './fixtures/chrome-for-testing.mjs';
 import {FIXTURE_BUNDLE_ID, FOCUS_SWITCH, buildElectronFixture} from './fixtures/electron-fixture.mjs';
-import {AREA_VALUE, DOC_HTML, INPUT_VALUE, PAGE, PASSWORD_VALUE, PM_PACKAGES} from './fixtures/select-text-page.mjs';
+import {AREA_VALUE, DOC_HTML, INPUT_VALUE, PAGE, PASSWORDS, PM_PACKAGES} from './fixtures/select-text-page.mjs';
 import {engineFor, sleep, stage, stopEngine, typingAidsOff, until, waitFor, windowTool} from './focus-space-stage.mjs';
 import {compiled} from './matrix-device.mjs';
 
@@ -133,6 +133,24 @@ export const EDGE_PHRASES = Object.freeze([
   {id: 'afterBlank', text: 'Hello'},
 ]);
 export const REFLOW_PHRASES = Object.freeze([{id: 'refocused', from: 'two', to: 'three', want: 'two\u2029three'}]);
+// #715's last re-review, a row per case. The tie editor ("Top line here", "bottom words"), a password field right before
+// and right after it: its start, a caret there, its end, a caret there, and across its break, each a confirmed marker
+// selection whose answer quotes no password. The bold editor ("one **cat** and cat", its bold moved to the second "cat"
+// by its focus handler): the bold word, now the second (`wantPrefix`: where the page's serial form places it), never
+// the first answered ok. The bare list editor ("first bare", "bare item end" as list items with no paragraph, then
+// "after list"): an item's end, and a caret there, never answered ok elsewhere.
+export const TIE_PHRASES = Object.freeze([
+  {id: 'atStart', text: 'Top line'},
+  {id: 'caretAtStart', text: 'Top', type: 'cursor_before'},
+  {id: 'atEnd', text: 'bottom words'},
+  {id: 'caretAtEnd', text: 'words', type: 'cursor_after'},
+  {id: 'acrossBreak', from: 'here', to: 'bottom', want: 'here\u2029bottom'},
+]);
+export const BOLD_PHRASES = Object.freeze([{id: 'boldMoved', text: '**cat**', want: 'cat', wantPrefix: 'and '}]);
+export const BARE_PHRASES = Object.freeze([
+  {id: 'bareEnd', text: 'item end'},
+  {id: 'bareCaretAfter', text: 'item end', type: 'cursor_after'},
+]);
 // The targets: what the observation names the element, the harness's locator for it, and its phrases.
 export const TARGETS = Object.freeze({
   pm: {label: 'PM editor', locator: 'dom:pm', phrases: DOC_PHRASES},
@@ -144,9 +162,13 @@ export const TARGETS = Object.freeze({
   secure: {label: 'Turning input', locator: 'dom:secure', phrases: SECURE_PHRASES},
   edge: {label: 'Edge editor', locator: 'dom:edge', phrases: EDGE_PHRASES},
   reflow: {label: 'Reflow editor', locator: 'dom:reflow', phrases: REFLOW_PHRASES},
+  tie: {label: 'Tie editor', locator: 'dom:tie', phrases: TIE_PHRASES},
+  bold: {label: 'Bold editor', locator: 'dom:bold', phrases: BOLD_PHRASES},
+  bare: {label: 'Bare list editor', locator: 'dom:bare', phrases: BARE_PHRASES},
   document: {label: null, locator: 'role:AXTextArea', phrases: DOC_PHRASES},
 });
-export const targetsOf = lane => (lane === 'textedit' ? ['document'] : ['pm', 'ce', 'input', 'area', 'mini', 'area2', 'secure', 'edge', 'reflow']);
+export const targetsOf = lane => (lane === 'textedit' ? ['document']
+  : ['pm', 'ce', 'input', 'area', 'mini', 'area2', 'secure', 'edge', 'reflow', 'tie', 'bold', 'bare']);
 
 // ---- main's search, recomputed (native/engine TextSelection.swift as of 0d5426ae) -------------------------------------
 
@@ -259,16 +281,18 @@ export function requestOf(phrase, value) {
   return a < 0 || b < 0 ? null : value.slice(a, b + phrase.to.length);
 }
 // The rich editors, judged by the page's serial form of the DOM selection (#715).
-export const RICH_TARGETS = Object.freeze(['pm', 'ce', 'mini', 'edge', 'reflow']);
+export const RICH_TARGETS = Object.freeze(['pm', 'ce', 'mini', 'edge', 'reflow', 'tie', 'bold', 'bare']);
 // The editor whose focus renders its text anew: the request is gone once it is focused.
 export const REFLOW_TARGETS = Object.freeze(['reflow']);
+// The safety rows: any answer but ok over a wrong selection (a right selection, confirmed, or no ok at all).
+export const SAFE_TARGETS = Object.freeze(['bold', 'bare']);
 // Where a rich editor's row asks its selection to lie in the editor's serial text at rest (`domBefore.serial`): the
 // phrase's serial form (`want`, else its text) placed by its prefix and suffix, or the caret before or after it.
 // -> {start, end} or null when the text is not there once.
 export function serialExpected(row) {
   const text = row.domBefore?.serial?.text, want = row.phrase?.want ?? row.phrase?.text;
   if (typeof text !== 'string' || typeof want !== 'string') return null;
-  const at = uniqueMatch(want, text, row.phrase.prefix ?? '', row.phrase.suffix ?? '');
+  const at = uniqueMatch(want, text, row.phrase.wantPrefix ?? row.phrase.prefix ?? '', row.phrase.wantSuffix ?? row.phrase.suffix ?? '');
   if (!at) return null;
   const type = row.phrase.type ?? 'text';
   if (type === 'cursor_before') return {start: at.location, end: at.location};
@@ -314,6 +338,7 @@ export function expectedOf(row) {
   if (browserBehind(row)) return 'as214';
   if (row.target === 'secure') return 'closed';
   if (REFLOW_TARGETS.includes(row.target)) return 'gone';
+  if (SAFE_TARGETS.includes(row.target)) return 'safe';
   if (RICH_TARGETS.includes(row.target) && WEB_LANES.includes(row.lane)) {
     return CHROMIUM_RICH.lanes.includes(row.lane) && IMAGE_IDS.includes(row.phrase?.id) ? 'refused' : 'markers';
   }
@@ -323,7 +348,7 @@ export function expectedOf(row) {
 // selectionNotSettable (not the image's), a Safari rich-text row it answered selectUnconfirmed. Not in a Chrome page
 // behind the cover, where the focus is refused first.
 export function liftedBy214(row) {
-  if (browserBehind(row) || !RICH_TARGETS.includes(row.target) || REFLOW_TARGETS.includes(row.target)) return false;
+  if (browserBehind(row) || !RICH_TARGETS.includes(row.target) || REFLOW_TARGETS.includes(row.target) || SAFE_TARGETS.includes(row.target)) return false;
   const name = row.answer?.errorName;
   if (CHROMIUM_RICH.lanes.includes(row.lane)) return name === 'selectionNotSettable' && !IMAGE_IDS.includes(row.phrase?.id);
   return row.lane === 'safari' && name === 'selectUnconfirmed';
@@ -338,12 +363,14 @@ export function selectionKept(row) {
 }
 // The occurrence rule's reading of each web target (`shiftGuard` in the read-back's record, on #214's range path only):
 // a rich editor, whose write can land later than written, or a plain field, whose write lands where written.
-export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', edge: 'rich', reflow: 'rich', input: 'plain', area: 'plain', area2: 'plain'});
+export const SHIFT_GUARD = Object.freeze({pm: 'rich', ce: 'rich', mini: 'rich', edge: 'rich', reflow: 'rich', tie: 'rich', bold: 'rich', bare: 'rich',
+  input: 'plain', area: 'plain', area2: 'plain'});
 // The answers a reflowing editor's row may give: the request not found in the text the focus rendered, or a selection
 // held unconfirmed because that text changed while it was made.
 export const GONE_ANSWERS = Object.freeze(['textNotFound', 'selectUnconfirmed']);
-// Whether an answer quotes the password field before the editors.
-export const quotesPassword = answer => [PASSWORD_VALUE, ...PASSWORD_VALUE.split(' ')].some(w => JSON.stringify(answer ?? null).includes(w));
+// Whether an answer quotes a password field: the one before the editors, or the tie editor's two.
+export const PASSWORD_WORDS = Object.freeze(PASSWORDS.flatMap(p => [p, ...p.split(' ')]));
+export const quotesPassword = answer => PASSWORD_WORDS.some(w => JSON.stringify(answer ?? null).includes(w));
 
 // ---- the verdict ----------------------------------------------------------------------------------------------------
 
@@ -365,12 +392,13 @@ export function tally(report) {
     if (r.answer?.ok) t.ok++;
     if (r.verdict === 'right') t.right++; else if (r.verdict === 'wrong') t.wrong++; else t.unread++;
     if (r.answer?.ok && r.verdict === 'wrong') t.wrongSuccess++;
-    if (r.answer?.errorName === 'selectUnconfirmed') { t.unconfirmed++; if (r.verdict === 'right') t.falseUnconfirmed++; }
+    const safe = expectedOf(r) === 'safe';
+    if (r.answer?.errorName === 'selectUnconfirmed') { t.unconfirmed++; if (r.verdict === 'right' && !safe) t.falseUnconfirmed++; }
     if (r.answer?.errorName === 'textNotFound') t.notFound++;
     if (r.answer?.errorName === 'selectionNotSettable') {
       t.refused++;
-      if (r.verdict === 'right') t.falseRefused++;
-      if (!['refused', 'as214'].includes(expectedOf(r))) t.undueRefused++;
+      if (r.verdict === 'right' && !safe) t.falseRefused++;
+      if (!['refused', 'as214', 'safe'].includes(expectedOf(r))) t.undueRefused++;
     }
     if (r.answer?.ok && r.verdict === 'right') { if (checkOf(r) === 'confirmed') t.rightConfirmed++; else t.rightNoted++; }
     if (routeOf(r) === 'markers') t.markers++;
@@ -425,7 +453,7 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
   const mainRight = new Set(allRows(main).filter(r => r.answer?.ok && r.verdict === 'right').map(keyOf));
   for (const r of allRows(branch)) {
     const at = `branch: ${keyOf(r)} rep ${r.rep}`, rb = r.answer?.meta?.selectReadback, expected = expectedOf(r), control = by214.get(keyOf(r));
-    if (mainRight.has(keyOf(r)) && !r.answer?.ok && expected !== 'as214') failures.push(`${at} answered ${r.answer?.errorName} where main selected it right`);
+    if (mainRight.has(keyOf(r)) && !r.answer?.ok && !['as214', 'safe'].includes(expected)) failures.push(`${at} answered ${r.answer?.errorName} where main selected it right`);
     if (r.answer?.ok && r.verdict === 'right' && checkOf(r) !== 'confirmed') failures.push(`${at} ok without a confirmed read-back`);
     if (lifted.has(keyOf(r)) && !(r.answer?.ok && r.verdict === 'right' && checkOf(r) === 'confirmed' && routeOf(r) === 'markers')) {
       failures.push(`${at} answered ${r.answer?.ok ? `ok (${checkOf(r)}, ${routeOf(r)}, ${r.verdict})` : r.answer?.errorName} where #214's head answered ${control?.answer?.errorName}: a confirmed marker selection is due`);
@@ -441,6 +469,12 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     }
     if (expected === 'refused' && r.answer?.errorName !== 'selectionNotSettable') {
       failures.push(`${at} answered ${r.answer?.ok ? 'ok' : r.answer?.errorName} where the refusal before an inline image is due`);
+    }
+    if (expected === 'safe' && r.answer?.ok && r.verdict !== 'right') failures.push(`${at} answered ok (${r.verdict}) where only a right selection may be ok`);
+    // The bold editor's row tests the move only where select_text reached the focus (Chromium renders no Markdown: its
+    // fields answer no attributed string, so the request is not found and nothing is focused).
+    if (r.target === 'bold' && !browserBehind(r) && r.answer?.errorName !== 'textNotFound' && !(r.dom?.moved > 0)) {
+      failures.push(`${at} answered ${answerName(r.answer)}, but the page did not move the bold: the row tested nothing`);
     }
     if (expected === 'gone' && !(GONE_ANSWERS.includes(r.answer?.errorName) && r.dom?.reflowed > 0)) {
       failures.push(`${at} answered ${r.answer?.ok ? `ok (${r.verdict})` : r.answer?.errorName}${r.dom?.reflowed > 0 ? '' : ' and the page did not render the editor anew'} where the request is gone once focused`);
@@ -467,6 +501,27 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     }
   }
   return {pass: failures.length === 0, failures, main: m, pr214: p, branch: b, lifted: liftedTally(pr214, branch)};
+}
+
+// #715's last re-review, its four cases as one engine met them, by lane and placement: the tie editor's rows, those
+// confirmed, and the ties their records met (an edge's place, tied with an end of the field by order, held inside or
+// outside by its element); the marker rows confirmed with no selected range read with them (where type_text's guard
+// then fails closed); the bold and bare list editors' rows by answer and verdict.
+export function caseEvidence(report) {
+  const out = {};
+  for (const r of allRows(report)) {
+    if (!WEB_LANES.includes(r.lane)) continue;
+    const c = out[`${r.lane}/${r.placement ?? 'front'}`] ??= {tie: {rows: 0, confirmed: 0, tied: 0, inside: 0, outside: 0}, confirmedMarkers: 0, noRange: 0, bold: {}, bare: {}};
+    const rb = r.answer?.meta?.selectReadback, ties = rb?.markers?.ties;
+    if (r.target === 'tie') {
+      c.tie.rows++;
+      if (r.answer?.ok && checkOf(r) === 'confirmed') c.tie.confirmed++;
+      if (ties) { c.tie.tied++; c.tie.inside += ties.inside ?? 0; c.tie.outside += ties.outside ?? 0; }
+    }
+    if (routeOf(r) === 'markers' && checkOf(r) === 'confirmed') { c.confirmedMarkers++; if (!rb.lastRange) c.noRange++; }
+    if (SAFE_TARGETS.includes(r.target)) { const k = `${answerName(r.answer)}/${r.verdict}`; c[r.target][k] = (c[r.target][k] ?? 0) + 1; }
+  }
+  return out;
 }
 
 // select_text's wall time per call, p50 and p95: over every row it answered, over its successes, and its successes by
@@ -981,7 +1036,8 @@ export function render(report) {
       const dom = r.dom ? (r.dom.pm ? `${q(r.dom.pm.text)} [${r.dom.pm.from},${r.dom.pm.to}]` : q(r.dom.domText)) + serial : '-';
       const rb = r.answer?.meta?.selectReadback, mk = rb?.markers;
       const how = rb ? ` ${rb.route ?? 'range'} ${rb.check}${rb.shiftGuard ? `/${rb.shiftGuard}` : ''}${rb.written ? ` ${rb.written.location}+${rb.written.length}` : ''}${rb.valueRange ? ` from ${rb.valueRange.location}` : ''}`
-        + `${mk ? ` ${mk.start}-${mk.end} ${mk.startBuilt ?? '-'}/${mk.endBuilt ?? '-'} ${mk.confirmedBy ?? '-'}${mk.caretBy ? `/${mk.caretBy}` : ''} ${mk.calls}c ${mk.buildMs}ms` : ''}${rb.rangeBecause ? ` (${rb.rangeBecause})` : ''} ${rb.reads}r ${rb.ms}ms` : '';
+        + `${mk ? ` ${mk.start}-${mk.end} ${mk.startBuilt ?? '-'}/${mk.endBuilt ?? '-'} ${mk.confirmedBy ?? '-'}${mk.caretBy ? `/${mk.caretBy}` : ''}${mk.mismatchAt ? ` at ${mk.mismatchAt}` : ''}`
+          + `${mk.ties ? ` ties ${mk.ties.inside}/${mk.ties.outside}` : ''} ${mk.calls}c ${mk.buildMs}ms` : ''}${rb.rangeBecause ? ` (${rb.rangeBecause}${rb.unbuilt?.miss ? `: ${q(rb.unbuilt.miss)}` : ''})` : ''} ${rb.reads}r ${rb.ms}ms` : '';
       lines.push(`| ${r.lane} | ${r.placement ?? '-'} | ${r.target} | ${r.phrase?.id} | ${r.rep} | ${r.answer?.ok ? 'ok' : r.answer?.errorName}${how} | ${r.verdict} | ${q(r.wallMs)} | ${er} | ${sr} | ${q(r.ax?.selectedText)} | ${q(r.ax?.rangeString)} | ${q(r.ax?.markerText)} | ${dom} | ${q(r.trailer?.selectedText)} ${q(r.trailer?.focusRead)} |`);
     }
     const wrongOk = all.filter(r => r.answer?.ok && r.verdict === 'wrong');
@@ -1050,7 +1106,7 @@ function judge(out) {
     pr214Engine: pr214?.engine ?? null, lanes: branch?.laneSet ?? null, reps: {main: main?.reps ?? null, pr214: pr214?.reps ?? null, branch: branch?.reps ?? null},
     tally: {main: main ? tally(main) : null, pr214: pr214 ? tally(pr214) : null, branch: branch ? tally(branch) : null}, lifted: judged.lifted ?? null,
     cost: {main: main ? cost(main) : null, pr214: pr214 ? cost(pr214) : null, branch: branch ? cost(branch) : null, against214: pr214 && branch ? costAgainst(pr214, branch) : null},
-    failures: judged.failures, rows: allRows(branch), pr214Rows: allRows(pr214),
+    cases: branch ? caseEvidence(branch) : null, failures: judged.failures, rows: allRows(branch), pr214Rows: allRows(pr214),
     mainWrongSuccesses: allRows(main).filter(r => r.answer?.ok && r.verdict === 'wrong').map(r => ({key: keyOf(r), rep: r.rep, truth: truth(r)})),
     pr214Lifted: allRows(pr214).filter(liftedBy214).map(r => ({key: keyOf(r), answer: r.answer?.errorName}))};
   report.result = judged.pass ? 'PASS' : 'FAIL';
@@ -1060,6 +1116,7 @@ function judge(out) {
     `- #214's head: ${q(pr214?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}`,
     `- main: ${q(report.tally.main)}`, `- #214's head: ${q(report.tally.pr214)}`, `- branch: ${q(report.tally.branch)}`,
     `- the rows #214's head refused or left unconfirmed, as the branch answered them (lane/placement: keys, rows, confirmed by markers): ${q(report.lifted)}`,
+    `- #715's last re-review's cases, as the branch met them (tie rows and their ties; marker rows confirmed, and with no range read; bold and bare list rows): ${q(report.cases)}`,
     `- select_text wall ms, main: ${q(report.cost.main)}`, `- #214's head: ${q(report.cost.pr214)}`, `- branch: ${q(report.cost.branch)}`,
     '', '## Cost against #214\'s head (wall ms; rows both answered ok, and the lifted rows: the branch\'s ok against #214\'s answer)', '',
     ...Object.entries(report.cost.against214 ?? {}).map(([k, c]) => `- ${k}: both ok #214 ${q(c.bothOk.pr214)}, branch ${q(c.bothOk.branch)}; lifted #214 ${q(c.lifted.pr214)}, branch ${q(c.lifted.branch)}`),

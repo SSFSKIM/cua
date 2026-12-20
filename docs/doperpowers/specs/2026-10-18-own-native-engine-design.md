@@ -11378,15 +11378,19 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     AXUIElementForTextMarker's element is the field or lies within it (its AXParent chain, at most 24 levels, compared
     with CFEqual: position and structure, never text), and otherwise outside (the final re-review of 4892f8aa..ce28b170,
     item 3: a tie kept in the given order put the password's end inside, and a line read reached it). The record counts
-    the ties met (`ties`). A marker at an end's place is measured and compared by the order alone, inside or outside:
-    its offset is none or all of the field's marker text, two at one end's place are the same place, and one held
-    outside stands, in a text read or a line comparison, for the field's own marker at that end, whose place it is
-    (run 50567729408: with a field right after a Chromium editor, the markers Chromium makes at the editor's end, a
-    line's or a paragraph's end and the selection read back there, take that field's element, so no end there built
-    and no line ending there compared). A line's bound before the field's start or past its end, by the order, bounds
-    the line at that end of the field: measured as none or all of the marker text and compared as that end, and never
-    read (run 50572997580: Chromium's last line of an editor another element follows ends in that element, so a start
-    on that line never confirmed). The route first shows the app orders markers so
+    the ties met (`ties`). A marker held outside, a tie included, is never the field's by its place: no text, length
+    or line read takes it, its offset is not measured, and it confirms nothing (the final check of
+    4892f8aa..71eac3cc: a caret that landed at the end of the field above the editor, or at the start of the field
+    after it, ties the editor's start or end, and an earlier rule that let such a marker stand for the field's own end
+    confirmed it as the editor's). Only in the read-back, and only where the field itself shows in the same batch that
+    it holds the selection (its AXFocused true, and its AXSelectedTextRange starting at 0 for the start, or ending at
+    its marker text's or its value's length for the end), does an edge read back tied with an end stand for the
+    field's own marker at that end (run 50567729408: with a field right after a Chromium editor, the markers Chromium
+    makes at the editor's end, the selection read back there among them, take that field's element); an end the build
+    puts at the source's end is the field's own end marker. A line's bound before the field's start or past its end,
+    by the order, bounds the line at that end of the field: measured as none or all of the marker text and compared as
+    that end, and never read (run 50572997580: Chromium's last line of an editor another element follows ends in that
+    element, so a start on that line never confirmed); a bound, never an edge. The route first shows the app orders markers so
     (the field's ends, asked end first, come back start first); where it does not, nothing but the ends is held
     inside and nothing is built (`miss: field`), so the range path runs. A text, length, walk, paragraph or line read
     takes no other marker; no read starts from the document (the route read the document's start before), and no step
@@ -11407,12 +11411,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
     a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
   Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715, and for its high
-  review and final re-review (containment, ties); condition 2's gap and its fix are the dated amendment above (#727).
+  review, final re-review and final check (containment, ties, outside ties); condition 2's gap and its fix are the dated
+  amendment above (#727).
 
 - Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
   WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
   selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
-  0.4.23, plugin 0.33.30. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  0.4.25, plugin 0.33.32, REPL host 0.5.9. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
   `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
   `rangeBecause`, `unbuilt`, `replanned` and `changedAfter`), `macos/typing.md`.
   - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's
@@ -11427,7 +11432,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     a run of breaks is not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
     The field's text is read again after the focus, on both paths; where it changed (a focus handler's render: its
     value, its attributed string, or its Markdown rendering and that rendering's source offsets, so bold moved between
-    two like words is a change), the request is found, planned and placed again in it, and one no longer there is
+    two like words is a change; texts compared unit for unit in UTF-16, as the route's own text checks are, since
+    Swift's `==` holds a precomposed letter equal to its decomposed form, the final check), the request is found, planned and placed again in it, and one no longer there is
     `textNotFound` with nothing written.
   - The build, after the focus, from the field's own markers only (the ruling's second point): each edge is the
     marker AXTextMarkerForIndex gives nearest its offset, searched by the field's marker-text length up to each index's
@@ -11458,14 +11464,17 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     block's end and the next block's start are zero units apart). A caret is the collapsed range, written once its
     text confirmed and read back the same way. An edge that is the field's own start or end reads on its own line (a
     blank paragraph there); any other reads on its unit's line, the line of the first stand-in that holds the unit (the
-    build, above). Once confirmed, the field's text is read once more and must still be the text the plan was made
+    build, above). An edge read back outside the field, a tie with an end included, is a mismatch unless the field
+    shows it holds the selection there (containment, the entry above). Once confirmed, the field's text is read once more and must still be the text the plan was made
     in, by the same test as after the focus (the record's `changedAfter` otherwise). Anything else is
     `selectUnconfirmed`; never ok with a note, and the record names the check the last read failed (`mismatchAt`)
     and, for an edge's line, the offsets of the edge read, its line, the written marker's line and the line due
     (`lineSeen`).
-    type_text's guard (#359) expects the AXSelectedTextRange the confirming batch read; where that batch read none, it
-    is handed a range no field reads, so a `type_text` right after answers unconfirmed and types nothing: a later read
-    could show a late click's caret, which nothing judged (the final re-review, item 4).
+    type_text's guard (#359) expects the AXSelectedTextRange the confirming batch read, handed off by the route itself
+    (`runMarkerRoute`'s `handOff`) once the text is still the planned one, never from a read after it; where that batch
+    read none, it is handed a range no field reads, so a `type_text` right after answers unconfirmed and types nothing:
+    a later read could show a late click's caret, which nothing judged (the final re-review, item 4; the final check
+    moved the hand-off into the route so a test fails if it is bypassed or read again).
   - Kept: in Chromium, text ending right before an inline image, and a caret right after it, are refused as
     `selectionNotSettable` before anything is written (no marker holds the place; the answer names a click and
     shift+Right per character, checked). A request planned but not built takes #214's range path, with its
@@ -11506,9 +11515,26 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     words) and the bare list editor (items with no paragraph), which may answer anything but ok over a wrong selection.
     Every row starts from the page's top (run 50567729408: a focus that scrolled the bottom editors into view left the
     plain input off the page).
-    In Chromium the bold row finds nothing (its fields answer no attributed string, so no Markdown), and no lane's
-    field confirms a batch with no AXSelectedTextRange (the verdict counts any it meets): those two cases are the unit
-    tests' (`testARequestIsFoundAgainInTheTextTheFocusRendered`, `testTheTypingGuardHoldsWhenNoRangeReadsBack`).
+    What each of those four rows proves on the gates (run 50582184847, and the final head's run in the PR), and what
+    only a unit test does (the gate reads no AX call log; no lane's field confirmed a batch with no range; Chromium's
+    fields answer no attributed string):
+    - The tie row: Chromium and WebKit select and confirm, by markers, text and carets at the tie editor's start, end
+      and break with a password field right before and right after it, and no answer quotes a password; on each
+      Chromium lane in front the rows meet ties at the editor's ends, all held inside by their element (6 per lane,
+      none outside), and the verdict fails a lane whose tie rows meet none. Not shown live: that no marker read reaches
+      a password field (`testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement`,
+      `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor`), and that an edge held outside confirms nothing (no row
+      met one: `testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed`).
+    - The bold row: in Safari the focus moves the bold, and the request, found again in the Markdown, selects the
+      other word and confirms (6 of 6). Not shown in Chromium, whose fields answer no attributed string, so the request
+      is `textNotFound` (`testARequestIsFoundAgainInTheTextTheFocusRendered`, `testTheSearchTextIsTheSameOnlyInItsUnits`).
+    - The rows with no range: no lane's field confirmed a marker selection without AXSelectedTextRange (0 of 189
+      Chrome, 366 Electron, 396 Safari rows), so the guard's closed range was never handed off live. That the route
+      hands off only the confirming read's range, and type_text then types nothing, is the unit tests'
+      (`testTheRouteHandsOffTheConfirmingReadsRangeOnly`, `testTheTypingGuardHoldsWhenNoRangeReadsBack`).
+    - The bare list row: Chrome and Safari select and confirm a bare item's end and the caret after it; Electron
+      answers `selectUnconfirmed` (its line there includes or omits the item's marker), never ok over a wrong
+      selection (tech-debt-tracker).
     Tests: `SelectTextReadbackTests` (the alignment, the plan, the walk and its bounds, the block-end rule, WebKit's
     list items, the read-back's rules, the one-unit block, the stand-ins, the editor's end a field follows, the privacy
     tests above), the judges in

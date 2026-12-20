@@ -3,7 +3,7 @@
 // EngineProtocol), answering from per-method handlers and recording what it was sent. No app is observed or driven.
 // `nativePipe()` is a stand-in for the trusted worker's `nodeRepl.nativePipe` over node:net, shaped as
 // src/repl-host/privileged-node-repl.mjs exposes it (createConnection → {write, on, off, end}).
-import {registerGestureWriter} from '../../src/repl-host/gesture-writer.mjs';
+import {registerGestureWriter} from '../../src/services/engine/gesture-writer.mjs';
 import {createConnection, createServer} from 'node:net';
 import {rmSync} from 'node:fs';
 

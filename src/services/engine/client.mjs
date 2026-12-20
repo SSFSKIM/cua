@@ -59,7 +59,7 @@
 // (the client's generation).
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {gestureWriter} from '../../repl-host/gesture-writer.mjs';
+import {gestureWriter} from './gesture-writer.mjs';
 import {isHeldInput} from './held-input.mjs';
 import {
   CLIENT_API_VERSION, FrameDecoder, SkyComputerUseError, SkyComputerUseTransportError, VENDOR_CODES, encodeFrame, serverError, validResponse,

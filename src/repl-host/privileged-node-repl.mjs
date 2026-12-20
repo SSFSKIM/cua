@@ -14,7 +14,7 @@
 // clean-room rewrite replaces this port before distribution.
 
 import { Buffer } from "node:buffer";
-import { registerGestureWriter } from "./gesture-writer.mjs";
+import { registerGestureWriter } from "../services/engine/gesture-writer.mjs";
 import {
   isPlainObject,
   makeRejectedThenable,

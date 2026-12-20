@@ -109,7 +109,8 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
   // that took its time would show.
   const timed = {get identity() { return client.identity; }, execute: async (method, args, options) => ({...await client.execute(method, args, options), engineMs: ENGINE_MS[method] ?? 7.25})};
   const service = createService({nodeRepl, client: timed});
-  const wrapper = createSkyService({loadVendor: async () => service, secrets: {read: async label => secrets[label]}, platform: 'darwin', cuaEngine: true});
+  const wrapper = createSkyService({loadVendor: async () => service, secrets: {read: async label => secrets[label]}, platform: 'darwin', cuaEngine: true,
+    setResponseMeta: nodeRepl.setResponseMeta});
   const saved = globalThis.nodeRepl;
   globalThis.nodeRepl = {rpc: async (name, request) => { assert.equal(name, 'sky'); return wrapper.handleRpc(request); }};
   let sky;
@@ -125,10 +126,11 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
 
 const appStates = engine => engine.executes().filter(p => p.method === 'get_app_state');
 
-test('setup answers the facade\'s mac target and its 11 methods; other methods and request types are refused as the vendor\'s service refuses them', async t => {
+test('setup answers the facade\'s mac target and its methods; other methods and request types are refused as the vendor\'s service refuses them', async t => {
   const {sky, service, engine} = await session(t);
   assert.equal(sky.target, 'mac');
-  assert.deepEqual(METHODS, ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text']);
+  assert.deepEqual(METHODS, ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text',
+    'modified_click', 'held_press_key']);
   assert.deepEqual(Object.keys(sky), ['target', ...METHODS]);
   await assert.rejects(service.handleRpc({type: 'execute', method: 'launch_app', args: [{app: 'x'}]}), {message: 'Sky runtime method is not available: launch_app'});
   await assert.rejects(service.handleRpc({type: 'drag_start'}), {message: 'Unsupported sky request type: drag_start'});
@@ -282,6 +284,124 @@ test('an element index becomes the lineage\'s token, every execute carrying its 
   assert.equal(meta['cua/activationJoin'], null, 'nor its join');
   assert.equal(meta['cua/pointUnconfirmed'], null);
   assert.equal(engine.executes().at(-1).args.element, undefined);
+});
+
+// #721: drive the advertised raw methods through the same facade, policy, client and wire as ordinary input.
+test('#721: modified clicks and held keys keep the approved app, lineage, exact gesture and input metadata', async t => {
+  const {getApp, sky, engine, meta, record} = await session(t, {handlers: {
+    'execute:modified_click': () => ({meta: INPUT_META}),
+    'execute:held_press_key': () => ({meta: {...INPUT_META, keyEffect: 'unconfirmed'}, note: 'Observe the result.'}),
+  }});
+  const {app} = await getApp('TextEdit');
+  const path = APPS.TextEdit.appPath;
+  const expect = async (action, method, args) => {
+    assert.equal(await action, undefined);
+    const sent = engine.executes().at(-1);
+    assert.deepEqual([sent.method, sent.args, sent.lineage], [method, {app: path, ...args}, 'L-TextEdit']);
+    assert.equal(record.elicitations.at(-1).meta.tool_params.app, APPS.TextEdit.bundleIdentifier);
+    assert.equal(meta['cua/approval'].answeredBy, 'memory');
+    assert.equal(meta['cua/inputRoute'], 3);
+    assert.deepEqual(meta['cua/actionInterval'], {startedAt: 1000, endedAt: 1042});
+  };
+  await expect(app.modifiedClick(2, {key: 'cmd+shift'}), 'modified_click', {element: 't2', key: 'cmd+shift'});
+  await expect(app.modifiedClick([4, 5], {key: 'ctrl+option', durationMs: 300, mouseButton: 'right'}), 'modified_click',
+    {x: 4, y: 5, key: 'ctrl+option', duration_ms: 300, mouse_button: 'right'});
+  await expect(app.modifiedClick(1, {durationMs: 1}), 'modified_click', {element: 't1', duration_ms: 1});
+  await expect(sky.modified_click({app: path, x: 2, y: 3, key: 'alt', click_count: 1, mouse_button: 2}), 'modified_click',
+    {x: 2, y: 3, key: 'alt', click_count: 1, mouse_button: 2});
+  await expect(app.holdKey('shift+a', {durationMs: 30000}), 'held_press_key', {key: 'shift+a', duration_ms: 30000});
+  assert.equal(meta['cua/keyEffect'], 'unconfirmed');
+  assert.deepEqual(record.items, ['Observe the result.']);
+  assert.equal(record.asked.length, 1, 'the app approval covers every method');
+  await assert.rejects(app.modifiedClick(9, {key: 'cmd'}), /invalid element ID/);
+  assert.equal(engine.executes().filter(p => p.method === 'modified_click').length, 4);
+});
+
+test('#721: a decline stops raw gestures, and a native refusal retains its input metadata', async t => {
+  const refused = await session(t, {answer: () => ({action: 'decline'})});
+  await assert.rejects(refused.sky.modified_click({app: 'TextEdit', x: 1, y: 2, key: 'cmd'}), /not approved/);
+  await assert.rejects(refused.sky.held_press_key({app: 'TextEdit', key: 'a', duration_ms: 1}), /not approved/);
+  assert.deepEqual(refused.engine.executes().map(p => p.method), ['resolve_app']);
+  const {getApp, meta} = await session(t, {handlers: {
+    'execute:held_press_key': () => { throw new EngineFailure(-10005, 'monitoring lost', 'heldInputUnavailable', {meta: {...INPUT_META, beforeInput: true}}); },
+    'execute:modified_click': () => { throw new EngineFailure(-10005, 'occupied', 'inputBusy'); },
+  }});
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(app.holdKey('a', {durationMs: 1}), /monitoring lost/);
+  assert.equal(meta['cua/errorName'], 'heldInputUnavailable');
+  assert.equal(meta['cua/beforeInput'], true);
+  await assert.rejects(app.modifiedClick(1, {key: 'cmd'}), /occupied/);
+  assert.equal(meta['cua/errorName'], 'inputBusy');
+  assert.equal(meta['cua/beforeInput'], null);
+});
+
+test('#721: malformed raw gestures never reach execute, even when another option alone would be valid', async t => {
+  const {sky, engine, getApp} = await session(t);
+  await getApp('TextEdit');
+  const app = APPS.TextEdit.appPath;
+  const click = {app, x: 2, y: 4};
+  const key = {app, key: 'a', duration_ms: 100};
+  const actions = () => engine.executes().filter(p => !['resolve_app', 'get_app_state'].includes(p.method));
+  for (const value of [0, -1, 1.5, 30001, null, true, '1', NaN, Infinity]) {
+    await assert.rejects(sky.modified_click({...click, key: 'cmd', duration_ms: value}), /duration/i);
+    await assert.rejects(sky.held_press_key({...key, duration_ms: value}), /duration/i);
+  }
+  for (const value of ['a', 'shift+a', 'cmd+super', 'option+alt', 'ctrl+', 'cmd++shift', ' cmd', 'ctrl cmd', '', null, 1]) {
+    await assert.rejects(sky.modified_click({...click, duration_ms: 100, key: value}), /modifier|key/i);
+  }
+  for (const value of ['shift', 'a b', 'a+b', 'cmd+super+a', 'a+', 'Caps_Lock', 'Shift_Lock', '', null, false,
+    'cmd+alt+Escape', 'shift+option+command+Escape', 'Escape+Alt_L+Super_R+ctrl', 'Meta_L+Alt_R+Escape']) {
+    await assert.rejects(sky.held_press_key({...key, key: value}), /modifier|key|force.quit/i);
+  }
+  for (const extra of [{mouse_button: null}, {mouse_button: false}, {mouse_button: 'fourth'}, {click_count: 2}, {click_count: true},
+    {element_index: 1}, {x: null}, {y: '4'}, {spikeRoute: 3}, {durationMs: 100}]) {
+    await assert.rejects(sky.modified_click({...click, key: 'cmd', ...extra}));
+  }
+  await assert.rejects(sky.modified_click(click));
+  await assert.rejects(sky.modified_click({app, key: 'cmd'}));
+  await assert.rejects(sky.held_press_key({app, key: 'a'}));
+  await assert.rejects(sky.held_press_key({...key, element_index: 1}));
+  await assert.rejects(sky.held_press_key(key, key));
+  assert.deepEqual(actions(), []);
+});
+
+test('#721: neither misspelled options nor an attempted overload silently send a different action', async t => {
+  const {sky, engine, getApp} = await session(t);
+  const {app} = await getApp('TextEdit');
+  const raw = {app: APPS.TextEdit.appPath};
+  for (const invoke of [
+    () => app.modifiedClick(1, {key: 'cmd', clickCount: 2}), () => app.modifiedClick(1, {key: 'cmd', duration_ms: 1}),
+    () => app.modifiedClick([2, 3, 4], {key: 'ctrl'}), () => app.holdKey('a', {durationMs: 1, key: 'b'}),
+    () => app.click(1, {key: 'cmd'}), () => app.click(1, {durationMs: 300}), () => app.pressKey('a', {durationMs: 300}),
+    () => sky.click({...raw, element_index: 1, key: 'cmd'}), () => sky.press_key({...raw, key: 'a', duration_ms: 300}),
+    () => sky.click({...raw, element_index: 1}, {key: 'cmd'}), () => sky.press_key({...raw, key: 'a'}, {durationMs: 1}),
+  ]) await assert.rejects(async () => invoke());
+  assert.deepEqual(engine.executes().filter(p => !['resolve_app', 'get_app_state'].includes(p.method)), []);
+});
+
+test('#721: missing facade methods, fallback services and older engines cannot downgrade a gesture', async t => {
+  const ordinary = [];
+  const old = bind_mac_app({click: x => ordinary.push(x), press_key: x => ordinary.push(x)}, 'Example');
+  await assert.rejects(async () => old.modifiedClick(1, {key: 'cmd'}));
+  await assert.rejects(async () => old.holdKey('a', {durationMs: 1}));
+  assert.deepEqual(ordinary, []);
+  for (const [platform, cuaEngine] of [['linux', true], ['darwin', false]]) {
+    const wrapper = createSkyService({platform, cuaEngine, loadVendor: async () => assert.fail('fallback must not be loaded')});
+    for (const method of ['modified_click', 'held_press_key']) {
+      await assert.rejects(wrapper.handleRpc({type: 'execute', method, args: [{app: 'Example', key: 'cmd', duration_ms: 1}]}), /not available|requires/i);
+    }
+  }
+  const fallback = createSkyService({platform: 'darwin', loadVendor: async () => ({handleRpc: request => ordinary.push(request)})});
+  for (const [method, input] of [['click', {element_index: 1, key: 'cmd'}], ['press_key', {key: 'a', duration_ms: 300}]]) {
+    await assert.rejects(fallback.handleRpc({type: 'execute', method, args: [{app: 'Example', ...input}]}));
+  }
+  assert.deepEqual(ordinary, []);
+  const {getApp, engine} = await session(t); // this engine only knows ordinary input
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(app.modifiedClick(1, {key: 'cmd'}), /Method not found/);
+  await assert.rejects(app.holdKey('a', {durationMs: 300}), /Method not found/);
+  assert.deepEqual(engine.executes().filter(p => !['resolve_app', 'get_app_state'].includes(p.method)).map(p => p.method),
+    ['modified_click', 'held_press_key']);
 });
 
 test('model code reaches the raw methods, but only the vendor\'s fields reach the engine: no spike switch, no stray key', async t => {

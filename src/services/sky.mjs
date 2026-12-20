@@ -61,6 +61,7 @@ import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
 import {errorNameOf} from './engine/error-names.mjs';
+import {checkGestureRequest, isHeldInput} from './engine/held-input.mjs';
 import {APPROVAL_META, createLinuxPolicy} from './engine/policy.mjs';
 import {readInterruption} from './engine/interruption.mjs';
 import {
@@ -243,6 +244,12 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   }
 
   async function delegate(request) {
+    // #721: neither a fallback engine nor Linux can honor a macOS gesture.
+    if ((platform !== 'darwin' || !cuaEngine) && request?.type === 'execute') {
+      const method = propertyKey(request.method);
+      if (isHeldInput(method)) throw new Error('Held input is not available without the native cua macOS engine');
+      if (platform === 'darwin') checkGestureRequest(method, request.args);
+    }
     const app = platform === 'linux' ? launchAppId(request) : null;
     if (app !== null) return launchLinuxApp(app, request);
     // by the key the service looks the method up by, so an array naming it is launch_app too

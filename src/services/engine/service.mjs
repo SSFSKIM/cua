@@ -2,7 +2,7 @@
 // #117): the module CUA_SKY_SERVICE names in place of @oai/sky's service, which the trusted wrapper src/services/sky.mjs
 // delegates to. It exports handleRpc, as the vendor's does, and answers the facade (src/cua-api) unchanged:
 //
-//   {type: 'setup'}                          -> {target: 'mac', methods: the 11 names}
+//   {type: 'setup'}                          -> {target: 'mac', methods: METHODS}
 //   {type: 'execute', method, args: [input]} -> what the vendor's method returns: list_apps its rows, get_app_state
 //                                               {app, screenshot: {url} | null, text}, every input method undefined
 //
@@ -126,6 +126,7 @@
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {createEngineClient} from './client.mjs';
+import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
@@ -133,18 +134,21 @@ import {SkyComputerUseError} from './protocol.mjs';
 import {screenshotUnavailable} from './render.mjs';
 import {viewOptions} from './view.mjs';
 
-export const METHODS = ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text'];
+export const METHODS = ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text',
+  'modified_click', 'held_press_key'];
 const APP_SCOPED = new Set(METHODS.filter(method => method !== 'list_apps'));
 // The vendor's input fields per input method beyond `app` and `element_index` (R/sky-behaviour.md §1, R/A-contract.md
-// §1.4), plus `concealed` on the methods the wrapper conceals (src/services/sky.mjs): all a request forwards. Model code
+// §1.4), plus cua's gesture verbs (#721) and `concealed` on the methods the wrapper conceals (src/services/sky.mjs). Model code
 // can call the raw methods with any keys, and the engine reads its spike switches from the same args: none is forwarded
 // (bd1136f1; hold 3's route A/B exception was removed with that A/B, ruling 1108).
 const FIELDS = {
   click: ['x', 'y', 'mouse_button', 'click_count'],
+  modified_click: ['x', 'y', 'mouse_button', 'click_count', 'key', 'duration_ms'],
   drag: ['from_x', 'from_y', 'to_x', 'to_y'],
   paste: ['text', 'format', 'concealed'],
   perform_secondary_action: ['action'],
   press_key: ['key'],
+  held_press_key: ['key', 'duration_ms'],
   scroll: ['direction', 'x', 'y', 'pages'],
   select_text: ['text', 'prefix', 'suffix', 'selection_type'],
   set_value: ['value', 'concealed'],
@@ -168,7 +172,7 @@ const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
 // cut off at its time budget, on press_key, type_text and paste, #582; a literal type_text into a focused element that
 // is not a text field, whose text could not be read back, #587; a select_text whose field reports no selection to read
 // back, #214), and its bound.
-const NOTED_METHODS = new Set(['paste', 'type_text', 'press_key', 'click', 'scroll', 'select_text']);
+const NOTED_METHODS = new Set(['paste', 'type_text', 'press_key', 'held_press_key', 'click', 'modified_click', 'scroll', 'select_text']);
 const NOTE_CHARS = 500;
 // The engine's optional input meta keys, carried under cua/<key> when it sends them (`paste`: the paste route's
 // value-free diagnostics, #187; `elementClick`: an element click's plan, the ladder's reason and the hit-test's answer,
@@ -368,9 +372,10 @@ export function createService({nodeRepl, client = null}) {
     return {app: target.appPath, screenshot, text, ...(outline ? {outline} : {}), ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
   }
 
-  // Every other app-scoped method: forwarded in the facade's shape (the vendor's fields only) with the resolved path, the
+  // Every other app-scoped method: forwarded in the facade's shape (the listed fields only) with the resolved path, the
   // element token for an element_index, and the lineage of the app's latest observation.
   async function act(method, input, target) {
+    if (isHeldInput(method)) checkGesture(method, input, FIELDS[method]);
     const index = input.element_index;
     const args = {app: input.app};
     for (const field of FIELDS[method]) if (Object.hasOwn(input, field)) args[field] = input[field];
@@ -399,8 +404,10 @@ export function createService({nodeRepl, client = null}) {
     return undefined;
   }
 
-  async function appScoped(method, raw, redo = false) {
+  async function appScoped(method, args, redo = false) {
     setMeta(PER_CALL);
+    checkGestureRequest(method, args);
+    const raw = Array.isArray(args) ? args[0] : undefined;
     const outputDirectory = method === 'get_app_state' ? screenshotDirectory() : null;
     let given = null;
     try {
@@ -410,7 +417,7 @@ export function createService({nodeRepl, client = null}) {
       });
     } catch (error) {
       if (error instanceof IdentityChanged) {
-        if (!redo) return appScoped(method, raw, true);
+        if (!redo) return appScoped(method, args, true);
         throw new Error(`Computer Use could not observe ${given}: the app it names changed during the call; retry`);
       }
       if (given !== null && error?.name === 'SkyComputerUseError' && error.errorName === 'runningApplicationNotFound') forget(given, identities.get(given));
@@ -434,7 +441,7 @@ export function createService({nodeRepl, client = null}) {
         const method = request.method;
         if (method === 'list_apps') return listApps();
         if (!APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
-        return appScoped(method, Array.isArray(request.args) ? request.args[0] : undefined);
+        return appScoped(method, request.args);
       }
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }

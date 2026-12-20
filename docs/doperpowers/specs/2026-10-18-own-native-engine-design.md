@@ -11383,7 +11383,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     outside stands, in a text read or a line comparison, for the field's own marker at that end, whose place it is
     (run 50567729408: with a field right after a Chromium editor, the markers Chromium makes at the editor's end, a
     line's or a paragraph's end and the selection read back there, take that field's element, so no end there built
-    and no line ending there compared). The route first shows the app orders markers so
+    and no line ending there compared). A line's bound before the field's start or past its end, by the order, bounds
+    the line at that end of the field: measured as none or all of the marker text and compared as that end, and never
+    read (run 50572997580: Chromium's last line of an editor another element follows ends in that element, so a start
+    on that line never confirmed). The route first shows the app orders markers so
     (the field's ends, asked end first, come back start first); where it does not, nothing but the ends is held
     inside and nothing is built (`miss: field`), so the range path runs. A text, length, walk, paragraph or line read
     takes no other marker; no read starts from the document (the route read the document's start before), and no step

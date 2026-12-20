@@ -604,19 +604,29 @@ final class FakeMarkerText {
   private var writtenMarkers: (CFTypeRef, CFTypeRef)?
   private var generation = 0
 
-  init(_ kind: Kind, field: [String], before: String = "Title") {
+  /// `after`: another element right after the field (a block past its last), outside it like block 0.
+  init(_ kind: Kind, field: [String], before: String = "Title", after: String? = nil) {
     self.kind = kind
-    blocks = ([before] + field).map { Array($0.utf16) }
+    blocks = ([before] + field + (after.map { [$0] } ?? [])).map { Array($0.utf16) }
+    trailing = after != nil
   }
+  let trailing: Bool
+  /// The field's last block.
+  var lastField: Int { blocks.count - 1 - (trailing ? 1 : 0) }
+  /// Chromium's last line of an editor that another element follows, as run 50572997580 read it: its end past the
+  /// editor's end (in the element after it), so neither the same place as the editor's end nor inside it.
+  var lastLineEndsPast = false
+  /// The calls that took a place in the element after the field (`after`).
+  private(set) var reachedAfter: [String] = []
 
   /// Classifications after which the field reads open again (nil: never): a flip to secure and back.
   var reopenAfter: Int?
   var closed: Bool { closeAfter.map { classified > $0 && reopenAfter.map { r in classified <= r } ?? true } ?? false }
   /// The field's AXValue: blocks broken by one line break (Chromium) or two (WebKit).
-  var value: String { blocks.dropFirst().map { String(utf16CodeUnits: $0, count: $0.count) }.joined(separator: kind == .chromium ? "\n" : "\n\n") }
+  var value: String { blocks[1...lastField].map { String(utf16CodeUnits: $0, count: $0.count) }.joined(separator: kind == .chromium ? "\n" : "\n\n") }
   /// The field's own marker text.
   var markerText: String { String(utf16CodeUnits: fieldUnits, count: fieldUnits.count) }
-  private var fieldUnits: [UInt16] { Array(allUnits[offset(Place(block: 1, offset: 0))...]) }
+  private var fieldUnits: [UInt16] { Array(allUnits[offset(Place(block: 1, offset: 0))..<offset(Place(block: lastField, offset: blocks[lastField].count))]) }
   private func listMarker(_ b: Int) -> [UInt16] { kind == .webkit ? listMarkers[b] ?? [] : [] }
   private var allUnits: [UInt16] { blocks.enumerated().flatMap { i, block -> [UInt16] in (kind == .webkit && i > 0 ? [0x0A] : []) + listMarker(i) + block } }
 
@@ -666,7 +676,7 @@ final class FakeMarkerText {
     return kind == .chromium ? Place(block: p.block - 1, offset: max(0, end - 1), lean: stepBackReadsNext ? 1 : 0) : Place(block: p.block - 1, offset: end)
   }
   /// The block a place's line and paragraph are read in.
-  private func readBlock(_ p: Place) -> Int { p.lean == 0 ? p.block : min(max(1, p.block + p.lean), blocks.count - 1) }
+  private func readBlock(_ p: Place) -> Int { p.lean == 0 ? p.block : min(max(1, p.block + p.lean), lastField) }
   func text(_ a: Place, _ b: Place) -> String {
     let (first, last) = offset(a) <= offset(b) ? (a, b) : (b, a)
     let (x, y) = (textStart(first), offset(last))
@@ -675,7 +685,7 @@ final class FakeMarkerText {
 
   // Markers: "m|block|offset|generation" strings, ranges two-marker arrays.
   func marker(_ p: Place, own: Bool = false) -> CFTypeRef {
-    let p = endMarkersBeyond && !own && !p.beyond && p.block == blocks.count - 1 && p.offset == blocks[p.block].count
+    let p = endMarkersBeyond && !own && !p.beyond && p.block == lastField && p.offset == blocks[p.block].count
       ? Place(block: p.block, offset: p.offset, deep: p.deep, lean: p.lean, beyond: true) : p
     return "m|\(p.block)|\(p.offset)|\(generation)\(p.deep ? "|deep" : "")\(p.lean > 0 ? "|next" : p.lean < 0 ? "|before" : "")\(p.beyond ? "|beyond" : "")"
       as CFString
@@ -708,6 +718,12 @@ final class FakeMarkerText {
     if !justClassified { askedUnclassified += 1 }
     justClassified = false
   }
+  private func pastField(_ value: CFTypeRef?) -> Bool {
+    guard trailing, let value else { return false }
+    if let p = place(value) { return p.block > lastField }
+    if let (a, b) = ends(value) { return a.block > lastField || b.block > lastField }
+    return false
+  }
   private func beyond(_ value: CFTypeRef?) -> Bool {
     guard let value else { return false }
     if let p = place(value) { return p.beyond }
@@ -725,10 +741,11 @@ final class FakeMarkerText {
     let answer = answer(name, parameter)
     if before(parameter) || before(answer) { reachedBefore.append(name) }
     if beyond(parameter) { reachedBeyond.append(name) }
+    if pastField(parameter) { reachedAfter.append(name) }
     return answer
   }
   private func answer(_ name: String, _ parameter: CFTypeRef) -> CFTypeRef? {
-    let fieldEnd = Place(block: blocks.count - 1, offset: blocks[blocks.count - 1].count)
+    let fieldEnd = Place(block: lastField, offset: blocks[lastField].count)
     switch name {
     case "AXTextMarkerRangeForUIElement": return [marker(Place(block: 1, offset: 0)), marker(fieldEnd, own: true)] as CFArray
     case "AXStringForTextMarkerRange": return ends(parameter).map { text($0.0, $0.1) as CFString }
@@ -741,7 +758,9 @@ final class FakeMarkerText {
     case "AXParagraphTextMarkerRangeForTextMarker", "AXLineTextMarkerRangeForTextMarker":
       guard name == "AXLineTextMarkerRangeForTextMarker" || paragraphs, let p = place(parameter) else { return nil }
       let b = readBlock(p)
-      return [marker(Place(block: b, offset: 0)), marker(Place(block: b, offset: blocks[b].count))] as CFArray
+      let past = name == "AXLineTextMarkerRangeForTextMarker" && lastLineEndsPast && trailing && b == lastField
+      return [marker(Place(block: b, offset: 0)), marker(past ? Place(block: b + 1, offset: min(1, blocks[b + 1].count)) : Place(block: b, offset: blocks[b].count))]
+        as CFArray
     case "AXNextLineEndTextMarkerForTextMarker":
       guard lineEnds, let p = place(parameter) else { return nil }
       let b = readBlock(p)
@@ -788,9 +807,9 @@ final class FakeMarkerText {
              parameterized: { [self] in parameterized($0, $1) }, batch: { [self] names in
                if names.contains(where: { !classifyingAttributes.contains($0) }) { classified += 1 }
                return batch(names)
-             }, symbols: Self.symbols, contains: { element in
+             }, symbols: Self.symbols, contains: { [self] element in
                guard CFGetTypeID(element) == CFStringGetTypeID(), let block = Int((element as! String).dropFirst(3)) else { return false }
-               return block >= 1
+               return block >= 1 && block <= lastField
              })
   }
 }
@@ -1380,14 +1399,20 @@ extension SelectTextReadbackTests {
       (mini, "11", "1.00", .text, Place(block: 2, offset: 0), Place(block: 2, offset: 2)),
       (mini, "111.00", "", .text, Place(block: 2, offset: 0), Place(block: 2, offset: 6)),
     ]
-    for row in rows {
-      let fake = FakeMarkerText(.chromium, field: row.field)
-      fake.endMarkersBeyond = true
-      let at = "\(row.text.debugDescription) (\(row.type)) in \(row.field)"
-      let outcome = try route(fake, row.text, suffix: row.suffix, type: row.type)
-      XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
-      XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [row.start, row.end], at)
-      XCTAssertEqual(fake.reachedBeyond.filter { !positionOnly.contains($0) }, [], at)
+    // Its markers there take the next element's (`endMarkersBeyond`); or that element follows it in the document, and
+    // the editor's last line ends past its end, in that element (run 50572997580, `lastLineEndsPast`).
+    for past in [false, true] {
+      for row in rows {
+        let fake = FakeMarkerText(.chromium, field: row.field, after: past ? "velvet harbor" : nil)
+        fake.endMarkersBeyond = !past
+        fake.lastLineEndsPast = past
+        let at = "\(row.text.debugDescription) (\(row.type)) in \(row.field)\(past ? ", its last line ending past it" : "")"
+        let outcome = try route(fake, row.text, suffix: row.suffix, type: row.type)
+        XCTAssertEqual(check(outcome), .confirmed, "\(at): \(String(describing: record(outcome)))")
+        XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [row.start, row.end], at)
+        XCTAssertEqual(fake.reachedBeyond.filter { !positionOnly.contains($0) }, [], at)
+        XCTAssertEqual(fake.reachedAfter.filter { !positionOnly.contains($0) }, [], at)
+      }
     }
     // A selection read back past the field's last unit is read on the field's own last line: a caret asked after a
     // block that a blank paragraph follows is not confirmed there.

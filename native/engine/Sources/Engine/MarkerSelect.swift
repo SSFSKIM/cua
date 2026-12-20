@@ -265,6 +265,17 @@ final class MarkerField {
     let read = CFEqual(start, a) && CFEqual(end, b) ? range : symbols.create(start, end)
     return try read.flatMap { plainText(try self.read("AXStringForTextMarkerRange", $0)) }
   }
+  /// The field's end `marker` is at or past by the order alone: at its place (`endPlace`), or strictly before the start
+  /// or after the end. A line's start or end there bounds the line at that end of the field (run 50572997580: Chromium's
+  /// last line of an editor ends past the editor's end, so it was never measured or compared).
+  func atOrPast(_ marker: CFTypeRef) throws -> FieldEnd? {
+    if let place = try endPlace(marker) { return place }
+    switch try side(marker) {
+    case .before: return .start
+    case .after: return .end
+    case .inside, .unknown: return nil
+    }
+  }
   /// `marker` where it lies inside the field, the field's own end where it is at that end's place, else nil.
   private func held(_ marker: CFTypeRef) throws -> CFTypeRef? {
     if try inside(marker) { return marker }
@@ -314,7 +325,13 @@ final class MarkerField {
     if let ends, let place = try endPlace(marker), try !inside(marker) { return try onLine(place == .start ? ends.start : ends.end, line) }
     guard let own = try lineRange(marker), let a = symbols.start(own), let b = symbols.end(own),
           let c = symbols.start(line), let d = symbols.end(line) else { return false }
-    return try samePlace(a, c) == true && samePlace(b, d) == true
+    // Two line bounds are the same where they are the same place, or both at or past the same end of the field.
+    func same(_ x: CFTypeRef, _ y: CFTypeRef) throws -> Bool {
+      if try samePlace(x, y) == true { return true }
+      guard let place = try atOrPast(x) else { return false }
+      return try atOrPast(y) == place
+    }
+    return try same(a, c) && same(b, d)
   }
 }
 
@@ -542,6 +559,13 @@ final class MarkerLocator {
     return try field.text(from: fieldStart, to: marker)?.utf16.count
   }
 
+  /// A line's bound's offset in the field: its `fieldOffset`, or none or all of the marker text where it lies before the
+  /// field's start or past its end (`MarkerField.atOrPast`): the line runs to that end of the field.
+  func boundOffset(_ marker: CFTypeRef) throws -> Int? {
+    if let offset = try fieldOffset(marker) { return offset }
+    return try field.atOrPast(marker).map { $0 == .start ? 0 : count }
+  }
+
   /// Index `i`'s marker placed against the field, and inside it its offset from the field's start; a probe that gives no
   /// marker, or one placed nowhere, counts as after.
   private func probe(_ i: Int) throws -> Probe {
@@ -697,7 +721,7 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   // each, so never the line across a break.
   func holds(_ line: CFTypeRef?, _ k: Int) throws -> Bool {
     guard let line, let a = field.symbols.start(line), let b = field.symbols.end(line),
-          let from = try locator.fieldOffset(a), let to = try locator.fieldOffset(b) else { return false }
+          let from = try locator.boundOffset(a), let to = try locator.boundOffset(b) else { return false }
     return from <= k && k < to
   }
   // The edge right before the unit at `k`: beside a break or an object, that unit's start in its own block, the first

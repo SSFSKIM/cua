@@ -447,17 +447,31 @@ final class HeldInputTests: XCTestCase {
     }
   }
 
-  func testStopDuringHoldAndAtCompletionReleasesOriginalOnce() {
-    let stops: [(Run) -> Void] = [{ $0.interrupted = true }, { $0.deadline = 90 }, { $0.connected = false },
+  func testStopDuringHoldAndAtCompletionReleasesOriginalOnce() throws {
+    let stops: [(Run) -> Void] = [{ $0.interrupted = true }, { $0.deadline = $0.now }, { $0.connected = false },
                                   { $0.monitoring = false }, { $0.front = false }, { $0.incarnation = 6 }]
     for stop in stops {
       for at in [90.0, 300.0] {
-        let run = Run()
-        run.tick = { [unowned run] in if run.now >= at { stop(run) } }
-        XCTAssertThrowsError(try run.deliver())
-        XCTAssertEqual(run.events, run.incarnation == 5 ? ["flags", "down", "up", "restore"] : ["flags", "down"])
-        XCTAssertLessThanOrEqual(run.now - at, 25)
-        XCTAssertNoThrow(try run.gate.withRequest(exclusive: false) {})
+        for key in [true, false] {
+          let run = Run()
+          var fired: Double?
+          run.afterPost = { [unowned run] event in
+            guard event == "down" else { return }
+            let due = run.now + at
+            run.tick = { [unowned run] in
+              if fired == nil, run.now >= due { fired = run.now; stop(run) }
+            }
+          }
+          XCTAssertThrowsError(try run.deliver(key: key))
+          let down = try XCTUnwrap(run.events.firstIndex(of: "down"))
+          let stopped = try XCTUnwrap(fired)
+          XCTAssertEqual(stopped, run.times[down] + at, "measure the race from down, not flags")
+          let sent = key ? ["flags", "down"] : ["down"]
+          let cleanup = key ? ["up", "restore"] : ["up"]
+          XCTAssertEqual(run.events, run.incarnation == 5 ? sent + cleanup : sent)
+          XCTAssertLessThanOrEqual(run.now - stopped, 25)
+          XCTAssertNoThrow(try run.gate.withRequest(exclusive: false) {})
+        }
       }
     }
   }

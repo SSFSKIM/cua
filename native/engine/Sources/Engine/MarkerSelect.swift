@@ -115,6 +115,8 @@ final class MarkerField {
   private(set) var ordering = false
   private var insideKnown: [CFTypeRef] = []
   private var outsideKnown: [(marker: CFTypeRef, side: Side)] = []
+  /// Markers the order put at one of the field's ends' place, inside or outside by their element (`endPlace`).
+  private var tiedKnown: [(marker: CFTypeRef, end: FieldEnd)] = []
   /// Markers at the same place as one of the field's ends by the order, held inside or outside by their element
   /// (`side`): the record's `ties`.
   private(set) var ties = (inside: 0, outside: 0)
@@ -200,6 +202,7 @@ final class MarkerField {
   /// end's place is inside only where its own element (AXUIElementForTextMarker) lies in the field: a leaf of the
   /// editor's first or last text, never another element's end or start.
   enum Side { case before, inside, after, unknown }
+  enum FieldEnd { case start, end }
   func side(_ marker: CFTypeRef) throws -> Side {
     if let ends, CFEqual(marker, ends.start) || CFEqual(marker, ends.end) { return .inside }
     if insideKnown.contains(where: { CFEqual($0, marker) }) { return .inside }
@@ -222,14 +225,14 @@ final class MarkerField {
       case false?: break
       }
     }
-    if tie { return try heldByElement(marker, outside: .before) }
+    if tie { tiedKnown.append((marker, .start)); return try heldByElement(marker, outside: .before) }
     switch try atOrBefore(marker, ends.end) {
     case nil: return .unknown
     case false?: return .after
     case true?:
       switch try atOrBefore(ends.end, marker) {
       case nil: return .unknown
-      case true?: return try heldByElement(marker, outside: .after)
+      case true?: tiedKnown.append((marker, .end)); return try heldByElement(marker, outside: .after)
       case false?: insideKnown.append(marker); return .inside
       }
     }
@@ -243,10 +246,30 @@ final class MarkerField {
   }
   /// Whether `marker` lies inside the field (`side`).
   func inside(_ marker: CFTypeRef) throws -> Bool { try side(marker) == .inside }
-  /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise.
+  /// The field's end whose place `marker` is at by the order alone (one of the ends, or a tie with one, inside or
+  /// outside by its element), else nil: a place, read by order only, so a marker held outside is told apart by it with
+  /// no other read (Chromium's markers at a field's end, a line's or a paragraph's, take the next element's start for
+  /// their element: run 50567729408).
+  func endPlace(_ marker: CFTypeRef) throws -> FieldEnd? {
+    guard let ends else { return nil }
+    if CFEqual(marker, ends.start) { return .start }
+    if CFEqual(marker, ends.end) { return .end }
+    _ = try side(marker)
+    return tiedKnown.first { CFEqual($0.marker, marker) }?.end
+  }
+  /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise. An end
+  /// at one of the field's ends' place that its element holds outside is read as that end, the field's own marker, which
+  /// is the same place (a selection read back at a Chromium editor's end that a field follows: run 50567729408).
   func text(_ range: CFTypeRef) throws -> String? {
-    guard let a = symbols.start(range), let b = symbols.end(range), try inside(a), try inside(b) else { return nil }
-    return plainText(try read("AXStringForTextMarkerRange", range))
+    guard let a = symbols.start(range), let b = symbols.end(range), let start = try held(a), let end = try held(b) else { return nil }
+    let read = CFEqual(start, a) && CFEqual(end, b) ? range : symbols.create(start, end)
+    return try read.flatMap { plainText(try self.read("AXStringForTextMarkerRange", $0)) }
+  }
+  /// `marker` where it lies inside the field, the field's own end where it is at that end's place, else nil.
+  private func held(_ marker: CFTypeRef) throws -> CFTypeRef? {
+    if try inside(marker) { return marker }
+    guard let ends, let place = try endPlace(marker) else { return nil }
+    return place == .start ? ends.start : ends.end
   }
   /// The text from one marker to another, "" for the same marker.
   func text(from a: CFTypeRef, to b: CFTypeRef) throws -> String? {
@@ -277,14 +300,18 @@ final class MarkerField {
   /// has no length (AXLengthForTextMarkerRange); nil when that cannot be read, or either lies outside the field.
   func samePlace(_ a: CFTypeRef, _ b: CFTypeRef) throws -> Bool? {
     if CFEqual(a, b) { return true }
+    if let place = try endPlace(a), try endPlace(b) == place { return true }
     guard try inside(a), try inside(b), let between = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)),
           let length = try read("AXLengthForTextMarkerRange", between), CFGetTypeID(length) == CFNumberGetTypeID() else { return nil }
     return (length as! NSNumber).intValue == 0
   }
 
   /// Whether `marker` lies on the line `line` is (by position: the line ranges' starts and ends the same places, never
-  /// their text, so two lines that read alike are told apart).
+  /// their text, so two lines that read alike are told apart). A marker at an end's place that its element holds
+  /// outside lies before the field's first unit or past its last, where the field's own end marker is: it is read on
+  /// that marker's line (its own line is never read: it may be another element's).
   func onLine(_ marker: CFTypeRef, _ line: CFTypeRef) throws -> Bool {
+    if let ends, let place = try endPlace(marker), try !inside(marker) { return try onLine(place == .start ? ends.start : ends.end, line) }
     guard let own = try lineRange(marker), let a = symbols.start(own), let b = symbols.end(own),
           let c = symbols.start(line), let d = symbols.end(line) else { return false }
     return try samePlace(a, c) == true && samePlace(b, d) == true
@@ -390,6 +417,8 @@ struct MarkerPlan: Equatable {
   var leadingBreaks = false
   /// The match begins at the source's start.
   var startAtSourceStart = false
+  /// The match ends at the source's end: an end after its last unit at the marker text's end is the field's own end.
+  var endAtSourceEnd = false
 
   /// The marker text the selection holds.
   var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
@@ -460,7 +489,7 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
                     endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end),
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
                     beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
-                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0)
+                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0, endAtSourceEnd: e == v.count)
 }
 
 // MARK: the build: the field's own markers at the plan's offsets
@@ -507,6 +536,9 @@ final class MarkerLocator {
   /// the field (`MarkerField.text` reads no range that leaves it).
   func fieldOffset(_ marker: CFTypeRef) throws -> Int? {
     if CFEqual(marker, fieldStart) { return 0 }
+    // At an end's place by the order (zero units from it), the marker text up to it is none or all of it: read with no
+    // text, so a marker there that another element holds is measured too (a line's end at the field's end).
+    if let place = try field.endPlace(marker) { return place == .start ? 0 : count }
     return try field.text(from: fieldStart, to: marker)?.utf16.count
   }
 
@@ -674,10 +706,11 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     if atBreak, k > 0 {
       for standIn in standIns(k - unitBefore(k), atOffsetFirst: true) {
         guard let inside = try standIn() else { continue }
-        if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k {
+        if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k,
+           try field.inside(end) {
           return (end, .paragraphEnd)
         }
-        if let end = try field.nextLineEnd(inside), try locator.fieldOffset(end) == k { return (end, .lineEnd) }
+        if let end = try field.nextLineEnd(inside), try locator.fieldOffset(end) == k, try field.inside(end) { return (end, .lineEnd) }
       }
     }
     if uncounted { return nil }
@@ -687,7 +720,11 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     : plan.start == 0 && plan.startAtSourceStart ? (locator.fieldStart, .field) : try before(plan.start, beside: plan.startBeside)
   let endBuilt: (marker: CFTypeRef, kind: MarkerEdgeKind)?
   if plan.endAfter {
-    endBuilt = try after(plan.end, atBreak: plan.endBeside, uncounted: plan.endAtUncountedBreak)
+    // At the field's end, its own end marker: Chromium's markers made there (a paragraph's or line's end, a step on)
+    // are at the place of the next element's start, and their element is that one's (run 50567729408: the end of an
+    // editor a password field follows never built).
+    endBuilt = plan.end >= m.count && plan.endAtSourceEnd ? (locator.fieldEnd, .field)
+      : try after(plan.end, atBreak: plan.endBeside, uncounted: plan.endAtUncountedBreak)
   } else {
     endBuilt = plan.end >= m.count ? (locator.fieldEnd, .field) : try before(plan.end, beside: plan.endBeside)
   }

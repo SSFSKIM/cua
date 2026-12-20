@@ -28,9 +28,13 @@ Keep the production changes independent of probes. Architecture review for O; fo
 | Child | Base | Artifact | Status |
 | --- | --- | --- | --- |
 | O | c72858f25 | #724 / #369 | Design |
-| P | c72858f25 | #256 | Synthetic comparison |
-| D | c72858f25 | #725 | Bounded lookup |
+| P | c72858f25 | [Synthetic comparison](https://github.com/SSFSKIM/cua/blob/e20a6f09bc2656689a2b2562a8976439ecba7f16/docs/doperpowers/ledgers/2026-12-20-paste-restore-256.md) (#256) | Complete: discard rolling quiet |
+| D | c72858f25 | #725 (bounded lookup only) | Implemented; independent review fixes through `89c29ac36` |
 
 ## Outcomes & Retrospective
 
-Pending the child evidence and integration check.
+P: a callback cannot identify the target reader. With the same average clipboard exposure, waiting relative to reads missed more synthetic insertions than a constant wait after the effect check (72 vs 66 of 240 paired cases, 441 vs 396 of 1,440 independent cases). Neither guarantees correct delivery. No timing policy change; #256 remains open. X2 still requires evidence of restoration, independent of delivery.
+
+D: a facade timeout alone leaves the worker draining the RPC. Even a separate socket using ordinary `execute` can keep the engine's input gate occupied. Use a deadline-only `discoverApps` on an isolated connection; a missing method contributes a partial error rather than falling back to ordinary input admission. This bounds the wait for the native list, not the browser, an OS call already in progress, or an explicit `listApps()`.
+
+O and the final integration check are pending.

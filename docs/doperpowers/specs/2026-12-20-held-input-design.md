@@ -1,0 +1,33 @@
+# Modifier clicks and bounded presses on macOS (#721)
+
+## Purpose
+
+An agent can extend a selection with Shift-click, open a link with Command-click, or hold a key or button for a specified time, without borrowing the person's keyboard or handing an outstanding down event to another call. Ordinary actions keep their existing behavior. This extends the input and intervention contract in `2026-10-18-own-native-engine-design.md` (#117), not the browser, Linux or fallback runtimes.
+
+## Progress
+
+- [x] 2026-12-20: owner chose modifier clicks and long mouse and key presses, with refusal on an unverifiable point.
+- [ ] Architecture review, implementation, hosted receiver proof and whole-branch review.
+
+## Architecture & Binding Commitments
+
+- `app.click(target, {key?, durationMs?, ...})` keeps the existing point or element target. `key` is a nonempty `+`-joined set of Command, Shift, Option and Control modifiers (support `cmd`, `shift`, `alt`/`option`, `ctrl`). `app.pressKey(key, {durationMs})` holds exactly one ordinary key with its optional modifiers. Duration is an integer 1–30,000 ms, constrained also by the request deadline. No timed sequences, multi-click holds, duplicate modifiers or held system force-quit chord (including aliases and supersets). Reject invalid values, never drop or coerce into an ordinary operation. No exposed down/up state.
+- The trusted macOS service carries `key` and `duration_ms` for click, `duration_ms` for press_key, under the same app approval, target lineage and input policy, including raw callers. Use distinct **execute method names** `modified_click` and `held_press_key` on the engine wire only. Normalize them to the ordinary method for the common native prologue and preserve the requirement for the enhanced arguments. An old engine must never receive an enhanced request as an ordinary click or key; reject unsupported backends before any input. Validate at the trusted service and native boundary. Ordinary requests keep their wire shape.
+- A modified click must post the requested flags with the pointer pair, not press physical modifiers, invoke an accessibility action, or fall back to a plain click. Resolve a recorded point or element to an unambiguous window, serving process and fresh matching hit immediately before down. Reject stale geometry, unsupported menus, unknown identity and ambiguous targets. Do not bring a window forward to make this work. Preserve ordinary background delivery and repair safeguards wherever the route can support the whole gesture; otherwise refuse before down. Keep existing focus, intervention, lock and forbidden-target checks. Timed gestures require working input detection.
+- **Ownership:** admit the gesture exclusively against competing input before effects, until release and restoration finish; concurrent ordinary calls need not serialize with one another. Refuse a conflict before it posts, not after a queue drains onto changed state. An individual down commits a release obligation owned by the engine, never the JS caller. Prepare its matching up before posting. Bind the pair to the same process incarnation and, for mouse, the same window, point, button, flags and event number. Never route an up to a new occupant of the PID or a newly focused app. Restore current session flags after a key. No blocking accessibility work or activation-lock acquisition may delay release while down.
+- **Stopping:** before down and in short bounded intervals until up, observe the monotonic hold bound, request expiry, person intervention (including #723 coverage loss), destination lifetime and peer disconnect. A stop prevents further downs; always attempt the matching release once for a surviving original destination, before reporting partial effects or releasing ownership. Normal completion, errors, orderly shutdown and disconnect share that rule. A void post cannot promise delivery; no promise across a process kill. Never resend on uncertainty. `end_task` retains its quiescence contract: no successful completion with a remaining down. A closing connection must be observable during the hold, not via the next synchronous frame read. Do not infer a task end from an unrelated turn, install Stop hooks, or claim that cancelling an MCP message stops a running cell.
+
+### Architectural notes (provisional)
+
+A distinct method protects against an older serviceable engine silently ignoring a new field. A re-check only at connection setup is insufficient after reconnects. `Server.serve` normally reads EOF after dispatch; nonconsuming socket checks can detect a lost peer without stealing the next request. Use `processStartMicros` rather than a PID alone. The usual pointer routes may accept an unknown hit and some choose the owner before hit recovery. Do not put a long sleep inside an ordinary activation hold. Short-lived activation safeguards are not a long-press lease. Prefer a proven frontmost route over weakening any of these guards.
+
+## Acceptance & Verification
+
+- `ci-gate` on the committed branch: service and Swift checks pass. Exercise facade through trusted dispatch including a legacy engine and invalid requests: enhanced requests become the distinct operation or fail with no ordinary post. Old calls remain byte-compatible. Cover both target forms, unsupported backends, stale and ambiguous hits, invalid key/duration and force-quit variants, and input monitoring off.
+- With a deterministic clock, event recorder, two clients and a socket pair, interrupt before and during down, invalidate monitoring, expire the deadline, lose the peer, change focus, recycle the target PID and race normal completion. Observe no competing posts in the held interval; either no down or one matching release attempt to the original surviving owner, no transfer to a replacement, correct effects and flags, and subsequent input usable. Include task-end quiescence and orderly shutdown.
+- Hosted macOS only: drive a controlled receiver via the public app methods. Its own event log must see a Command or Shift click with the requested flags, both an element and a recorded coordinate target, and a timed mouse and key down/up with elapsed time at least the requested hold (within scheduler tolerance). Check ordinary input immediately afterwards, no unexpected foreground switch and refusal on an unverifiable point. Record the reproducible invocation and run evidence before shipping. No real user's desktop is a fixture.
+- One independent architectural review, then `doperpowers:review-code` high on the complete change. Receiver evidence, not just the event builder, decides supported routes.
+
+## Outcomes & Retrospective
+
+Pending.

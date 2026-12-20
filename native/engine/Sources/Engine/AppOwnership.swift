@@ -44,44 +44,72 @@ final class AppOwnership: @unchecked Sendable {
   private let lock = NSLock()
   private var sequence: UInt64 = 0
   private var changes: [pid_t: Change] = [:]
-  private var active: [pid_t: (id: UInt64, path: String?)] = [:]
+  private var active: [pid_t: (id: UInt64, path: String?, passive: Bool)] = [:]
   private var opening: [String: UInt64] = [:]
   private var uncertain: Set<String> = []
 
   // Non-owning references: a cancelled watch can still be inside a repair, and
   // the timer or close can already be in a release. Drain the same generation,
   // not whatever its connection holds by the time cancellation reaches it.
+  enum IdleKind { case activation, repair, menuRepair }
   private struct Idle {
     weak var object: AnyObject?
     let process: AppProcess
+    let target: AppProcess
     let owner: Int
+    let kind: IdleKind
     let drain: () -> Void
   }
   private var idle: [Idle] = []
 
-  func park(_ object: AnyObject, process: AppProcess, request: AppRequest, drain: @escaping () -> Void) {
+  func park(_ object: AnyObject, process: AppProcess, request: AppRequest, kind: IdleKind, drain: @escaping () -> Void) {
     let refused = lock.withLock {
       idle.removeAll { $0.object == nil || ($0.object === object && $0.process == process) }
-      if let current = active[process.pid], current.id != request.id { return true }
+      if let current = active[process.pid], current.id != request.id, !(kind == .menuRepair && current.passive) { return true }
       if let change = changes[process.pid], change.sequence > request.id { return true }
-      idle.append(Idle(object: object, process: process, owner: request.owner, drain: drain))
+      idle.append(Idle(object: object, process: process, target: request.target?.process ?? process,
+                       owner: request.owner, kind: kind, drain: drain))
       return false
     }
     if refused { drain() }
   }
 
-  func drain(_ process: AppProcess, owner: Int) {
-    let pending = lock.withLock {
-      var drains: [() -> Void] = []
+  // Remember a foreign lease even if a timer or close wins its release during
+  // the read and its weak entry is gone by the time we discover the helper.
+  func parkedActivations(except owner: Int) -> [AppProcess: AppProcess] {
+    lock.withLock {
+      var leases: [AppProcess: AppProcess] = [:]
+      for hold in idle where hold.kind == .activation && hold.owner != owner && hold.object != nil {
+        leases[hold.process] = hold.target
+      }
+      return leases
+    }
+  }
+
+  // A menu press can take the front *during* a peer's passive settle (#683).
+  // Keep its guard registered at both ends. Before a write (including an idle
+  // deactivation), close admission to new guards and join existing samples first.
+  func drain(_ process: AppProcess, request: AppRequest, mutating: Bool = false) -> Bool {
+    var repairs: [() -> Void] = []
+    var releases: [() -> Void] = []
+    lock.withLock {
+      guard active[process.pid]?.id == request.id else { return }
+      let foreign: (Idle) -> Bool = { $0.process.pid == process.pid && ($0.owner != request.owner || $0.process != process) }
+      if mutating || idle.contains(where: { foreign($0) && $0.kind == .activation && $0.object != nil }) {
+        active[process.pid]?.passive = false
+      }
+      let passive = active[process.pid]?.passive == true
       idle.removeAll {
         if $0.object == nil { return true }
-        guard $0.process.pid == process.pid, $0.owner != owner || $0.process != process else { return false }
-        drains.append($0.drain)
+        guard foreign($0) else { return false }
+        if $0.kind == .menuRepair && passive && $0.process == process { return false }
+        if $0.kind == .activation { releases.append($0.drain) } else { repairs.append($0.drain) }
         return true
       }
-      return drains
     }
-    for drain in pending { drain() }
+    for repair in repairs { repair() }
+    for release in releases { release() }
+    return !releases.isEmpty
   }
 
   /// Called on this connection's serial queue. Never overwrite a different
@@ -134,7 +162,7 @@ final class AppOwnership: @unchecked Sendable {
         }
       }
       if !request.observing, let previous = request.proof?.processes[pid], previous != process { throw peerChanged }
-      active[pid] = (request.id, path)
+      active[pid] = (request.id, path, request.observing)
       return floor > 0
     }
   }
@@ -197,6 +225,9 @@ final class AppRequest: @unchecked Sendable {
   private(set) var processes: [pid_t: AppProcess] = [:]
   private(set) var proof: ObservationProof?
   private(set) var handoff = false
+  private var leasesBeforeRead: [AppProcess: AppProcess] = [:]
+  private var lateRelease = false
+  private var observedProcesses: [pid_t: AppProcess]?
   var requiresSettle: Bool { handoff || target.map { connection.peerSettle.contains($0.key) } == true }
   private(set) var changed = Set<pid_t>()
   private var effects = Set<String>()
@@ -244,6 +275,17 @@ final class AppRequest: @unchecked Sendable {
       }
     }
     try claim(identity, path: path)
+    if observing {
+      leasesBeforeRead = registry.parkedActivations(except: owner)
+      // A delivered read can name an earlier panel, not prove it is still
+      // present. Drain only a live matching lease, before settle can cache
+      // any tree. Only helpers actually read again enter the new receipt.
+      if let previous = lineage?.proof, previous.processes[pid] == identity {
+        for (helper, app) in leasesBeforeRead where app == identity && previous.processes[helper.pid] == helper && read(helper.pid) == helper {
+          try claim(helper, path: processPath(helper.pid).map(launchKey))
+        }
+      }
+    }
     if let launch, launch.posted {
       guard launch.path == path else { throw peerChanged }
       launch.bound = true
@@ -265,7 +307,7 @@ final class AppRequest: @unchecked Sendable {
       return
     }
     let path = processPath(pid).map(launchKey)
-    try claim(process, path: path)
+    try claim(process, path: path, duringRead: observing)
   }
 
   @discardableResult
@@ -314,18 +356,30 @@ final class AppRequest: @unchecked Sendable {
     }
   }
 
-  private func claim(_ process: AppProcess, path: String?) throws {
+  private func claim(_ process: AppProcess, path: String?, duringRead: Bool = false) throws {
     let foreign = try registry.claim(process, path: path, request: self)
     processes[process.pid] = process
     handoff = handoff || foreign
-    registry.drain(process, owner: owner)
+    let released = registry.drain(process, request: self, mutating: launch?.posted == true)
+    if observing && (released || leasesBeforeRead[process] != nil) {
+      // The release may have run on a close/timer thread, without this
+      // request's effect recorder. Do not let an older receipt survive it.
+      registry.requireHandoff([target?.process ?? process, process], on: connection)
+      handoff = true
+      if duringRead { lateRelease = true }
+    }
     web.beginUse(process, connection: owner)
     try validate()
   }
 
-  func park(_ object: AnyObject, pid: pid_t, drain: @escaping () -> Void) {
+  func willEnable(_ pid: pid_t) {
+    guard observing, let process = processes[pid] else { return }
+    _ = registry.drain(process, request: self, mutating: true)
+  }
+
+  func park(_ object: AnyObject, pid: pid_t, kind: AppOwnership.IdleKind = .activation, drain: @escaping () -> Void) {
     guard let process = processes[pid] ?? read(pid) else { drain(); return }
-    registry.park(object, process: process, request: self, drain: drain)
+    registry.park(object, process: process, request: self, kind: kind, drain: drain)
   }
 
   func lifetime(_ pids: Set<pid_t>) -> () -> Bool {
@@ -390,13 +444,14 @@ final class AppRequest: @unchecked Sendable {
 }
 
 extension AppRequest {
-  func observed(app: ResolvedApp, lineage: Lineage, settled: Bool) throws {
+  func observed(app: ResolvedApp, lineage: Lineage, settled: Bool, helpers: Set<pid_t>? = nil) throws {
     if handoff {
-      // A first encounter with a shared helper may be late in the walk. It
-      // cannot retroactively settle the caret; arm the next read instead.
-      guard settled else { connection.peerSettle.insert(app.key); throw peerChanged }
+      // Drain all helpers in one pass before refusing. Even an earlier settle
+      // of the primary cannot vouch for a read spanning a helper's release.
+      guard settled && !lateRelease else { connection.peerSettle.insert(app.key); throw peerChanged }
       lineage.screenshot = nil
     }
+    if let helpers { observedProcesses = processes.filter { $0.key == app.pid || helpers.contains($0.key) } }
     connection.peerSettle.remove(app.key)
   }
 
@@ -406,7 +461,7 @@ extension AppRequest {
           let revision = response.result["revision"] as? Int, lineage.revision == revision else { return result }
     var wire = response.result
     if handoff { wire["handoff"] = true }
-    let receipt = ObservationProof(revision: revision, sequence: sequence, processes: processes)
+    let receipt = ObservationProof(revision: revision, sequence: sequence, processes: observedProcesses ?? processes)
     return PendingResponse(result: wire, onEncoded: response.onEncoded, onWritten: { [weak lineage] in
       guard let lineage, lineage.revision == revision else { return }
       lineage.proof = receipt

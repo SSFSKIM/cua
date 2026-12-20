@@ -1542,7 +1542,9 @@ final class AfterActionWatch: @unchecked Sendable {
     if let request = AppRequest.current {
       let pids: Set<pid_t> = [pid, appPid, user.pid]
       stillRunning = request.lifetime(pids)
-      for pid in pids { request.park(self, pid: pid) { [weak self] in self?.cancel() } }
+      for pid in pids {
+        request.park(self, pid: pid, kind: afterMenuPress ? .menuRepair : .repair) { [weak self] in self?.cancel() }
+      }
     }
     next()
   }
@@ -1750,8 +1752,8 @@ final class AfterActionWatches: @unchecked Sendable {
 /// The after-action watches of connections that have closed (#237). A client's close (end_task closes the session's
 /// connection) does not end its connection's live watch: the watch runs to its natural end under its own rules (the
 /// repair window, the person's input, a third app in front, a refused re-activation), so a raise that comes after the
-/// client has gone is still repaired, and the next request that acts or observes, on any connection, ends it first
-/// (Methods.swift `execute`): a later client's work is never answered by an earlier client's watch. The registry holds
+/// client has gone is still repaired. The next request on any connection applies the same cancellation rule as on a
+/// live connection (Methods.swift `execute`): only a menu guard can outlast an observation. The registry holds
 /// the watches until then, and lets go of them when the watch ends; the closed connection's other state is gone already.
 /// An engine shutting down ends them all (Server.swift `stopAndExit`).
 final class ClosedConnectionWatches: @unchecked Sendable {
@@ -1770,15 +1772,15 @@ final class ClosedConnectionWatches: @unchecked Sendable {
     if !live { drop(key) }
   }
 
-  /// Ends every closed connection's watch, each waiting out its sample in progress: no repair of theirs starts once this
-  /// returns, whichever drain took them.
-  func cancelAll() {
+  /// Join closed connections' watches too. An observation leaves menu guards
+  /// registered until their own end, the same as on an open connection.
+  func cancelAll(observing: Bool = false) {
     draining.withLock {
       let all = lock.withLock { () -> [AfterActionWatches] in
-        defer { held = [:] }
+        defer { if !observing { held = [:] } }
         return Array(held.values)
       }
-      for watches in all { watches.cancel() }
+      for watches in all { watches.cancel(observing: observing) }
     }
   }
 

@@ -59,6 +59,7 @@
 // (the client's generation).
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {gestureWriter} from '../../repl-host/gesture-writer.mjs';
 import {isHeldInput} from './held-input.mjs';
 import {
   CLIENT_API_VERSION, FrameDecoder, SkyComputerUseError, SkyComputerUseTransportError, VENDOR_CODES, encodeFrame, serverError, validResponse,
@@ -196,7 +197,8 @@ class Connection {
   call(method, params, waitMs, {optional = false} = {}) {
     if (this.closed) return Promise.reject(new SkyComputerUseTransportError('cua engine connection is closed'));
     const gesture = method === 'execute' && isHeldInput(params.method);
-    if (gesture && typeof this.pipe.writeGesture !== 'function')
+    const writeGesture = gesture && gestureWriter(this.pipe);
+    if (gesture && !writeGesture)
       return Promise.reject(new SkyComputerUseTransportError('cua engine: modified clicks and held keys require the cua REPL host'));
     const id = this.nextId++;
     let bytes;
@@ -211,7 +213,7 @@ class Connection {
       const waiter = {resolve, reject, timer};
       this.pending.set(id, waiter);
       try {
-        if (gesture) waiter.acknowledge = this.pipe.writeGesture(bytes);
+        if (writeGesture) waiter.acknowledge = writeGesture(bytes);
         else this.pipe.write(bytes);
       } catch (error) {
         clearTimeout(timer);

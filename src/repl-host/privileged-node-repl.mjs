@@ -14,6 +14,7 @@
 // clean-room rewrite replaces this port before distribution.
 
 import { Buffer } from "node:buffer";
+import { registerGestureWriter } from "./gesture-writer.mjs";
 import {
   isPlainObject,
   makeRejectedThenable,
@@ -256,11 +257,8 @@ function createNativePipeBridge({ execContext, send }) {
         });
         if (gesture) return () => send({ type: "gesture_answered", id });
       }
-      return Object.freeze({
+      const pipe = Object.freeze({
         write(data) { write(data, false); },
-        // Only the trusted engine client sees this bridge. Its acknowledgement goes to the supervisor
-        // after the engine's matching response, independently of the relay's write completion.
-        writeGesture(data) { return write(data, true); },
         on(event, listener) {
           if (event !== "data" && event !== "close" && event !== "error") {
             throw new Error(`unsupported native pipe event: ${String(event)}`);
@@ -292,6 +290,7 @@ function createNativePipeBridge({ execContext, send }) {
           );
         },
       });
+      return registerGestureWriter(pipe, data => write(data, true));
     },
   });
 

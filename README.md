@@ -381,6 +381,10 @@ sent, then get fresh app state and decide again. Listing apps is not a fresh obs
 that may contain a secret. Ordinary actions on unrelated apps can proceed; gesture and clipboard safeguards
 still apply. Older engines do not provide this handoff check.
 
+A panel can take keys in a different process from its window. When the engine cannot establish which process
+has keyboard focus, it refuses to guess. On a Mac where `cua doctor` reports `_AXUIElementGetActualPid` unavailable,
+this can also block key input into ordinary focused controls. Do not send the key to the underlying app instead.
+
 **Modifier clicks and long presses.** In an already-frontmost macOS app, use
 `await app.modifiedClick(index, {key: "cmd"})` for a Command-click, or
 `await app.modifiedClick([x, y], {key: "shift", durationMs: 300})` to hold a Shift-click at a point from the

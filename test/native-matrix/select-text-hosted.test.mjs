@@ -192,7 +192,7 @@ test('the high review\'s rows: the edge editor, the reflowing editor, the passwo
   assert.ok(PAGE.indexOf('id="pw" type="password"') < PAGE.indexOf('id="pmMount"') && PAGE.indexOf('id="pmMount"') < PAGE.indexOf('id="ce"'));
   assert.ok(PAGE.includes('aria-label="Edge editor"') && PAGE.includes('aria-label="Reflow editor"'));
   assert.ok(EDGE_HTML.startsWith('<p><br></p>') && EDGE_HTML.endsWith('<p>Z</p><p><br></p>'), 'blank paragraphs first and last, a one-character block before the last');
-  assert.ok(EDGE_HTML.includes('<li>2 of 3</li>'));
+  assert.ok(EDGE_HTML.includes('<li><p>2 of 3</p></li>'));
   // The render moves a block break: Chromium's marker text (no unit per block break) reads the same both ways.
   const text = html => html.replace(/<[^>]+>/g, '');
   assert.equal(text(REFLOW_HTML), text(REFLOWED_HTML));
@@ -219,6 +219,10 @@ test('the high review\'s rows: the edge editor, the reflowing editor, the passwo
   assert.match(judge([reflow({answer: {ok: true, meta: {selectReadback: {route: 'markers', check: 'confirmed'}}}})]).failures.join('\n'),
     /reflow\/refocused rep 0 answered ok \(wrong\) where the request is gone once focused/);
   assert.match(judge([reflow({dom: rendered(0)})]).failures.join('\n'), /the page did not render the editor anew/);
+  // A selection at the expected places of text the focus rendered anew is not the request.
+  const sameSpot = reflow({answer: {ok: true, meta: {}}, dom: {serial: {text: 'one\u2029 twothree', start: 4, end: 13, inside: true}, reflowed: 1}});
+  assert.equal(serialExpected(sameSpot).start, 4);
+  assert.equal(selectionVerdict(sameSpot), 'wrong');
 
   // No answer of any engine quotes the password field.
   assert.equal(quotesPassword({ok: true, meta: {}}), false);

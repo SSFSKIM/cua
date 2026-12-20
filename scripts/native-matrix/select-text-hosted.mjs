@@ -275,11 +275,12 @@ export function serialExpected(row) {
   if (type === 'cursor_after') return {start: at.location + at.length, end: at.location + at.length};
   return {start: at.location, end: at.location + at.length};
 }
-// A rich editor's row by the serial form: 'right' when the DOM selection's ends are exactly the expected ones.
+// A rich editor's row by the serial form: 'right' when the DOM selection's ends are exactly the expected ones in the
+// same text (#715's high review: an editor its focus rendered anew holds other text at the same places).
 export function serialVerdict(row) {
   const expected = serialExpected(row), sel = row.dom?.serial;
   if (!expected || !sel) return 'unread';
-  return sel.inside && sel.start === expected.start && sel.end === expected.end ? 'right' : 'wrong';
+  return sel.inside && sel.text === row.domBefore.serial.text && sel.start === expected.start && sel.end === expected.end ? 'right' : 'wrong';
 }
 // Whether the target holds exactly what the row asked: the text, or a caret right before or after it, at the occurrence
 // its prefix and suffix place (NBSP read as a space, as Chrome's accessibility value may show it); a rich editor's by

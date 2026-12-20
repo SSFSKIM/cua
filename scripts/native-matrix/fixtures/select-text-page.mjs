@@ -41,7 +41,7 @@ export const SECURE_VALUE = 'open sesame words';
 // whose item text begins with its own number; and an editor whose focus handler renders its blocks anew, moving a block
 // break so that Chromium's marker text (no unit per block break) reads the same before and after.
 export const PASSWORD_VALUE = 'hunter2 swordfish';
-export const EDGE_HTML = '<p><br></p><p>Hello there</p><ol><li>1 of 3</li><li>2 of 3</li></ol><p>alpha</p><p>Z</p><p><br></p>';
+export const EDGE_HTML = '<p><br></p><p>Hello there</p><ol><li><p>1 of 3</p></li><li><p>2 of 3</p></li></ol><p>alpha</p><p>Z</p><p><br></p>';
 export const REFLOW_HTML = '<p>one two</p><p>three</p>';
 export const REFLOWED_HTML = '<p>one</p><p> twothree</p>';
 

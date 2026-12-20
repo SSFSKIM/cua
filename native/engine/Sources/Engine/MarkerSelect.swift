@@ -333,10 +333,6 @@ struct MarkerPlan: Equatable {
   var beforeObject: Bool
   /// The field's marker text.
   var marker: [UInt16]
-  /// The unit after an edge that lies right before one (the start, or an end at a break) ends its block with a break
-  /// the marker text has no unit for (Chromium): the edge's line is read one step back from past it.
-  var startUnitEndsBlock = false
-  var endUnitEndsBlock = false
   /// The source shows breaks before its first text unit that the marker text has no unit for (a blank paragraph at a
   /// Chromium field's start): offset 0 is then both the field's start, in the blank paragraph, and its first text's, so
   /// the field's start marker holds only a start the match itself puts at the source's start (the high review of
@@ -405,13 +401,6 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
   let requested = v[s..<e].filter { !isGapUnit($0) }
   let selected = (start..<end).filter { k in !isGapUnit(m[k]) && !alignment.passed.contains { $0.contains(k) } }.map { m[$0] }
   guard requested.count == selected.count, zip(requested, selected).allSatisfy({ markerSame($0, $1) }) else { return nil }
-  // The text unit an edge's line is read from (`buildMarkers`), when the source shows more breaks right after it than
-  // the marker text does (a Chromium block's end, before the next block or a blank paragraph, whose hard break the
-  // marker text may show: the high review of 3a745f14..3eb958a7): a step past it can be the next block's start.
-  func unit(_ units: [UInt16], _ k: Int) -> Int { k + 1 < units.count && UTF16.isLeadSurrogate(units[k]) && UTF16.isTrailSurrogate(units[k + 1]) ? 2 : 1 }
-  func breaks(_ units: [UInt16], from k: Int) -> Int { var n = 0; while gap(units, k + n) { n += 1 }; return n }
-  func endsBlock(source i: Int, marker k: Int) -> Bool { breaks(v, from: i + unit(v, i)) > breaks(m, from: k + unit(m, k)) }
-  let following = (e..<v.count).first { map[$0] != nil }
   let firstText = map.firstIndex { $0 != nil } ?? 0
   let leadingBreaks = firstText > 0 && !(0..<(map[firstText] ?? 0)).contains { isGapUnit(m[$0]) }
   let startBeside = s == 0 || gap(v, s) || gap(v, s - 1) || start == 0 || gap(m, start) || gap(m, start - 1)
@@ -421,8 +410,6 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
                     endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end),
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
                     beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
-                    startUnitEndsBlock: !startAfter && endsBlock(source: s, marker: start),
-                    endUnitEndsBlock: !endAfter && following.map { endsBlock(source: $0, marker: end) } ?? false,
                     leadingBreaks: leadingBreaks, startAtSourceStart: s == 0)
 }
 
@@ -606,16 +593,26 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   let field = locator.field, m = plan.marker
   func unitAt(_ k: Int) -> Int { k + 1 < m.count && UTF16.isLeadSurrogate(m[k]) && UTF16.isTrailSurrogate(m[k + 1]) ? 2 : 1 }
   func unitBefore(_ k: Int) -> Int { k >= 2 && UTF16.isTrailSurrogate(m[k - 1]) && UTF16.isLeadSurrogate(m[k - 2]) ? 2 : 1 }
-  func before(_ k: Int) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
+  // The start of the unit at `k` in that unit's own block: one step back from past it. Where a block's end and the
+  // next block's start are zero units apart (Chromium), the marker at an offset can be either, and a step past a block's
+  // only unit can be the next block's start; one step back from past the unit is neither (run 50559675030: a start built
+  // at the block before read back on that block's line). And no marker holds a WebKit list item's first character.
+  func unitStart(_ k: Int) throws -> CFTypeRef? {
+    guard k < m.count, let after = try locator.reach(k + unitAt(k)) else { return nil }
+    return try field.previous(after)
+  }
+  // The edge right before the unit at `k`: beside a break or an object, that unit's start in its own block; elsewhere
+  // the marker at its offset.
+  func before(_ k: Int, beside: Bool) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
     // Offset 0 past blank paragraphs the marker text does not count is the first text's start, one step back from past
     // its first unit, never the field's own start, which lies in the blank paragraph.
     if k == 0, !plan.leadingBreaks { return (locator.fieldStart, .field) }
+    if beside || k == 0, let back = try unitStart(k) { return (back, .stepBack) }
     if k > 0, let at = try locator.at(k) { return (at, .located) }
-    guard k < m.count, let after = try locator.reach(k + unitAt(k)), let back = try field.previous(after) else { return nil }
-    return (back, .stepBack)
+    return try unitStart(k).map { ($0, .stepBack) }
   }
   func after(_ k: Int, atBreak: Bool, uncounted: Bool) throws -> (marker: CFTypeRef, kind: MarkerEdgeKind)? {
-    if atBreak, k > 0, let inside = try before(k - unitBefore(k))?.marker {
+    if atBreak, k > 0, let inside = try unitStart(k - unitBefore(k)) {
       if let paragraph = try field.paragraphRange(inside), let end = field.symbols.end(paragraph), try locator.fieldOffset(end) == k {
         return (end, .paragraphEnd)
       }
@@ -625,12 +622,12 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
     return try locator.reach(k).map { ($0, .located) }
   }
   let startBuilt = plan.startAfter ? try after(plan.start, atBreak: true, uncounted: plan.startAtUncountedBreak)
-    : plan.start == 0 && plan.startAtSourceStart ? (locator.fieldStart, .field) : try before(plan.start)
+    : plan.start == 0 && plan.startAtSourceStart ? (locator.fieldStart, .field) : try before(plan.start, beside: plan.startBeside)
   let endBuilt: (marker: CFTypeRef, kind: MarkerEdgeKind)?
   if plan.endAfter {
     endBuilt = try after(plan.end, atBreak: plan.endBeside, uncounted: plan.endAtUncountedBreak)
   } else {
-    endBuilt = plan.end >= m.count ? (locator.fieldEnd, .field) : try before(plan.end)
+    endBuilt = plan.end >= m.count ? (locator.fieldEnd, .field) : try before(plan.end, beside: plan.endBeside)
   }
   guard let startBuilt else { miss = .start; return nil }
   guard let endBuilt else { miss = .end; return nil }
@@ -639,24 +636,19 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   // found at its offset or stepped back to (run 50523488017: a start at an item's first character never built).
   guard text == plan.wanted || text == plan.listed else { miss = .text(built: text.utf16.count, wanted: plan.wanted.utf16.count); return nil }
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
-  // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side.
+  // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side, each
+  // read from that unit's start in its own block (`unitStart`).
   func line(_ reference: CFTypeRef?) throws -> CFTypeRef? { try reference.flatMap { try field.lineRange($0) } }
-  // Past the unit at `k`, or, where that unit ends its block at an uncounted break, one step back from there (past it
-  // is the next block's start).
-  func past(_ k: Int, endsBlock: Bool) throws -> CFTypeRef? {
-    guard let past = try locator.reach(min(m.count, k + unitAt(k))) else { return nil }
-    return endsBlock ? try field.previous(past) : past
-  }
   var startLine: CFTypeRef?, endLine: CFTypeRef?
   // An edge that is the field's own start or end reads its own line: a blank paragraph there is where it lies, past a
   // break the marker text may not count (the high review of 3a745f14..3eb958a7).
   if plan.startBeside {
     startLine = try line(startBuilt.kind == .field ? startBuilt.marker
-      : plan.startAfter ? try before(plan.start - unitBefore(plan.start))?.marker : try past(plan.start, endsBlock: plan.startUnitEndsBlock))
+      : try unitStart(plan.startAfter ? plan.start - unitBefore(plan.start) : plan.start))
   }
   if plan.endBeside {
     endLine = try line(endBuilt.kind == .field ? endBuilt.marker
-      : plan.endAfter ? try before(plan.end - unitBefore(plan.end))?.marker : try past(plan.end, endsBlock: plan.endUnitEndsBlock))
+      : try unitStart(plan.endAfter ? plan.end - unitBefore(plan.end) : plan.end))
   }
   return BuiltMarkers(start: startBuilt.marker, end: endBuilt.marker, range: range, text: text, startLine: startLine, endLine: endLine,
                       startKind: startBuilt.kind, endKind: endBuilt.kind)

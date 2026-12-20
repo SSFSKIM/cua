@@ -312,6 +312,18 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertTrue(plain.calls.contains { $0.hasPrefix("marker") })
   }
 
+  func testAPasswordFieldNeverReachesTheMarkerPath() {
+    // Condition 2: a field that reads as a password field at the snapshot takes #414's length path, which asks no marker
+    // and no range-space text.
+    let f = field(caret: "no new", end: true)
+    f.secureAfterRoleReads = 0
+    let (_, record) = type("XQ", into: f)
+    XCTAssertEqual(record["secure"] as? Bool, true, "\(record)")
+    XCTAssertFalse(f.calls.contains { $0.hasPrefix("marker") }, "\(f.calls)")
+    XCTAssertFalse(f.calls.contains("ranged"), "\(f.calls)")
+    XCTAssertNil(record["markers"])
+  }
+
   func testAFieldThatTurnsSecureMidPlacementIsAskedNothingMoreAndTypedNothing() throws {
     // Condition 4: the field turns into a password field before any of the placement's marker calls in turn; the
     // read-back's classification before that call finds it, no marker call follows, and nothing is typed.

@@ -11412,7 +11412,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
 - Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
   WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
   selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
-  0.4.22, plugin 0.33.29. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  0.4.23, plugin 0.33.30. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
   `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
   `rangeBecause`, `unbuilt`, `replanned` and `changedAfter`), `macos/typing.md`.
   - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's

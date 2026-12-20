@@ -255,6 +255,7 @@ final class AppRequest: @unchecked Sendable {
 
   func admit(_ app: ResolvedApp) throws {
     target = app
+    if !observing, lineageID?.isEmpty == true { throw EngineError.invalidArguments("lineage must not be empty") }
     if !observing, let resolvedProcess, app.process?.resolutionID != resolvedProcess { throw peerChanged }
     let path = launchKey(app.appPath)
     guard let pid = app.pid else {

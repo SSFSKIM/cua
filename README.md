@@ -370,6 +370,16 @@ change at the next session): `{"<bundle id>": 3}` keeps the app in the backgroun
 (`backgroundClickRefused`, nothing sent) where they cannot land there, and `{"<bundle id>": 4}` brings it forward for
 every click the engine synthesizes. Any other value stops the engine at start. `cua doctor`'s `engine` row lists both.
 
+**Modifier clicks and long presses.** In an already-frontmost macOS app, use
+`await app.modifiedClick(index, {key: "cmd"})` for a Command-click, or
+`await app.modifiedClick([x, y], {key: "shift", durationMs: 300})` to hold a Shift-click at a point from the
+latest screenshot. `await app.holdKey("space", {durationMs: 300})` holds one key. Use `cmd`, `shift`,
+`option` or `ctrl`, joined with `+` for a combination. A hold takes 1–30,000 whole milliseconds within the
+remaining request budget and requires Input Monitoring. These operations require cua's own macOS host and engine.
+They do not raise a window, substitute an ordinary click for an unverified target, or leave a key down for a later
+call to release. If interrupted, the target may already have acted: check its state before deciding what to do next.
+Do not pass these options to `click` or `pressKey`: older versions can ignore them and send ordinary input.
+
 **Screenshot size.** Claude Code shows any image over 2000 pixels a side smaller, and the model API resizes one over
 its budget of visual tokens, and neither tells the model which size it answers in. So the engine (from 0.4.8) captures
 a window larger than that smaller, its aspect kept, and coordinates are always the pixels of the screenshot the agent was

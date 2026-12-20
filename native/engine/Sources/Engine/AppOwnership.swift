@@ -5,6 +5,9 @@ struct AppProcess: Hashable, Sendable {
   let pid: pid_t
   let start: Int64
 
+  // Pass as text to keep the complete start time across JSON implementations.
+  var resolutionID: String { "\(pid):\(start)" }
+
   static func read(_ pid: pid_t) -> AppProcess? {
     processStartMicros(pid: pid).map { AppProcess(pid: pid, start: $0) }
   }
@@ -189,6 +192,7 @@ final class AppRequest: @unchecked Sendable {
   private(set) var veto: EngineError?
   private let revision: Int?
   private let lineageID: String?
+  private let resolvedProcess: String?
   private(set) var target: ResolvedApp?
   private(set) var processes: [pid_t: AppProcess] = [:]
   private(set) var proof: ObservationProof?
@@ -211,11 +215,13 @@ final class AppRequest: @unchecked Sendable {
     self.connection = connection
     observing = params["method"] as? String == "get_app_state"
     lineageID = params["lineage"] as? String
+    resolvedProcess = params["resolvedProcess"] as? String
     revision = numberArg(params["observedRevision"]).flatMap { Int(exactly: $0) }
   }
 
   func admit(_ app: ResolvedApp) throws {
     target = app
+    if !observing, let resolvedProcess, app.process?.resolutionID != resolvedProcess { throw peerChanged }
     let path = launchKey(app.appPath)
     guard let pid = app.pid else {
       if observing { launch = try LaunchClaim(path, id: id, registry: registry) }

@@ -42,7 +42,7 @@ const run = (args, env) => spawnSync(bin, args, {env: engineEnv(env), encoding: 
 test('ping answers the server API version, the source\'s engine version and, unbundled, the build "unbundled"', {skip}, async t => {
   const {wire} = await engine(t);
   assert.deepEqual(await wire.result('ping', {clientApiVersion: API_VERSION}),
-    {serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
+    {appOwnership: 1, serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
   const refused = await wire.call('ping', {clientApiVersion: 'cua-engine-0'});
   assert.equal(refused.error.code, -10013);
   assert.equal(refused.error.errorName, 'incompatibleClientVersion');
@@ -273,6 +273,7 @@ test('list_apps lists running regular apps in the facade\'s row shape; resolve_a
   assert.equal(byId.bundleIdentifier, 'com.apple.finder');
   assert.equal(byId.isRunning, true);
   assert.equal(typeof byId.pid, 'number');
+  assert.match(byId.resolvedProcess, new RegExp(`^${byId.pid}:[0-9]+$`));
   assert.match(byId.appPath, /\/Finder\.app$/);
   assert.equal(typeof byId.displayName, 'string');
   assert.deepEqual((await wire.execute('resolve_app', {app: byId.displayName})).result, byId);

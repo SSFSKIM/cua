@@ -452,7 +452,9 @@ final class Engine: @unchecked Sendable {
     case "resolve_app":
       let app = try target ?? resolveApp(args)  // resolved once, above, for the menu span's decision too
       apps.recordUse(app)
-      return app.wire
+      var result = app.wire
+      result["resolvedProcess"] = app.process?.resolutionID ?? "unavailable"
+      return result
     case "get_app_state": return try getAppState(args, context)
     case "click": return try click(args, context)
     case "press_key": return try pressKey(args, context)

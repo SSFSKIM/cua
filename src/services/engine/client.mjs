@@ -472,8 +472,9 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     get identity() { return identity; },
     connect,
     // `execute {method, args, deadlineUnixMilliseconds, lineage?, observedRevision?}` -> {result, engineMs}.
-    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, observedRevision, suspend = true} = {}) {
+    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, observedRevision, resolvedProcess, suspend = true} = {}) {
       const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {}),
+        ...(resolvedProcess !== undefined && identity?.appOwnership === 1 ? {resolvedProcess} : {}),
         ...(lineage && identity?.appOwnership === 1 && observedRevision !== undefined ? {observedRevision} : {})});
       return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
         screenshot: method === 'get_app_state' && args?.includeScreenshot === true}));

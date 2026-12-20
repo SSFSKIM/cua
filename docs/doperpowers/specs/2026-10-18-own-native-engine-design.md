@@ -11444,6 +11444,62 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     placement's read from the start.
   Date/Author: 2026-12-19, cursor235's builder for #716.
 
+- Decision (#732, 2026-12-20; found by #715's final high review and reproduced there in pure Swift probes, neither seen
+  live; fixed on main ahead of #715, engine 0.4.24, plugin 0.33.31): **every check `select_text` makes of what the
+  field did compares UTF-16 units, and a field whose text changed between the search and the write is refused before
+  anything is written.** `TextSelection.swift` (`sameUnits`, `selectionCheck`, `selectUnconfirmed`'s excerpt,
+  `selectionSearchTextHeld`, `selectTextChanged`).
+  - Gap 1, the read-back's comparison. `selectionCheck` compared the marker text (after `singleBreaks`) and
+    AXSelectedText with the match's text by Swift's `!=`, which is canonical equivalence: "K" and U+212A KELVIN SIGN,
+    or "é" and "e\u{301}", are one text there. The search (`uniqueMatch`, NSString's default options) is canonical too
+    and answers the value's own units at the match, while the repeat guard (`shiftCouldRepeat`) searches those units
+    literally. So in Safari's rich text "Z", "KK!" with one K the Kelvin sign, "K" after a line break was found at 3,
+    WebKit's write landed a unit late on the other K, the guard saw no repeat, and the read-back confirmed the other K
+    by its marker text; type_text then replaced it. On main since #214 merged as #717 (3a745f145, 2026-12-19; the
+    comparison came in with c24709824 on #214's branch); before #214 `select_text` read nothing back.
+  - Gap 2, offsets planned before the focus. `select_text` finds the request in the text read before the field's focus
+    (so a refusal posts nothing to the field) and writes those offsets after it. A field that rewrites its text when it
+    takes focus (a plain input decomposing "éAA" into "e\u{301}AA") moves the request: "A" after "A", planned at 2, is
+    at 3 after it, and 2 is the first A. The write and the read-back both used 2, so the read-back read "A" where it was
+    written and confirmed the first A. Planned before the focus since the M2a engine (885d7d8ee, 2026-10-21), whose
+    write selected the wrong text with no read-back; confirmed by the read-back since 3a745f145.
+  - The fix. One rule, `sameUnits` (`utf16.elementsEqual`), for the read-back's marker text and AXSelectedText;
+    `singleBreaks` still collapses only runs of breaks, and `selectUnconfirmed` shows the marker text wherever the field
+    gives one (main showed AXSelectedText where the two were canonically equal, other units). After the focus and
+    #359's settle, before the in-flight check and the write, the field's value is read again through #405's
+    `classifiedRead` (one batch with the role and subrole; a field closed there ends as `selectTextSecure` with nothing
+    of it kept) and compared unit for unit with the value the match was planned in; a failed read, no text or any
+    difference answers `selectTextChanged` (`selectUnconfirmed`, "Nothing was selected: …"), nothing written. A
+    Markdown match's offsets and the range-space placement (`placedMatch`) count in that same value, so the one
+    comparison covers them. The added read is that classified batch alone: no attributed, parameterized or marker
+    read is added (ruling 1708's conditions untouched).
+  - Decision: fail closed, not search again. A search again would need nothing unguarded (`selectionSearchText` and
+    `placedMatch` would run again on their guarded reads), so the choice is on safety. (1) A field just seen changing
+    its text may still be changing it (a page formatting on focus); a plan made from that second read is written
+    against a third that nothing compares, where refusing never plans against text seen moving. (2) Planning again
+    repeats the plan's whole path between the focus and the write (the Markdown read, the placement and its break
+    refusals, the shift guard's value and offset), where one stale input kept by mistake confirms wrong text, the
+    failure this ticket is about. (3) The cost is bounded: a field already focused (the usual case after a click)
+    reads the same text; a field that changes on focus is refused once, keeps the focus, and a retry plans against its
+    text then; and main's read-back already answered `selectUnconfirmed` for most such changes (the planned offsets
+    read other text), which the refusal now gives before the write, naming its cause. Stated cost: a field whose text
+    keeps changing (a text area receiving output) is refused on every call, even where the change lies past the match
+    and main wrote and confirmed it; the answer names the keys fallback (logged). #715's marker route may match again after the
+    focus, under this entry's comparison rule.
+  - Not changed: the search's matching. `uniqueMatch` stays NSString's canonical search (Swift's `==` for its prefix
+    and suffix), so a request finds canonically equal text (a request in NFC finds a field's NFD text, as file names
+    can hold accented letters and Hangul) and uniqueness counts canonical occurrences; it answers the value's own
+    units, which every later check compares literally. No documentation change: `macos/typing.md` already says
+    `selectText` succeeds only once the field reports exactly the requested text selected, else `selectUnconfirmed`.
+  - Proof: `SelectTextUnicodeTests` (3 tests): the Kelvin case in both orders through main's `textMatch`,
+    `shiftCouldRepeat` and `selectionCheck`, AXSelectedText, a decomposed letter, a marker with breaks, the excerpt;
+    the field rewriting "éAA" on focus (the planned offset, the read-back alone confirming the first A, the read after
+    the focus refusing it, any change refusing); that read's classification (one batch with the role and subrole, a
+    password field and an unreadable role thrown as `selectTextSecure`, a failed batch refusing). With main's logic
+    (main's `!=`, and the plan taken as held after the focus) 16 assertions fail across the three; with `sameUnits` as
+    Swift's `==`, 7 (both gaps); with the fix, none.
+  Date/Author: 2026-12-20, cursor235's builder for #732.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

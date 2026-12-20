@@ -1,0 +1,401 @@
+import XCTest
+@testable import Engine
+
+// #719: type_text's read-back in Safari's rich text past its first block, its selection placed in its value's units by
+// the field's own text markers (MarkerSelect.swift `markerSelectionOffsets`, TypeReadbackPlacement.swift
+// `readbackMarkerPlacement`, TypeReadback.swift's snapshot), under ruling 1708's four conditions and the coordinator's
+// fifth: no concealed request takes the marker path. The placement runs on WebKit's units as #716's probe read them
+// (run 50520748852: its value two breaks per block, its range and marker text one, its marker text a list item's
+// marker and U+FFFC for an image that its value shows nothing for); the read-back runs whole over a fake Safari field.
+
+/// A fake Safari rich text: a document of tokens, each with what its value, its marker text and its range show of it,
+/// the DOM selection between tokens, and what typing does to it (a Return a new block). Every marker call the
+/// read-back's placement makes is logged in `calls` ("marker …"), each after the read-back's classification of its own.
+final class SafariField {
+  enum Token: Equatable { case char(UInt16), block, image, hardBreak, list([UInt16]) }
+  var tokens: [Token]
+  /// The DOM selection, as token positions.
+  var selection: (start: Int, end: Int)
+  var role = "AXTextArea"
+  var subrole: ReadbackSubrole = .absent
+  /// The role read after which the field reads as a password field (0: the next).
+  var secureAfterRoleReads: Int?
+  /// What the page does with typed tokens: the tokens it puts in, and where, in place of the selection.
+  var mangle: (([Token], (Int, Int)) -> ([Token], (Int, Int)))?
+  /// The marker placement's answer for a field whose marker text is not read (`unread`), where not nil.
+  var markersUnread = false
+  var calls: [String] = []
+  var clock: Double = 0
+
+  /// Blocks of text; in a block, U+FFFC an image and U+2028 a hard break; `lists` a list item's marker by block.
+  init(blocks: [String], lists: [Int: String] = [:]) {
+    var out: [Token] = []
+    for (b, block) in blocks.enumerated() {
+      if b > 0 { out.append(.block) }
+      if let marker = lists[b] { out.append(.list(Array(marker.utf16))) }
+      for unit in block.utf16 {
+        switch unit {
+        case 0xFFFC: out.append(.image)
+        case 0x2028: out.append(.hardBreak)
+        default: out.append(.char(unit))
+        }
+      }
+    }
+    tokens = out
+    selection = (0, 0)
+  }
+
+  private func units(_ token: Token, _ space: (Token) -> [UInt16]) -> [UInt16] { space(token) }
+  static func valueUnits(_ t: Token) -> [UInt16] {
+    switch t { case .char(let u): return [u]; case .block: return [0x0A, 0x0A]; case .image, .list: return []; case .hardBreak: return [0x0A] }
+  }
+  static func markerUnits(_ t: Token) -> [UInt16] {
+    switch t { case .char(let u): return [u]; case .block, .hardBreak: return [0x0A]; case .image: return [0xFFFC]; case .list(let m): return m }
+  }
+  /// Safari's range: one unit per block, a hard break and an image one each, no list marker.
+  static func rangeCount(_ t: Token) -> Int {
+    switch t { case .char, .block, .hardBreak, .image: return 1; case .list: return 0 }
+  }
+  private func count(_ upTo: Int, _ measure: (Token) -> Int) -> Int { tokens[0..<upTo].reduce(0) { $0 + measure($1) } }
+
+  var value: String { let u = tokens.flatMap(Self.valueUnits); return String(utf16CodeUnits: u, count: u.count) }
+  var markerText: [UInt16] { tokens.flatMap(Self.markerUnits) }
+  var reportedRange: NSRange {
+    let a = count(selection.start, Self.rangeCount), b = count(selection.end, Self.rangeCount)
+    return NSRange(location: a, length: b - a)
+  }
+  var markerSelection: (Int, Int) { (count(selection.start) { Self.markerUnits($0).count }, count(selection.end) { Self.markerUnits($0).count }) }
+  /// The selection in the value's units.
+  var valueSelection: NSRange {
+    let a = count(selection.start) { Self.valueUnits($0).count }, b = count(selection.end) { Self.valueUnits($0).count }
+    return NSRange(location: a, length: b - a)
+  }
+
+  /// The token position right after (or before) `phrase`, which must be text.
+  func place(_ phrase: String, end: Bool = false) -> Int {
+    let chars = Array(phrase.utf16)
+    for start in tokens.indices where start + chars.count <= tokens.count {
+      if (0..<chars.count).allSatisfy({ tokens[start + $0] == .char(chars[$0]) }) { return end ? start + chars.count : start }
+    }
+    XCTFail("no \(phrase.debugDescription)")
+    return 0
+  }
+
+  func deliver(_ text: [UInt16]) {
+    var typed = text.map { $0 == 0x0D ? Token.block : Token.char($0) }
+    var at = selection
+    if let mangle { let (t, a) = mangle(typed, at); typed = t; at = (a.0, a.1) }
+    tokens.replaceSubrange(at.start..<at.end, with: typed)
+    selection = (at.start + typed.count, at.start + typed.count)
+  }
+
+  /// AXStringForRange as Safari answers it: the value's units, nil past its end.
+  func string(_ range: NSRange) -> String? {
+    let u = Array(value.utf16)
+    guard range.location >= 0, range.length > 0, range.location + range.length <= u.count else { return nil }
+    return String(utf16CodeUnits: Array(u[range.location..<(range.location + range.length)]), count: range.length)
+  }
+
+  /// The marker placement as the live one makes it (`markerSelectionOffsets`' calls, each after `open`), with the
+  /// field's marker text and selection as this fake holds them.
+  func markerPlacement(_ value: [UInt16], _ open: () -> Bool) throws -> ReadbackMarkerPlaced {
+    for call in ["field range", "field text"] {
+      guard open() else { throw MarkerFieldClosed() }
+      calls.append("marker \(call)")
+    }
+    if markersUnread { return readbackMarkerPlaced(.unread, value: value) }
+    let marker = markerText
+    if marker == value { return readbackMarkerPlaced(.plain, value: value) }
+    for call in ["order", "order", "selection", "start text", "end text"] {
+      guard open() else { throw MarkerFieldClosed() }
+      calls.append("marker \(call)")
+    }
+    let (a, b) = markerSelection
+    return readbackMarkerPlaced(.offsets(marker: marker, start: a, end: b), value: value)
+  }
+
+  var reads: ReadbackReads<SafariField> {
+    ReadbackReads(focused: { .field(self, by: .focus) },
+                  stillFocused: { _, _ in .focused },
+                  role: { f in
+                    f.calls.append("role")
+                    if let n = f.secureAfterRoleReads { if n == 0 { f.role = "AXSecureTextField" }; f.secureAfterRoleReads = n - 1 }
+                    return f.role
+                  },
+                  subrole: { f in f.calls.append("subrole"); return f.subrole },
+                  value: { f in f.calls.append("value"); return f.value },
+                  valueUnits: { f in f.calls.append("value"); return Array(f.value.utf16) },
+                  range: { f in f.calls.append("range"); return f.reportedRange },
+                  rangedString: { f, range in f.calls.append("ranged"); return f.string(range) },
+                  rangeCountsLikeMarkers: true,
+                  markerPlacement: { f, value, open in try f.markerPlacement(value, open) },
+                  now: { self.clock }, sleep: { self.clock += $0 })
+  }
+}
+
+final class TypeReadbackSafariMarkerTests: XCTestCase {
+  /// #214's measured document as Safari shows it: the bullets and the numbered items real list items, whose markers its
+  /// marker text shows and its value does not; the image and the hard break as the page has them.
+  private let blocks = ["Quarterly plan", "We keep the core team and ship on time.", "First item with italic text", "Second item \u{1F600} emoji",
+                        "Note: keep the budget flat.", "Then we ship no new marketing. Old plans retire.", "alpha step", "beta step",
+                        "price\u{A0}100 USD and emoji \u{1F44D}\u{1F3FD} thumbs", "line one\u{2028}line two", "Logo \u{FFFC} after image.",
+                        "A bold mixed run ends here."]
+  private let lists = [2: "\u{2022} ", 3: "\u{2022} ", 6: "1. ", 7: "2. "]
+  private func doc() -> SafariField { SafariField(blocks: blocks, lists: lists) }
+
+  private func meta() -> InputMeta {
+    InputMeta(ExecutionContext(connection: ConnectionState(id: 1, fd: -1), receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+  }
+  @discardableResult
+  private func type(_ text: String, into field: SafariField, concealed: Bool = false) -> (EngineError?, [String: Any]) {
+    var meta = meta()
+    let units = typedUnits(text, press: { unit in unit < 0x80 && unit != 0x0D ? KeyPress(keyCode: CGKeyCode(unit), modifiers: []) : nil })
+    do {
+      try keyTextReadBack(units, concealed: concealed, reads: field.reads, checkSource: { _, _ in }, checkIntervention: {},
+                          post: { event in
+                            if event.kind == .down, let text = event.text { field.deliver(text) }
+                            return true
+                          }, pause: {}, meta: &meta)
+      return (nil, meta.wire["typeReadback"] as? [String: Any] ?? [:])
+    } catch {
+      return (error as? EngineError, meta.wire["typeReadback"] as? [String: Any] ?? [:])
+    }
+  }
+  private func field(caret phrase: String, end: Bool = false) -> SafariField {
+    let f = doc()
+    let p = f.place(phrase, end: end)
+    f.selection = (p, p)
+    return f
+  }
+  private func field(from a: String, _ aEnd: Bool, to b: String, _ bEnd: Bool) -> SafariField {
+    let f = doc()
+    f.selection = (f.place(a, end: aEnd), f.place(b, end: bEnd))
+    return f
+  }
+
+  // MARK: the placement
+
+  func testMarkerOffsetsPlaceAtTheCharacterTheyTouch() {
+    let value = Array("ab\n\ncd".utf16), marker = Array("ab\ncd".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 2, end: 2), [NSRange(location: 2, length: 0)], "a block's end: before its breaks")
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 3, end: 3), [NSRange(location: 4, length: 0)], "the next block's start: after them")
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 1, end: 4), [NSRange(location: 1, length: 4)], "across the break")
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 2, end: 3), [NSRange(location: 2, length: 2)], "the break alone")
+    // A list item's marker, which the value does not show: before it or after it, the item's first character.
+    let item = Array("plan\n\nbeta".utf16), listed = Array("plan\n2. beta".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: item, marker: listed, start: 5, end: 5), [NSRange(location: 6, length: 0)])
+    XCTAssertEqual(readbackMarkerPlacement(value: item, marker: listed, start: 8, end: 8), [NSRange(location: 6, length: 0)])
+    XCTAssertEqual(readbackMarkerPlacement(value: item, marker: listed, start: 4, end: 4), [NSRange(location: 4, length: 0)])
+    // An image, U+FFFC in the marker text and nothing in the value: either side of it is the one place.
+    let logo = Array("a\n\nLogo  after".utf16), image = Array("a\nLogo \u{FFFC} after".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: logo, marker: image, start: 7, end: 7), [NSRange(location: 8, length: 0)])
+    XCTAssertEqual(readbackMarkerPlacement(value: logo, marker: image, start: 8, end: 8), [NSRange(location: 8, length: 0)])
+    // A hard break the value and the marker text both show.
+    let br = Array("a\n\none\ntwo".utf16), brMarker = Array("a\none\ntwo".utf16)
+    XCTAssertEqual(readbackMarkerPlacement(value: br, marker: brMarker, start: 6, end: 6), [NSRange(location: 7, length: 0)])
+  }
+
+  func testAnOffsetInsideAGapRunHasEveryPlaceThereAndNoOtherTextAligns() {
+    // A caret in an empty block between two: no character beside it, every place the run's units leave.
+    XCTAssertEqual(readbackMarkerPlacement(value: Array("a\n\n\n\nb".utf16), marker: Array("a\n\nb".utf16), start: 2, end: 2),
+                   [NSRange(location: 2, length: 0), NSRange(location: 3, length: 0), NSRange(location: 4, length: 0)])
+    XCTAssertNil(readbackMarkerPlacement(value: Array("ab\n\ncd".utf16), marker: Array("ab\nce".utf16), start: 3, end: 3), "other text")
+    XCTAssertNil(readbackMarkerPlacement(value: Array("ab\n\ncd".utf16), marker: Array("ab\ncd".utf16), start: 3, end: 2), "backwards")
+    XCTAssertNil(readbackMarkerPlacement(value: Array(("a" + String(repeating: "\n", count: 40) + "b").utf16),
+                                         marker: Array(("a" + String(repeating: "\n", count: 20) + "b").utf16), start: 10, end: 10), "past the bound")
+  }
+
+  // MARK: the read-back, whole
+
+  func testTextTypedPastTheFirstBlockConfirms() {
+    let rows: [(String, SafariField, String)] = [
+      ("laterMid", field(caret: "no new", end: true), "XQ"),
+      ("blockEnd", field(caret: "flat.", end: true), "XQ"),
+      ("blockStart", field(caret: "Then"), "XQ"),
+      ("listEnd", field(caret: "alpha step", end: true), "XQ"),
+      ("listStart", field(caret: "beta step"), "XQ"),
+      ("beforeImage", field(caret: "Logo ", end: true), "XQ"),
+      ("afterImage", field(caret: " after image"), "XQ"),
+      ("afterBr", field(caret: "line two"), "XQ"),
+      ("docEnd", field(caret: "ends here.", end: true), "XQ"),
+      ("selMid", field(from: "italic", false, to: "italic", true), "XQ"),
+      ("selToEnd", field(from: "beta step", false, to: "beta step", true), "XQ"),
+      ("selFromBreak", field(from: "flat.", true, to: "Then", true), "XQ"),
+      ("selAcross", field(from: "budget", false, to: "Then we", true), "XQ"),
+      ("returnTyped", field(caret: "no new", end: true), "X\nQ"),
+      ("emojiTyped", field(caret: "\u{1F44D}\u{1F3FD}", end: true), "\u{1F44D}\u{1F3FD}"),
+    ]
+    for (name, f, text) in rows {
+      let before = f.value, at = f.valueSelection
+      let (error, record) = type(text, into: f)
+      let typed = text.replacingOccurrences(of: "\n", with: "\n\n")
+      XCTAssertEqual(f.value, (before as NSString).replacingCharacters(in: at, with: typed), "\(name): the text went in right")
+      XCTAssertNil(error, "\(name): \(error?.message ?? "")")
+      XCTAssertEqual(record["confirmed"] as? Bool, true, name)
+      XCTAssertEqual(record["markers"] as? String, "placed", name)
+      XCTAssertGreaterThanOrEqual(record["placements"] as? Int ?? 0, 1, name)
+    }
+  }
+
+  func testAWrongResultPastTheFirstBlockStaysUnconfirmed() {
+    let char = { (s: String) in s.utf16.map { SafariField.Token.char($0) } }
+    let rows: [(String, SafariField, ([SafariField.Token], (Int, Int)) -> ([SafariField.Token], (Int, Int)))] = [
+      ("drop", field(caret: "no new", end: true), { t, at in (Array(t.dropLast()), at) }),
+      ("extra", field(from: "italic", false, to: "italic", true), { t, at in (t + char("Z"), at) }),
+      ("elsewhere", field(caret: "Then"), { t, at in (t, (at.0 + 2, at.1 + 2)) }),
+      ("a wrong character", field(caret: "flat.", end: true), { t, at in (t.map { $0 == .char(0x51) ? .char(0x52) : $0 }, at) }),
+      ("otherSide of a break", field(caret: "flat.", end: true), { t, at in (t, (at.0 + 1, at.1 + 1)) }),
+      ("a dropped Return", field(caret: "no new", end: true), { t, at in (t.filter { $0 != .block }, at) }),
+    ]
+    for (name, f, mangle) in rows {
+      f.mangle = mangle
+      let text = name == "a dropped Return" ? "X\nQ" : "XQ"
+      let (error, record) = type(text, into: f)
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", name)
+      XCTAssertEqual(record["confirmed"] as? Bool, false, name)
+      XCTAssertEqual(record["markers"] as? String, "placed", name)
+      XCTAssertEqual(record["reason"] as? String, "valueMismatch", "\(name): a mismatch, its excerpt at the place the markers gave")
+    }
+  }
+
+  func testTheFirstBlockAndPlainFieldsKeepTheirReadBack() {
+    // The first block, no gap before the caret: no marker call, confirmed as before.
+    let first = field(caret: "Quarterly", end: true)
+    let (error, record) = type("XQ", into: first)
+    XCTAssertNil(error, error?.message ?? "")
+    XCTAssertNil(record["markers"])
+    XCTAssertFalse(first.calls.contains { $0.hasPrefix("marker") })
+    // The stated residual: a Return typed there is a new block, two breaks in the value, and no marker is asked to say
+    // so, so it reads as a mismatch, as on main.
+    let firstReturn = field(caret: "Quarterly", end: true)
+    let (returnError, returnRecord) = type("X\nQ", into: firstReturn)
+    XCTAssertEqual(returnError?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(returnRecord["reason"] as? String, "valueMismatch")
+    XCTAssertNil(returnRecord["markers"])
+    XCTAssertFalse(firstReturn.calls.contains { $0.hasPrefix("marker") })
+    // A text area, its marker text its value: asked, found plain, read as before.
+    let area = SafariField(blocks: ["first line\u{2028}second line\u{2028}third"])
+    area.selection = (area.place("second line", end: true), area.place("second line", end: true))
+    let (areaError, areaRecord) = type("XQ", into: area)
+    XCTAssertNil(areaError, areaError?.message ?? "")
+    XCTAssertEqual(areaRecord["markers"] as? String, "plain")
+    XCTAssertNil(areaRecord["placements"])
+    // A field whose markers place nothing keeps main's answer: `selectionUnplaced` for the text typed a little later.
+    let unread = field(caret: "no new", end: true)
+    unread.markersUnread = true
+    let (unreadError, unreadRecord) = type("XQ", into: unread)
+    XCTAssertEqual(unreadError?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(unreadRecord["markers"] as? String, "unread")
+    XCTAssertEqual(unreadRecord["reason"] as? String, "selectionUnplaced")
+    XCTAssertEqual(unreadRecord["unplaced"] as? String, "later")
+  }
+
+  // MARK: the conditions
+
+  func testNoConcealedRequestTakesTheMarkerPath() {
+    // Condition 5 (the coordinator's, on ruling 1708): a secret typed into an open field, past the first block where a
+    // plain request asks the markers, makes no marker call and keeps today's answer, a mismatch that says nothing of the
+    // place or the lengths.
+    for (name, f) in [("laterMid", field(caret: "no new", end: true)), ("selMid", field(from: "italic", false, to: "italic", true)),
+                      ("docEnd", field(caret: "ends here.", end: true))] {
+      let (error, record) = type("s3cr3t", into: f, concealed: true)
+      XCTAssertFalse(f.calls.contains { $0.hasPrefix("marker") }, "\(name): \(f.calls)")
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", name)
+      XCTAssertEqual(record["reason"] as? String, "concealedMismatch", name)
+      XCTAssertNil(record["markers"], name)
+      XCTAssertNil(record["placements"], name)
+      XCTAssertNil(record["expectedLength"], name)
+    }
+    // The same field and place, the text not concealed: the markers are asked.
+    let plain = field(caret: "no new", end: true)
+    type("s3cr3t", into: plain)
+    XCTAssertTrue(plain.calls.contains { $0.hasPrefix("marker") })
+  }
+
+  func testAFieldThatTurnsSecureMidPlacementIsAskedNothingMoreAndTypedNothing() throws {
+    // Condition 4: the field turns into a password field before any of the placement's marker calls in turn; the
+    // read-back's classification before that call finds it, no marker call follows, and nothing is typed.
+    let plain = field(caret: "no new", end: true)
+    type("XQ", into: plain)
+    let markerCalls = plain.calls.filter { $0.hasPrefix("marker") }.count
+    XCTAssertEqual(markerCalls, 7)
+    // The role reads up to the first marker call's own classification: the snapshot's, #716's placement's, then it.
+    let first = try XCTUnwrap(plain.calls.firstIndex { $0.hasPrefix("marker") })
+    let rolesBefore = plain.calls[0..<first].filter { $0 == "role" }.count
+    for flip in 0..<markerCalls {
+      let f = field(caret: "no new", end: true)
+      let before = f.value
+      // Each marker call is preceded by one role read of the placement's own: the `rolesBefore + flip`th finds it secure.
+      f.secureAfterRoleReads = rolesBefore + flip - 1
+      let (error, record) = type("XQ", into: f)
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", "flip \(flip)")
+      XCTAssertEqual(record["reason"] as? String, "becameSecure", "flip \(flip)")
+      XCTAssertEqual(f.calls.filter { $0.hasPrefix("marker") }.count, flip, "flip \(flip): no marker call after it")
+      XCTAssertEqual(f.calls.last, "subrole", "flip \(flip): its classification the last read")
+      XCTAssertEqual(f.value, before, "flip \(flip): nothing typed")
+    }
+  }
+
+  func testEveryMarkerCallIsClassifiedJustBeforeIt() {
+    let f = field(caret: "no new", end: true)
+    type("XQ", into: f)
+    for (i, call) in f.calls.enumerated() where call.hasPrefix("marker") {
+      XCTAssertEqual(Array(f.calls[(i - 2)..<i]), ["role", "subrole"], "\(call) at \(i): \(f.calls)")
+    }
+  }
+
+  // MARK: the marker reads, on #715's fake text markers
+
+  func testTheMarkerReadsAreTheFieldsOwnAndEachClassifiedFirst() throws {
+    let fake = FakeMarkerText(.webkit, field: ["Quarterly plan", "We keep the core team", "Then we ship"], before: "hunter2 secret")
+    let field = MarkerField(fake.ax)
+    let value = Array(fake.value.utf16)
+    // The DOM selection "core" written as the page would hold it.
+    let k = (fake.markerText as NSString).range(of: "core")
+    let start = Place(fake, k.location), end = Place(fake, k.location + k.length)
+    _ = fake.write([fake.marker(start), fake.marker(end)] as CFArray)
+    guard case let .offsets(marker, a, b) = try markerSelectionOffsets(field, value: value) else { return XCTFail("not read") }
+    XCTAssertEqual(marker, Array(fake.markerText.utf16))
+    XCTAssertEqual([a, b], [k.location, k.location + k.length])
+    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: a, end: b),
+                   [(fake.value as NSString).range(of: "core")], "the value's own \"core\"")
+    XCTAssertEqual(fake.askedUnclassified, 1, "every marker call right after a classification of its own, but the write the test made")
+    XCTAssertEqual(fake.reachedBefore.filter { !["AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker"].contains($0) }, [],
+                   "no text or line read of the password field before the editor")
+    // A plain field's marker text is its value: nothing else is read.
+    let area = FakeMarkerText(.webkit, field: ["one line"])
+    let plainField = MarkerField(area.ax)
+    XCTAssertEqual(try markerSelectionOffsets(plainField, value: Array(area.value.utf16)), .plain)
+    XCTAssertEqual(area.asked, ["AXTextMarkerRangeForUIElement", "AXStringForTextMarkerRange"])
+  }
+
+  func testAFlipToSecureStopsTheMarkerReadsAtOnce() throws {
+    // Condition 4 on the marker reads themselves: the field reads as a password field after each classification in turn.
+    let probe = FakeMarkerText(.webkit, field: ["Quarterly plan", "We keep the core team"])
+    let at = Place(probe, 20)
+    _ = probe.write([probe.marker(at), probe.marker(at)] as CFArray)
+    _ = try markerSelectionOffsets(MarkerField(probe.ax), value: Array(probe.value.utf16))
+    let classifications = probe.classified
+    XCTAssertGreaterThan(classifications, 3)
+    for n in 0..<classifications {
+      let fake = FakeMarkerText(.webkit, field: ["Quarterly plan", "We keep the core team"])
+      _ = fake.write([fake.marker(at), fake.marker(at)] as CFArray)
+      fake.closeAfter = n
+      XCTAssertThrowsError(try markerSelectionOffsets(MarkerField(fake.ax), value: Array(fake.value.utf16)), "flip after \(n)") {
+        XCTAssertTrue($0 is MarkerFieldClosed)
+      }
+      XCTAssertEqual(fake.askedClosed, 0, "flip after \(n): no marker call once it reads closed")
+    }
+  }
+
+  /// `FakeMarkerText`'s place at offset `k` of its field's marker text (WebKit's: one break between blocks).
+  private func Place(_ fake: FakeMarkerText, _ k: Int) -> FakeMarkerText.Place {
+    var start = 0
+    for block in 1...fake.lastField {
+      let count = fake.blocks[block].count
+      if k <= start + count { return FakeMarkerText.Place(block: block, offset: k - start) }
+      start += count + 1
+    }
+    return FakeMarkerText.Place(block: fake.lastField, offset: fake.blocks[fake.lastField].count)
+  }
+}

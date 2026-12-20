@@ -891,7 +891,7 @@ func uniqueValuePlace(_ k: Int, value: [UInt16], read: (NSRange) throws -> Strin
   switch placement {
   case .placed(let places): return places.count == 1 ? places[0].location : nil
   case .same: return held >= min(value.count, k + 1) ? k : nil
-  case .unplaced: return nil
+  case .unplaced, .marked: return nil
   }
 }
 
@@ -1280,4 +1280,34 @@ extension Engine {
       return ["meta": meta.wire]
     }
   }
+}
+
+// MARK: #719: type_text's read-back in Safari's rich text
+
+/// #719: the field's selection by its own text markers, for type_text's read-back in Safari's rich text (ruling 1708's
+/// narrowing of ruling 824, extended to type_text's snapshot): its marker text, and the offsets in it of its
+/// AXSelectedTextMarkerRange's edges, each held inside the field before the text up to it is read, its length the
+/// offset. Every call goes through `field` (`MarkerField`: classified just before it, closed for good at the first closed
+/// classification); no marker leaves this function. `plain` where the marker text is the value itself (a plain field,
+/// whose range counts its value's units), and no selection is read; `unread` where the field's own range or text, the
+/// markers' order or the selection is not read, or an edge lies outside the field. Throws `MarkerFieldClosed` the moment
+/// the field classifies closed.
+func markerSelectionOffsets(_ field: MarkerField, value: [UInt16]) throws -> MarkerSelectionOffsets {
+  guard let range = try field.fieldRange(), let text = try field.text(range) else { return .unread }
+  let marker = Array(text.utf16)
+  guard marker != value else { return .plain }
+  guard try field.establishOrder(), let ends = field.ends else { return .unread }
+  let read = try markerSelectionRead(field)
+  func offset(_ edge: CFTypeRef) throws -> Int? {
+    CFEqual(edge, ends.start) ? 0 : try field.text(from: ends.start, to: edge)?.utf16.count
+  }
+  guard let s = read.start, let e = read.end, let a = try offset(s), let b = try offset(e), a <= b, b <= marker.count else { return .unread }
+  return .offsets(marker: marker, start: a, end: b)
+}
+
+/// #719: the field's selection in its marker text (`markerSelectionOffsets`).
+enum MarkerSelectionOffsets: Equatable {
+  case offsets(marker: [UInt16], start: Int, end: Int)
+  case plain
+  case unread
 }

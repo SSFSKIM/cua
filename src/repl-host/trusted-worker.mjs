@@ -156,6 +156,7 @@ async function kernelReset() {
 
 async function runInExecContext(message, operation) {
   const execState = runtime.createExecState(message);
+  privilegedRuntime.nativePipeBridge.bind(execState, message);
   execContext.activate(execState.id);
   const response = {
     type: "trusted_service_response",

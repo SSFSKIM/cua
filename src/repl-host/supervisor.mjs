@@ -38,7 +38,7 @@
 //   execution's service requests and hooks. An error holds back cua's API documents for its kernel and its next
 //   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
 //   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
-// - running + cancellation: nothing is stopped; the eventual result still settles (the vendor's behaviour).
+// - cancellation: fence this invocation's native work (./native-stop.mjs); the JS result still settles.
 // - running + timeout: the kernel's generation ends first (its later messages are dropped), then it is killed; the
 //   timeout sentence answers the call once and the next execution starts a fresh kernel, bindings gone.
 // - js_reset: the kernel is stopped (bindings gone, a fresh banner next time); the task identity is the proxy's. A
@@ -91,7 +91,8 @@ import {randomUUID} from 'node:crypto';
 import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {REPL_HOST_META_KEY, REPL_HOST_VERSION} from './identity.mjs';
-import {CONTROLLER_CLOSED, InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
+import {nativeDispatch} from './native-stop.mjs';
+import {CONTROLLER_CLOSED, NATIVE_FENCE, InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
 import {assembleResult, deferDocuments, DOCUMENTS_META, imageFromDataUrl, sentenceResult} from './results.mjs';
 import {ownedGroupReaper, servesAsShim, startKernelChild} from './kernel-child.mjs';
 import {executionBudget, timer} from './budget.mjs';
@@ -231,12 +232,13 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   let execution = null;       // the execution waiting on the kernel
   let work = Promise.resolve();
   const turns = new Map();    // JSON [session, turn] -> the acknowledgement promise
-  // Outstanding writes survive their worker. Only that worker can acknowledge one, via its own id map.
-  const gestures = new Set();
-  let controllerGone = false;
+  const native = nativeDispatch({worker: () => worker, turns,
+    publish: params => write({jsonrpc: '2.0', method: NATIVE_FENCE, params}),
+    withdraw: call => cancelClientRequests(call),
+  });
   let turnCounter = 0;
   let clientRequestCounter = 0;
-  const clientRequests = new Map();   // MCP id this host sent the client -> {worker, id, message, resume} (an elicitation)
+  const clientRequests = new Map();   // MCP id this host sent the client -> {worker, id, origin, resume} (an elicitation)
   let resolveClosed;
   const closed = new Promise(resolve => { resolveClosed = resolve; });
 
@@ -361,6 +363,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       type: hooks ? 'run_hooks' : 'service', id: message.id, exec_id: current.id,
       ...(hooks ? {} : {service: message.service, request: message.request}),
       request_meta: current.requestMeta, form_elicitation_supported: formSupported,
+      native_call: current.native.uuid, native_stopped: current.native.stopped,
     }));
     if (!sent) {
       self.pending.delete(message.id);
@@ -375,7 +378,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   function launchWorker(policy) {
     if (terminated) return null;
     const self = {key: null, launch: workerLaunch(settings, policy), sandboxed: !policy.disabled, pending: new Map(), turns: new Map(), resets: new Map(), queue: [], attempts: 0, ready: false, failed: false,
-      deadlines: {afterCode: 0, turnEnded: 0}, bounds: new Map(), suspensions: new Map(), gestures: new Map()};
+      deadlines: {afterCode: 0, turnEnded: 0}, bounds: new Map(), suspensions: new Map(), nativeWrites: new Map(), nativeStops: new Map()};
     self.key = self.launch.key;
     // Work for the worker waits in `queue` until it announced it is ready (the header).
     self.post = message => {
@@ -470,6 +473,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     for (const cancel of self.bounds.values()) cancel();
     self.bounds.clear();
     self.queue.length = 0;
+    native.workerEnded(self);
     self.relay.closeAll();
     // The service requests it held fail for whichever kernel still waits on them; its turn handlers are over.
     for (const [id, kernelSelf] of self.pending) {
@@ -492,35 +496,12 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   async function stopWorker() {
     const current = worker;
     if (current) {
-      interruptGestures(current);
+      native.workerEnded(current);
       worker = null;
       current.cancelReady?.();
       stopping(current.child);
     }
     await Promise.all([...stops]);
-  }
-
-  // The supervisor owns the socket. Record the obligation at the last dispatch boundary, not at the
-  // start of a cell, a connect or a queued execute. Only the same worker's matching answer can retire it.
-  function writeGesture(self, current, message) {
-    const turn = current?.requestMeta?.['x-codex-turn-metadata'];
-    const key = JSON.stringify([turn?.session_id, turn?.turn_id]);
-    if (controllerGone || !turn?.session_id || !turn.turn_id || current.expired || turns.has(key))
-      return self.child.send({type: 'native_pipe_response', id: message.id, ok: false, error: 'no active controller for this gesture'});
-    self.relay.handle({...message, op: 'write'}, () => {
-      const gesture = {key, connectionId: message.connection_id};
-      gestures.add(gesture);
-      self.gestures.set(message.id, gesture);
-    });
-  }
-
-  function interruptGestures(self) {
-    for (const {connectionId} of self.gestures.values()) self.relay.interrupt(connectionId);
-  }
-
-  function controllerClosed() {
-    controllerGone = true;
-    if (worker) interruptGestures(worker);
   }
 
   function fromWorker(self, message) {
@@ -570,7 +551,8 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
           execution.responseMeta = sortedJson({...execution.responseMeta, ...message.response_meta});
         return;
       case 'launch_services_action':
-        if (!current) return reply({type: 'privileged_result', id: message.id, ok: false, error: EXEC_CONTEXT_NOT_FOUND});
+        if (!current || (settings.workerEnv.CUA_ENGINE_APP && message.application_path === settings.workerEnv.CUA_ENGINE_APP && !native.allowed(current)))
+          return reply({type: 'privileged_result', id: message.id, ok: false, error: EXEC_CONTEXT_NOT_FOUND});
         // Nothing the sandbox lets a child write is launched outside it (./launch-services.mjs): the session's run
         // directory and temp, whatever the policy, and every root the call's policy makes writable.
         return void launchServices(message, {writeRoots: [settings.workingDir, settings.kernelEnv.TMPDIR,
@@ -578,11 +560,12 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
           () => reply({type: 'privileged_result', id: message.id, ok: true}),
           error => reply({type: 'privileged_result', id: message.id, ok: false, error: error.message}));
       case 'native_pipe_request':
-        if (message.op === 'write_gesture') return writeGesture(self, current, message);
+        if (message.op === 'write_native') return native.dispatch(self, current, message);
+        if (message.op === 'connect' && message.exec_id && !native.allowed(current))
+          return reply({type: 'native_pipe_response', id: message.id, ok: false, error: 'Native stop requested'});
         return self.relay.handle(message);
-      case 'gesture_answered':
-        gestures.delete(self.gestures.get(message.id));
-        return self.gestures.delete(message.id);
+      case 'native_answered': return native.answered(self, message);
+      case 'native_receipt': return native.received(self, message);
       default:
         // A privileged request this host does not serve (the vendor's config, fetch and telemetry bridges, which the
         // ported worker never sends) is refused rather than left waiting.
@@ -600,16 +583,18 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     if (error) return answer({ok: false, error});
     // The client is gone (the EOF drain): nobody can answer it.
     if (closing) return answer({ok: false, error: ELICITATION_CANCELLED_SENTENCE});
+    const origin = settings.workerEnv.CUA_ENGINE_APP && message.meta?.connector_id === 'computer-use' ? current.native : null;
+    if (origin && !native.allowed(current)) return answer({ok: false, error: 'Native stop requested'});
     const id = clientRequestCounter++;
     // The vendor host pauses the cell's budget while the client decides, as withSuspendedTimeout would (observed on the
     // pinned node_repl: a 650 ms answer succeeds under timeout_ms 300); it resumes when the answer arrives. The entry
-    // holds the budget alone, not the execution, since a dead worker's entry may wait unanswered for the connection.
+    // holds the budget and native admission, not the execution, since a dead worker's entry may wait unanswered.
     const {budget} = current;
     budget.suspend();
     let resumed = false;
     const resume = () => { if (!resumed) { resumed = true; budget.resume(); } };
-    clientRequests.set(id, {worker: self, id: message.id, message, resume});
-    write({jsonrpc: '2.0', id, method: 'elicitation/create', params: sortedJson(params)});
+    clientRequests.set(id, {worker: self, id: message.id, origin, resume});
+    write({jsonrpc: '2.0', id, method: 'elicitation/create', params: sortedJson(params), ...(origin ? {native_request: origin.id} : {})});
   }
 
   function onClientResponse(msg) {
@@ -630,21 +615,21 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     return work;
   }
 
-  async function runJs(id, {code, timeoutMs}, policy, requestMeta) {
-    if (terminated) return toolResult(id, sentenceResult(SHUTTING_DOWN_SENTENCE));
-    if (!policy.disabled && !sandboxed) return toolResult(id, sentenceResult(NO_SANDBOX_SENTENCE));
+  async function runJs({code, timeoutMs}, policy, requestMeta, admission) {
+    if (terminated) return sentenceResult(SHUTTING_DOWN_SENTENCE);
+    if (!policy.disabled && !sandboxed) return sentenceResult(NO_SANDBOX_SENTENCE);
     // A launch the sandbox refuses answers the call, and nothing runs.
     let launch;
     try { launch = kernelLaunch(settings, policy); } catch (error) {
-      if (error instanceof LaunchRefused) return toolResult(id, sentenceResult(error.message));
+      if (error instanceof LaunchRefused) return sentenceResult(error.message);
       throw error;
     }
     // A policy change takes both children: neither keeps running under the old policy.
     if (kernel && kernel.key !== launch.key) await stopKernel();
     if (worker && worker.key !== launch.key) await stopWorker();
     // A forced shutdown may have begun while the old children stopped: then nothing launches or runs.
-    if (terminated) return toolResult(id, sentenceResult(SHUTTING_DOWN_SENTENCE));
-    const current = {id: `exec-${++execCounter}`, kernel: null, policy, requestMeta, images: [], durationMs: null, responseMeta: null, settled: false};
+    if (terminated) return sentenceResult(SHUTTING_DOWN_SENTENCE);
+    const current = {id: `exec-${++execCounter}`, native: admission, kernel: null, policy, requestMeta, images: [], durationMs: null, responseMeta: null, settled: false};
     const result = new Promise(resolve => { current.resolve = resolve; });
     execution = current;
     current.budget = executionBudget(timeoutMs, async () => {
@@ -669,7 +654,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       else if (terminated) settle(current, sentenceResult(SHUTTING_DOWN_SENTENCE));
       else log(`node_repl kernel did not start within ${readyTimeoutMs} ms; starting another (attempt ${attempt + 1} of ${START_ATTEMPTS})`);
     }
-    toolResult(id, await result);
+    return result;
   }
 
   // `promise`'s value, or false once `ms` passed first.
@@ -718,8 +703,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     if (!turns.has(key)) turns.set(key, notifyTurnEnded(args, requestMeta).then(() => {
       // The hook is best effort. A lost engine response (even one caught by the cell), or a lost
       // worker, is not evidence of release. Fail only that task's completion, including every repeat.
-      if ([...gestures].some(gesture => gesture.key === key))
-        return sentenceResult('The engine did not confirm release of a held input.');
+      if (native.uncertain(key)) return sentenceResult('The engine did not confirm native cleanup.');
       return sentenceResult('{}', {isError: false});
     }));
     return turns.get(key).then(result => toolResult(id, result));
@@ -748,7 +732,14 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         if (!parsed.code.trim()) return toolResult(msg.id, sentenceResult(EMPTY_SOURCE_SENTENCE));
         const requestMeta = requestMetaOf(meta);
         if (closing) return toolResult(msg.id, sentenceResult(SHUTTING_DOWN_SENTENCE));
-        return enqueue(() => runJs(msg.id, parsed, policy, requestMeta));
+        const admission = native.admit(msg.id, requestMeta?.['x-codex-turn-metadata']);
+        if (!admission) return respondError(msg.id, -32600, 'js: invalid or reused request id');
+        return enqueue(async () => {
+          let result;
+          try { result = await runJs(parsed, policy, requestMeta, admission); }
+          finally { await native.finish(admission); }
+          toolResult(msg.id, result);
+        });
       }
       if (name === 'js_reset') {
         resetArguments(args);
@@ -785,10 +776,11 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     let msg;
     try { msg = JSON.parse(line); } catch { return log(`dropped a non-JSON line (${line.length} characters)`); }
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
-    // Notifications (initialized, cancelled) need nothing: a running cell is never stopped by a cancellation.
+    // Cancellation fences native work, never the running JS cell.
     // Responses answer the elicitations this host asked the client.
     if (msg.method !== undefined && msg.id !== undefined) onRequest(msg);
-    else if (msg.method === CONTROLLER_CLOSED) controllerClosed();
+    else if (msg.method === CONTROLLER_CLOSED) native.close();
+    else if (msg.method === 'notifications/cancelled' && settings.workerEnv.CUA_ENGINE_APP) native.cancel(msg.params?.requestId);
     else if (msg.method === undefined && msg.id !== undefined) onClientResponse(msg);
   });
 
@@ -828,17 +820,19 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   }
 
   // The client is gone: the elicitations it never answered are withdrawn, and the worker that asked is told so.
-  function cancelClientRequests() {
+  function cancelClientRequests(origin = null) {
+    const reason = origin ? 'Native stop requested' : ELICITATION_CANCELLED_SENTENCE;
     for (const [id, request] of clientRequests) {
+      if (origin && request.origin !== origin) continue;
       clientRequests.delete(id);
       request.resume();
-      write({jsonrpc: '2.0', method: 'notifications/cancelled', params: {requestId: id, reason: ELICITATION_CANCELLED_SENTENCE}});
-      if (worker === request.worker) request.worker.child.send(sortedJson({type: 'elicitation_result', id: request.id, ok: false, error: ELICITATION_CANCELLED_SENTENCE}));
+      write({jsonrpc: '2.0', method: 'notifications/cancelled', params: {requestId: id, reason}});
+      if (worker === request.worker) request.worker.child.send(sortedJson({type: 'elicitation_result', id: request.id, ok: false, error: reason}));
     }
   }
 
   function shutdown({drain}) {
-    controllerClosed();
+    native.close();
     closing = true;
     if (drain) {
       if (!draining) {

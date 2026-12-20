@@ -606,6 +606,8 @@ final class FakeMarkerText {
   /// while it holds the selection: AXFocused is true then alone.
   private(set) var selectionReads = 0
   var rangeServed: (Int, NSRange?) -> NSRange? = { $1 }
+  /// AXFocused as reported, where not the field's own (true while it holds the selection).
+  var focusedReported: Bool?
   private func holds(_ p: Place) -> Bool { p.block >= 1 && p.block <= lastField }
   private var writtenMarkers: (CFTypeRef, CFTypeRef)?
   private var generation = 0
@@ -628,8 +630,21 @@ final class FakeMarkerText {
   /// Classifications after which the field reads open again (nil: never): a flip to secure and back.
   var reopenAfter: Int?
   var closed: Bool { closeAfter.map { classified > $0 && reopenAfter.map { r in classified <= r } ?? true } ?? false }
-  /// The field's AXValue: blocks broken by one line break (Chromium) or two (WebKit).
-  var value: String { blocks[1...lastField].map { String(utf16CodeUnits: $0, count: $0.count) }.joined(separator: kind == .chromium ? "\n" : "\n\n") }
+  /// The field's AXValue: blocks broken by one line break (Chromium) or two (WebKit); Chromium's shows an image (U+FFFC in
+  /// the marker text) as two line breaks.
+  var value: String {
+    blocks[1...lastField].map { block -> String in
+      let units = kind == .chromium ? block.flatMap { $0 == 0xFFFC ? [UInt16(0x0A), 0x0A] : [$0] } : block
+      return String(utf16CodeUnits: units, count: units.count)
+    }.joined(separator: kind == .chromium ? "\n" : "\n\n")
+  }
+  /// The field's range space: the units its AXSelectedTextRange counts and its AXStringForRange reads. Chromium's is its
+  /// marker text without the images; WebKit's selection counts as its markers do while AXStringForRange reads its value.
+  private var rangedUnits: [UInt16] { kind == .chromium ? fieldUnits.filter { $0 != 0xFFFC } : Array(value.utf16) }
+  private func rangeOffset(_ p: Place) -> Int {
+    let k = offset(p) - offset(Place(block: 1, offset: 0))
+    return kind == .chromium ? k - fieldUnits[0..<max(0, min(k, fieldUnits.count))].filter { $0 == 0xFFFC }.count : k
+  }
   /// The field's own marker text.
   var markerText: String { String(utf16CodeUnits: fieldUnits, count: fieldUnits.count) }
   private var fieldUnits: [UInt16] { Array(allUnits[offset(Place(block: 1, offset: 0))..<offset(Place(block: lastField, offset: blocks[lastField].count))]) }
@@ -772,6 +787,12 @@ final class FakeMarkerText {
       let b = readBlock(p)
       return marker(Place(block: b, offset: blocks[b].count))
     case "AXLengthForTextMarkerRange": return ends(parameter).map { NSNumber(value: abs(offset($0.1) - offset($0.0))) }
+    case kAXStringForRangeParameterizedAttribute:
+      var r = CFRange()
+      guard CFGetTypeID(parameter) == AXValueGetTypeID(), AXValueGetValue(parameter as! AXValue, .cfRange, &r) else { return nil }
+      let units = rangedUnits
+      guard r.location >= 0, r.length >= 0, r.location + r.length <= units.count else { return nil }  // refused past its end
+      return String(utf16CodeUnits: Array(units[r.location..<(r.location + r.length)]), count: r.length) as CFString
     case "AXTextMarkerRangeForUnorderedTextMarkers":
       guard let pair = parameter as? [CFTypeRef], pair.count == 2, let a = place(pair[0]), let b = place(pair[1]) else { return nil }
       return (!ordersMarkers || offset(a) <= offset(b) ? [pair[0], pair[1]] : [pair[1], pair[0]]) as CFArray
@@ -783,7 +804,8 @@ final class FakeMarkerText {
     // A batch carries its own classification: one the field answers closed is that classification, its values dropped.
     if names.contains(where: { !classifyingAttributes.contains($0) }), !closed { note("batch") }
     if names.contains(selectedTextMarkerRangeAttribute) { selectionReads += 1 }
-    let focused = selected.map { holds($0.0) && holds($0.1) } ?? false
+    let holding = selected.map { holds($0.0) && holds($0.1) } ?? false
+    let focused = focusedReported ?? holding
     for name in names where !classifyingAttributes.contains(name) {
       switch name {
       case selectedTextMarkerRangeAttribute:
@@ -792,8 +814,7 @@ final class FakeMarkerText {
         generation += 1  // Chromium: other markers for the same places
         read.values[name] = [marker(a), marker(b)] as CFArray
       case kAXSelectedTextRangeAttribute:
-        let fieldStart = offset(Place(block: 1, offset: 0))
-        let own = selected.flatMap { focused ? NSRange(location: offset($0.0) - fieldStart, length: offset($0.1) - offset($0.0)) : nil }
+        let own = selected.flatMap { holding ? NSRange(location: rangeOffset($0.0), length: rangeOffset($0.1) - rangeOffset($0.0)) : nil }
         guard let range = rangeServed(selectionReads, own) else { continue }
         read.values[name] = axRangeValue(CFRange(location: range.location, length: range.length))
       case kAXFocusedAttribute: read.values[name] = focused ? kCFBooleanTrue : kCFBooleanFalse
@@ -1347,26 +1368,111 @@ extension SelectTextReadbackTests {
     XCTAssertEqual(offHanded, [])
   }
 
-  func testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed() throws {
-    // The final check of 4892f8aa..71eac3cc: in Chromium the end of the field above and the editor's start are zero units
-    // apart, as are the editor's end and the start of the field after it; a caret written at the editor's start that
-    // lands at the end of the field above, or one written at its end that lands at the start of the field after, ties
-    // with the editor's end by the order and was confirmed as the editor's. Outside the field, with nothing of the field
-    // itself (its AXFocused, its AXSelectedTextRange) showing it holds the selection, it is not.
+  /// The final check of 4892f8aa..71eac3cc: in Chromium the end of the field above and the editor's start are zero units
+  /// apart, as are the editor's end and the start of the field after it; a caret written at the editor's start that
+  /// lands at the end of the field above, or one written at its end that lands at the start of the field after, ties
+  /// with the editor's end by the order and was confirmed as the editor's. Each case run with the field's AXFocused and
+  /// AXSelectedTextRange as `report` sets them. -> the outcomes, above and below, and the ranges handed to type_text.
+  private func neighbourCarets(_ report: (FakeMarkerText) -> Void) throws -> (above: MarkerRouteOutcome?, below: MarkerRouteOutcome?, handed: [NSRange]) {
     let above = FakeMarkerText(.chromium, field: ["Top line here", "bottom words"], before: "hunter2 secret")
     above.landing = { a, b in a == b ? (Place(block: 0, offset: 14), Place(block: 0, offset: 14)) : (a, b) }
-    var handed: [NSRange] = []
-    let start = try route(above, "Top", type: .cursorBefore, handOff: { handed.append($0) })
-    XCTAssertEqual(check(start), .mismatch, String(describing: record(start)))
-    XCTAssertEqual(record(start)?.mismatchAt, .start)
+    XCTAssertEqual(above.offset(Place(block: 0, offset: 14)), above.offset(Place(block: 1, offset: 0)), "a tie by the order")
     let below = FakeMarkerText(.chromium, field: ["Top line here", "bottom words"], after: "velvet harbor")
     below.landing = { a, b in a == b ? (Place(block: 3, offset: 0), Place(block: 3, offset: 0)) : (a, b) }
+    XCTAssertEqual(below.offset(Place(block: 3, offset: 0)), below.offset(Place(block: 2, offset: 12)), "a tie by the order")
+    report(above)
+    report(below)
+    var handed: [NSRange] = []
+    let start = try route(above, "Top", type: .cursorBefore, handOff: { handed.append($0) })
     let end = try route(below, "words", type: .cursorAfter, handOff: { handed.append($0) })
+    return (start, end, handed)
+  }
+
+  func testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed() throws {
+    // Outside the field, with nothing of the field itself showing it holds the selection, it is not.
+    let (start, end, handed) = try neighbourCarets { _ in }
+    XCTAssertEqual(check(start), .mismatch, String(describing: record(start)))
+    XCTAssertEqual(record(start)?.mismatchAt, .start)
     XCTAssertEqual(check(end), .mismatch, String(describing: record(end)))
     XCTAssertEqual(record(end)?.mismatchAt, .start, "the caret's start is read first")
     XCTAssertEqual(handed, [], "no range handed to type_text")
-    XCTAssertEqual(above.offset(Place(block: 0, offset: 14)), above.offset(Place(block: 1, offset: 0)), "a tie by the order")
-    XCTAssertEqual(below.offset(Place(block: 3, offset: 0)), below.offset(Place(block: 2, offset: 12)), "a tie by the order")
+  }
+
+  func testANeighboursCaretIsNotTheFieldsByARangeAlone() throws {
+    // The field reports a caret at the very end the neighbour's caret ties with, but not that it is focused.
+    let (start, end, handed) = try neighbourCarets { fake in
+      fake.focusedReported = false
+      fake.rangeServed = { [fake] _, _ in NSRange(location: fake.trailing ? 25 : 0, length: 0) }
+    }
+    XCTAssertEqual([check(start), check(end)], [.mismatch, .mismatch], "\(String(describing: record(start))), \(String(describing: record(end)))")
+    XCTAssertEqual(handed, [])
+  }
+
+  func testANeighboursCaretIsNotTheFieldsByFocusAlone() throws {
+    // The field reports that it is focused, but no range there: none, one elsewhere, or a selection for a caret.
+    let ranges: [(String, (Bool) -> NSRange?)] = [("none", { _ in nil }), ("elsewhere", { _ in NSRange(location: 4, length: 0) }),
+                                                   ("not collapsed", { trailing in trailing ? NSRange(location: 20, length: 5) : NSRange(location: 0, length: 3) })]
+    for (name, range) in ranges {
+      let (start, end, handed) = try neighbourCarets { fake in
+        fake.focusedReported = true
+        fake.rangeServed = { [fake] _, _ in range(fake.trailing) }
+      }
+      XCTAssertEqual([check(start), check(end)], [.mismatch, .mismatch], "\(name): \(String(describing: record(start))), \(String(describing: record(end)))")
+      XCTAssertEqual(handed, [], name)
+    }
+    // Both shown, the caret is taken as the field's at that end: the guards hold only together.
+    let (start, end, _) = try neighbourCarets { fake in
+      fake.focusedReported = true
+      fake.rangeServed = { [fake] _, _ in NSRange(location: fake.trailing ? 25 : 0, length: 0) }
+    }
+    XCTAssertEqual([check(start), check(end)], [.confirmed, .confirmed])
+  }
+
+  func testAnEdgeHeldOutsideIsPlacedInTheFieldsOwnRangeSpace() throws {
+    // The review of 4892f8aa..07890642: Chromium's `A<img>B` shows "A\n\nB" in its value (4 units), "A\u{FFFC}B" in its
+    // marker text (3) and counts 2 in its range, so a caret after "B" read back at the field's end with the next
+    // element's marker was judged against the wrong lengths and answered a mismatch over a right selection.
+    for type in [TextSelectionType.text, .cursorAfter] {
+      let fake = FakeMarkerText(.chromium, field: ["A\u{FFFC}B"])
+      fake.endMarkersBeyond = true
+      XCTAssertEqual(fake.value, "A\n\nB")
+      var handed: [NSRange] = []
+      let outcome = try route(fake, "B", type: type, handOff: { handed.append($0) })
+      XCTAssertEqual(check(outcome), .confirmed, "\(type): \(String(describing: record(outcome)))")
+      XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [Place(block: 1, offset: type == .text ? 2 : 3), Place(block: 1, offset: 3)], "\(type)")
+      XCTAssertEqual(handed, [NSRange(location: type == .text ? 1 : 2, length: type == .text ? 1 : 0)], "\(type): the field's own range")
+    }
+    // The placement itself: the field's end in its value, one place only.
+    let range = { (ranged: String?) in { (r: NSRange) -> String? in
+      guard let units = ranged.map({ Array($0.utf16) }), r.location + r.length <= units.count else { return nil }
+      return String(utf16CodeUnits: Array(units[r.location..<(r.location + r.length)]), count: r.length)
+    } }
+    XCTAssertEqual(uniqueValuePlace(2, value: Array("A\n\nB".utf16), read: range("AB")), 4)
+    XCTAssertEqual(uniqueValuePlace(0, value: Array("A\n\nB".utf16), read: range("AB")), 0)
+    XCTAssertEqual(uniqueValuePlace(5, value: Array("Hello".utf16), read: range(nil)), 5, "no gap: both spaces count alike, nothing read")
+  }
+
+  func testAnEdgeWhosePlaceIsAmbiguousIsNotTheFields() throws {
+    // A range-space offset beside a gap the range space does not count has a place on each side of it: the field's end
+    // is then not shown, and the route answers a mismatch, never a guess.
+    let range = { (ranged: String) in { (r: NSRange) -> String? in
+      let units = Array(ranged.utf16)
+      guard r.location + r.length <= units.count else { return nil }
+      return String(utf16CodeUnits: Array(units[r.location..<(r.location + r.length)]), count: r.length)
+    } }
+    XCTAssertNil(uniqueValuePlace(5, value: Array("Hello\n".utf16), read: range("Hello")), "before or after the blank paragraph")
+    XCTAssertNil(uniqueValuePlace(1, value: Array("A\n\n".utf16), read: range("A")), "before or after the image")
+    XCTAssertNil(uniqueValuePlace(0, value: Array("\nHello".utf16), read: range("Hello")), "before or after the blank paragraph")
+    XCTAssertNil(uniqueValuePlace(2, value: Array("A\n\nB".utf16), read: { _ in nil }), "nothing read")
+    XCTAssertNil(uniqueValuePlace(2, value: Array("A\n\nB".utf16), read: range("XY")), "other text read")
+    XCTAssertThrowsError(try uniqueValuePlace(2, value: Array("A\n\nB".utf16), read: { _ in throw MarkerFieldClosed() }), "a closed field ends it")
+    // End to end: "Hello" then a blank paragraph, its end read back with the next element's marker, a right selection
+    // answered as a mismatch.
+    let fake = FakeMarkerText(.chromium, field: ["Hello", ""])
+    fake.endMarkersBeyond = true
+    let outcome = try route(fake, "Hello\n")
+    XCTAssertEqual(fake.selected.map { [$0.0, $0.1] }, [Place(block: 1, offset: 0), Place(block: 2, offset: 0)])
+    XCTAssertEqual(check(outcome), .mismatch, String(describing: record(outcome)))
   }
 
   func testTheSearchTextIsTheSameOnlyInItsUnits() throws {

@@ -139,6 +139,14 @@ final class MarkerField {
     return ax.parameterized(name, parameter)
   }
 
+  /// The field's text over `range` in its own range space (AXStringForRange: the units its AXSelectedTextRange counts in,
+  /// Chromium's leaving out block breaks and images), read only after a classification of its own like any marker
+  /// call; nil where the field refuses it (Chromium past its ranges' end).
+  func rangedString(_ range: NSRange) throws -> String? {
+    guard range.location >= 0, range.length >= 0 else { return nil }
+    return plainText(try read(kAXStringForRangeParameterizedAttribute, axRangeValue(CFRange(location: range.location, length: range.length))))
+  }
+
   /// A batched read, classified just before it like any marker call and again by the role and subrole in its own reply
   /// (#405's `classifiedRead`, whose closed reply is dropped whole): nil when it fails.
   func batch(_ names: [String]) throws -> AttributeRead? {
@@ -424,9 +432,9 @@ struct MarkerPlan: Equatable {
   var startAtSourceStart = false
   /// The match ends at the source's end: an end after its last unit at the marker text's end is the field's own end.
   var endAtSourceEnd = false
-  /// The source's length in units: with the marker text's, the lengths a selection the field reports reaching its end
-  /// can have (`judgeMarkerRead`).
-  var sourceLength = 0
+  /// The field's value (the source unless the match was found in the attributed string), in whose units the read-back
+  /// places the range the field reports (`uniqueValuePlace`).
+  var value: [UInt16] = []
 
   /// The marker text the selection holds.
   var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
@@ -497,7 +505,7 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
                     endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end),
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
                     beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
-                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0, endAtSourceEnd: e == v.count, sourceLength: v.count)
+                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0, endAtSourceEnd: e == v.count, value: v)
 }
 
 // MARK: the build: the field's own markers at the plan's offsets
@@ -864,13 +872,37 @@ func markerSelectionRead(_ field: MarkerField) throws -> MarkerSelectionRead {
   return out
 }
 
+/// Range-space offset `k` (the units the field's AXSelectedTextRange and AXStringForRange count) in `value`'s units, where
+/// it has one place only: #716's `readbackPlacement` of a caret there, over the field's own range-space text (`read`,
+/// each read classified; one that finds the field closed throws). Itself where the value holds no gap unit up to one
+/// past it (both spaces count alike there, #214); nil where nothing is placed or more than one place fits (a caret
+/// beside a gap the range space does not count lies on either side of it, or inside it), and nil where the field gave
+/// no text that bears it out (`readbackPlacement` takes a read that fails for the value's own units): nothing guessed.
+func uniqueValuePlace(_ k: Int, value: [UInt16], read: (NSRange) throws -> String?) rethrows -> Int? {
+  guard k >= 0, k <= value.count else { return nil }
+  let caret = NSRange(location: k, length: 0)
+  guard readbackRangeNearGap(value: value, range: caret) else { return k }
+  var held = 0
+  let placement = try readbackPlacement(value: value, range: caret, read: { range in
+    let text = try read(range)
+    if let units = text.map({ Array($0.utf16) }), units.count <= value.count, Array(value[0..<units.count]) == units { held = max(held, units.count) }
+    return text
+  })
+  switch placement {
+  case .placed(let places): return places.count == 1 ? places[0].location : nil
+  case .same: return held >= min(value.count, k + 1) ? k : nil
+  case .unplaced: return nil
+  }
+}
+
 /// The read-back's rule for the marker route (the spike's, run 50514445235): a read with no selected marker range judges
 /// nothing (a mismatch where the field said it has none); then the selected range's text must be `expected` (a caret's
 /// is not read); then its ends are the markers written (`start`, `end`), or the same places by zero length, with an edge
 /// beside a break on the line it must read on (`startLine`, `endLine`; with none read there, only the markers written
 /// confirm that edge). Anything else is a mismatch.
 func judgeMarkerRead(_ read: MarkerSelectionRead, start: CFTypeRef, end: CFTypeRef, expected: String?, startBeside: Bool, endBeside: Bool,
-                     startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField, lengths: Set<Int> = [],
+                     startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField,
+                     reaches: (NSRange, MarkerField.FieldEnd) throws -> Bool = { _, _ in false },
                      offset: (CFTypeRef) throws -> Int? = { _ in nil }) throws -> MarkerJudgement {
   guard var selection = read.selection, let readStart = read.start, let readEnd = read.end else {
     return MarkerJudgement(check: read.absent ? .mismatch : .unread, at: read.absent ? .absent : nil)
@@ -878,13 +910,15 @@ func judgeMarkerRead(_ read: MarkerSelectionRead, start: CFTypeRef, end: CFTypeR
   // An edge read outside the field, by the order (past an end, or at its place where its element is another's), is
   // never the field's by its place alone (the final check of 4892f8aa..71eac3cc: a caret that landed at the end of the
   // field above, or at the start of the one after, confirmed as the editor's): only where the field itself reports, in
-  // the same batch, that it is focused and holds a selection reaching that end (AXSelectedTextRange from 0, or to one of
-  // its `lengths`: its marker text's, its value's). Then the edge stands for the field's own end marker there.
+  // the same batch, that it is focused and holds a selection reaching that end (`reaches`: its AXSelectedTextRange's
+  // edge there, placed in its value's units with one place only), collapsed for a caret. Then the edge stands for the
+  // field's own end marker there.
+  let caret = CFEqual(start, end)
   func own(_ edge: CFTypeRef) throws -> CFTypeRef? {
     if try field.inside(edge) { return edge }
-    guard let ends = field.ends, let place = try field.endPlace(edge), read.focused == true, let range = read.range else { return nil }
-    let reaches = place == .start ? range.location == 0 : lengths.contains(range.location + range.length)
-    return reaches ? (place == .start ? ends.start : ends.end) : nil
+    guard let ends = field.ends, let place = try field.endPlace(edge), read.focused == true, let range = read.range,
+          !caret || range.length == 0, try reaches(range, place) else { return nil }
+    return place == .start ? ends.start : ends.end
   }
   guard let s = try own(readStart) else { return MarkerJudgement(check: .mismatch, at: .start) }
   guard let e = try own(readEnd) else { return MarkerJudgement(check: .mismatch, at: .end) }
@@ -1046,9 +1080,18 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   record.endBuilt = built.endKind
   guard let written = try field.write({ try write(built.range) }) else { throw MarkerFieldClosed() }
   guard written == .success else { return .writeRefused(finish()) }
+  // A range the field reports reaches one of its ends where that edge, placed in the value's units by the field's own
+  // range-space text (the focused check of 07890642: Chromium's range counts no image, so `A<img>B` reads 2 at its
+  // end where its marker text counts 3 and its value 4), has one place only, and it is that end. Placed once per edge.
+  var placed: [Int: Int?] = [:]
+  func reaches(_ range: NSRange, _ end: MarkerField.FieldEnd) throws -> Bool {
+    let k = end == .start ? range.location : range.location + range.length
+    if placed[k] == nil { placed[k] = .some(try uniqueValuePlace(k, value: plan.value, read: { try field.rangedString($0) })) }
+    return placed[k]! == (end == .start ? 0 : plan.value.count)
+  }
   var result = try awaitMarkerSelection(judge: {
     try judgeMarkerRead($0, start: built.start, end: built.end, expected: built.text, startBeside: plan.startBeside, endBeside: plan.endBeside,
-                        startLine: built.startLine, endLine: built.endLine, field: field, lengths: [plan.marker.count, plan.sourceLength],
+                        startLine: built.startLine, endLine: built.endLine, field: field, reaches: reaches,
                         offset: { try locator.fieldOffset($0) })
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.confirmedBy = result.judgement.by
@@ -1072,7 +1115,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   guard caretWritten == .success else { return .writeRefused(finish()) }
   let caretResult = try awaitMarkerSelection(judge: {
     try judgeMarkerRead($0, start: caret, end: caret, expected: nil, startBeside: beside, endBeside: beside, startLine: line, endLine: line, field: field,
-                        lengths: [plan.marker.count, plan.sourceLength], offset: { try locator.fieldOffset($0) })
+                        reaches: reaches, offset: { try locator.fieldOffset($0) })
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.caretBy = caretResult.judgement.by
   record.mismatchAt = caretResult.judgement.check == .confirmed ? nil : caretResult.judgement.at
@@ -1128,6 +1171,7 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
       plan.listMarker = listed.passed.first { $0.upperBound == plan.start }?.count ?? 0
     }
     if engine == .chromium, plan.beforeObject, type != .cursorBefore { throw refuseBeforeObject() }
+    plan.value = Array(plain.utf16)
     return (MarkerRoute(plan: plan, symbols: symbols, field: field), nil)
   } catch is MarkerFieldClosed {
     throw selectTextSecure

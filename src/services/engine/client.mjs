@@ -80,6 +80,8 @@ const SHUTDOWN_WAIT_MS = 10_000;
 const CURSOR_MS = 5_000;
 // The bound on end_task's wait for endTask's answer before the close (#292).
 const END_TASK_MS = 1_000;
+const DISCOVERY_MS = 5_000;
+const discoveryTimeout = () => new Error('App discovery timed out after 5 s. Ignore this for browser work; use cua.listApps() if you need native apps.');
 const METHOD_NOT_FOUND = -32601;
 const UNIFIED_LOG = 'log show --last 10m --info --predicate \'subsystem == "io.github.ssfskim.cua.engine"\'';
 
@@ -380,12 +382,14 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
   }
 
   // Resolves the engine's identity ({serverApiVersion, engineVersion, build}) once a checked connection is live; the
-  // connect, and any launch wait, runs under the suspended budget. A connect is shared only within its generation.
-  function connect() {
+  // connect, and any launch wait, runs under the suspended budget except for optional discovery.
+  // A connect is shared only within its generation.
+  function connect({suspend = true} = {}) {
     if (connection && !connection.closed) return Promise.resolve(identity);
     if (connecting?.born !== epoch) {
       const born = epoch;
-      const pending = {born, promise: suspended(() => establish(born)).finally(() => { if (connecting === pending) connecting = null; })};
+      const opening = suspend ? suspended(() => establish(born)) : establish(born);
+      const pending = {born, promise: opening.finally(() => { if (connecting === pending) connecting = null; })};
       connecting = pending;
     }
     return connecting.promise;
@@ -466,12 +470,64 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     return result;
   }
 
+  // #725: the engine reads a connection serially. An overdue list must neither strand
+  // the next action behind it nor close the socket that holds the session's state. Use
+  // the ordinary connect (the only launch path), then a verified, inventory-only socket.
+  // No cursor, permissions recovery, suspension or input ever belongs to that socket.
+  let inventory;
+  async function readInventory(flight) {
+    const checkActive = () => {
+      releasedSince(flight.born);
+      if (flight.expired) throw discoveryTimeout();
+    };
+    checkActive();
+    const want = await connect({suspend: false});
+    checkActive();
+    const target = new Connection(await nodeRepl.nativePipe.createConnection(socketPath));
+    flight.target = target;
+    try {
+      checkActive();
+      const answer = await target.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS);
+      check(answer, want);
+      checkActive();
+      const started = performance.now();
+      const result = await target.call('execute', {method: 'list_apps', args: {}, deadlineUnixMilliseconds: flight.deadline},
+        DEFAULT_DEADLINE_MS + deadlineGraceMs);
+      return {result, engineMs: performance.now() - started};
+    } finally {
+      target.close();
+    }
+  }
+
+  // The five seconds include the queue and startup. Release the queue on expiry, never
+  // ahead of an earlier action. Keep sharing the expired promise until the actual lookup
+  // settles (including its normal transport backstop); only this promise reaches service
+  // metadata and the worker's RPC drain.
+  function discoverApps() {
+    if (inventory) return inventory.reply;
+    const flight = {born: epoch, deadline: Date.now() + DISCOVERY_MS};
+    inventory = flight;
+    const timeout = Promise.withResolvers();
+    const timer = setTimeout(() => {
+      flight.expired = true;
+      timeout.reject(discoveryTimeout());
+    }, DISCOVERY_MS);
+    const lookup = tail.then(() => readInventory(flight)).finally(() => {
+      clearTimeout(timer);
+      if (inventory === flight) inventory = undefined;
+    });
+    flight.reply = Promise.race([lookup, timeout.promise]);
+    tail = tail.then(() => flight.reply).then(() => {}, () => {});
+    return flight.reply;
+  }
+
   return {
     get connected() { return Boolean(connection && !connection.closed); },
     get identity() { return identity; },
     connect,
     // `execute {method, args, deadlineUnixMilliseconds, lineage?}` -> {result, engineMs}.
-    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, suspend = true} = {}) {
+    execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, suspend = true, discovery = false} = {}) {
+      if (method === 'list_apps' && discovery) return admit(method, discoverApps);
       const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {})});
       return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
         screenshot: method === 'get_app_state' && args?.includeScreenshot === true}));
@@ -486,6 +542,8 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     // the ended task, and neither publishes a connection nor writes a frame. A request made after this reconnects.
     async release() {
       epoch += 1;
+      inventory?.target?.close(new Released());
+      inventory = undefined;
       const target = connection;
       if (!target || target.closed) return;
       connection = null;
@@ -494,6 +552,6 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       try { await target.call('endTask', {}, endTaskWaitMs, {optional: true}); } catch { /* answered or not, the close follows */ }
       target.close();
     },
-    close() { connection?.close(); },
+    close() { inventory?.target?.close(); connection?.close(); },
   };
 }

@@ -90,8 +90,8 @@ export const CELLS = Object.freeze([
   // marker path, so it answers as main's engine does, and its record names no marker read.
   {id: 'secretLater', place: 'laterMid', concealed: true},
   {id: 'secretSel', place: 'selMid', concealed: true},
-  // A Return typed in the first block: Safari's value shows the new block as two breaks, and its markers are asked only
-  // past the first block, so there it stays unconfirmed (#719's residual, `safariUnconfirmed`).
+  // A Return typed in the first block, where no marker is asked: main's read-back, unchanged (run 50686195573: confirmed
+  // in the plain editor, dropped and unconfirmed in ProseMirror, on both engines).
   {id: 'returnFirst', place: 'firstMid', text: 'X\nQ'},
 ]);
 // The plain controls, whose range space is their value: no change.
@@ -106,37 +106,38 @@ export const textOf = cell => cell.text ?? PLACE[cell.place ?? cell.id]?.text ??
 const FIRST_BLOCK = new Set(['firstMid', 'returnFirst']);
 // A row past the first block of a rich editor: main's read-back replaces other units there.
 export const pastFirstBlock = row => RICH_TARGETS.includes(row.target) && !FIRST_BLOCK.has(row.cell);
-// A row Safari answers typeUnconfirmed whatever its truth, on main and the branch alike: a Return typed in its first block.
-export const safariUnconfirmed = row => row.lane === 'safari' && RICH_TARGETS.includes(row.target) && row.cell === 'returnFirst';
 // A row the gate reports only: Chromium reports one offset either side of a break, so text put on its other side reads
 // right there (#716's stated limit); Safari's markers tell the sides apart, so its rows are judged.
 export const residualIn = (cell, lane) => cell.residual === true && lane !== 'safari';
 
 // A row's truth, by the page's own reading alone: 'right' when the field's text after the typing is its text before it
 // with the DOM selection replaced by the typed text (a Return a new block: the serial's U+2029), else 'wrong'; null when
-// the page did not show a selection inside the field to type over.
+// the page did not show a selection inside the field to type over. A block that holds nothing but a `<br>` is an empty
+// block: the browser puts that `<br>` in a block a Return leaves empty to give it a line, as ProseMirror's trailing break
+// (which the serial skips), and it is no hard break (run 50686195573: Safari's plain editor, a Return over a selection to
+// a block's end, an empty block after it, read as a hard break typed).
+const emptyBlocks = text => text.replace(/\u2029\n(?=\u2029|$)/g, '\u2029');
 export function cellTruth(row) {
   const rest = row.rest, typed = row.typed, text = row.text;
   if (!rest || !typed || typeof text !== 'string') return null;
   if (rest.serial) {
     const s = rest.serial;
     if (!s.inside || !Number.isInteger(s.start) || !Number.isInteger(s.end) || typeof typed.serial?.text !== 'string') return null;
-    return typed.serial.text === s.text.slice(0, s.start) + text.replace(/\n/g, '\u2029') + s.text.slice(s.end) ? 'right' : 'wrong';
+    return emptyBlocks(typed.serial.text) === emptyBlocks(s.text.slice(0, s.start) + text.replace(/\n/g, '\u2029') + s.text.slice(s.end)) ? 'right' : 'wrong';
   }
   if (typeof rest.value !== 'string' || !Number.isInteger(rest.start) || !Number.isInteger(rest.end) || !rest.inside) return null;
   return typed.value === rest.value.slice(0, rest.start) + text + rest.value.slice(rest.end) ? 'right' : 'wrong';
 }
 
 // What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, Safari's rich text past its
-// first block included (#719); typeUnconfirmed wherever it came out wrong, and on a Return typed in Safari's first block
-// (`safariUnconfirmed`). An `unsure` row (an ending Return over a
+// first block included (#719); typeUnconfirmed wherever it came out wrong. An `unsure` row (an ending Return over a
 // selection to a block's end) is typeUnconfirmed in Chromium, whose range reads a wrong result the same; Safari's
 // markers place it, so there a right one may answer either (`either`). A concealed row past Safari's first block keeps
 // main's concealed mismatch; elsewhere it is judged against main's answer alone (`cellsVerdict`). Null for a residual row
 // and that concealed row, reported only.
 export function branchWants(row) {
   if (row.residual) return null;
-  if (row.truth === 'wrong' || safariUnconfirmed(row)) return {ok: false, errorName: 'typeUnconfirmed'};
+  if (row.truth === 'wrong') return {ok: false, errorName: 'typeUnconfirmed'};
   if (row.concealed) return row.lane === 'safari' && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'concealedMismatch'} : null;
   if (row.unsure) return row.lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed', either: true} : {ok: false, errorName: 'typeUnconfirmed'};
   return {ok: true};
@@ -168,7 +169,7 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   for (const r of main.rows ?? []) {
     if (r.truth !== 'right' || r.residual || r.concealed) continue;
     if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
-    if (!pastFirstBlock(r) && !safariUnconfirmed(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
+    if (!pastFirstBlock(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
   }
   const mainAnswer = new Map((main.rows ?? []).filter(r => r.truth).map(r => [key(r), r.type]));
   for (const r of branch.rows ?? []) {

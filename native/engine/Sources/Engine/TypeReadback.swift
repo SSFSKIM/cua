@@ -273,7 +273,7 @@ func readbackMarkerOpenRead() -> AttributeRead {
 /// #719: what the marker placement did (`ReadbackReads.markerPlacement`, the record's `markers`): the value ranges the
 /// selection can be, or why nothing was placed and the range stayed as it was.
 enum ReadbackMarkerPlaced: Equatable {
-  case placed([NSRange])
+  case placed([NSRange], returnWidth: Int)
   case missed(ReadbackMarkerMiss)
 }
 
@@ -286,7 +286,8 @@ enum ReadbackMarkerMiss: String, Equatable {
   /// The value did not align with the marker text, an edge had no place, or the places outnumbered the bound.
   case unaligned
   /// The range read with the markers was not the snapshot's: the selection moved between the two reads. Under
-  /// select_text's range the snapshot is refused (`selectionChanged`), nothing typed.
+  /// select_text's range the snapshot is refused (`selectionChanged`), nothing typed; otherwise its range is unplaced, so
+  /// nothing confirms (the re-review of 44a4352c..d8964730, item 2: the range as read could match the moved caret).
   case moved
   /// The marker functions are not exported.
   case symbols
@@ -558,7 +559,7 @@ extension ReadbackReads where Element == AXUIElement {
       let field = MarkerField(MarkerAX(element: element, classify: { open() ? readbackMarkerOpenRead() : nil },
                                        parameterized: { ax.copyParameterized(element, $0, $1).value }, batch: { ax.batch(element, $0) },
                                        symbols: symbols, contains: MarkerAX.live(element, ax: .live, symbols: symbols).contains))
-      return readbackMarkerPlaced(try markerSelectionOffsets(field, value: value), value: value, range: range)
+      return readbackMarkerPlaced(try markerSelectionOffsets(field, value: value, range: range), value: value)
     }, lastError: { failed.last },
        effect: { effectSample(of: $0, withinMs: $1, focused: { element($0, kAXFocusedUIElementAttribute) }, batch: { ax.batch($0, $1) }) },
        applicationFocus: { read($0, kAXFocusedUIElementAttribute, asElement) },
@@ -898,8 +899,11 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
         return closed == nil
       })
       marked = placed
-      if case .placed(let ranges) = placed { placement = .marked(ranges) }
-      if case .missed(.moved) = placed, case .selection? = baseline { return .refused(.selectionChanged) }
+      if case .placed(let ranges, let width) = placed { placement = .marked(ranges, returnWidth: width) }
+      if case .missed(.moved) = placed {
+        if case .selection? = baseline { return .refused(.selectionChanged) }
+        placement = .unplaced
+      }
     } catch {
       return .refused(closed ?? .fieldUnreadable)
     }
@@ -1602,7 +1606,7 @@ final class TypeReadback<Element> {
                                carets: candidate == .emptyLine ? [emptyLineCaret] : carets)
       }
     } else {
-      let typed = readbackInsertion(typedUnits, returnUnits: placement.blockReturns ? [0x0A, 0x0A] : [0x0A])
+      let typed = readbackInsertion(typedUnits, returnUnits: placement.returnUnits)
       var expecteds: [String] = []
       for candidate in candidates {
         guard let expected = readbackExpected(before: before, range: candidate, typed: typed) else { throw unconfirmed(.rangeUnreadable, beforeKey) }

@@ -21,6 +21,11 @@ test('a row is right when the editor holds its text with the DOM selection repla
   assert.equal(cellTruth({rest: {value: 'alpha beta gamma', start: 10, end: 10, inside: true}, typed: {value: 'alpha betaXQ gamma'}, text: 'XQ'}), 'right');
   assert.equal(cellTruth({rest: {value: 'alpha beta gamma', start: 10, end: 10, inside: true}, typed: {value: 'alpha beta gamma'}, text: 'XQ'}), 'wrong');
   assert.equal(cellTruth({rest: null, typed: null, text: 'XQ'}), null);
+  // A Return over a selection to a block's end: the empty block it leaves holds a <br> for its line, no hard break.
+  const P = '\u2029';
+  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n'}), 'right');
+  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ\n${P}Then`), text: 'XQ\n'}), 'wrong', 'a hard break in place of the new block');
+  assert.equal(cellTruth({...editor('flat.', 0, 5, `XQ${P}\n`), text: 'XQ\n'}), 'right', 'at the document\'s end');
 });
 
 test('the branch: ok over right text, Safari past its first block included; typeUnconfirmed over wrong; residual rows reported only', () => {
@@ -35,8 +40,7 @@ test('the branch: ok over right text, Safari past its first block included; type
   assert.deepEqual(branchWants(r('safari', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed', either: true});
   assert.deepEqual(branchWants(r('safari', 'returnSel', 'wrong', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('safari', 'firstMid', 'right')), {ok: true}, 'the first block counts alike');
-  assert.deepEqual(branchWants(r('safari', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: false, errorName: 'typeUnconfirmed'},
-    'a Return in Safari\'s first block: no marker asked there, the value shows two breaks');
+  assert.deepEqual(branchWants(r('safari', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true}, 'main\'s read-back in the first block');
   assert.deepEqual(branchWants(r('chrome', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true});
   assert.equal(pastFirstBlock({target: 'pm', cell: 'returnFirst'}), false);
   assert.deepEqual(branchWants({...r('safari', 'areaLine2', 'right'), target: 'area'}), {ok: true}, 'a plain control');
@@ -65,7 +69,7 @@ const CONCEALED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback:
 function reports({branchAnswer = () => (OK), mainAnswer = lane => (lane === 'safari' ? UNPLACED : OK)} = {}) {
   const rows = engine => PLACEMENTS.flatMap(([lane, placement]) => RICH_TARGETS.flatMap(target => [
     {lane, placement, target, cell: 'firstMid', truth: 'right', rep: 0, type: OK},
-    {lane, placement, target, cell: 'returnFirst', truth: 'right', rep: 0, type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : OK},
+    {lane, placement, target, cell: 'returnFirst', truth: 'right', rep: 0, type: OK},
     {lane, placement, target, cell: 'blockEnd', truth: 'right', rep: 0, type: engine === 'main' ? mainAnswer(lane) : branchAnswer(lane)},
     {lane, placement, target, cell: 'dropLater', truth: 'wrong', rep: 0, type: {ok: false, errorName: 'typeUnconfirmed'}},
     {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: lane !== 'safari', rep: 0,
@@ -95,8 +99,8 @@ test('the verdict: main shows Safari\'s fault past the first block, the branch a
   assert.match(failuresOf(noted), /branch safari front pm blockEnd rep 0: right, answered ok\/unconfirmed, wanted ok/, 'an ok that confirmed nothing is no keep');
   assert.match(failuresOf(noted), /branch chrome front pm blockEnd rep 0: answered ok\/unconfirmed where main answered ok/);
   const firstReturn = reports();
-  firstReturn.branch.rows.find(r => r.lane === 'safari' && r.cell === 'returnFirst').type = OK;
-  assert.match(failuresOf(firstReturn), /safari front pm returnFirst rep 0: right, answered ok, wanted typeUnconfirmed/, 'the residual the docs state');
+  firstReturn.main.rows.find(r => r.lane === 'safari' && r.cell === 'returnFirst').type = {ok: false, errorName: 'typeUnconfirmed'};
+  assert.match(failuresOf(firstReturn), /main safari front pm returnFirst: typeUnconfirmed on a control row/, 'a first-block row is a control');
   const unread = reports();
   unread.branch.rows[0].truth = null;
   assert.match(failuresOf(unread), /the page showed no selection/);
@@ -135,7 +139,7 @@ test('the tally and the cost read the answers and the read-back\'s own times', (
   const {branch} = reports();
   const tally = cellsTally(branch);
   assert.equal(tally.right.chrome.ok, 8);
-  assert.equal(tally.right.safari.ok, 8);
+  assert.equal(tally.right.safari.ok, 12);
   assert.equal(tally.right.safari['typeUnconfirmed/concealedMismatch'], 4);
   assert.equal(tally.wrong.safari.typeUnconfirmed, 8);
   assert.equal(tally.residual.chrome.ok, 2);

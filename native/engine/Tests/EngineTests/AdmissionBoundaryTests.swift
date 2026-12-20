@@ -104,6 +104,46 @@ final class AdmissionBoundaryTests: XCTestCase {
     }
   }
 
+  func testObservationBecomingAWriteJoinsOnlyItsAXDestinations() throws {
+    let engine = engine()
+    actual = 20
+    let writer = request(engine, b)
+    var joined = Set<pid_t>()
+    for pid: pid_t in [10, 20, 30] {
+      try writer.include(pid)
+      writer.park(b, pid: pid, kind: .repair) { joined.insert(pid) }
+    }
+    _ = writer.finish()
+    let read = AppRequest(engine: engine, connection: a, params: ["method": "get_app_state"], paired: false)
+    defer { _ = read.finish() }
+    try read.include(30)
+    try read.include(field)
+    XCTAssertTrue(joined.isEmpty)
+    XCTAssertTrue(read.allowsMutation(of: field))
+    XCTAssertEqual(joined, [10, 20])
+  }
+
+  func testBusyHelperDoesNotArmResetForAnUnsentEnablement() throws {
+    let engine = engine()
+    actual = 20
+    let busy = request(engine, b)
+    defer { _ = busy.finish() }
+    try busy.include(20)
+    let read = AppRequest(engine: engine, connection: a, params: ["method": "get_app_state"], paired: false)
+    defer { _ = read.finish() }
+    try read.include(10)
+    let access = EnablementAccess(listed: { ["AXManualAccessibility"] }, readRole: {}, read: { _ in false }, write: { _, on in
+      guard on else { XCTFail("no enablement to roll back"); return .success }
+      return read.allowsMutation(of: self.field) ? .success : .cannotComplete
+    }, current: { true })
+    let result = AppRequest.$current.withValue(read) {
+      engine.webAccessibility.enableReporting(pid: 10, launched: nil, connection: a.id, access: access)
+    }
+    XCTAssertEqual(read.veto?.errorName, "inputBusy")
+    XCTAssertNil(result.write)
+    XCTAssertNil(engine.webAccessibility.lastEnablementAttempt(pid: 10, launched: nil))
+  }
+
   func testBusyScrollAndFocusAreNotAttemptsAndCannotInvalidateAnotherController() throws {
     for scroll in [true, false] {
       let engine = engine()

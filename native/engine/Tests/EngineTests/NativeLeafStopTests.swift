@@ -32,11 +32,11 @@ final class NativeLeafStopTests: XCTestCase {
                                                   "params": ["nativeCall": stop.call, "after": 1]])!))
   }
 
-  private func withRepair(_ kind: AppOwnership.IdleKind = .repair, pid: pid_t = 20, observing: Bool = false,
+  private func withRepair(pid: pid_t = 20, observing: Bool = false,
                           _ body: (AppRequest) throws -> Void) throws {
     let prior = AppRequest(engine: engine, connection: peer, params: [:], paired: false)
     try prior.include(pid)
-    prior.park(peer, pid: pid, kind: kind, drain: sendStop)
+    prior.park(peer, pid: pid, kind: .repair, drain: sendStop)
     _ = prior.finish()
     let request = AppRequest(engine: engine, connection: owner,
                              params: ["method": observing ? "get_app_state" : "click"], paired: false)
@@ -99,7 +99,7 @@ final class NativeLeafStopTests: XCTestCase {
   }
 
   func testStopWhileDrainingMenuRepairDoesNotStartEnablement() throws {
-    try withRepair(.menuRepair, pid: 10, observing: true) { _ in
+    try withRepair(pid: 10, observing: true) { _ in
       let access = EnablementAccess(listed: { ["AXManualAccessibility"] }, readRole: {}, read: { _ in false },
                                     write: { _, _ in XCTFail("unexpected write"); return .failure }, current: { true })
       let result = engine.webAccessibility.enableReporting(pid: 10, launched: nil, connection: owner.id, access: access)

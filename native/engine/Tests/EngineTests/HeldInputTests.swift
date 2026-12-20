@@ -56,7 +56,7 @@ final class HeldInputTests: XCTestCase {
         try gate.withRequest(exclusive: true) {
           var clock = 0.0
           try pair.deliver(duration: 100, admission: gate, now: { clock }, remaining: { 300 - clock },
-                           sleep: { clock += $0; XCTFail("must not sleep after the gap") }, sameProcess: { true },
+                           sleep: { clock += $0; XCTFail("must not sleep after the gap") }, destination: { .original },
                            check: { try guarding.checkHeld(duration: 100, listenGranted: { true }) },
                            post: { event in
             meta.posting {
@@ -88,7 +88,7 @@ final class HeldInputTests: XCTestCase {
                                               currentFlags: { alive = false; return [] }, restoring: { event, _ in event })
     XCTAssertThrowsError(try gate.withRequest(exclusive: true) {
       try pair.deliver(duration: 1, admission: gate, now: { clock }, remaining: { 500 - clock },
-                       sleep: { clock += $0 }, sameProcess: { alive }, check: {}, post: { events.append($0.kind) })
+                       sleep: { clock += $0 }, destination: { alive ? .original : .gone }, check: {}, post: { events.append($0.kind) })
     })
     XCTAssertEqual(events, [.flags, .down, .up])
   }
@@ -106,7 +106,7 @@ final class HeldInputTests: XCTestCase {
     do {
       try gate.withRequest(exclusive: true) {
         try events.deliver(duration: 300, admission: gate, now: { clock }, remaining: { 500 - clock },
-                           sleep: { clock += $0 }, sameProcess: { true },
+                           sleep: { clock += $0 }, destination: { .original },
                            check: { try checkHeldEnvironment(connected: !heldPeerClosed(connection.fd), frontmost: true) },
                            post: { event in
           meta.posting {
@@ -162,6 +162,78 @@ final class HeldInputTests: XCTestCase {
     }
   }
 
+  func testRefusedMouseDownNeverAnnouncesAClick() throws {
+    let gate = InputAdmission()
+    let events = HeldEvents(flags: nil, down: "down", up: "up", restore: nil)
+    var posted = [String]()
+    func run(_ budget: Double) throws {
+      try gate.withRequest(exclusive: true) {
+        try events.deliver(duration: 0, admission: gate, now: { 0 }, remaining: { budget }, sleep: { _ in },
+                           destination: { .original }, check: {}, downCommitted: { posted.append("cursor") },
+                           post: { posted.append($0) })
+      }
+    }
+    XCTAssertThrowsError(try run(0))
+    XCTAssertEqual(posted, [])
+    try run(50)
+    XCTAssertEqual(posted, ["down", "cursor", "up"])
+  }
+
+  func testSpentActivationAfterARealSwitchDoesNotBlockTheGesture() {
+    let registry = HeldActivations()
+    XCTAssertFalse(registry.isSpent(pid: 42, epoch: 0, withdrawn: false))
+    registry.realActivationChanged(73)
+    XCTAssertFalse(registry.isSpent(pid: 42, epoch: 0, withdrawn: false))
+    registry.realActivationChanged(42)
+    XCTAssertTrue(registry.isSpent(pid: 42, epoch: 0, withdrawn: false))
+    XCTAssertTrue(registry.isSpent(pid: 42, epoch: 1, withdrawn: true))
+    XCTAssertFalse(registry.isSpent(pid: 42, epoch: 1, withdrawn: false))
+    XCTAssertFalse(registry.hasLiveActivation(42))
+  }
+
+  func testDecorationMustStillActThroughTheOriginalControl() throws {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 40)
+    let point = CGPoint(x: 30, y: 20)
+    var parent: Int? = 1
+    var current = frame
+    let reads = StalePointReads<Int>(role: { $0 == 3 ? "AXImage" : "AXLink" }, frame: { _ in current },
+                                     parent: { _ in parent }, children: { _ in nil }, title: { _ in nil },
+                                     description: { _ in nil }, actions: { _ in [] }, same: ==)
+    let control = HeldControl(element: 1, role: "AXLink", frame: frame)
+    XCTAssertTrue(control.reached(from: 3, at: point, reads: reads))
+    parent = 2 // same image, role and geometry, but now a child of another link
+    XCTAssertFalse(control.reached(from: 3, at: point, reads: reads))
+    parent = nil
+    XCTAssertFalse(control.reached(from: 3, at: point, reads: reads))
+    parent = 1
+    current = frame.offsetBy(dx: 1, dy: 0)
+    XCTAssertFalse(control.reached(from: 3, at: point, reads: reads))
+  }
+
+  func testDeepInertOverlayDoesNotAuthorizeAnyShallowerControl() throws {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 40)
+    let point = CGPoint(x: 30, y: 20)
+    func node(_ n: Int, _ parent: Int?, _ depth: Int, _ role: String) -> ScreenshotNodeRead<Int> {
+      ScreenshotNodeRead(element: n, number: n, parent: parent, depth: depth, role: role,
+                         title: nil, description: nil, frame: frame, actions: [], childCount: 0)
+    }
+    let record = screenshotNodes([node(0, nil, 0, "AXWindow"), node(1, 0, 1, "AXLink"), node(2, 0, 1, "AXGroup"),
+                                  node(3, 2, 2, "AXButton"), node(4, 2, 2, "AXGroup"), node(5, 4, 3, "AXImage")])
+    let hit = try XCTUnwrap(deepestScreenshotNode(at: point, in: record))
+    XCTAssertEqual(hit.element, 5)
+    XCTAssertNil(heldPointControl(hit, at: point, in: record, same: ==))
+    XCTAssertNil(heldPointControl(hit, at: point, in: record.filter { $0.element != 3 }, same: ==))
+    let link = try XCTUnwrap(record.first { $0.element == 1 })
+    XCTAssertEqual(heldPointControl(link, at: point, in: [link], same: ==)?.element, 1)
+    XCTAssertNil(heldPointControl(link, at: point, in: record, same: ==))
+  }
+
+  func testConfirmedExitAndUncertainIdentityAreDifferent() {
+    XCTAssertEqual(HeldDestination(expected: 1, current: 2, gone: { false }), .gone)
+    XCTAssertEqual(HeldDestination(expected: 1, current: nil, gone: { true }), .gone)
+    XCTAssertEqual(HeldDestination(expected: 1, current: nil, gone: { false }), .unknown)
+  }
+
   func testBothPointFormsRequireTheRecordedHitAndAUniqueUncoveredWindow() {
     let frame = CGRect(x: 10, y: 15, width: 200, height: 150)
     let window = ListedWindow(number: 17, owner: 42, layer: 0, bounds: frame)
@@ -170,8 +242,8 @@ final class HeldInputTests: XCTestCase {
                              window: 17, windowFrame: frame, pid: 42)
     func check(_ hit: Int? = 5, _ systemHit: Int? = 5, owner: pid_t? = 42, role: String = "AXButton",
                moved: Bool = false, list: [ListedWindow]? = nil) -> Bool {
-      expected.matches(hit: hit, systemHit: systemHit, role: role, publicPid: 42, actualPid: owner,
-                       frame: moved ? frame.offsetBy(dx: 1, dy: 1) : frame, windows: list ?? [window], engine: 71)
+      expected.refusal(hit: hit, systemHit: systemHit, role: role, publicPid: 42, actualPid: owner,
+                       frame: moved ? frame.offsetBy(dx: 1, dy: 1) : frame, windows: list ?? [window], engine: 71) == nil
     }
     XCTAssertTrue(check())
     XCTAssertFalse(check(nil))
@@ -258,7 +330,7 @@ final class HeldInputTests: XCTestCase {
       let pair = HeldEvents(flags: key ? "flags" : nil, down: "down", up: "up", restore: key ? { "restore" } : nil)
       try gate.withRequest(exclusive: true) {
         try pair.deliver(duration: 300, admission: gate, now: { self.now }, remaining: { self.deadline - self.now },
-                         sleep: { self.now += $0; self.tick() }, sameProcess: { self.incarnation == 5 },
+                         sleep: { self.now += $0; self.tick() }, destination: { HeldDestination(expected: 5, current: self.incarnation, gone: { false }) },
                          check: {
           if self.interrupted { throw userChanged("app") }
           let guardState = InterventionGuard.reading(app: "Fixture", cleared: 0, now: 0, latest: { nil })
@@ -269,6 +341,34 @@ final class HeldInputTests: XCTestCase {
           self.times.append(self.now)
           self.afterPost(event)
         })
+      }
+    }
+  }
+
+  func testUnknownSurvivalPreservesCleanupUncertaintyAndOriginalErrorThroughWireMeta() throws {
+    for stop in ["flags", "down", "up"] {
+      for changed in [false, true] {
+        let run = Run()
+        let connection = ConnectionState(id: 8, fd: -1)
+        var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 0, hidIdleMs: 0, deadline: 900, lineage: nil))
+        run.afterPost = { [unowned run] event in
+          meta.posting { true }
+          if event == stop {
+            run.incarnation = changed ? 6 : nil
+            run.interrupted = true
+          }
+        }
+        XCTAssertThrowsError(try run.deliver()) { error in
+          guard let original = error as? EngineError else { return XCTFail("lost engine error") }
+          let failure = withMeta(original, meta).interrupted(adding: [.activationRelease])
+          let detail = failure.wire["meta"] as? [String: Any]
+          XCTAssertEqual(detail?["heldCleanupUnconfirmed"] as? Bool, changed ? nil : true, stop)
+          if stop != "up" {
+            XCTAssertEqual(failure.errorName, "userIntervened")
+            XCTAssertTrue(failure.interruption?.effects.contains(.input) == true)
+          }
+        }
+        XCTAssertEqual(run.events, stop == "flags" ? ["flags"] : stop == "down" ? ["flags", "down"] : ["flags", "down", "up"])
       }
     }
   }

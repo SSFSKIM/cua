@@ -157,6 +157,21 @@ func checkHeldEnvironment(connected: Bool, frontmost: Bool) throws {
   guard frontmost else { throw heldUnavailable("This gesture requires the target app to stay in front.") }
 }
 
+/// An unreadable start time is not evidence of exit. Signal zero checks for ESRCH
+/// without sending a signal; permission errors and all other failures remain unknown.
+enum HeldDestination: Equatable {
+  case original, gone, unknown
+
+  init(expected: Int64, current: Int64?, gone: () -> Bool) {
+    if let current { self = current == expected ? .original : .gone }
+    else { self = gone() ? .gone : .unknown }
+  }
+
+  static func read(pid: pid_t, start: Int64) -> Self {
+    Self(expected: start, current: processStartMicros(pid: pid), gone: { kill(pid, 0) < 0 && errno == ESRCH })
+  }
+}
+
 /// All events (in particular the matching up) exist before the first effect. No AX, activation
 /// or synchronous main-thread work belongs inside deliver. The posting thread alone owes cleanup,
 /// even when shutdown, interruption and expiry coincide. Never retarget a release on focus change.
@@ -176,36 +191,53 @@ struct HeldEvents<Event> {
   }
 
   func deliver(duration: Int, admission: InputAdmission, now: () -> Double, remaining: () -> Double,
-               sleep: (Double) -> Void, sameProcess: () -> Bool, check: () throws -> Void, post: (Event) -> Void) throws {
+               sleep: (Double) -> Void, destination: () -> HeldDestination, check: () throws -> Void,
+               downCommitted: () -> Void = {}, post: (Event) -> Void) throws {
     func ready(beforeDown: Bool) throws {
       try check()
       let budget = remaining()
       guard budget > 0, !beforeDown || budget >= Double(duration) else {
         throw EngineError(rpc: .deadlineExceeded, "The request deadline cannot accommodate this gesture.")
       }
-      guard sameProcess(), !admission.stopping else { throw heldUnavailable("The engine or original input target stopped.") }
+      guard destination() == .original, !admission.stopping else { throw heldUnavailable("The engine or original input target stopped.") }
     }
-    var cleanupLost = false
+    var skipped = false
+    var unconfirmed = false
     func release(_ prepared: Event) {
       // Sample the restore flags first; even that read can straddle process exit.
-      guard sameProcess() else { cleanupLost = true; return }
-      post(prepared)
-    }
-    try admission.duringPosts {
-      try ready(beforeDown: true)
-      if let flags { post(flags) }
-      defer { if let restore, flags != nil { release(restore()) } }
-      if flags != nil { try ready(beforeDown: true) }
-      let end = now() + Double(duration)
-      post(down)
-      defer { release(up) }
-      while true {
-        try ready(beforeDown: false)
-        let left = end - now()
-        if left <= 0 { break }
-        sleep(min(left, 10))
+      switch destination() {
+      case .original: post(prepared)
+      case .gone: skipped = true
+      case .unknown: skipped = true; unconfirmed = true
       }
     }
-    if cleanupLost { throw heldUnavailable("The original destination could not be verified at release. Input may have taken effect.") }
+    do {
+      try admission.duringPosts {
+        try ready(beforeDown: true)
+        if let flags { post(flags) }
+        defer { if let restore, flags != nil { release(restore()) } }
+        if flags != nil { try ready(beforeDown: true) }
+        let end = now() + Double(duration)
+        post(down)
+        defer { release(up) }
+        downCommitted()
+        while true {
+          try ready(beforeDown: false)
+          let left = end - now()
+          if left <= 0 { break }
+          sleep(min(left, 10))
+        }
+      }
+      if skipped { throw heldUnavailable("The original destination could not be verified at release. Input may have taken effect.") }
+    } catch {
+      // Both defers have run. Keep the original stop and effects, even if it was
+      // intervention or expiry that made us discover the missing release proof.
+      guard unconfirmed else { throw error }
+      var failure = error as? EngineError ?? heldUnavailable("Input stopped with cleanup unconfirmed.")
+      var meta = failure.extra["meta"] as? [String: Any] ?? [:]
+      meta["heldCleanupUnconfirmed"] = true
+      failure.extra["meta"] = meta
+      throw failure
+    }
   }
 }

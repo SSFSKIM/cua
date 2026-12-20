@@ -125,10 +125,11 @@
 //   write answers `valueUnconfirmed`, an input error with the meta, in place of elementNoLongerValid.
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
+import {EFFECT_PHRASES} from './interruption.mjs';
 import {createEngineClient, createInputAdmission} from './client.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
-import {createObservations} from './observations.mjs';
+import {createObservations, publishedThrough} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
 import {screenshotUnavailable} from './render.mjs';
@@ -156,7 +157,7 @@ const FIELDS = {
 };
 // The keys a call sets only sometimes, reset at its start (all but cua/interruption, the execution's, #212).
 const PER_CALL = {
-  'cua/engineMs': null, 'cua/settle': null, 'cua/screenshotOmitted': null, 'cua/inputRoute': null, 'cua/actionInterval': null, 'cua/receivedAt': null, 'cua/hidIdleMs': null,
+  'cua/ownershipEffects': null, 'cua/engineMs': null, 'cua/settle': null, 'cua/screenshotOmitted': null, 'cua/inputRoute': null, 'cua/actionInterval': null, 'cua/receivedAt': null, 'cua/hidIdleMs': null,
   'cua/activationGuardMs': null, 'cua/activationClick': null, 'cua/activationClickKind': null, 'cua/activationJoin': null, 'cua/pointUnconfirmed': null, 'cua/intervention': null, 'cua/entered': null, 'cua/enteredRange': null, 'cua/beforeInput': null, 'cua/routeAdvice': null, 'cua/observation': null,
   'cua/delivery': null, 'cua/afterActionRepairs': null, 'cua/paste': null, 'cua/elementClick': null, 'cua/coordinateClick': null,
   'cua/pointerEstablish': null, 'cua/stalePoint': null, 'cua/scroll': null, 'cua/typeReadback': null, 'cua/keyEffect': null, 'cua/menu': null,
@@ -253,6 +254,10 @@ const TURN_ENDED_MS = 2_000;
 class IdentityChanged extends Error {}
 
 // The engine's input meta as result meta.
+// A late ownership conflict is not a human intervention. Report only the fixed
+// effect names, never a peer identity or unrecognised runtime text.
+const ownershipEffects = [...Object.keys(EFFECT_PHRASES), 'enablement', 'launch'];
+
 function inputMeta(meta) {
   return {
     'cua/inputRoute': meta.inputRoute ?? null,
@@ -260,6 +265,7 @@ function inputMeta(meta) {
     'cua/receivedAt': meta.receivedAt ?? null,
     'cua/hidIdleMs': meta.hidIdleMs ?? null,
     ...Object.fromEntries(OPTIONAL_INPUT_META.filter(key => meta[key] !== undefined).map(key => [`cua/${key}`, meta[key]])),
+    ...(Array.isArray(meta.ownershipEffects) ? {'cua/ownershipEffects': ownershipEffects.filter(e => meta.ownershipEffects.includes(e))} : {}),
     ...(meta.interruption ? {'cua/interruption': interruptedAction(meta)} : {}),
   };
 }
@@ -300,7 +306,7 @@ export function createService({nodeRepl, client = null}) {
   nodeRepl?.addTurnEndedHandler?.({timeoutMs: TURN_ENDED_MS, run: () => client?.release?.()});
   // A non-shipping build names its variant (#187's control build), so a sitting attests the half that answered.
   const nativeEngine = identity => ({engine: 'cua', version: identity.engineVersion, build: identity.build,
-    ...(identity.variant ? {variant: identity.variant} : {})});
+    ...(identity.appOwnership === 1 ? {appOwnership: 1} : {}), ...(identity.variant ? {variant: identity.variant} : {})});
 
   // One engine request; the engine's identity goes into the result meta, an input error's meta too, and the round trip
   // unless `own` is false (the policy's resolve_app, whose round trip is not the method's).
@@ -362,7 +368,7 @@ export function createService({nodeRepl, client = null}) {
     // The connection's floor for the app (#708): a service that started over (the runtime's idle stop, a replaced
     // worker) numbers on from what the connection's earlier one issued; and the floors go back for the next one.
     const floor = floorOf(nodeRepl?.requestMeta, target.appPath);
-    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
+    const {text, outline, handoffReceipt} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
     // The request's floors with this service's raised over them: a report never drops an app an earlier service numbered.
     setMeta({[INDEX_FLOORS_META]: Object.fromEntries(raiseFloors(raiseFloors(new Map(), nodeRepl?.requestMeta?.[INDEX_FLOORS_META]), observations.floors()))});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
@@ -372,18 +378,23 @@ export function createService({nodeRepl, client = null}) {
     const screenshot = skyshot.screenshot?.url ? {url: skyshot.screenshot.url} : null;
     // A window off screen (#367) or no window (#659): the facade's getScreenshot names the reason and the remedy.
     const unavailable = screenshot === null ? screenshotUnavailable(skyshot) : null;
-    return {app: target.appPath, screenshot, text, ...(outline ? {outline} : {}), ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
+    return {app: target.appPath, screenshot, text, ...(handoffReceipt ? {handoffReceipt} : {}), ...(outline ? {outline} : {}), ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
   }
 
   // Every other app-scoped method: forwarded in the facade's shape (the listed fields only) with the resolved path, the
   // element token for an element_index, and the lineage of the app's latest observation.
-  async function act(method, input, target) {
+  async function act(method, input, target, admitted) {
     if (isHeldInput(method)) checkGesture(method, input, FIELDS[method]);
     const index = input.element_index;
     const args = {app: input.app};
     for (const field of FIELDS[method]) if (Object.hasOwn(input, field)) args[field] = input[field];
     // After a view refused once the engine had observed, nothing is sent until an observation succeeds (#658).
     observations.ready(target.appPath);
+    let observedRevision;
+    try { observedRevision = observations.revisionForInput(target.appPath, admitted); } catch (error) {
+      setMeta(inputMeta(error.meta));
+      throw error;
+    }
     let lineage = observations.lineage(target.appPath);
     if (method === 'modified_click') args.observed_revision = observations.clickRevision(target.appPath, index === undefined);
     if (index !== undefined) {
@@ -393,7 +404,7 @@ export function createService({nodeRepl, client = null}) {
     }
     let result;
     try {
-      result = await call(method, args, {lineage});
+      result = await call(method, args, {lineage, observedRevision});
     } catch (error) {
       if (method === 'perform_secondary_action' && error?.name === 'SkyComputerUseError' && error.errorName === 'invalidSecondaryAction') {
         throw new SkyComputerUseError({code: error.code, reason: `${String(input.action).slice(0, 256)} is not a valid secondary action for ${index}`,
@@ -408,7 +419,7 @@ export function createService({nodeRepl, client = null}) {
     return undefined;
   }
 
-  async function appScoped(method, args, redo = false) {
+  async function appScoped(method, args, admitted, redo = false) {
     setMeta(PER_CALL);
     checkGestureRequest(method, args);
     const raw = Array.isArray(args) ? args[0] : undefined;
@@ -417,11 +428,11 @@ export function createService({nodeRepl, client = null}) {
     try {
       return await policy.withPolicy(method, raw, (input, target) => {
         given = raw.app;
-        return method === 'get_app_state' ? getAppState(given, input, target, outputDirectory) : act(method, input, target);
+        return method === 'get_app_state' ? getAppState(given, input, target, outputDirectory) : act(method, input, target, admitted);
       });
     } catch (error) {
       if (error instanceof IdentityChanged) {
-        if (!redo) return appScoped(method, args, true);
+        if (!redo) return appScoped(method, args, admitted, true);
         throw new Error(`Computer Use could not observe ${given}: the app it names changed during the call; retry`);
       }
       if (given !== null && error?.name === 'SkyComputerUseError' && error.errorName === 'runningApplicationNotFound') forget(given, identities.get(given));
@@ -438,13 +449,14 @@ export function createService({nodeRepl, client = null}) {
       .filter(([, value]) => value !== undefined)));
   }
 
-  async function handleRpc(request) {
+  async function handleRpc(request, admitted = publishedThrough()) {
     switch (request?.type) {
       case 'setup': return {target: 'mac', methods: [...METHODS]};
+      case 'observation_received': return observations.received(request.app, request.receipt);
       case 'execute': {
         const method = request.method;
         if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
-        return admit(method, () => method === 'list_apps' ? listApps() : appScoped(method, request.args));
+        return admit(method, () => method === 'list_apps' ? listApps() : appScoped(method, request.args, admitted));
       }
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }
@@ -454,7 +466,7 @@ export function createService({nodeRepl, client = null}) {
 
 // The service as the trusted worker loads it: one per worker (the worker is the connection's), on the worker's nodeRepl.
 let service = null;
-export function handleRpc(request) {
+export function handleRpc(request, admitted) {
   service ??= createService({nodeRepl: globalThis.nodeRepl});
-  return service.handleRpc(request);
+  return service.handleRpc(request, admitted);
 }

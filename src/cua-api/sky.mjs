@@ -12,6 +12,7 @@
 // vendor answers those too, which makes its facade a thenable that never settles (#236). Not ported: the branch for a
 // process with no nodeRepl at all, which drives Sky's native client directly (the native engine, not this facade);
 // cua's kernel always has nodeRepl, so this module refuses as the vendor does when no trusted rpc is configured.
+import {confirmMacObservation} from './mac-observation.mjs';
 import {accessibility_tree} from './linux-accessibility-tree.mjs';
 
 const nodeRepl = globalThis.nodeRepl;
@@ -70,6 +71,14 @@ function skyClient() {
 async function request(message) {
   if (typeof nodeRepl?.rpc != 'function') throw new Error('Computer Use requires a trusted Node REPL Sky service');
   let result = await nodeRepl.rpc('sky', message);
+  if (message.type === 'execute' && message.method === 'get_app_state' && typeof result?.handoffReceipt === 'string') {
+    const {handoffReceipt, ...state} = result;
+    await confirmMacObservation(message.args[0], async () => {
+      const accepted = await nodeRepl.rpc('sky', {type: 'observation_received', app: state.app, receipt: handoffReceipt});
+      if (accepted !== true) throw new Error('This observation was superseded. Observe the app again before acting.');
+    });
+    return state;
+  }
   if (message.type === 'execute' && message.method === 'get_screenshot') result = result.map(decodeCapture);
   if (message.type === 'execute' && message.method === 'get_window_state' && (setup == null ? undefined : setup.target) === 'linux') {
     const state = result;

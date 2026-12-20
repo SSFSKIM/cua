@@ -13,6 +13,7 @@
 // plain state past the cap is written as its outline (src/services/engine/view.mjs). Dropped, per the spec's Table 2: the Windows target (an unknown target is an
 // UnreachableCaseError, as the vendor's default branch).
 import {bind_linux_app, read_linux_state} from './bind-linux-app.mjs';
+import {observeMac} from './mac-observation.mjs';
 import {appStateRequest, bind_mac_app} from './bind-mac-app.mjs';
 import {create_bootstrap_emitter} from './bootstrap-emitter.mjs';
 import {create_browser_api, setup_browser} from './browser-api.mjs';
@@ -61,10 +62,11 @@ export async function create_tinysky_alt(options = {}) {
           return {
             async getApp(app, options) {
               if (typeof app != 'string') throw new Error('macOS getApp requires an app name, path, or bundle ID.');
-              const appState = await computer.get_app_state(appRequest(app, options));
-              const bound = bind_mac_app(computer, appState.app);
-              await emitter.emit(appState.outline ?? appState.text, {emit: options?.emit});
-              return bound;
+              return observeMac(computer, appRequest(app, options), async appState => {
+                const bound = bind_mac_app(computer, appState.app);
+                await emitter.emit(appState.outline ?? appState.text, {emit: options?.emit});
+                return bound;
+              });
             },
           };
         case 'linux':

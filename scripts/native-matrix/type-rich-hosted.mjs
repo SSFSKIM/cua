@@ -112,10 +112,11 @@ export const residualIn = (cell, lane) => cell.residual === true && lane !== 'sa
 
 // A row's truth, by the page's own reading alone: 'right' when the field's text after the typing is its text before it
 // with the DOM selection replaced by the typed text (a Return a new block: the serial's U+2029), else 'wrong'; null when
-// the page did not show a selection inside the field to type over. A block that holds nothing but a `<br>` is an empty
-// block: the browser puts that `<br>` in a block a Return leaves empty to give it a line, as ProseMirror's trailing break
-// (which the serial skips), and it is no hard break (run 50686195573: Safari's plain editor, a Return over a selection to
-// a block's end, an empty block after it, read as a hard break typed).
+// the page did not show a selection inside the field to type over. In the plain editor a block that holds nothing but a
+// `<br>` is an empty block: the browser puts that `<br>` in a block a Return leaves empty to give it a line, and it is no
+// hard break (run 50686195573: Safari's plain editor, a Return over a selection to a block's end, an empty block after
+// it, read as a hard break typed). ProseMirror marks its own (the trailing break, which the serial skips), so a `<br>`
+// left in a ProseMirror block is a hard break.
 const emptyBlocks = text => text.replace(/\u2029\n(?=\u2029|$)/g, '\u2029');
 export function cellTruth(row) {
   const rest = row.rest, typed = row.typed, text = row.text;
@@ -123,7 +124,8 @@ export function cellTruth(row) {
   if (rest.serial) {
     const s = rest.serial;
     if (!s.inside || !Number.isInteger(s.start) || !Number.isInteger(s.end) || typeof typed.serial?.text !== 'string') return null;
-    return emptyBlocks(typed.serial.text) === emptyBlocks(s.text.slice(0, s.start) + text.replace(/\n/g, '\u2029') + s.text.slice(s.end)) ? 'right' : 'wrong';
+    const read = row.target === 'ce' ? emptyBlocks : t => t;
+    return read(typed.serial.text) === read(s.text.slice(0, s.start) + text.replace(/\n/g, '\u2029') + s.text.slice(s.end)) ? 'right' : 'wrong';
   }
   if (typeof rest.value !== 'string' || !Number.isInteger(rest.start) || !Number.isInteger(rest.end) || !rest.inside) return null;
   return typed.value === rest.value.slice(0, rest.start) + text + rest.value.slice(rest.end) ? 'right' : 'wrong';

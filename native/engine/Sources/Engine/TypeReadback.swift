@@ -899,7 +899,9 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
         return closed == nil
       })
       marked = placed
-      if case .placed(let ranges, let width) = placed { placement = .marked(ranges, returnWidth: width) }
+      // A placement that is the range itself with a Return of one break is #716's own reading of it: the read-back stays
+      // main's (its placeholder line and caret rules included: the third review of #719, item 2).
+      if case .placed(let ranges, let width) = placed, ranges != [range] || width != 1 { placement = .marked(ranges, returnWidth: width) }
       if case .missed(.moved) = placed {
         if case .selection? = baseline { return .refused(.selectionChanged) }
         placement = .unplaced
@@ -1615,7 +1617,14 @@ final class TypeReadback<Element> {
       }
       let unchanged = expecteds.map { $0.utf16.elementsEqual(before.utf16) }
       // The carets count a Return as the range space does, one unit or none, whatever the value shows of it.
-      let carets = mapped ? readbackPlacedCarets(range: range, typed: Array(readbackInsertion(typedUnits).utf16)) : [range.location + (typed as NSString).length]
+      // Safari's range (a `same` or a marked placement) counts a Return as one unit, so its caret is the one place right
+      // after the text; only Chromium's placed range may count it as none (the third review of #719, item 3).
+      let carets: [Int]
+      if case .placed = placement {
+        carets = readbackPlacedCarets(range: range, typed: Array(readbackInsertion(typedUnits).utf16))
+      } else {
+        carets = [range.location + (readbackInsertion(typedUnits) as NSString).length]
+      }
       let colliding = placement == .unplaced ? Set(expecteds.indices)
         : readbackCollidingCandidates(expecteds.map { Array($0.utf16) }, value: Array(before.utf16), candidates: candidates, typed: Array(typed.utf16))
       // #665: the typed text alone, where the field's empty value was a lone "\n" the typing replaced. Held to the caret

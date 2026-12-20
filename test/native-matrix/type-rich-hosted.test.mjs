@@ -23,9 +23,12 @@ test('a row is right when the editor holds its text with the DOM selection repla
   assert.equal(cellTruth({rest: null, typed: null, text: 'XQ'}), null);
   // A Return over a selection to a block's end: the empty block it leaves holds a <br> for its line, no hard break.
   const P = '\u2029';
-  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n'}), 'right');
-  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ\n${P}Then`), text: 'XQ\n'}), 'wrong', 'a hard break in place of the new block');
-  assert.equal(cellTruth({...editor('flat.', 0, 5, `XQ${P}\n`), text: 'XQ\n'}), 'right', 'at the document\'s end');
+  const ce = {target: 'ce'}, pm = {target: 'pm'};
+  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n', ...ce}), 'right');
+  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ\n${P}Then`), text: 'XQ\n', ...ce}), 'wrong', 'a hard break in place of the new block');
+  assert.equal(cellTruth({...editor('flat.', 0, 5, `XQ${P}\n`), text: 'XQ\n', ...ce}), 'right', 'at the document\'s end');
+  assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n', ...pm}), 'wrong',
+    'ProseMirror marks its own placeholder, so a <br> left in its block is a hard break');
 });
 
 test('the branch: ok over right text, Safari past its first block included; typeUnconfirmed over wrong; residual rows reported only', () => {

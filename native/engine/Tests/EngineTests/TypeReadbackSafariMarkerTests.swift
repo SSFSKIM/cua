@@ -22,6 +22,8 @@ final class SafariField {
   var secureAfterRoleReads: Int?
   /// What the page does with typed tokens: the tokens it puts in, and where, in place of the selection.
   var mangle: (([Token], (Int, Int)) -> ([Token], (Int, Int)))?
+  /// Where the page leaves the caret, from right after what it put in.
+  var caretShift = 0
   /// The marker placement's answer for a field whose marker text is not read (`unread`), where not nil.
   var markersUnread = false
   /// A click that lands between the snapshot's range read and the markers' selection read, moving the caret this many
@@ -96,7 +98,7 @@ final class SafariField {
     var at = selection
     if let mangle { let (t, a) = mangle(typed, at); typed = t; at = (a.0, a.1) }
     tokens.replaceSubrange(at.start..<at.end, with: typed)
-    selection = (at.start + typed.count, at.start + typed.count)
+    selection = (at.start + typed.count + caretShift, at.start + typed.count + caretShift)
   }
 
   /// AXStringForRange as Safari answers it: the value's units, nil past its end.
@@ -261,6 +263,14 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     let (error, record) = type("\n", into: separator)
     XCTAssertNil(error, "\(error?.message ?? "") \(record)")
     XCTAssertEqual(record["markers"] as? String, "placed")
+    // The same, the page ignoring the Return and leaving the caret where the selection started: the field reads as before
+    // but its caret did not move past a Return, which Safari's range counts as one (the third review of #719, item 3).
+    let ignored = SafariField(blocks: ["Quarterly plan", "", "We keep it"])
+    ignored.selection = (at, at + 1)
+    ignored.mangle = { _, at in ([.block], at) }
+    ignored.caretShift = -1
+    let (ignoredError, ignoredRecord) = type("\n", into: ignored)
+    XCTAssertEqual(ignoredError?.errorName, "typeUnconfirmed", "\(ignoredRecord)")
     // A caret in the first of two empty blocks: text the page put into the second is not confirmed.
     for (name, shift) in [("right", 0), ("the next empty block", 1)] {
       let f = SafariField(blocks: ["Quarterly plan", "", "", "We keep it"])
@@ -317,10 +327,14 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertEqual(divs.value, (before as NSString).replacingCharacters(in: at, with: "X\nQ"))
     XCTAssertNil(error, "\(error?.message ?? "") \(record)")
     XCTAssertEqual(record["markers"] as? String, "placed")
+    XCTAssertNil(record["placements"], "the range itself, one break a Return: main's own read-back, unchanged")
     // The width read from the field's runs before the selection's end: none doubled, one; one doubled, two.
     let single = Array("a\nb\nc".utf16), singleMarker = Array("a\n\u{2022} b\nc".utf16)
     let doubled = Array("a\n\nb\nc".utf16), doubledMarker = Array("a\nb\nc".utf16)
-    for (value, marker, end, width) in [(single, singleMarker, 6, 1), (doubled, doubledMarker, 4, 2), (doubled, doubledMarker, 1, 1)] {
+    // An image at a block's start is no break of its own (the third review of #719, item 1).
+    let imaged = Array("a\n\nbc".utf16), imagedMarker = Array("a\n\u{FFFC}bc".utf16)
+    for (value, marker, end, width) in [(single, singleMarker, 6, 1), (doubled, doubledMarker, 4, 2), (doubled, doubledMarker, 1, 1),
+                                        (imaged, imagedMarker, 4, 2)] {
       guard let alignment = markerAlignment(source: value, marker: marker, engine: .other) else { XCTFail("unaligned"); continue }
       XCTAssertEqual(readbackMarkerReturnWidth(alignment, value: value, marker: marker, end: end), width, "end \(end)")
     }

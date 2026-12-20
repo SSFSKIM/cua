@@ -305,7 +305,8 @@ func readbackMarkerDropped(_ alignment: MarkerAlignment, marker: [UInt16]) -> [B
 /// lies before the selection's end, which is where the value and the range count alike up to there and #716's read-back
 /// could confirm, a Return is taken as it took it (no keep lost to a field whose blocks show one break each: a `<div>`
 /// editor with a list), and past a doubled run as the field showed its own paragraphs (gate `type-rich`'s `returnTyped`
-/// and `returnSel`, run 50686195573: confirmed with two).
+/// and `returnSel`, run 50686195573: confirmed with two). The units the value has nothing for (`readbackMarkerDropped`:
+/// U+FFFC, a list marker) are no break (the third review of #719, item 1: an image at a block's edge counted as one).
 func readbackMarkerReturnWidth(_ alignment: MarkerAlignment, value: [UInt16], marker: [UInt16], end: Int) -> Int {
   let dropped = readbackMarkerDropped(alignment, marker: marker)
   var valueOf = [Int?](repeating: nil, count: marker.count)  // each paired marker unit's value unit
@@ -314,11 +315,11 @@ func readbackMarkerReturnWidth(_ alignment: MarkerAlignment, value: [UInt16], ma
   var j = 0
   while j < marker.count {
     if let i = valueOf[j] { lastPaired = (j, i); j += 1; continue }
-    guard isGapUnit(marker[j]) else { j += 1; continue }
+    guard isGapUnit(marker[j]), !dropped[j] else { j += 1; continue }
     let runStart = j
     var breaks = 0
     while j < marker.count, valueOf[j] == nil, isGapUnit(marker[j]) || dropped[j] {
-      if isGapUnit(marker[j]) { breaks += 1 }
+      if !dropped[j] { breaks += 1 }
       j += 1
     }
     guard runStart < end else { break }

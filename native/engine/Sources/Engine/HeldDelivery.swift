@@ -39,12 +39,16 @@ extension Engine {
                          context: ExecutionContext, meta: inout InputMeta) throws -> PreparedClick {
     switch target {
     case .element(let token):
-      guard let lineage = context.lineage, let path = context.connection.recordedPath(token, app: app, lineage: lineage),
+      guard let number = tokenNumber(token), let walk = context.connection.lineages[app.key]?.current,
+            let path = walk.recordedPath(to: number, originalOnly: true),
             let root = path.first, let recorded = path.last, root.identity.role == kAXWindowRole,
             let bounds = root.frame, let rect = recorded.frame, recorded.identity.pid == appPid,
             !path.contains(where: { $0.identity.role.hasPrefix("AXMenu") }) else { throw unverifiedPoint }
-      let resolved = try targetElement(token, app: app, appPid: appPid, context: context, refetch: .always)
-      guard resolved.owner == appPid, CFEqual(resolved.element, recorded.element),
+      // Read this handle only, without letting the ordinary re-fetch update the lineage
+      // (even a refused attempt must not arm a retry against a different element).
+      try refuseElementOnAnotherSpace(recorded.element, role: recorded.identity.role, appPid: appPid, app: app.displayName)
+      guard let data = ElementSource().data(recorded.element),
+            recorded.identity.matches(ElementIdentity(data, pid: appPid), sameElement: true),
             let id = axWindowNumber(root.element), let point = ElementPointing(recorded.element, owner: appPid).point
       else { throw unverifiedPoint }
       return (HeldPoint(element: ElementKey(element: recorded.element), role: recorded.identity.role, frame: rect, point: point,
@@ -137,9 +141,8 @@ extension Engine {
         duration = milliseconds
         keyboard = true
         let poster = EventPoster.toProcess(appPid)
-        let made = keyPressEvents(press).compactMap(poster.event)
-        guard made.count == 4 else { throw heldUnavailable("Cannot prepare the complete key press.") }
-        events = HeldEvents(flags: made[0], down: made[1], up: made[2], restore: made[3])
+        events = try .key(press, make: poster.event, currentFlags: { CGEventSource.flagsState(.combinedSessionState) },
+                          restoring: { event, flags in event.flags = flags; return event })
         guard try earlyKeyTarget(application, pid: appPid, app: app, context: context) == appPid else {
           throw heldUnavailable("The keyboard is served by a different process.")
         }
@@ -178,7 +181,6 @@ extension Engine {
         try guarding.checkHeld(duration: duration)
         try checkHeldEnvironment(connected: !heldPeerClosed(connection.fd), frontmost: frontmostPid() == appPid)
       }, post: { event in
-        if event === events.restore { event.flags = CGEventSource.flagsState(.combinedSessionState) }
         meta.posting {
           event.timestamp = DispatchTime.now().uptimeNanoseconds
           gatedPost(event, appPid)

@@ -164,7 +164,16 @@ struct HeldEvents<Event> {
   let flags: Event?
   let down: Event
   let up: Event
-  let restore: Event?
+  let restore: (() -> Event)?
+
+  /// Allocate the restore event up front too, but sample the person's actual modifiers
+  /// only at release, not the possibly different state at preparation.
+  static func key(_ press: KeyPress, make: (KeyEvent) -> Event?, currentFlags: @escaping () -> CGEventFlags,
+                  restoring: @escaping (Event, CGEventFlags) -> Event) throws -> Self {
+    let made = keyPressEvents(press).compactMap(make)
+    guard made.count == 4 else { throw heldUnavailable("Cannot prepare the complete key press.") }
+    return Self(flags: made[0], down: made[1], up: made[2], restore: { restoring(made[3], currentFlags()) })
+  }
 
   func deliver(duration: Int, admission: InputAdmission, now: () -> Double, remaining: () -> Double,
                sleep: (Double) -> Void, sameProcess: () -> Bool, check: () throws -> Void, post: (Event) -> Void) throws {
@@ -179,7 +188,7 @@ struct HeldEvents<Event> {
     try admission.duringPosts {
       try ready(beforeDown: true)
       if let flags { post(flags) }
-      defer { if let restore, flags != nil, sameProcess() { post(restore) } }
+      defer { if let restore, flags != nil, sameProcess() { post(restore()) } }
       if flags != nil { try ready(beforeDown: true) }
       let end = now() + Double(duration)
       post(down)

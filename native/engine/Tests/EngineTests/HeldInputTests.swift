@@ -25,13 +25,66 @@ final class HeldInputTests: XCTestCase {
     XCTAssertTrue(permitted(2))
   }
 
+  func testRefetchCannotTurnAReplacementIntoAnObservedTarget() {
+    let walk = Revision()
+    walk.recordedAt = 17
+    XCTAssertTrue(walk.stillObserved(2, recordedAt: 17))
+    XCTAssertFalse(walk.stillObserved(2, recordedAt: 16), "entry carried from a previous walk")
+    walk.noteRefetch(2, sameHandle: false, sameIdentity: true)
+    walk.noteRefetch(2, sameHandle: true, sameIdentity: true)
+    XCTAssertFalse(walk.stillObserved(2, recordedAt: 17), "a retry must not adopt a re-fetched handle")
+    XCTAssertTrue(walk.stillObserved(3, recordedAt: 17), "other tokens of the observation remain usable")
+    walk.noteRefetch(3, sameHandle: true, sameIdentity: false)
+    XCTAssertFalse(walk.stillObserved(3, recordedAt: 17))
+  }
+
+  func testCoverageGapRestoresCurrentFlagsEvenBeforeDownAndAccountsForTheEffect() throws {
+    let gate = InputAdmission()
+    let connection = ConnectionState(id: 2, fd: -1)
+    let press = KeyPress(keyCode: 8, modifiers: [.command, .shift])
+    for gap in [KeyEvent.Kind.flags, .down] {
+      var covered = true
+      var guarding = InterventionGuard.reading(app: "test", cleared: 0, now: 0, latest: { nil })
+      guarding.covered = { covered }
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 0, hidIdleMs: 0, deadline: 300, lineage: nil))
+      var real = CGEventFlags.maskControl
+      var events = [KeyEvent]()
+      let pair = try HeldEvents<KeyEvent>.key(press, make: { $0 }, currentFlags: { real }, restoring: { event, flags in
+        KeyEvent(kind: event.kind, keyCode: event.keyCode, flags: flags, text: event.text)
+      })
+      do {
+        try gate.withRequest(exclusive: true) {
+          try pair.deliver(duration: 100, admission: gate, now: { 0 }, remaining: { 300 },
+                           sleep: { _ in XCTFail("must not sleep after the gap") }, sameProcess: { true },
+                           check: { try guarding.checkHeld(duration: 100, listenGranted: { true }) },
+                           post: { event in
+            meta.posting {
+              events.append(event)
+              if event.kind == gap { real = .maskAlternate; covered = false }
+              return true
+            }
+          })
+        }
+        XCTFail("coverage gap must stop the gesture")
+      } catch let error as EngineError {
+        XCTAssertEqual(withMeta(error, meta).interruption?.effects, [.input])
+        XCTAssertEqual(events.map(\.kind), gap == .flags ? [.flags, .restore] : [.flags, .down, .up, .restore])
+        XCTAssertEqual(events.last?.flags, .maskAlternate)
+        XCTAssertTrue(events.dropLast().allSatisfy { $0.flags == [.maskCommand, .maskShift] })
+        if gap == .down { XCTAssertEqual(events[1].keyCode, events[2].keyCode) }
+      }
+    }
+    XCTAssertThrowsError(try HeldEvents<KeyEvent>.key(press, make: { $0.kind == .up ? nil : $0 },
+                                                      currentFlags: { [] }, restoring: { event, _ in event }))
+  }
+
   func testSocketLossDuringDownReleasesAndRecordsEffectsBeforeReporting() throws {
     var pair: [Int32] = [-1, -1]
     XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair), 0)
     defer { close(pair[0]) }
     let connection = ConnectionState(id: 1, fd: pair[0])
     var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 0, hidIdleMs: 1, deadline: 500, lineage: nil))
-    let events = HeldEvents(flags: "flags", down: "down", up: "up", restore: "restore")
+    let events = HeldEvents(flags: "flags", down: "down", up: "up", restore: { "restore" })
     let gate = InputAdmission()
     var posted = [String]()
     var clock = 0.0
@@ -187,7 +240,7 @@ final class HeldInputTests: XCTestCase {
     var afterPost: (String) -> Void = { _ in }
     var tick: () -> Void = {}
     func deliver(key: Bool = true) throws {
-      let pair = HeldEvents(flags: key ? "flags" : nil, down: "down", up: "up", restore: key ? "restore" : nil)
+      let pair = HeldEvents(flags: key ? "flags" : nil, down: "down", up: "up", restore: key ? { "restore" } : nil)
       try gate.withRequest(exclusive: true) {
         try pair.deliver(duration: 300, admission: gate, now: { self.now }, remaining: { self.deadline - self.now },
                          sleep: { self.now += $0; self.tick() }, sameProcess: { self.incarnation == 5 },

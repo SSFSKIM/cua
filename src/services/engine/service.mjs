@@ -126,7 +126,7 @@
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {EFFECT_PHRASES} from './interruption.mjs';
-import {createEngineClient, createInputAdmission} from './client.mjs';
+import {browserDiscoveryRequest, createEngineClient, createInputAdmission} from './client.mjs';
 import {nativeRuntime} from './native-call.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
@@ -466,10 +466,10 @@ export function createService({nodeRepl, client = null}) {
     }
   }
 
-  async function listApps() {
+  async function listApps(discovery) {
     setMeta(PER_CALL);
     setMeta(toolSurface(null));
-    const rows = await call('list_apps', {}, {suspend: false});
+    const rows = await call('list_apps', {}, {suspend: false, discovery});
     return rows.map(row => Object.fromEntries(Object.entries({id: row.id, displayName: row.displayName, isRunning: row.isRunning, lastUsedDate: row.lastUsedDate, useCount: row.useCount,
       windowsOnScreen: row.windowsOnScreen})
       .filter(([, value]) => value !== undefined)));
@@ -484,7 +484,8 @@ export function createService({nodeRepl, client = null}) {
       case 'execute': {
         const method = request.method;
         if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
-        return admit(method, () => method === 'list_apps' ? listApps() : appScoped(method, request.args, admitted));
+        if (browserDiscoveryRequest(method, request.args)) return listApps(true);
+        return admit(method, () => method === 'list_apps' ? listApps(false) : appScoped(method, request.args, admitted));
       }
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }

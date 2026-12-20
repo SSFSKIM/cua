@@ -10,8 +10,8 @@ private let methodsLog = Logger(subsystem: "io.github.ssfskim.cua.engine", categ
 // method vocabulary plus resolve_app, and cursor (the agent cursor's per-session identity, switch and hide, #235; additive
 // to cua-engine-1: an older engine answers it methodNotFound, which the service takes as no cursor), and endTask (end_task's
 // release of the connection's web enablement, #292; additive likewise). Nothing here asks for a permission before a request needs it: status reads the
-// grants with the non-prompting preflight calls only. Every execute is refused while the Mac is locked (the spec's
-// Design, "Lock screen"), whatever its method; the protocol's own methods answer, so doctor can still read status.
+// grants with the non-prompting preflight calls only. Every execute and the read-only discoverApps are refused while
+// the Mac is locked (the spec's Design, "Lock screen"); doctor can still read status.
 
 struct ExecutionContext {
   let connection: ConnectionState
@@ -47,6 +47,7 @@ let observingMethods: Set<String> = ["get_app_state", "list_apps", "resolve_app"
 final class Engine: @unchecked Sendable {
   let paths: ServerPaths
   let apps: AppDirectory
+  private let appInventory: () -> [[String: Any]]
   /// Per process, the web enablement (Enablement.swift); the server's engine keeps its record (#293).
   let webAccessibility: WebAccessibility
   /// The intervention tap and its ledger (Intervention.swift).
@@ -112,7 +113,8 @@ final class Engine: @unchecked Sendable {
        clock: @escaping () -> Double = monotonicMilliseconds, sleep: @escaping (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) },
        keyTargetReads: KeyTargetReads = .live(), screenshotLimits: ScreenshotLimitSetting = ScreenshotLimitSetting(),
        readProcess: @escaping (pid_t) -> AppProcess? = AppProcess.read,
-       processPath: @escaping (pid_t) -> String? = { NSRunningApplication(processIdentifier: $0)?.bundleURL?.path }) {
+       processPath: @escaping (pid_t) -> String? = { NSRunningApplication(processIdentifier: $0)?.bundleURL?.path },
+       appInventory: (() -> [[String: Any]])? = nil) {
     self.processPath = processPath
     self.readProcess = readProcess
     self.paths = paths
@@ -122,6 +124,7 @@ final class Engine: @unchecked Sendable {
     self.pause = sleep
     self.webAccessibility = WebAccessibility(record: enablementRecord, now: clock)
     self.apps = AppDirectory(usagePath: paths.usage)
+    self.appInventory = appInventory ?? apps.list
     self.routes = routes
     self.cursorEnabled = cursorEnabled
     self.cursorDebug = cursorDebug
@@ -152,6 +155,7 @@ final class Engine: @unchecked Sendable {
           try execute(request.params, connection, receivedAt)
         }))
       case "stopNative": return Outcome(result: .success(try connection.stopNative(request)))
+      case "discoverApps": return Outcome(result: .success(try discoverApps(request.params, receivedAt)))
       case "cursor": return Outcome(result: .success(try cursorRequest(request.params, connection)))
       // end_task (#292): the session's task ended, so the enablement no other connection observes goes now, not after
       // the close's grace. The service sends it just before it closes the connection; an older engine answers
@@ -164,6 +168,21 @@ final class Engine: @unchecked Sendable {
     } catch {
       return Outcome(result: .failure(EngineError(name: "internalError", "The engine failed: \(error.localizedDescription)")))
     }
+  }
+
+  /// #725: optional browser-state inventory can outlive its caller in a synchronous OS read. Unlike execute,
+  /// it must neither reserve input across sessions nor touch a connection's holds, watches or cursor.
+  /// Accept no target, action or arguments and expose only the same inventory as explicit list_apps.
+  private func discoverApps(_ params: [String: Any], _ receivedAt: Int64) throws -> [[String: Any]] {
+    guard params.count == 1, let raw = numberArg(params["deadlineUnixMilliseconds"]), let deadline = Int64(exactly: raw) else {
+      throw EngineError(rpc: .invalidParams, "discoverApps takes only an integer deadlineUnixMilliseconds")
+    }
+    guard deadline > receivedAt else { throw EngineError(rpc: .deadlineExceeded, "Request deadline exceeded") }
+    try refuseWhenLocked(isLocked: screenLocked)
+    let rows = appInventory()
+    guard deadline > unixMilliseconds() else { throw EngineError(rpc: .deadlineExceeded, "Request deadline exceeded") }
+    try refuseWhenLocked(isLocked: screenLocked)
+    return rows
   }
 
   /// `ping {clientApiVersion, desktop?}`: the handshake. `desktop` ("shared" | "dedicated", #282) is the session's device
@@ -477,7 +496,7 @@ final class Engine: @unchecked Sendable {
 
   private func dispatchMethod(_ method: String, _ args: [String: Any], _ context: ExecutionContext, _ target: ResolvedApp?) throws -> Any {
     switch method {
-    case "list_apps": return apps.list()
+    case "list_apps": return appInventory()
     case "resolve_app":
       let app = try target ?? resolveApp(args)  // resolved once, above, for the menu span's decision too
       apps.recordUse(app)

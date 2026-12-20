@@ -2,8 +2,9 @@
 // Only the socket peer is a double; the worker's lifecycle handler remains best effort.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {once} from 'node:events';
 import {structured} from '../fixtures/mcp-harness.mjs';
-import {API_VERSION, EngineFailure, NO_REPLY} from '../helpers/fake-engine.mjs';
+import {API_VERSION, EngineFailure, frame, NO_REPLY} from '../helpers/fake-engine.mjs';
 import {identity, own, rpc, setup} from './engine-harness.mjs';
 
 const ping = () => ({serverApiVersion: API_VERSION, ...identity, nativeStop: 1});
@@ -66,9 +67,48 @@ const source = `
   const client = createEngineClient({nodeRepl, appPath: '/fixture.app', socketPath: nodeRepl.env.SOCKET, expected: ${JSON.stringify(identity)}});
   createService({nodeRepl, client});
   export async function handleRpc(method) {
+    if (method === 'discover') return client.execute('list_apps', {}, {discovery: true});
     await client.execute(method, {includeScreenshot: method === 'get_app_state'});
   }
 `;
+
+// X1: an inventory can reply during the stop of an unrelated, later invocation.
+// It must neither inherit that stop nor retire its release obligation.
+test('an overdue inventory is not a stop or a cleanup receipt for the primary socket', own, async t => {
+  const sent = Promise.withResolvers(), ack = Promise.withResolvers();
+  let inventory, action;
+  const {js, client, engine} = await setup(t, ({method}, {socket, request}) => {
+    if (method === 'list_apps') return [];
+    action = socket;
+    sent.resolve(request.id);
+    return NO_REPLY;
+  }, {source, capabilities: {experimental: {'cua/nativeStop': true}}, handlers: {
+    ping,
+    discoverApps(_, peer) { inventory = peer; return NO_REPLY; },
+    stopNative({after}, {socket}) {
+      socket.write(frame({jsonrpc: '2.0', id: after, result: {}}));
+      inventory.socket.write(frame({jsonrpc: '2.0', id: inventory.request.id, result: []}));
+      return ack.promise;
+    },
+    endTask: () => ({released: 0, cleanupConfirmed: false}),
+  }});
+  const first = await js(rpc('discover'));
+  assert.equal(first.result.isError, true);
+  assert.match(first.result.content[0].text, /discovery timed out/i);
+  const {id} = client.call('js', {code: rpc('press_key')});
+  const after = await sent.promise;
+  assert.notEqual(action, inventory.socket);
+  const closed = once(inventory.socket, 'close');
+  client.notify('notifications/cancelled', {requestId: id});
+  const notice = m => m.method === 'notifications/cua/nativeStop' && m.params.requestId === id;
+  await client.next(m => notice(m) && m.params.jsSettled, {label: 'JS settled while control pending', timeoutMs: 4000});
+  await closed; // the late response was consumed and the inventory socket retired
+  assert.equal(client.frames.filter(notice).at(-1).params.state, 'pending');
+  assert.equal(engine.received.filter(r => r.method === 'stopNative').length, 1);
+  ack.resolve({after, stopped: true, cleanupConfirmed: true});
+  await client.next(m => notice(m) && m.params.state === 'confirmed', {label: 'real stop receipt', timeoutMs: 4000});
+  assert.equal(structured(await client.call('end_task').response).code, 'completion_failed');
+});
 
 test('an active menu repair can complete within the public deadline without losing the hook', own, async t => {
   let finished = false;

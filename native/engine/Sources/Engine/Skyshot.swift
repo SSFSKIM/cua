@@ -212,6 +212,7 @@ extension Engine {
     }
     let opened = target.opened
     let appPid = target.pid
+    let observedStart = processStartMicros(pid: appPid)
     let application = prepare(AXUIElementCreateApplication(appPid))
     let connection = context.connection
     // The connection drives the app from here: a user event during the observation keeps the re-query flag set.
@@ -328,7 +329,8 @@ extension Engine {
 
     if args["disableDiff"] as? Bool == true { connection.lineages[app.key] = nil }
     for key in connection.lineages.keys where key.hasPrefix(app.appPath + "#") && key != app.key { connection.lineages[key] = nil }
-    let lineage = connection.lineages[app.key] ?? Lineage()
+    if let observedStart, connection.lineages[app.key]?.observedStart != observedStart { connection.lineages[app.key] = nil }
+    let lineage = connection.lineages[app.key] ?? Lineage(observedStart: observedStart)
     connection.lineages[app.key] = lineage
     // The watch starts before the walk reads: the app's process and every process whose elements the last revision held.
     timings.time("monitor") {

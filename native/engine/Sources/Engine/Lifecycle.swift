@@ -18,6 +18,7 @@ enum Lifecycle {
   nonisolated(unsafe) private static var signalSources: [DispatchSourceSignal] = []
   /// Run on a termination signal before the exit (the server's: the engine's web enablement is written back, #292);
   /// SIGKILL runs nothing.
+  nonisolated(unsafe) static var drainInput: () -> Void = {}
   nonisolated(unsafe) static var beforeSignalExit: () -> Void = {}
 
   static func started(socket: String) {
@@ -26,6 +27,7 @@ enum Lifecycle {
 
   /// Logs why the engine exits, then exits with `status`.
   static func exit(_ reason: String, status: Int32) -> Never {
+    drainInput()
     note(reason, status: status)
     Darwin.exit(status)
   }
@@ -44,6 +46,7 @@ enum Lifecycle {
       signal(signalNumber, SIG_IGN)
       let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: signalQueue)
       source.setEventHandler {
+        Lifecycle.drainInput()
         Lifecycle.beforeSignalExit()
         Lifecycle.exit("signal \(signalNumber) (\(String(cString: strsignal(signalNumber))))", status: 128 + signalNumber)
       }
@@ -51,9 +54,11 @@ enum Lifecycle {
       signalSources.append(source)
     }
     NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+      drainInput()
       note("NSApplication terminates (a quit request: logout, System Settings' Quit & Reopen, or an Apple Event)", status: 0)
     }
     atexit {
+      Lifecycle.drainInput()
       if !Lifecycle.explained { Lifecycle.log.notice("exiting: exit() without a logged reason") }
     }
   }

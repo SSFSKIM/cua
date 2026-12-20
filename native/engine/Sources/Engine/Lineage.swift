@@ -234,17 +234,33 @@ final class Revision {
 
 final class Lineage {
   let id: String
+  /// The observation's process incarnation. A path and PID alone cannot authorize a held pair.
+  let observedStart: Int64?
   private(set) var revision = 0
   private(set) var nextNumber = 0
   private(set) var current: Revision?
   /// The screenshot of the lineage's last observation that returned one, which coordinate clicks are placed in
   /// (Screenshot.swift). An observation without a screenshot leaves it: the model's coordinates still come from it.
-  var screenshot: ObservedScreenshot?
+  var screenshot: ObservedScreenshot? {
+    didSet { screenshotRevision = screenshot == nil ? nil : revision }
+  }
+  private var screenshotRevision: Int?
+
+  /// A failed observation may have committed a newer walk or left the old screenshot behind.
+  /// Only the service's last successfully rendered revision can authorize an enhanced click.
+  func permitsHeldClick(id: String?, revision raw: Any?, start: Int64, coordinate: Bool) -> Bool {
+    guard id == self.id, start == observedStart, let number = numberArg(raw), let expected = Int(exactly: number),
+          expected > 0, expected == revision else { return false }
+    return !coordinate || screenshotRevision == expected
+  }
   /// Per process serving the lineage's elements, the watch over its layout changes and destroyed elements (F §3.5,
   /// which watches the app alone; cua watches every process whose elements the tree holds, a panel's service too).
   private var watches: [pid_t: (state: InvalidationState, monitor: InvalidationMonitor?)] = [:]
 
-  init() { id = "L" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased() }
+  init(observedStart: Int64? = nil) {
+    self.observedStart = observedStart
+    id = "L" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+  }
 
   /// A new allocation number; none is handed out twice in a lineage.
   func allocate() -> Int {

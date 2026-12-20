@@ -87,6 +87,16 @@ const UNIFIED_LOG = 'log show --last 10m --info --predicate \'subsystem == "io.g
 
 export const socketPathFor = appPath => join(dirname(appPath), 'engine.sock');
 
+// #725: only the non-acting discoverApps RPC is outside input admission. Never forward
+// caller-owned data on this path: it could change between the wrapper's check and dispatch.
+const DISCOVERY_REQUEST = Object.freeze({type: 'execute', method: 'list_apps', args: Object.freeze([Object.freeze({forBrowserState: true})])});
+export function browserDiscoveryRequest(method, args) {
+  if (method !== 'list_apps' || !Array.isArray(args) || args.length !== 1) return null;
+  const options = args[0];
+  return options && typeof options === 'object' && !Array.isArray(options) && Reflect.ownKeys(options).length === 1
+    && Object.getOwnPropertyDescriptor(options, 'forBrowserState')?.value === true ? DISCOVERY_REQUEST : null;
+}
+
 // Match the engine's execute admission: even an observation can end an activation hold. Never enqueue
 // a competing request to run on changed state. The sky wrapper covers substitution, a standalone
 // service covers policy waits, and the client covers the socket queue. Separate scopes let a service
@@ -510,8 +520,9 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     }
   }
 
-  // The five seconds include the queue and startup. Release the queue on expiry, never
-  // ahead of an earlier action. Keep sharing the expired promise until the actual lookup
+  // The five seconds include the queue and startup. Wait for earlier actions but never
+  // append this separate socket's work to their queue: subsequent callers must be able
+  // to join a cold launch immediately. Share the expired promise until the actual lookup
   // settles (including its normal transport backstop); only this promise reaches service
   // metadata and the worker's RPC drain.
   function discoverApps() {
@@ -528,7 +539,6 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       if (inventory === flight) inventory = undefined;
     });
     flight.reply = Promise.race([lookup, timeout.promise]);
-    tail = tail.then(() => flight.reply).then(() => {}, () => {});
     return flight.reply;
   }
 
@@ -538,7 +548,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     connect,
     // `execute {method, args, deadlineUnixMilliseconds, lineage?}` -> {result, engineMs}.
     execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, suspend = true, discovery = false} = {}) {
-      if (method === 'list_apps' && discovery) return admit(method, discoverApps);
+      if (method === 'list_apps' && discovery === true) return discoverApps();
       const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {})});
       return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
         screenshot: method === 'get_app_state' && args?.includeScreenshot === true}));

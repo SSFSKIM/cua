@@ -125,7 +125,7 @@
 //   write answers `valueUnconfirmed`, an input error with the meta, in place of elementNoLongerValid.
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
-import {createEngineClient, createInputAdmission} from './client.mjs';
+import {browserDiscoveryRequest, createEngineClient, createInputAdmission} from './client.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
@@ -444,7 +444,8 @@ export function createService({nodeRepl, client = null}) {
       case 'execute': {
         const method = request.method;
         if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
-        return admit(method, () => method === 'list_apps' ? listApps(request.args?.[0]?.forBrowserState === true) : appScoped(method, request.args));
+        if (browserDiscoveryRequest(method, request.args)) return listApps(true);
+        return admit(method, () => method === 'list_apps' ? listApps(false) : appScoped(method, request.args));
       }
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }

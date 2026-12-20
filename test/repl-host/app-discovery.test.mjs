@@ -7,7 +7,9 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {CUA_BOOTSTRAP_BANNER} from '../../src/runtime/launch.mjs';
 import {createEngineClient} from '../../src/services/engine/client.mjs';
+import {registerGestureWriter} from '../../src/services/engine/gesture-writer.mjs';
 import {createService} from '../../src/services/engine/service.mjs';
+import {createSkyService} from '../../src/services/sky.mjs';
 import {API_VERSION, frame, NO_REPLY, startFakeEngine} from '../helpers/fake-engine.mjs';
 import {kernelNode} from './kernel-harness.mjs';
 import {startHost, texts} from './supervisor-harness.mjs';
@@ -85,20 +87,62 @@ function fixture(t) {
     pipe.write = bytes => {
       const request = {...JSON.parse(bytes.subarray(4)), pipe};
       if (request.method === 'ping') reply(request, {serverApiVersion: API_VERSION, ...identity});
-      else requests.push(request);
+      else {
+        requests.push(request);
+        if (request.params.method === 'resolve_app') reply(request, {appPath: '/fixture.app', displayName: 'Editor', bundleIdentifier: 'com.example.Editor', isRunning: true, pid: 123});
+        if (request.params.method === 'held_press_key') reply(request, {});
+      }
     };
     pipe.end = () => { pipe.closed = true; pipe.emit('close'); };
-    return pipe;
+    return registerGestureWriter(pipe, bytes => { pipe.write(bytes); return () => {}; });
   };
   const meta = [];
   const nodeRepl = {nativePipe: {createConnection}, setResponseMeta: value => meta.push(value),
-    withSuspendedTimeout: async run => run()};
+    withSuspendedTimeout: async run => run(), createElicitation: async () => ({action: 'accept'})};
   const client = createEngineClient({nodeRepl, appPath: '/fixture.app', expected: identity});
   t.after(() => client.close());
   const service = createService({nodeRepl, client});
   const list = (discovery = true) => service.handleRpc({type: 'execute', method: 'list_apps', args: discovery ? [{forBrowserState: true}] : []});
-  return {list, client, requests, reply, meta};
+  const sky = createSkyService({platform: 'darwin', cuaEngine: true, loadVendor: async () => service, setResponseMeta: nodeRepl.setResponseMeta});
+  return {list, client, requests, reply, meta, sky};
 }
+
+const discoveryRequest = () => ({type: 'execute', method: 'list_apps', args: [{forBrowserState: true}]});
+const heldRequest = () => ({type: 'execute', method: 'held_press_key', args: [{app: 'Editor', key: 'a', duration_ms: 300}]});
+
+for (const phase of ['live', 'replayed']) test(`${phase} discovery does not reserve held input at any JS layer`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'Date']});
+  const {sky, requests} = fixture(t);
+  const first = assert.rejects(sky.handleRpc(discoveryRequest()), timeout);
+  await flush();
+  assert.equal(requests[0].method, 'discoverApps');
+  if (phase === 'live') await sky.handleRpc(heldRequest());
+  t.mock.timers.tick(5000);
+  await first;
+  if (phase === 'replayed') await Promise.all([assert.rejects(sky.handleRpc(discoveryRequest()), timeout), sky.handleRpc(heldRequest())]);
+  assert.deepEqual(requests.map(r => r.params.method ?? r.method), ['discoverApps', 'resolve_app', 'held_press_key']);
+});
+
+test('discovery cannot turn into input or ordinary listing while the wrapper awaits the service', async t => {
+  const {sky, requests, reply} = fixture(t);
+  const request = discoveryRequest();
+  const discovery = sky.handleRpc(request);
+  request.args[0].forBrowserState = false;
+  Object.assign(request, heldRequest());
+  await flush();
+  assert.deepEqual(requests.map(r => r.method), ['discoverApps']);
+  reply(requests[0], rows);
+  assert.deepEqual(await discovery, rows);
+});
+
+test('a discovery marker cannot exempt another method or a noncanonical list from admission', async t => {
+  const {sky, requests} = fixture(t);
+  const held = sky.handleRpc(heldRequest());
+  const refuse = (method, ...args) => assert.rejects(sky.handleRpc({type: 'execute', method, args}), {errorName: 'inputBusy'});
+  await Promise.all([held, refuse('list_apps'), refuse('list_apps', {forBrowserState: true, app: 'Editor'}),
+    refuse('list_apps', {forBrowserState: true}, {}), refuse('press_key', {forBrowserState: true})]);
+  assert.deepEqual(requests.map(r => r.params.method), ['resolve_app', 'held_press_key']);
+});
 
 test('an older engine cannot safely discover apps; only explicit listing uses the ordinary route', async t => {
   const {list, requests, reply} = fixture(t);
@@ -226,9 +270,11 @@ test('ordinary callers suspend their own budget while joining a cold launch that
   const expired = assert.rejects(client.execute('list_apps', {}, {discovery: true}), timeout);
   await flush();
   assert.equal(suspended, 0);
+  const explicit = assert.rejects(client.execute('list_apps', {}, {suspend: false}), /startup failed/);
+  await flush();
+  assert.equal(suspended, 1, 'the explicit request begins suspending before discovery expires');
   t.mock.timers.tick(5000);
   await expired;
-  const explicit = assert.rejects(client.execute('list_apps', {}, {suspend: false}), /startup failed/);
   const another = assert.rejects(client.connect(), /startup failed/);
   await flush();
   assert.equal(launches, 1);

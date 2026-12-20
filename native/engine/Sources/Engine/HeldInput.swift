@@ -185,14 +185,20 @@ struct HeldEvents<Event> {
       }
       guard sameProcess(), !admission.stopping else { throw heldUnavailable("The engine or original input target stopped.") }
     }
+    var cleanupLost = false
+    func release(_ prepared: Event) {
+      // Sample the restore flags first; even that read can straddle process exit.
+      guard sameProcess() else { cleanupLost = true; return }
+      post(prepared)
+    }
     try admission.duringPosts {
       try ready(beforeDown: true)
       if let flags { post(flags) }
-      defer { if let restore, flags != nil, sameProcess() { post(restore()) } }
+      defer { if let restore, flags != nil { release(restore()) } }
       if flags != nil { try ready(beforeDown: true) }
       let end = now() + Double(duration)
       post(down)
-      defer { if sameProcess() { post(up) } }
+      defer { release(up) }
       while true {
         try ready(beforeDown: false)
         let left = end - now()
@@ -200,5 +206,6 @@ struct HeldEvents<Event> {
         sleep(min(left, 10))
       }
     }
+    if cleanupLost { throw heldUnavailable("The original destination could not be verified at release. Input may have taken effect.") }
   }
 }

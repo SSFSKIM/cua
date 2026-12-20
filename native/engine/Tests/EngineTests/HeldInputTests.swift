@@ -54,8 +54,9 @@ final class HeldInputTests: XCTestCase {
       })
       do {
         try gate.withRequest(exclusive: true) {
-          try pair.deliver(duration: 100, admission: gate, now: { 0 }, remaining: { 300 },
-                           sleep: { _ in XCTFail("must not sleep after the gap") }, sameProcess: { true },
+          var clock = 0.0
+          try pair.deliver(duration: 100, admission: gate, now: { clock }, remaining: { 300 - clock },
+                           sleep: { clock += $0; XCTFail("must not sleep after the gap") }, sameProcess: { true },
                            check: { try guarding.checkHeld(duration: 100, listenGranted: { true }) },
                            post: { event in
             meta.posting {
@@ -76,6 +77,20 @@ final class HeldInputTests: XCTestCase {
     }
     XCTAssertThrowsError(try HeldEvents<KeyEvent>.key(press, make: { $0.kind == .up ? nil : $0 },
                                                       currentFlags: { [] }, restoring: { event, _ in event }))
+  }
+
+  func testRecycledPIDWhileSamplingRestorationFlagsGetsNoEvent() throws {
+    let gate = InputAdmission()
+    var alive = true
+    var clock = 0.0
+    var events = [KeyEvent.Kind]()
+    let pair = try HeldEvents<KeyEvent>.key(KeyPress(keyCode: 8, modifiers: [.shift]), make: { $0 },
+                                              currentFlags: { alive = false; return [] }, restoring: { event, _ in event })
+    XCTAssertThrowsError(try gate.withRequest(exclusive: true) {
+      try pair.deliver(duration: 1, admission: gate, now: { clock }, remaining: { 500 - clock },
+                       sleep: { clock += $0 }, sameProcess: { alive }, check: {}, post: { events.append($0.kind) })
+    })
+    XCTAssertEqual(events, [.flags, .down, .up])
   }
 
   func testSocketLossDuringDownReleasesAndRecordsEffectsBeforeReporting() throws {

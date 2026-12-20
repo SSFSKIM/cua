@@ -188,7 +188,7 @@ extension Engine {
   /// (skip the focusable and selectable settability reads), `webAreaWait: false` (skip the web-area wait), `settle:
   /// true | false` (force or skip the settle that an earlier action otherwise arms). The request's deadline cancels a
   /// settle or a launch wait still running when it passes, as `timeoutReached`.
-  func getAppState(_ args: [String: Any], _ context: ExecutionContext) throws -> [String: Any] {
+  func getAppState(_ args: [String: Any], _ context: ExecutionContext) throws -> PendingResponse {
     var timings = Timings()
     let started = monotonicMilliseconds()
     try requireAccessibility()
@@ -434,62 +434,63 @@ extension Engine {
     // R/sky-behaviour.md §23.4); the processes the walk met count as the app's from now on (a panel's service).
     let clearing = observationRead(app, since: observationStart, owners: walk.revision.owners, connection: connection)
 
-    // The screenshot's join is the observation's last step that can fail; nothing after it throws.
-    let screenshot: Any = try observationAnswered(clearing, connection: connection) {
-      guard let pendingCapture else { return NSNull() }
-      let joined = timings.time("screenshotJoin") { pendingCapture.wait() }
-      timings.merge(joined.timings)
-      let image = try joined.result.get()
-      guard let window else { return NSNull() }  // a capture runs only for a window
-      // What this window's coordinate clicks divide by, and the tree they are checked against (#296), every element of it
-      // with whether its children all were recorded (#330).
-      let record = timings.time("stalePointRecord") {
-        (screenshotRecord(walk.screenshotReads) { AnyHashable(ElementKey(element: $0)) },
-         screenshotChildrenRecorded(walk.screenshotReads) { ElementKey(element: $0) })
-      }
-      lineage.screenshot = ObservedScreenshot(window: window, image: image, nodes: record.0.nodes, frameless: record.0.frameless,
-                                              recorded: record.1)
-      return image.wire
-    }
-    timings.add("total", monotonicMilliseconds() - started)
+    return try observationAnswered(clearing, connection: connection) {
+      let screenshot: Any = try {
+        guard let pendingCapture else { return NSNull() }
+        let joined = timings.time("screenshotJoin") { pendingCapture.wait() }
+        timings.merge(joined.timings)
+        let image = try joined.result.get()
+        guard let window else { return NSNull() }  // a capture runs only for a window
+        // What this window's coordinate clicks divide by, and the tree they are checked against (#296), every element of it
+        // with whether its children all were recorded (#330).
+        let record = timings.time("stalePointRecord") {
+          (screenshotRecord(walk.screenshotReads) { AnyHashable(ElementKey(element: $0)) },
+           screenshotChildrenRecorded(walk.screenshotReads) { ElementKey(element: $0) })
+        }
+        lineage.screenshot = ObservedScreenshot(window: window, image: image, nodes: record.0.nodes, frameless: record.0.frameless,
+                                                recorded: record.1)
+        return image.wire
+      }()
+      timings.add("total", monotonicMilliseconds() - started)
 
-    var truncated: [String: Any] = [:]
-    if walk.depthHit { truncated["depth"] = maxDepth }
-    if walk.omitted > 0 {
-      truncated["count"] = walk.omitted
-      // Where the omitted lie (#301), for a walk of the window, which has what it shows to place them by.
-      if menuRoot == nil, windowFrame != nil {
-        truncated["above"] = walk.omittedAbove
-        truncated["below"] = walk.omittedBelow
+      var truncated: [String: Any] = [:]
+      if walk.depthHit { truncated["depth"] = maxDepth }
+      if walk.omitted > 0 {
+        truncated["count"] = walk.omitted
+        // Where the omitted lie (#301), for a walk of the window, which has what it shows to place them by.
+        if menuRoot == nil, windowFrame != nil {
+          truncated["above"] = walk.omittedAbove
+          truncated["below"] = walk.omittedBelow
+        }
       }
+      // Whether the app is a Catalyst app, which filterActions consults (FUN_100782c24; the renderer's): the vendor's
+      // ApplicationUIElement.isCatalystApp 0x100704c88 reads the application's `exhibitsMacCatalystBehavior`
+      // (`_AXExhibitsMacCatalystBehavior`, false when it answers none), and the transformation context's init 0x100747490
+      // calls it [inference: the context's isCatalyst is the param_2 filterActions reads].
+      var appWire = app.appWire
+      appWire["catalyst"] = bool(attribute(application, "_AXExhibitsMacCatalystBehavior")) ?? false
+      var skyshot: [String: Any] = [
+        "app": appWire,
+        "window": window.map { windowWire(title: windowTitle($0, pid: pid(of: $0), frame: windowFrame), frame: windowFrame, pid: pid(of: $0), placement: placement) }
+          ?? windowlessWire(pid: appPid),
+        "lineage": lineage.id,
+        "revision": lineage.revision,
+        "nodes": walk.nodes,
+        "menuBar": walk.menuBar,
+        "truncated": truncated.isEmpty ? NSNull() : truncated,
+        "screenshot": screenshot,
+        "focused": focused,
+        "selectedText": selectedText,
+        "selectedElements": selectedElements,
+        "timings": timings.wire,
+      ]
+      if let settleMarker { skyshot["settle"] = settleMarker }
+      if let omitted = plan.screenshotOmitted { skyshot["screenshotOmitted"] = omitted }
+      // The connection's after-action repairs (#200), as input results carry them: an observation after the last action
+      // reports that action's too.
+      if let afterActionRepairs = connection.afterAction.wire { skyshot["afterActionRepairs"] = afterActionRepairs }
+      return skyshot
     }
-    // Whether the app is a Catalyst app, which filterActions consults (FUN_100782c24; the renderer's): the vendor's
-    // ApplicationUIElement.isCatalystApp 0x100704c88 reads the application's `exhibitsMacCatalystBehavior`
-    // (`_AXExhibitsMacCatalystBehavior`, false when it answers none), and the transformation context's init 0x100747490
-    // calls it [inference: the context's isCatalyst is the param_2 filterActions reads].
-    var appWire = app.appWire
-    appWire["catalyst"] = bool(attribute(application, "_AXExhibitsMacCatalystBehavior")) ?? false
-    var skyshot: [String: Any] = [
-      "app": appWire,
-      "window": window.map { windowWire(title: windowTitle($0, pid: pid(of: $0), frame: windowFrame), frame: windowFrame, pid: pid(of: $0), placement: placement) }
-        ?? windowlessWire(pid: appPid),
-      "lineage": lineage.id,
-      "revision": lineage.revision,
-      "nodes": walk.nodes,
-      "menuBar": walk.menuBar,
-      "truncated": truncated.isEmpty ? NSNull() : truncated,
-      "screenshot": screenshot,
-      "focused": focused,
-      "selectedText": selectedText,
-      "selectedElements": selectedElements,
-      "timings": timings.wire,
-    ]
-    if let settleMarker { skyshot["settle"] = settleMarker }
-    if let omitted = plan.screenshotOmitted { skyshot["screenshotOmitted"] = omitted }
-    // The connection's after-action repairs (#200), as input results carry them: an observation after the last action
-    // reports that action's too.
-    if let afterActionRepairs = connection.afterAction.wire { skyshot["afterActionRepairs"] = afterActionRepairs }
-    return skyshot
   }
 
   /// The header's title for the observed window (Derivations.swift, `headerTitle`): the window server's name for it,

@@ -256,15 +256,15 @@ final class InterventionLedger: @unchecked Sendable {
   }
   private var observer: (@Sendable (pid_t) -> Void)?
 
-  /// An event the tap attributed to `pid`, recorded only while some connection drives it.
-  func record(_ pid: pid_t, at: Int64) {
-    let notify: (@Sendable (pid_t) -> Void)? = lock.withLock {
+  /// Record only while some connection drives the app. Return the observer to call outside both locks.
+  @discardableResult
+  func record(_ pid: pid_t, at: Int64) -> (@Sendable (pid_t) -> Void)? {
+    lock.withLock {
       guard drivers[pid] != nil else { return nil }
       sequence += 1
       last[pid] = AttributedEvent(sequence: sequence, at: at)
       return observer
     }
-    notify?(pid)
   }
 
   func lastEvent(_ pid: pid_t) -> AttributedEvent? { lastEvent(among: [pid]) }
@@ -463,9 +463,16 @@ final class InterventionMonitor: @unchecked Sendable {
   }
 
   /// One tapped event: attributed and recorded, or dropped.
-  func note(_ fields: TapEventFields, at arrival: Int64) {
-    guard let pid = attributedPid(fields, enginePID: getpid(), isDriven: ledger.isDriven, windowOwner: windowOwnerPid) else { return }
-    ledger.record(pid, at: arrival)
+  func note(_ fields: TapEventFields, at arrival: Int64, on loop: CFRunLoop? = CFRunLoopGetCurrent(),
+            windowOwner: (Int64) -> pid_t? = windowOwnerPid) {
+    guard let pid = attributedPid(fields, enginePID: getpid(), isDriven: ledger.isDriven, windowOwner: windowOwner) else { return }
+    // The lookup can outlive the tap. Check its original loop and publish in the same critical section
+    // so a retired callback cannot overwrite a newer click (and its live debounce) on the replacement.
+    let notify: (@Sendable (pid_t) -> Void)? = lock.withLock {
+      guard let tap, tap.loop === loop else { return nil }
+      return ledger.record(pid, at: arrival)
+    }
+    notify?(pid)
   }
 
   /// Starts the tap on a dedicated thread. A port without a run-loop source cannot observe anything.
@@ -578,12 +585,14 @@ extension Engine {
     return PendingClearing(key: app.key, point: intervention.clearPoint(among: all, since: start))
   }
 
-  /// Runs the rest of an observation after its read, `finish` (the screenshot's join), and clears the re-query flag only
-  /// when it answers: a failed observation leaves the model without the state the flag asks it to re-query.
-  func observationAnswered<Answer>(_ clearing: PendingClearing, connection: ConnectionState, _ finish: () throws -> Answer) rethrows -> Answer {
-    let answer = try finish()
-    connection.clearIntervention(clearing.key, point: clearing.point)
-    return answer
+  /// A successful screenshot still leaves encoding and the frame limit. Attach the point sampled at the read
+  /// to this response only; a failure at any stage leaves the model without the state it must re-query.
+  func observationAnswered(_ clearing: PendingClearing, connection: ConnectionState,
+                           _ finish: () throws -> [String: Any]) rethrows -> PendingResponse {
+    PendingResponse(result: try finish()) { [intervention] in
+      guard let point = clearing.point, intervention.covers(point) else { return }
+      connection.clearIntervention(clearing.key, point: point)
+    }
   }
 
   /// A connection closed: its drives end, and the tap is torn down once no connection drives any app. Its after-action

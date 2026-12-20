@@ -502,6 +502,7 @@ final class WebAccessibility: @unchecked Sendable {
         return (nil, prior, nil)
       }
     }
+    AppRequest.current?.willEnable(pid)
     let written = entry.access.write(name, true)
     AppRequest.current?.note("enablement", pid: pid)
     let writtenAt = now()

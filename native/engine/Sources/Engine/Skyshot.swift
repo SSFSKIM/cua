@@ -447,7 +447,7 @@ extension Engine {
         if let pid = keyTargetReads.actualPid?(entry.element), pid > 0 { helpers.insert(pid) }
       }
       for helper in helpers where helper != appPid { try request.include(helper) }
-      try request.observed(app: app, lineage: lineage, settled: settles.contains(.afterAction))
+      try request.observed(app: app, lineage: lineage, settled: settles.contains(.afterAction), helpers: helpers)
     }
     lineage.commit(walk.revision)
     // A process the walk met for the first time (a panel's service) is watched from now on; it cannot vouch for the time

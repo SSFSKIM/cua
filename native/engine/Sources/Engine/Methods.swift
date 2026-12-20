@@ -309,8 +309,9 @@ final class Engine: @unchecked Sendable {
     // action is made once this request, which may act or observe, has begun; its own guard takes over. So does every
     // closed connection's watch still running (#237): another client's request is never answered by it either. A request
     // that only observes leaves a menu press's watch running (#683, `AfterActionWatches.cancel(observing:)`).
-    connection.afterAction.cancel(observing: (params["method"] as? String).map(observingMethods.contains) ?? false)
-    closedWatches.cancelAll()
+    let observing = (params["method"] as? String).map(observingMethods.contains) ?? false
+    connection.afterAction.cancel(observing: observing)
+    closedWatches.cancelAll(observing: observing)
     // The deadline first, before anything is dispatched (the vendor's order, F §8.9); a settle or a launch wait still
     // running when it passes is cancelled as timeoutReached (cua's addition, Skyshot.swift).
     let deadline = (params["deadlineUnixMilliseconds"] as? NSNumber)?.int64Value ?? receivedAt + 120_000

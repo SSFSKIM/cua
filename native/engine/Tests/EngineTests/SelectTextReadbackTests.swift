@@ -703,6 +703,8 @@ final class FakeMarkerText {
     case "AXPreviousTextMarkerForTextMarker": return place(parameter).flatMap(previous).map(marker)
     case "AXTextMarkerForIndex": return (parameter as? NSNumber).flatMap { place(at: ($0.intValue + drift) / stride * stride) }.map(marker)
     case "AXIndexForTextMarker": return indexes ? place(parameter).map { NSNumber(value: index(of: $0) + indexShift) } : nil
+    // The element a place lies in: "el|<block>" (block 0 another field's, the rest this field's).
+    case "AXUIElementForTextMarker": return place(parameter).map { "el|\($0.block)" as CFString }
     case "AXParagraphTextMarkerRangeForTextMarker", "AXLineTextMarkerRangeForTextMarker":
       guard name == "AXLineTextMarkerRangeForTextMarker" || paragraphs, let p = place(parameter) else { return nil }
       return [marker(Place(block: p.block, offset: 0)), marker(Place(block: p.block, offset: blocks[p.block].count))] as CFArray
@@ -749,7 +751,10 @@ final class FakeMarkerText {
              parameterized: { [self] in parameterized($0, $1) }, batch: { [self] names in
                if names.contains(where: { !classifyingAttributes.contains($0) }) { classified += 1 }
                return batch(names)
-             }, symbols: Self.symbols)
+             }, symbols: Self.symbols, contains: { element in
+               guard CFGetTypeID(element) == CFStringGetTypeID(), let block = Int((element as! String).dropFirst(3)) else { return false }
+               return block >= 1
+             })
   }
 }
 
@@ -1157,6 +1162,16 @@ extension SelectTextReadbackTests {
     XCTAssertEqual(check(try route(moved, "B\nB")), .confirmed)
     XCTAssertEqual(moved.selected.map { [$0.0, $0.1] }, [Place(block: 2, offset: 2), Place(block: 3, offset: 1)])
     XCTAssertNotNil(try refound("B", prefix: "", suffix: "", then: ("XAB", nil, "XAB"), now: ("XAB", nil, "XAB ")), "the attributed string counts too")
+    // Bold moved from the first of two like words to the other: the strings alike, the Markdown not (the high review of
+    // 3a745f14..ce28b170). The request is found again, at the other word.
+    let plain = "cat and cat"
+    let boldFirst: SelectionSearchText = (plain, ("**cat** and cat", [nil, nil, 0, 1, 2, nil, nil, 3, 4, 5, 6, 7, 8, 9, 10]), plain)
+    let boldSecond: SelectionSearchText = (plain, ("cat and **cat**", [0, 1, 2, 3, 4, 5, 6, 7, nil, nil, 8, 9, 10, nil, nil]), plain)
+    XCTAssertFalse(sameSearchText(boldFirst, boldSecond))
+    let before = try XCTUnwrap(textMatch(of: "**cat**", prefix: "", suffix: "", markdown: boldFirst.markdown, plain: plain))
+    let after = try XCTUnwrap(try refound("**cat**", prefix: "", suffix: "", then: boldFirst, now: boldSecond))
+    XCTAssertNotEqual(after.range, before.range, "the other word")
+    XCTAssertTrue(sameSearchText(boldSecond, boldSecond))
   }
 
   func testOnlyAListItemsOwnMarkerIsPassedOver() throws {
@@ -1229,22 +1244,49 @@ extension SelectTextReadbackTests {
   }
 
   func testTheTypingGuardHoldsWhenNoRangeReadsBack() {
+    // The confirmed read's own range, else none the field reads: a range read again later is not the confirmed one (a
+    // late click's caret), so type_text then waits for a range no field reads, types nothing and answers typeUnconfirmed.
     let range = NSRange(location: 3, length: 4)
-    var sleeps = 0
-    XCTAssertEqual(typingExpectation(range, reread: { XCTFail("read again"); return nil }, sleep: { _ in sleeps += 1 }), range)
-    XCTAssertEqual(sleeps, 0)
-    var answers: [NSRange?] = [nil, range]
-    XCTAssertEqual(typingExpectation(nil, reread: { answers.removeFirst() }, sleep: { _ in sleeps += 1 }), range, "read again")
-    XCTAssertEqual(sleeps, 2)
-    var reads = 0
-    let none = typingExpectation(nil, reread: { reads += 1; return nil }, sleep: { _ in })
+    XCTAssertEqual(typingExpectation(range), range)
+    let none = typingExpectation(nil)
     XCTAssertEqual(none, selectionUnestablished)
-    XCTAssertEqual(reads, 3)
-    // type_text then waits for a range no field reads, types nothing and answers typeUnconfirmed (selectionChanged).
     XCTAssertEqual(baselineWait(selection: none, pointerPending: false), .selection(none))
     var clock = 0.0
-    let wait = awaitRange(.equals(none), read: { .sample(NSRange(location: 3, length: 4)) }, now: { clock }, sleep: { clock += $0 })
-    XCTAssertFalse(wait.met)
+    let lateClick = NSRange(location: 9, length: 0)
+    let wait = awaitRange(.equals(none), read: { .sample(lateClick) }, now: { clock }, sleep: { clock += $0 })
+    XCTAssertFalse(wait.met, "the late click's caret is never taken")
+  }
+
+  func testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement() throws {
+    // Chromium: a password field's end right before the editor and the editor's start are zero units apart, and the order
+    // keeps two such markers as given (the high review of 3a745f14..ce28b170 reached block 0 with a line read so).
+    let fake = FakeMarkerText(.chromium, field: markerDoc, before: "hunter2 secret")
+    let field = MarkerField(fake.ax)
+    _ = try field.fieldRange()
+    XCTAssertTrue(try field.establishOrder())
+    let passwordEnd = fake.marker(Place(block: 0, offset: 14)), fieldEnd = try XCTUnwrap(field.ends?.end)
+    XCTAssertEqual(fake.offset(Place(block: 0, offset: 14)), fake.offset(Place(block: 1, offset: 0)), "the same place by the order")
+    XCTAssertEqual(try field.side(passwordEnd), .before)
+    XCTAssertNil(try field.lineRange(passwordEnd))
+    XCTAssertNil(try field.text(from: passwordEnd, to: fieldEnd))
+    XCTAssertNil(try field.samePlace(passwordEnd, fieldEnd))
+    XCTAssertEqual(fake.reachedBefore.filter { !["AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker"].contains($0) }, [],
+                   "no line, text or length read at block 0")
+    XCTAssertFalse(fake.reachedBefore.isEmpty)
+    // A fresh marker for the field's own start (Chromium's read-back) is at the same place, and inside by its element.
+    let freshStart = "m|1|0|99" as CFString
+    XCTAssertEqual(try field.side(freshStart), .inside)
+    XCTAssertEqual(field.ties.inside, 1)
+    XCTAssertEqual(field.ties.outside, 1)
+    // A selection that starts at the editor's start, read back with fresh markers, is confirmed so.
+    for type in [TextSelectionType.text, .cursorBefore] {
+      let route = FakeMarkerText(.chromium, field: markerDoc, before: "hunter2 secret")
+      let outcome = try self.route(route, "Quarterly", type: type)
+      XCTAssertEqual(check(outcome), .confirmed, "\(type): \(String(describing: record(outcome)))")
+      XCTAssertGreaterThan(record(outcome)?.ties.inside ?? 0, 0, "\(type): the tie met and held by its element")
+      XCTAssertEqual(route.reachedBefore.filter { !["AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker", "AXTextMarkerForIndex",
+                                                     "AXIndexForTextMarker"].contains($0) }, [], "\(type)")
+    }
   }
 
   func testBlankParagraphsAtTheFieldsEdgesAreWhereTheyLie() throws {

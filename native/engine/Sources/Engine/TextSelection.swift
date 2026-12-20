@@ -182,12 +182,19 @@ let selectTextSecure = EngineError(name: "selectionNotSettable",
 /// The text select_text finds a request in: the value, and for a rich text the Markdown its attributed string maps to.
 typealias SelectionSearchText = (plain: String?, markdown: (text: String, offsets: [Int?])?, attributedText: String?)
 
+/// #715: whether two reads of a field's text are the same text to find a request in: the value, the attributed
+/// string, and the Markdown it maps to with its offsets (the high review of 3a745f14..ce28b170: bold moved from one of
+/// two like words to the other leaves the strings alike and the Markdown match on the other word).
+func sameSearchText(_ a: SelectionSearchText, _ b: SelectionSearchText) -> Bool {
+  a.plain == b.plain && a.attributedText == b.attributedText && a.markdown?.text == b.markdown?.text && a.markdown?.offsets == b.markdown?.offsets
+}
+
 /// #715: the request against the field's text as read again after the focus (`now`), where it differs from the text it
-/// was found in before (`then`): found again there, nil where the text is the same, `selectTextNotFound` where it is no
-/// longer found (the high review of 3a745f14..3eb958a7: a plan judged against text the focus rendered anew writes a
-/// selection of other text that its own reads confirm).
+/// was found in before (`then`, `sameSearchText`): found again there, nil where the text is the same,
+/// `selectTextNotFound` where it is no longer found (the high review of 3a745f14..3eb958a7: a plan judged against text
+/// the focus rendered anew writes a selection of other text that its own reads confirm).
 func refound(_ text: String, prefix: String, suffix: String, then: SelectionSearchText, now: SelectionSearchText) throws -> TextMatch? {
-  guard now.plain != then.plain || now.attributedText != then.attributedText else { return nil }
+  guard !sameSearchText(now, then) else { return nil }
   guard let again = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: now.markdown, plain: now.plain) else { throw selectTextNotFound }
   return again
 }
@@ -864,7 +871,7 @@ extension Engine {
         let unchanged = { () throws -> Bool in
           do {
             let after = try selectionSearchText(target.element, observedRole: target.entry.identity.role, ax: ax, attributed: attributedValue(of:length:))
-            return after.plain == searched.plain && after.attributedText == searched.attributedText
+            return sameSearchText(after, searched)
           } catch let error as EngineError where error.message == selectTextSecure.message {
             throw selectClosedAfterWrite(app: app.displayName)
           }

@@ -68,12 +68,28 @@ struct MarkerAX {
   var parameterized: (String, CFTypeRef) -> CFTypeRef?
   var batch: ([String]) -> AttributeRead?
   var symbols: SelectMarkerSymbols
+  /// Whether an element (AXUIElementForTextMarker's) is the field or lies inside it: its AXParent chain, read up to
+  /// `ancestorLimit` levels, reaches the field. Structure only, never a value.
+  var contains: (CFTypeRef) -> Bool
+
+  static let ancestorLimit = 24
 
   static func live(_ element: AXUIElement, ax: AXOps, symbols: SelectMarkerSymbols) -> MarkerAX {
     MarkerAX(element: element, classify: { ax.batch(element, classifyingAttributes) }, parameterized: { name, parameter in
       var value: CFTypeRef?
       return AXUIElementCopyParameterizedAttributeValue(element, name as CFString, parameter, &value) == .success ? value : nil
-    }, batch: { ax.batch(element, $0) }, symbols: symbols)
+    }, batch: { ax.batch(element, $0) }, symbols: symbols, contains: { candidate in
+      guard CFGetTypeID(candidate) == AXUIElementGetTypeID() else { return false }
+      var current = candidate as! AXUIElement
+      for _ in 0..<ancestorLimit {
+        if CFEqual(current, element) { return true }
+        var parent: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(current, kAXParentAttribute as CFString, &parent) == .success, let parent,
+              CFGetTypeID(parent) == AXUIElementGetTypeID() else { return false }
+        current = parent as! AXUIElement
+      }
+      return false
+    })
   }
 }
 
@@ -98,6 +114,10 @@ final class MarkerField {
   /// field's own ends is held inside.
   private(set) var ordering = false
   private var insideKnown: [CFTypeRef] = []
+  private var outsideKnown: [(marker: CFTypeRef, side: Side)] = []
+  /// Markers at the same place as one of the field's ends by the order, held inside or outside by their element
+  /// (`side`): the record's `ties`.
+  private(set) var ties = (inside: 0, outside: 0)
 
   init(_ ax: MarkerAX) { self.ax = ax }
 
@@ -174,22 +194,52 @@ final class MarkerField {
     return ordering
   }
   /// Where a marker lies against the field: before its start, inside (its ends included), after its end, or unknown
-  /// (the order not shown). A marker the field does not give itself is placed by two orders against its ends.
+  /// (the order not shown). A marker the field does not give itself is placed by a strict order against each end, asked
+  /// in both orders (the high review of 3a745f14..ce28b170: a marker the order cannot tell from an end, as the end of a
+  /// password field right before the editor is from the editor's start, counted as inside). One the order puts at an
+  /// end's place is inside only where its own element (AXUIElementForTextMarker) lies in the field: a leaf of the
+  /// editor's first or last text, never another element's end or start.
   enum Side { case before, inside, after, unknown }
   func side(_ marker: CFTypeRef) throws -> Side {
     if let ends, CFEqual(marker, ends.start) || CFEqual(marker, ends.end) { return .inside }
     if insideKnown.contains(where: { CFEqual($0, marker) }) { return .inside }
+    if let known = outsideKnown.first(where: { CFEqual($0.marker, marker) }) { return known.side }
+    let placed = try place(marker)
+    if placed == .before || placed == .after { outsideKnown.append((marker, placed)) }
+    return placed
+  }
+  private func place(_ marker: CFTypeRef) throws -> Side {
     guard ordering, let ends else { return .unknown }
+    // Against the start: strictly after it, strictly before it, or at its place.
+    var tie = false
     switch try atOrBefore(ends.start, marker) {
     case nil: return .unknown
     case false?: return .before
-    case true?: break
+    case true?:
+      switch try atOrBefore(marker, ends.start) {
+      case nil: return .unknown
+      case true?: tie = true
+      case false?: break
+      }
     }
+    if tie { return try heldByElement(marker, outside: .before) }
     switch try atOrBefore(marker, ends.end) {
     case nil: return .unknown
     case false?: return .after
-    case true?: insideKnown.append(marker); return .inside
+    case true?:
+      switch try atOrBefore(ends.end, marker) {
+      case nil: return .unknown
+      case true?: return try heldByElement(marker, outside: .after)
+      case false?: insideKnown.append(marker); return .inside
+      }
     }
+  }
+  /// A marker at an end's place: inside where its element lies in the field, else `outside`.
+  private func heldByElement(_ marker: CFTypeRef, outside: Side) throws -> Side {
+    guard let element = try read("AXUIElementForTextMarker", marker), ax.contains(element) else { ties.outside += 1; return outside }
+    ties.inside += 1
+    insideKnown.append(marker)
+    return .inside
   }
   /// Whether `marker` lies inside the field (`side`).
   func inside(_ marker: CFTypeRef) throws -> Bool { try side(marker) == .inside }
@@ -766,13 +816,15 @@ struct MarkerSelectRecord: Equatable {
   var steps = 0
   var calls = 0
   var buildMs: Double = 0
+  /// Markers the order put at an end's place, held inside or outside by their element (`MarkerField.side`).
+  var ties = (inside: 0, outside: 0)
   /// Why the route built nothing, where it did not.
   var miss: MarkerBuildMiss?
 
   static func == (a: MarkerSelectRecord, b: MarkerSelectRecord) -> Bool {
     a.start == b.start && a.end == b.end && a.startBuilt == b.startBuilt && a.endBuilt == b.endBuilt && a.beside == b.beside
       && a.confirmedBy == b.confirmedBy && a.caretBy == b.caretBy && a.probes == b.probes && a.steps == b.steps && a.calls == b.calls && a.buildMs == b.buildMs
-      && a.miss == b.miss
+      && a.ties == b.ties && a.miss == b.miss
   }
 
   var wire: [String: Any] {
@@ -783,6 +835,7 @@ struct MarkerSelectRecord: Equatable {
     if let confirmedBy { wire["confirmedBy"] = confirmedBy.rawValue }
     if let caretBy { wire["caretBy"] = caretBy.rawValue }
     if let miss { wire["miss"] = miss.wire }
+    if ties != (0, 0) { wire["ties"] = ["inside": ties.inside, "outside": ties.outside] }
     return wire
   }
 }
@@ -828,7 +881,7 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
                     sleep: (Double) -> Void) throws -> MarkerRouteOutcome {
   let started = now()
   var record = MarkerSelectRecord(start: plan.start, end: plan.end, beside: (plan.startBeside, plan.endBeside))
-  func finish() -> MarkerSelectRecord { record.calls = field.calls; return record }
+  func finish() -> MarkerSelectRecord { record.calls = field.calls; record.ties = field.ties; return record }
   guard let fieldRange = try field.fieldRange(), let text = try field.text(fieldRange), Array(text.utf16) == plan.marker,
         try field.establishOrder(), let locator = try MarkerLocator(field: field, count: plan.marker.count) else {
     record.buildMs = now() - started
@@ -928,18 +981,11 @@ func markerRoutePlan(engine: PageEngine, symbols: SelectMarkerSymbols?, settable
 /// A range no field reads: type_text, holding the caret to it, types nothing (`typingExpectation`).
 let selectionUnestablished = NSRange(location: NSNotFound, length: 0)
 
-/// The range a type_text right after must find selected (#359's `selectionWritten`): the confirmed read's
-/// AXSelectedTextRange, else that range read again, up to `attempts` times, else `selectionUnestablished`, so the typing
-/// guard holds closed (the high review of 3a745f14..3eb958a7: markers confirm a selection without the range, and with
-/// none recorded a late click could move the caret the text then goes to; #214 always records the range it wrote).
-func typingExpectation(_ confirmed: NSRange?, reread: () throws -> NSRange?, attempts: Int = 3, sleep: (Double) -> Void) rethrows -> NSRange {
-  if let confirmed { return confirmed }
-  for _ in 0..<attempts {
-    sleep(selectReadbackIntervalMs)
-    if let range = try reread() { return range }
-  }
-  return selectionUnestablished
-}
+/// The range a type_text right after must find selected (#359's `selectionWritten`): the confirmed read's own
+/// AXSelectedTextRange, else `selectionUnestablished`, so the typing guard holds closed (the high reviews of
+/// 3a745f14..3eb958a7 and ..ce28b170: markers confirm a selection without the range, and a range read again later is no
+/// longer the confirmed one: a late click's caret would be taken and typed at).
+func typingExpectation(_ confirmed: NSRange?) -> NSRange { confirmed ?? selectionUnestablished }
 
 /// #715's kept refusal: in a Chromium app's rich text, a selection ending right before an inline object (an image), or a
 /// caret right after such text: no marker holds that place (the spike: ProseMirror's atom image read back past it), so
@@ -1032,11 +1078,7 @@ extension Engine {
         meta.selectReadback?.changedAfter = true
         throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: false, changed: true, reach: reach())
       }
-      do {
-        clickOrdering.selectionWritten(pid: appPid, range: try typingExpectation(last.range, reread: { try markerSelectionRead(field).range }, sleep: ax.sleep))
-      } catch is MarkerFieldClosed {
-        throw selectClosedAfterWrite(app: app.displayName)
-      }
+      clickOrdering.selectionWritten(pid: appPid, range: typingExpectation(last.range))
       return ["meta": meta.wire]
     }
   }

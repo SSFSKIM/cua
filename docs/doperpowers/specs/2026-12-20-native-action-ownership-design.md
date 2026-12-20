@@ -11,7 +11,9 @@ If A selects a paragraph, pauses, and B moves the caret, A's next typing must no
 - [x] Owner chose protection during an action and its cleanup, not the whole task; a subsequent owner needs a fresh look. Stop revokes the native work of one invocation, not the JS computation, task, browser or other sessions.
 - [x] Traced native ownership and the host's actual cancellation boundaries on `c72858f25`; `36fb4d38e` captures the stable intervention key, not the live process set.
 - [x] Architecture review of `eef95759a`: downstream delivery, inherited settling, arm cleanup and restoration evidence.
-- [ ] Implementation and acceptance.
+- [x] [Hosted negative control](https://github.com/SSFSKIM/cua/actions/runs/50593321932/job/156111949720), `05317d09a`: after A moved first responder, the unchanged engine accepted B's stale plain key. The recording ends before delivery of that key is established.
+- [ ] A: integrated handoff and receiver proof.
+- [ ] B: stop, release evidence and receiver proof.
 
 ## Binding commitments
 

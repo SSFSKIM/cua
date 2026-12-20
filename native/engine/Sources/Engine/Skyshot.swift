@@ -215,7 +215,7 @@ extension Engine {
     let application = prepare(AXUIElementCreateApplication(appPid))
     let connection = context.connection
     // The connection drives the app from here: a user event during the observation keeps the re-query flag set.
-    observationBegins(app, pid: appPid, connection: connection)
+    let observationStart = observationBegins(app, pid: appPid, connection: connection)
     let webShaped = webAccessibility.isWebShaped(app.appPath)
     timings.set("webShaped", webShaped)
 
@@ -432,7 +432,7 @@ extension Engine {
     timings.set("watchedProcesses", lineage.watched)
     // The re-query flag's clearing, taken at the read and applied only once the observation answers (Intervention.swift;
     // R/sky-behaviour.md §23.4); the processes the walk met count as the app's from now on (a panel's service).
-    let clearing = observationRead(app, owners: walk.revision.owners, connection: connection)
+    let clearing = observationRead(app, since: observationStart, owners: walk.revision.owners, connection: connection)
 
     // The screenshot's join is the observation's last step that can fail; nothing after it throws.
     let screenshot: Any = try observationAnswered(clearing, connection: connection) {

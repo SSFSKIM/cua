@@ -230,6 +230,13 @@ final class InterventionGuardTests: XCTestCase {
   }
 }
 
+extension InterventionMonitor {
+  convenience init(listenGranted: @escaping () -> Bool, createsTap: Bool) {
+    precondition(!createsTap)
+    self.init(listenGranted: listenGranted, open: { _ in InterventionTap(valid: { true }, enabled: { true }, enable: {}, stop: {}) })
+  }
+}
+
 // MARK: The monitor without the grant
 
 final class InterventionMonitorTests: XCTestCase {
@@ -294,20 +301,93 @@ final class EngineInterventionTests: XCTestCase {
     engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: connection).verdict
   }
 
+  /// Losing coverage is not an idle interval. Even a completed re-query that straddled it cannot clear it.
+  func testCoverageLossStopsAnActiveGuardAndNeedsANewObservation() throws {
+    var granted = true
+    monitor = InterventionMonitor(listenGranted: { granted }, createsTap: false)
+    engine = Engine(paths: engine.paths, intervention: monitor)
+    let guarding = engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: connection)
+    try guarding.checkBeforePosting()
+    let start1 = engine.observationBegins(app, pid: appPid, connection: connection)
+    granted = false
+    XCTAssertNil(monitor.drive(appPid, connection: 2))
+    XCTAssertThrowsError(try guarding.checkInFlight())
+    granted = true
+    engine.observationAnswered(engine.observationRead(app, since: start1, owners: [panelService], connection: connection), connection: connection) {}
+    let stale = engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: connection)
+    XCTAssertThrowsError(try stale.checkBeforePosting())
+    XCTAssertNil(stale.idleMilliseconds(at: unixMilliseconds()), "a gap is not a fabricated input event")
+    let start2 = engine.observationBegins(app, pid: appPid, connection: connection)
+    engine.observationAnswered(engine.observationRead(app, since: start2, owners: [appPid], connection: connection), connection: connection) {}
+    try engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: connection).checkBeforePosting()
+    XCTAssertThrowsError(try guarding.checkInFlight(), "a later query cannot repair the interrupted action")
+  }
+
+  func testDisabledTapEvenAfterImmediateReenableInvalidatesEachDriversObservation() throws {
+    var enabled = true
+    monitor = InterventionMonitor(listenGranted: { true }, open: { _ in
+      InterventionTap(valid: { true }, enabled: { enabled }, enable: { enabled = true }, stop: {})
+    })
+    engine = Engine(paths: engine.paths, intervention: monitor)
+    let second = ConnectionState(id: 2, fd: -1)
+    func guardFor(_ driver: ConnectionState) -> InterventionGuard {
+      engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: driver)
+    }
+    let active = guardFor(connection)
+    try active.checkBeforePosting()
+    try guardFor(second).checkBeforePosting()
+    enabled = false
+    XCTAssertThrowsError(try active.checkInFlight())
+    XCTAssertTrue(enabled)
+    XCTAssertThrowsError(try guardFor(second).checkBeforePosting())
+    let start1 = engine.observationBegins(app, pid: appPid, connection: connection)
+    engine.observationAnswered(engine.observationRead(app, since: start1, owners: [], connection: connection), connection: connection) {}
+    try guardFor(connection).checkBeforePosting()
+    XCTAssertThrowsError(try guardFor(second).checkBeforePosting())
+    monitor.interrupted(on: nil)
+    XCTAssertThrowsError(try guardFor(connection).checkBeforePosting(), "a disable notification counts even if already re-enabled")
+  }
+
+  func testDeadOrUnrecoverableTapDoesNotSilentlyTurnDetectionOff() throws {
+    for dead in [true, false] {
+      var valid = true, enabled = true, canOpen = true, stops = 0
+      monitor = InterventionMonitor(listenGranted: { true }, open: { _ in
+        guard canOpen else { return nil }
+        return InterventionTap(valid: { valid }, enabled: { enabled }, enable: { XCTAssertTrue(valid) }, stop: { stops += 1 })
+      })
+      engine = Engine(paths: engine.paths, intervention: monitor)
+      let driver = ConnectionState(id: 3, fd: -1)
+      func input() throws { try engine.interventionGuard(app: app, pid: appPid, requestApp: nil, connection: driver).checkBeforePosting() }
+      try input()
+      valid = !dead; enabled = dead; canOpen = false
+      XCTAssertThrowsError(try input())
+      XCTAssertEqual(stops, 1)
+      let start1 = engine.observationBegins(app, pid: appPid, connection: driver)
+      engine.observationAnswered(engine.observationRead(app, since: start1, owners: [], connection: driver), connection: driver) {}
+      valid = true; enabled = true; canOpen = true
+      XCTAssertThrowsError(try input(), "replacement alone does not make the old state usable")
+      let start2 = engine.observationBegins(app, pid: appPid, connection: driver)
+      engine.observationAnswered(engine.observationRead(app, since: start2, owners: [], connection: driver), connection: driver) {}
+      try input()
+      monitor.release(connection: driver.id)
+      XCTAssertEqual(stops, 2)
+    }
+  }
+
   /// An observation whose screenshot fails after the tree was read clears nothing: the model has not seen the state the
   /// flag asks it to re-query, so the next action is still refused. One that answers clears it.
   func testAFailedObservationKeepsTheRequeryLock() {
-    engine.observationBegins(app, pid: appPid, connection: connection)
+    let start1 = engine.observationBegins(app, pid: appPid, connection: connection)
     userClick(on: appPid)
     XCTAssertEqual(verdict(), .userChanged)
 
-    let failed = engine.observationRead(app, owners: [appPid], connection: connection)
+    let failed = engine.observationRead(app, since: start1, owners: [appPid], connection: connection)
     XCTAssertThrowsError(try engine.observationAnswered(failed, connection: connection) {
       throw EngineError(name: "screenCaptureFailed", "The capture failed.")
     })
     XCTAssertEqual(verdict(), .userChanged, "a failed capture keeps the lock")
 
-    let answered = engine.observationRead(app, owners: [appPid], connection: connection)
+    let answered = engine.observationRead(app, since: start1, owners: [appPid], connection: connection)
     XCTAssertEqual(engine.observationAnswered(answered, connection: connection) { "skyshot" }, "skyshot")
     XCTAssertEqual(verdict(), .proceed)
   }
@@ -315,8 +395,8 @@ final class EngineInterventionTests: XCTestCase {
   /// The clearing is taken at the read: an event after the tree was read and before the observation answered is not
   /// cleared by it.
   func testAnEventAfterTheReadIsNotClearedByTheObservation() {
-    engine.observationBegins(app, pid: appPid, connection: connection)
-    let clearing = engine.observationRead(app, owners: [appPid], connection: connection)
+    let start1 = engine.observationBegins(app, pid: appPid, connection: connection)
+    let clearing = engine.observationRead(app, since: start1, owners: [appPid], connection: connection)
     userClick(on: appPid)
     engine.observationAnswered(clearing, connection: connection) {}
     XCTAssertEqual(verdict(), .userChanged)
@@ -325,8 +405,8 @@ final class EngineInterventionTests: XCTestCase {
   /// A panel served by another process (an Open panel): the observation met its service, whose window takes the user's
   /// clicks on the panel, so those clicks count as the user's on the app.
   func testAClickOnAPanelServedByAnotherProcessCounts() {
-    engine.observationBegins(app, pid: appPid, connection: connection)
-    engine.observationAnswered(engine.observationRead(app, owners: [appPid, panelService], connection: connection), connection: connection) {}
+    let start1 = engine.observationBegins(app, pid: appPid, connection: connection)
+    engine.observationAnswered(engine.observationRead(app, since: start1, owners: [appPid, panelService], connection: connection), connection: connection) {}
     XCTAssertEqual(verdict(), .proceed)
     userClick(on: panelService)
     XCTAssertEqual(verdict(), .userChanged, "the user's click on the panel is attributed to the app")
@@ -350,8 +430,8 @@ final class EngineInterventionTests: XCTestCase {
   func testWithDetectionOffNothingIsDriven() {
     let off = Engine(paths: ServerPaths(socket: "/tmp/x.sock", directory: "/tmp", lock: "/tmp/x.lock", usage: "/tmp/cua-engine-test-usage.json"),
                      intervention: InterventionMonitor(listenGranted: { false }))
-    off.observationBegins(app, pid: appPid, connection: connection)
-    off.observationAnswered(off.observationRead(app, owners: [panelService], connection: connection), connection: connection) {}
+    let start1 = off.observationBegins(app, pid: appPid, connection: connection)
+    off.observationAnswered(off.observationRead(app, since: start1, owners: [panelService], connection: connection), connection: connection) {}
     off.actionTargets(panelService, app: app, connection: connection)
     XCTAssertTrue(connection.interventionProcesses.isEmpty)
     XCTAssertFalse(off.intervention.ledger.isDriven(panelService))

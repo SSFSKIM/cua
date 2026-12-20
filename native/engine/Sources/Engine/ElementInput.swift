@@ -93,8 +93,7 @@ func focusFieldIfNeeded(_ element: AXUIElement, bundleIdentifier: String?, ax: A
   let straightToClick = bundleIdentifier == "com.apple.Safari" && ax.read(element, "AXDOMClassList") != nil
   if !straightToClick {
     try beforeMutating()
-    effects?.note(.focus)
-    _ = ax.write(element, kAXFocusedAttribute, kCFBooleanTrue)
+    _ = try InputEffects.preparing(.focus, effects: effects) { ax.write(element, kAXFocusedAttribute, kCFBooleanTrue) }
     if bool(ax.read(element, kAXFocusedAttribute)) == true { return false }
   }
   try beforeMutating()

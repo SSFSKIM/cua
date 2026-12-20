@@ -502,6 +502,7 @@ final class WebAccessibility: @unchecked Sendable {
         return (nil, prior, nil)
       }
     }
+    AppRequest.current?.willEnable(pid)
     if NativeStop.current?.requested == true {
       if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
       return (nil, prior, nil)

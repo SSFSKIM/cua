@@ -138,7 +138,11 @@ test('minimizedCheck: minimized through its own button, observed with its tree a
   const sent = client.calls.filter(c => c.method !== 'get_app_state');
   assert.deepEqual(sent.map(c => c.method), ['click', 'click', 'scroll', 'set_value', 'select_text', 'type_text', 'press_key']);
   assert.equal(sent[0].args.element, 't49');
-  assert.ok(sent.every(c => c.options.lineage === GOLDEN.lineage));
+  let revision = 0;
+  for (const c of client.calls) {
+    if (c.method === 'get_app_state') revision++;
+    else assert.deepEqual(c.options, {lineage: GOLDEN.lineage, observedRevision: revision}, c.method);
+  }
   assert.equal(sent[6].args.key, 'super+a');
   // The element scroll in the minimized window: refused, nothing scrolled; set_value and select_text posted no click.
   assert.deepEqual({refused: out.steps.scroll.refused, errorName: out.steps.scroll.errorName, posted: out.steps.scroll.posted}, {refused: true, errorName: 'windowMinimized', posted: false});

@@ -86,6 +86,16 @@ final class InputEffects {
     AppRequest.current?.note(effect.rawValue)
   }
 
+  /// Preparation writes run outside the action interval. A leaf admission
+  /// veto and a real AX attempt can both return cannotComplete; only the
+  /// latter may have changed the app. Don't try a fallback after a veto.
+  static func preparing(_ effect: InputEffect, effects: InputEffects?, _ body: () -> AXError) throws -> AXError {
+    let result = body()
+    if let veto = AppRequest.current?.veto { throw veto }
+    effects?.note(effect)
+    return result
+  }
+
   /// The effects noted and the activation posts made, in `InputEffect`'s order.
   var reached: [InputEffect] {
     let posted = ActivationPosts.effects(since: activationPostsAtStart)
@@ -253,8 +263,10 @@ struct InputMeta {
   /// is noted as `effect`, the action's own input unless a preparation step says otherwise (#212).
   @discardableResult
   mutating func posting(as effect: InputEffect = .input, _ post: () -> Bool) -> Bool {
+    let request = AppRequest.current
+    let before = request?.submissions
     let begun = unixMilliseconds()
-    guard post() else { return false }
+    guard post(), request?.veto == nil || request?.submissions != before else { return false }
     effects.note(effect)
     if effect == .input { context.connection.inputsPosted += 1 }
     if startedAt == nil { startedAt = begun }

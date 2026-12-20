@@ -42,7 +42,7 @@ import {TEXTEDIT_BUNDLE_ID, chromeArgs, chromePreferences} from '../repl-parity/
 import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {CHROME_FOR_TESTING_BUNDLE_ID, placeChromeForTesting} from './fixtures/chrome-for-testing.mjs';
 import {engineFor, sleep, stage, stopEngine, typingAidsOff, waitFor} from './focus-space-stage.mjs';
-import {engineNodeRepl} from './goldens-device.mjs';
+import {engineNodeRepl, inputProof} from './goldens-device.mjs';
 import {pageTarget} from './residue-checks.mjs';
 import {pageServer} from './route4-auto-hosted.mjs';
 
@@ -176,6 +176,10 @@ export function answerOf(result, error) {
   };
 }
 
+export async function clockInput(client, method, args, shot) {
+  try { return {result: (await client.execute(method, args, inputProof(shot))).result}; } catch (error) { return {error}; }
+}
+
 // The stage both passes share: the fixture app and the side tool built into the run's scratch, the person's TextEdit in front
 // at PERSON_FRAME, the engine's clients by desktop mode, the fixture launched by mode, and Chrome for Testing on demand.
 async function stageApps({scratch, home, report}) {
@@ -212,9 +216,7 @@ async function stageApps({scratch, home, report}) {
     if (typeof url === 'string' && url.startsWith('file:')) fs.rmSync(fileURLToPath(url), {force: true});
     return result;
   };
-  st.call = async (desktop, method, args, lineage) => {
-    try { return {result: (await st.client(desktop).execute(method, args, {lineage})).result}; } catch (error) { return {error}; }
-  };
+  st.call = (desktop, method, args, shot) => clockInput(st.client(desktop), method, args, shot);
   // A fixture still registered when the next launches makes its path ambiguous to the engine (run 49305681752): each is
   // killed and waited out of LaunchServices' list.
   st.killFixture = async () => {
@@ -310,7 +312,7 @@ async function diagnose({out, only}) {
             for (const at of GAP_OFFSETS) {
               await sleep(Math.max(0, t0 + at - Date.now()));
               const sent = Date.now() - t0;
-              const r = action === 'gaps-click' ? await st.call('shared', 'click', {app, ...point}, shot.lineage) : await st.call('shared', 'type_text', {app, text: 'a'}, shot.lineage);
+              const r = action === 'gaps-click' ? await st.call('shared', 'click', {app, ...point}, shot) : await st.call('shared', 'type_text', {app, text: 'a'}, shot);
               answers.push({sent, ok: !r.error, errorName: r.error?.errorName ?? null});
             }
             return {result: null, answers};
@@ -324,27 +326,27 @@ async function diagnose({out, only}) {
           const desktop = action === 'r3-dedicated' ? 'dedicated' : 'shared';
           const shot = await st.observe(desktop, app);
           const point = imagePoint(shot, centre(action.startsWith('popup') ? f.popup : f.target));
-          return {run: () => st.call(desktop, 'click', {app, ...point}, shot.lineage)};
+          return {run: () => st.call(desktop, 'click', {app, ...point}, shot)};
         }
         case 'ax-press': {
           const shot = await st.observe('shared', app);
           const node = (shot.nodes ?? []).find(n => n?.role === 'AXButton' && /Press/.test(`${n.title ?? ''} ${n.label ?? ''} ${n.description ?? ''}`));
           if (!node?.token) throw new Error('no Press button in the observation');
-          return {run: () => st.call('shared', 'click', {app, element: node.token}, shot.lineage)};
+          return {run: () => st.call('shared', 'click', {app, element: node.token}, shot)};
         }
         case 'type-text': {
           const shot = await st.observe('shared', app);
-          return {run: () => st.call('shared', 'type_text', {app, text: 'abc'}, shot.lineage)};
+          return {run: () => st.call('shared', 'type_text', {app, text: 'abc'}, shot)};
         }
         case 'press-key': {
           const shot = await st.observe('shared', app);
-          return {run: () => st.call('shared', 'press_key', {app, key: 'Right'}, shot.lineage)};
+          return {run: () => st.call('shared', 'press_key', {app, key: 'Right'}, shot)};
         }
         case 'route4': {
           const shot = await st.observe('shared', st.chrome.app);
           const target = pageTarget(shot);
           if (!target) throw new Error('the page was not found in Chrome for Testing\'s observation');
-          return {run: () => st.call('shared', 'click', {app: st.chrome.app, ...target}, shot.lineage)};
+          return {run: () => st.call('shared', 'click', {app: st.chrome.app, ...target}, shot)};
         }
         default: throw new Error(`no action ${action}`);
       }
@@ -927,11 +929,11 @@ async function watches({out, label, only, timingOnly}) {
           const otherAfter = rowCell.other ? cycled(rowCell.other.afterMs) : 0;
           const other = rowCell.other ? sleep(otherAfter).then(async () => {
             const sent = Date.now() - startedAt;
-            const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot.lineage);
+            const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot);
             return {sent, ok: !r.error, errorName: r.error?.errorName ?? null};
           }) : null;
           row.clickAt = Date.now() - startedAt;
-          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
+          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot);
           const answeredAt = Date.now();
           await sleep(WATCH_SETTLE_MS);
           row.ms = answeredAt - startedAt;
@@ -1572,7 +1574,7 @@ async function inhold({out, label, only}) {
           }
           if (preMs) await sleep(preMs);
           const sentAt = Date.now();
-          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
+          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot);
           const answeredAt = Date.now();
           row.ms = answeredAt - sentAt;
           row.answer = answerOf(result, error);

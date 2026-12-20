@@ -11515,13 +11515,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     words) and the bare list editor (items with no paragraph), which may answer anything but ok over a wrong selection.
     Every row starts from the page's top (run 50567729408: a focus that scrolled the bottom editors into view left the
     plain input off the page).
-    What each of those four rows proves on the gates (run 50582184847, and the final head's run in the PR), and what
+    What each of those four rows proves on the gates (run 50591090648 on the final code, as run 50582184847 before it,
+    each GREEN 4/4 with 0 oks over a wrong selection and 0 `selectUnconfirmed` over a right one), and what
     only a unit test does (the gate reads no AX call log; no lane's field confirmed a batch with no range; Chromium's
     fields answer no attributed string):
     - The tie row: Chromium and WebKit select and confirm, by markers, text and carets at the tie editor's start, end
       and break with a password field right before and right after it, and no answer quotes a password; on each
-      Chromium lane in front the rows meet ties at the editor's ends, all held inside by their element (6 per lane,
-      none outside), and the verdict fails a lane whose tie rows meet none. Not shown live: that no marker read reaches
+      Chromium lane the rows meet ties at the editor's ends, all held inside by their element (6 per lane and
+      placement, none outside), and the verdict fails a Chromium lane in front whose tie rows meet none. Not shown live: that no marker read reaches
       a password field (`testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement`,
       `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor`), and that an edge held outside confirms nothing (no row
       met one: `testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed`).

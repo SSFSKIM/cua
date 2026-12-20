@@ -12,7 +12,7 @@ If A selects a paragraph, pauses, and B moves the caret, A's next typing must no
 - [x] Traced native ownership and the host's actual cancellation boundaries on `c72858f25`; `36fb4d38e` captures the stable intervention key, not the live process set.
 - [x] Architecture review of `eef95759a`: downstream delivery, inherited settling, arm cleanup and restoration evidence.
 - [x] [Hosted negative control](https://github.com/SSFSKIM/cua/actions/runs/50593321932/job/156111949720), `05317d09a`: after A moved first responder, the unchanged engine accepted B's stale plain key. The recording ends before delivery of that key is established.
-- [ ] A: integrated handoff and receiver proof.
+- [x] A: integrated handoff and receiver proof. The [initial host and Swift run](https://github.com/SSFSKIM/cua/actions/runs/50595876563) passed. After the independent review fixes, the [receiver job](https://github.com/SSFSKIM/cua/actions/runs/50598239962/job/156127284316) passed again at `a3075ce62`. The separate historical Calculator setup failed at its engine switch in that run; `b876ca1a2` changes the fixture shutdown only.
 - [ ] B: stop, release evidence and receiver proof.
 
 ## Binding commitments
@@ -62,4 +62,8 @@ The supervisor can track a call before the kernel starts and distinguish dispatc
 
 ## Outcomes & Retrospective
 
-Pending.
+A: the app can change hands between ordinary actions, not during a conflicting action. In the hosted fixture, two real host connections changed the receiver's first responder in both directions. Four stale attempts returned `appChangedByPeer`; a competing key while AXPress was still running returned `inputBusy`. All five reported pre-input refusal with null intervals. Twelve expected key events reached the views with none from the refusals. Connections went 1 → 2 → 1 → 0 on the same engine. The delayed-caret case after a partial action and disconnect uses the production settle loop with an injected clock, not timing inferred from the receiver.
+
+The ownership check supersedes the permissive keyboard fallback of #582 on this path: a failed focus read is not evidence of no focus, and a public app PID alone cannot distinguish a remote panel. Without the private owner lookup this can refuse input even to an ordinary focused descendant. It is preferable to sending a key to the wrong process. No change to the vendor runtime or default selection.
+
+B: pending.

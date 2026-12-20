@@ -60,8 +60,8 @@ test('full-read: the historical client gets a clean engine at every connection, 
       connected = true;
       return {options, release: async () => { connected = false; }};
     };
-    const stop = () => { assert.equal(connected, false); engine++; return {status: 0}; };
-    const round = roundClients(lane, connect, stop);
+    const stop = () => { assert.equal(connected, false); engine++; return {wasRunning: true}; };
+    const round = await roundClients(lane, connect, stop);
     const seen = [engine];
     await round.renew();
     connected = true; // The same service has bound Calculator on its new connection.
@@ -73,9 +73,20 @@ test('full-read: the historical client gets a clean engine at every connection, 
   }
 });
 
-test('full-read: failed isolation must not run the next control on a used engine', () => {
+test('full-read: wait for the previous socket to drain before launching a new lane', async () => {
+  let calls = 0, connected = false;
+  const stop = () => {
+    if (++calls === 1) throw Object.assign(new Error('closing'), {code: 'engine_busy'});
+    return {wasRunning: true};
+  };
+  await roundClients('control', () => { connected = true; }, stop);
+  assert.equal(calls, 2);
+  assert.equal(connected, true);
+});
+
+test('full-read: failed isolation must not run the next control on a used engine', async () => {
   let connected = false;
-  assert.throws(() => roundClients('control', () => { connected = true; }, () => ({status: 1})), /stop/i);
+  await assert.rejects(roundClients('control', () => { connected = true; }, () => { throw new Error('failed'); }), /stop/i);
   assert.equal(connected, false);
 });
 

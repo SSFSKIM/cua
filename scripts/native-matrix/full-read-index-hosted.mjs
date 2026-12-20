@@ -35,7 +35,7 @@ import {join, resolve} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
-import {installedEngine} from '../../src/runtime/engine.mjs';
+import {installedEngine, stopEngine as stopIsolatedEngine} from '../../src/runtime/engine.mjs';
 import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
 import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {stopEngine} from './focus-space-stage.mjs';
@@ -207,16 +207,24 @@ class IsolationError extends Error {}
 // Both lanes start a fresh bind or round on a fresh disposable engine. Only the historical stack needs isolation across
 // its own release and service restart: it cannot prove a handoff. Keep Calculator and all client code intact;
 // launches occur on the unmeasured first bind, never in a measured read. The fix still exercises real handoffs.
-export function roundClients(lane, connect, stop) {
-  const isolate = () => {
-    const {status} = stop();
-    if (status !== 0) throw new IsolationError(`could not stop the hosted engine before a ${lane} connection (status ${status})`);
+export async function roundClients(lane, connect, stop) {
+  // release() initiates socket.end(). A synchronous child here can keep the
+  // FIN queued on this very event loop. Wait only for a busy fixture to drain;
+  // a persistent holder or any other failure still prevents the next lane.
+  const isolate = async () => {
+    for (let attempt = 0; ; attempt++) {
+      try { await stop(); return; } catch (error) {
+        if (error.code !== 'engine_busy' || attempt >= 20)
+          throw new IsolationError(`could not stop the hosted engine before a ${lane} connection (${error.code ?? 'unknown'})`);
+        await sleep(50);
+      }
+    }
   };
-  isolate();
+  await isolate();
   const client = connect(lane);
   const renew = async () => {
     await client.release();
-    if (lane === 'control') isolate();
+    if (lane === 'control') await isolate();
   };
   const restart = async floors => {
     await renew();
@@ -316,7 +324,7 @@ export async function main(argv = process.argv.slice(2)) {
       } finally { await client.release(); client.close(); }
       await sleep(500);
       for (const [lane, key] of [['control', 'control'], ['fix', 'fix'], ['control', 'controlAgain']]) {
-        const {client: c} = roundClients(lane, connect, stopEngine);
+        const {client: c} = await roundClients(lane, connect, stopIsolatedEngine);
         try { report.run.freshBind[key] = (await timed(lane, () => facadeOf(lane).getApp(CALCULATOR), {record: false})).text; } finally { await c.release(); c.close(); }
       }
       write();
@@ -326,7 +334,7 @@ export async function main(argv = process.argv.slice(2)) {
       for (const lane of r % 2 === 0 ? ['control', 'fix'] : ['fix', 'control']) {
         const round = {lane, round: r};
         report.run.rounds.push(round);
-        const {client, renew, restart} = roundClients(lane, connect, stopEngine);
+        const {client, renew, restart} = await roundClients(lane, connect, stopIsolatedEngine);
         try {
           const cua = facadeOf(lane);
           const first = await timed(lane, () => cua.getApp(CALCULATOR), {record: false});

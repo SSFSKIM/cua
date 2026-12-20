@@ -242,14 +242,31 @@ extension Engine {
     return keyTargetReads.target(application, appPid: pid, budgetMs: min(keyTargetWalkBudgetMs, left))
   }
 
+  /// Reserve the focused view as well as the event recipient from the same
+  /// read. The ordinary routing walk can skip an unclassified service and
+  /// fall back to the public pid; that is not proof of exclusive access.
+  private func reservedKeyTarget(_ application: AXUIElement, pid: pid_t, context: ExecutionContext) throws -> KeyTarget {
+    guard let request = AppRequest.current else { return keyTarget(application, fallback: pid, deadline: context.deadline) }
+    var reads = keyTargetReads
+    let focused = reads.focused(application)
+    if let focused { try request.include(focused) }
+    reads.focused = { _ in focused }
+    let left = Double(context.deadline - unixMilliseconds())
+    let destination = reads.target(application, appPid: pid, budgetMs: min(keyTargetWalkBudgetMs, left))
+    guard !destination.walkCutOff else {
+      throw EngineError(name: "appChangedByPeer", "The keyboard destination could not be established.")
+    }
+    return destination
+  }
+
   /// Before anything is touched (ruling 1206): the keys' process as it reads now, refused when a forbidden process serves
   /// it, else driven for the app by the intervention detector from now on (ruling 1207), so a person's key into it while
   /// the action waits for its lock or activation stops the action. The keys themselves go to `finalKeyTarget`'s answer.
   @discardableResult
   func earlyKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> pid_t {
-    let target = keyboardTarget(application, fallback: pid, deadline: context.deadline)
+    let target = try reservedKeyTarget(application, pid: pid, context: context).pid
     try keyTargetReads.refuseForbidden(target)
-    actionTargets(target, app: app, connection: context.connection)
+    try actionTargets(target, app: app, connection: context.connection)
     return target
   }
 
@@ -258,9 +275,9 @@ extension Engine {
   /// process): refused when a forbidden process serves it, then driven for the app as well. Only this read's process gets
   /// the keys. The activation itself stays the app's.
   func finalKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> KeyTarget {
-    let target = keyTarget(application, fallback: pid, deadline: context.deadline)
+    let target = try reservedKeyTarget(application, pid: pid, context: context)
     try keyTargetReads.refuseForbidden(target.pid)
-    actionTargets(target.pid, app: app, connection: context.connection)
+    try actionTargets(target.pid, app: app, connection: context.connection)
     return target
   }
 }

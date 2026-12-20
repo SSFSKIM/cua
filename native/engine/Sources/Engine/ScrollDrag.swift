@@ -106,6 +106,7 @@ extension Engine {
         window = pointing.window
         _ = pointing.relation
         hit = pointing.hitElement ?? element.element
+        try actionTargets(element.owner, element: hit, app: app, connection: context.connection)
       } else {
         let placed: (point: CGPoint, window: AXUIElement, windowFrame: CGRect)
         if hasPoint {
@@ -123,7 +124,7 @@ extension Engine {
         hit = hitTest(window: placed.window, pid: appPid, at: placed.point)
         let owner = hit.map { ownerPid(of: $0, fallback: appPid) } ?? appPid
         try refuseForbiddenOwner(owner)
-        actionTargets(owner, app: app, connection: context.connection)
+        try actionTargets(owner, element: hit, app: app, connection: context.connection)
         target = ClickTarget(point: placed.point, windowFrame: placed.windowFrame,
                              windowID: windowNumber(of: placed.window, pid: appPid, frame: placed.windowFrame), pid: owner)
         length = direction.horizontal ? placed.windowFrame.width : placed.windowFrame.height
@@ -174,7 +175,7 @@ extension Engine {
       let hit = hitOutcome.element
       let owner = hit.map { ownerPid(of: $0, fallback: appPid) } ?? appPid
       try refuseForbiddenOwner(owner)
-      actionTargets(owner, app: app, connection: context.connection)
+      try actionTargets(owner, element: hit, app: app, connection: context.connection)
       let windowID = windowNumber(of: start.window, pid: appPid, frame: start.windowFrame)
       let window = ClickTarget(point: start.point, windowFrame: start.windowFrame, windowID: windowID, pid: owner)
       let route = coordinateClickRoute(forced: forced, foreground: routeFourOverride(app.bundleIdentifier, routes: routes))
@@ -191,6 +192,7 @@ extension Engine {
                                   context: context)
       meta.stalePoint = stale.record
       pointer.staleRefusal = stale.refusal
+      if stale.refusal == nil, let fresh = stale.verdict.hit { try actionTargets(owner, element: fresh, app: app, connection: context.connection) }
       try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
         try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
           try deliverPointer(to: owner, route: route, activation: activation, activations: heldActivations, postsLeftMouseDown: true,

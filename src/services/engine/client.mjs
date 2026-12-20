@@ -383,16 +383,19 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
 
   // Resolves the engine's identity ({serverApiVersion, engineVersion, build}) once a checked connection is live; the
   // connect, and any launch wait, runs under the suspended budget except for optional discovery.
-  // A connect is shared only within its generation.
+  // Share the launch, never the suspension: an ordinary request joining a cold discovery
+  // after its five seconds still suspends its own cell's budget for the remaining wait.
   function connect({suspend = true} = {}) {
     if (connection && !connection.closed) return Promise.resolve(identity);
-    if (connecting?.born !== epoch) {
-      const born = epoch;
-      const opening = suspend ? suspended(() => establish(born)) : establish(born);
-      const pending = {born, promise: opening.finally(() => { if (connecting === pending) connecting = null; })};
-      connecting = pending;
-    }
-    return connecting.promise;
+    const wait = () => {
+      if (connecting?.born !== epoch) {
+        const born = epoch;
+        const pending = {born, promise: establish(born).finally(() => { if (connecting === pending) connecting = null; })};
+        connecting = pending;
+      }
+      return connecting.promise;
+    };
+    return suspend ? suspended(wait) : wait();
   }
 
   // The live connection, its engine's pid read once before its first screenshot, so an exit right after a permission
@@ -491,9 +494,17 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       check(answer, want);
       checkActive();
       const started = performance.now();
-      const result = await target.call('execute', {method: 'list_apps', args: {}, deadlineUnixMilliseconds: flight.deadline},
-        DEFAULT_DEADLINE_MS + deadlineGraceMs);
-      return {result, engineMs: performance.now() - started};
+      // The additive method is its own capability check. Never fall back to execute:
+      // even list_apps there can keep all clients out of exclusive input after timeout.
+      try {
+        const result = await target.call('discoverApps', {deadlineUnixMilliseconds: flight.deadline}, DEFAULT_DEADLINE_MS + deadlineGraceMs);
+        return {result, engineMs: performance.now() - started};
+      } catch (error) {
+        if (error instanceof SkyComputerUseError && error.code === METHOD_NOT_FOUND)
+          throw new Error('This engine does not support isolated app discovery. Ignore this for browser work; use cua.listApps() if you need native apps.');
+        if (error instanceof SkyComputerUseError && error.errorName === 'deadlineExceeded') throw discoveryTimeout();
+        throw error;
+      }
     } finally {
       target.close();
     }

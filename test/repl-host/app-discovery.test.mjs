@@ -42,7 +42,7 @@ test('a stalled Mac discovery returns tabs through the real worker drain, then e
       CUA_REPL_UNTRUSTED_ENV_ALLOWLIST: 'CUA_REPL_ENABLED_SURFACES,CUA_REPL_BROWSER_ENV'}});
   let stalled, input;
   const engine = await startFakeEngine(t, join(host.cwd, 'engine.sock'), {identity, handlers: {
-    'execute:list_apps': (_, {socket}) => {
+    discoverApps: (_, {socket}) => {
       if (stalled) return rows;
       stalled = socket;
       return NO_REPLY;
@@ -61,7 +61,8 @@ test('a stalled Mac discovery returns tabs through the real worker drain, then e
   assert.match(state.errors[0], timeout);
   assert.match(state.errors[1], /Browser lost: .*browser offline/);
   assert.deepEqual(JSON.parse(texts(await get()).at(-1)), state);
-  assert.equal(engine.executes().length, 1, 'another cell joins the overdue request');
+  assert.equal(engine.received.filter(r => r.method === 'discoverApps').length, 1, 'another cell joins the overdue request');
+  assert.deepEqual(engine.executes(), [], 'optional inventory never enters ordinary execute');
   const action = await host.js('await cua.computer.press_key({app:"Editor",key:"a"});');
   assert.equal(action.isError, false, texts(action).at(-1));
   assert.equal(action._meta['cua/inputRoute'], 'fixture');
@@ -98,6 +99,23 @@ function fixture(t) {
   const list = (discovery = true) => service.handleRpc({type: 'execute', method: 'list_apps', args: discovery ? [{forBrowserState: true}] : []});
   return {list, client, requests, reply, meta};
 }
+
+test('an older engine cannot safely discover apps; only explicit listing uses the ordinary route', async t => {
+  const {list, requests, reply} = fixture(t);
+  const discovered = list();
+  await flush();
+  assert.equal(requests[0].method, 'discoverApps');
+  assert.deepEqual(Object.keys(requests[0].params), ['deadlineUnixMilliseconds']);
+  reply(requests[0], null, {code: -32601, message: 'Method not found', errorName: 'methodNotFound'});
+  await assert.rejects(discovered, /ignore.*browser.*cua\.listApps\(\)/i);
+  assert.equal(requests.length, 1, 'no fallback that could take global input admission');
+  const explicit = list(false);
+  await flush();
+  assert.equal(requests[1].method, 'execute');
+  assert.equal(requests[1].params.method, 'list_apps');
+  reply(requests[1], rows);
+  assert.deepEqual(await explicit, rows);
+});
 
 test('only one deadline per client and lookup; late answers cannot replace metadata or supply a new call', async t => {
   t.mock.timers.enable({apis: ['setTimeout', 'Date']});
@@ -190,6 +208,34 @@ test('an engine that never answers costs at most one inventory socket through th
   await flush();
   reply(requests[1], rows);
   assert.deepEqual(await fresh, rows);
+});
+
+test('ordinary callers suspend their own budget while joining a cold launch that outlasted discovery', async t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'Date']});
+  const launch = Promise.withResolvers();
+  let launches = 0, suspended = 0;
+  const nodeRepl = {
+    nativePipe: {createConnection: async () => { throw new Error('unexpected open'); }},
+    launchServices: {openApplication: () => { launches++; return launch.promise; }},
+    withSuspendedTimeout: async run => {
+      suspended++;
+      try { return await run(); } finally { suspended--; }
+    },
+  };
+  const client = createEngineClient({nodeRepl, appPath: '/fixture.app', expected: identity, firstConnectMs: 0});
+  const expired = assert.rejects(client.execute('list_apps', {}, {discovery: true}), timeout);
+  await flush();
+  assert.equal(suspended, 0);
+  t.mock.timers.tick(5000);
+  await expired;
+  const explicit = assert.rejects(client.execute('list_apps', {}, {suspend: false}), /startup failed/);
+  const another = assert.rejects(client.connect(), /startup failed/);
+  await flush();
+  assert.equal(launches, 1);
+  assert.equal(suspended, 2, 'the launch is shared, not the budget');
+  launch.reject(new Error('startup failed'));
+  await Promise.all([explicit, another]);
+  assert.equal(suspended, 0);
 });
 
 test('cold startup is part of the same deadline and a late launch cannot publish a released connection', async t => {

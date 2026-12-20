@@ -259,6 +259,10 @@ class IdentityChanged extends Error {}
 // effect names, never a peer identity or unrecognised runtime text.
 const ownershipEffects = [...Object.keys(EFFECT_PHRASES), 'enablement', 'launch'];
 
+function ownershipMeta(meta) {
+  return Array.isArray(meta.ownershipEffects) ? {'cua/ownershipEffects': ownershipEffects.filter(e => meta.ownershipEffects.includes(e))} : {};
+}
+
 function inputMeta(meta) {
   return {
     'cua/inputRoute': meta.inputRoute ?? null,
@@ -266,7 +270,7 @@ function inputMeta(meta) {
     'cua/receivedAt': meta.receivedAt ?? null,
     'cua/hidIdleMs': meta.hidIdleMs ?? null,
     ...Object.fromEntries(OPTIONAL_INPUT_META.filter(key => meta[key] !== undefined).map(key => [`cua/${key}`, meta[key]])),
-    ...(Array.isArray(meta.ownershipEffects) ? {'cua/ownershipEffects': ownershipEffects.filter(e => meta.ownershipEffects.includes(e))} : {}),
+    ...ownershipMeta(meta),
     ...(meta.interruption ? {'cua/interruption': interruptedAction(meta)} : {}),
   };
 }
@@ -321,6 +325,7 @@ export function createService({nodeRepl, client = null}) {
       setMeta({...(c.identity ? {'cua/nativeEngine': nativeEngine(c.identity)} : {}), ...(own ? {'cua/engineMs': null} : {})});
       if (error?.name === 'SkyComputerUseError' && error.meta) {
         if (Object.hasOwn(FIELDS, method)) setMeta(inputMeta(error.meta));
+        else if (method === 'get_app_state') setMeta(ownershipMeta(error.meta));
         if (error.errorName === 'permissionsPending' && PERMISSIONS.has(error.meta.permission)) setMeta({'cua/permission': error.meta.permission});
       }
       throw error;
@@ -423,7 +428,9 @@ export function createService({nodeRepl, client = null}) {
     }
     let result;
     try {
-      result = await call(method, args, {lineage, observedRevision});
+      // A rendered lineage already pins the process. For first-use raw input keep the
+      // incarnation resolved before approval instead; never take it from input args.
+      result = await call(method, args, {lineage, observedRevision, resolvedProcess: lineage ? undefined : target.resolvedProcess ?? 'unavailable'});
     } catch (error) {
       if (method === 'perform_secondary_action' && error?.name === 'SkyComputerUseError' && error.errorName === 'invalidSecondaryAction') {
         throw new SkyComputerUseError({code: error.code, reason: `${String(input.action).slice(0, 256)} is not a valid secondary action for ${index}`,

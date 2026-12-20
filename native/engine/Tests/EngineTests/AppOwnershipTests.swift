@@ -89,6 +89,20 @@ final class AppOwnershipTests: XCTestCase {
     refused("appChangedByPeer", before: true) { try input(a, "editor", method: "type_text") }
   }
 
+  func testFirstBareKeyCannotRetargetWhenApprovalOutlivesAProcess() throws {
+    app("editor")
+    var dispatched = 0
+    let params: [String: Any] = ["method": "press_key", "args": ["app": "editor"], "resolvedProcess": "10:100"]
+    func key() throws -> Any {
+      try engine.execute(params, a, unixMilliseconds()) { _, _, _, _ in dispatched += 1; return [String: Any]() }
+    }
+    _ = try key()
+    starts[10] = 101
+    app("editor")
+    refused("appChangedByPeer", before: true) { try key() }
+    XCTAssertEqual(dispatched, 1)
+  }
+
   func testPIDReuseCannotInheritAnObservationOrRetargetAtDispatch() throws {
     app("editor")
     let lineage = Lineage(observedStart: 100)

@@ -286,6 +286,34 @@ test('an element index becomes the lineage\'s token, every execute carrying its 
   assert.equal(engine.executes().at(-1).args.element, undefined);
 });
 
+test('#724: approval cannot turn a first bare key into input to a replacement at the same path', async t => {
+  const {sky, nodeRepl, engine, meta} = await session(t, {identity: {...ENGINE, appOwnership: 1}, handlers: {
+    'execute:resolve_app': () => ({...APPS.TextEdit, resolvedProcess: '501:100'}),
+    'execute:press_key': ({resolvedProcess}) => {
+      if (resolvedProcess && resolvedProcess !== '501:101') throw new EngineFailure(-10005, 'Relaunched', 'appChangedByPeer',
+        {meta: {beforeInput: true}});
+      return {meta: INPUT_META};
+    },
+  }});
+  const approval = Promise.withResolvers(), resume = Promise.withResolvers();
+  nodeRepl.createElicitation = () => { approval.resolve(); return resume.promise; };
+  const result = sky.press_key({app: 'TextEdit', key: 'x', resolvedProcess: '501:101'});
+  await approval.promise;
+  resume.resolve({action: 'accept'});
+  await assert.rejects(result, /Relaunched/);
+  assert.equal(engine.executes().at(-1).resolvedProcess, '501:100');
+  assert.equal(meta['cua/beforeInput'], true);
+});
+
+test('#724: a failed observation can have partial effects without being an input', async t => {
+  const {getApp, meta} = await session(t, {handlers: {'execute:get_app_state': () => {
+    throw new EngineFailure(-10005, 'Helper busy', 'inputBusy', {meta: {ownershipEffects: ['launch', 'enablement', 'unknown']}});
+  }}});
+  await assert.rejects(getApp('TextEdit'), /Helper busy/);
+  assert.deepEqual(meta['cua/ownershipEffects'], ['enablement', 'launch']);
+  assert.equal(meta['cua/actionInterval'], null);
+});
+
 test('#724: ordinary input proves the rendered revision, not an alias, supplied argument or failed reply', async t => {
   let revision = 0;
   const {getApp, sky, engine, meta} = await session(t, {identity: {...ENGINE, appOwnership: 1}, handlers: {

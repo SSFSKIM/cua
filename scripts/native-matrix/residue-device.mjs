@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import {join} from 'node:path';
 import {FIXTURE_ACCESSIBILITY_FILE} from './fixtures/electron-fixture.mjs';
 import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
-import {ownershipProblems} from './goldens-device.mjs';
+import {inputProof, ownershipProblems} from './goldens-device.mjs';
 import {activationsOf, attempt, getState, until} from './live-device.mjs';
 import {enablementOf, minimizeButton, textArea} from './live-checks.mjs';
 import {ROUTE4_AUTO_AFTER_FRONT_MS, ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_PLAIN, ROUTE4_AUTO_PLAIN_PACE_MS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
@@ -65,7 +65,7 @@ export async function route4Check({record, user, io, run, screenshots}) {
     const owned = ownershipProblems('textedit', shot, record);
     if (owned.length) return {problem: `the observation is not the run's TextEdit window (${owned.map(p => p.code).join(', ')}); nothing was sent`, steps};
     const expected = rangeOf(textArea(shot)?.value, SELECT_MINIMIZED);
-    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_MINIMIZED}, {lineage: shot.lineage}));
+    const selected = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_MINIMIZED}, inputProof(shot)));
     steps.preparedRange = readTextView(io, record.pid).range ?? null;
     steps.prepared = selected.ok && expected !== null && steps.preparedRange?.location === expected.location && steps.preparedRange?.length === expected.length;
     shot = await observe();
@@ -73,7 +73,7 @@ export async function route4Check({record, user, io, run, screenshots}) {
     const topBefore = io.frontWindow()?.topWindow ?? null;
     steps.topBeforeIsUser = topBefore?.ownerPid === user.pid && topBefore?.number === user.window.number;
     if (!steps.prepared || !steps.userInFrontBefore) return {steps};
-    steps.click = await attempt(() => client.execute('click', {app, element: textArea(shot).token}, {lineage: shot.lineage}));
+    steps.click = await attempt(() => client.execute('click', {app, element: textArea(shot).token}, inputProof(shot)));
     const top = io.frontWindow()?.topWindow ?? null;
     steps.after = {frontRestored: userInFront(), topWindowRestored: top?.ownerPid === user.pid && top?.number === user.window.number};
     // Delivery is the caret the probe reads on the text area itself: the observation's selected text goes through the
@@ -142,7 +142,7 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
       '--at', String(first + i * timing.spacingMs), piece]));
     steps.launchSlackMs = first - io.now();
     await io.sleep(Math.max(0, first + timing.clickAfterMs - io.now()));
-    steps.refusal = await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage}));
+    steps.refusal = await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, inputProof(shot)));
     steps.probes = handles.map(handle => {
       try { const out = io.probeAwait(handle); return {exitStatus: out?.exitStatus ?? null, postedAt: out?.postedAt ?? null, units: out?.units ?? null, ...(out?.error ? {error: String(out.error).slice(0, 300)} : {}), ...(out?.refused ? {refused: String(out.refused).slice(0, 300)} : {})}; }
       catch (error) { return {exitStatus: null, error: String(error.message).slice(0, 300)}; }
@@ -159,11 +159,11 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
     await io.sleep(timing.quietMs);
     shot = await observe(fixture.app);
     person = await observe(textEdit.app);
-    steps.typeText = await answered(() => io.client.execute('type_text', {app: textEdit.app, text: ROUTE4_IDLE_CONTROL_TEXT}, {lineage: person.lineage}));
+    steps.typeText = await answered(() => io.client.execute('type_text', {app: textEdit.app, text: ROUTE4_IDLE_CONTROL_TEXT}, inputProof(person)));
     // Both clicks on the one observation, the second sent as soon as the first answers: an observation between them
     // took the second past the bound of the first's events (run 47628514773).
     steps.controlClicks = [];
-    for (let i = 0; i < 2; i++) steps.controlClicks.push(await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage})));
+    for (let i = 0; i < 2; i++) steps.controlClicks.push(await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, inputProof(shot))));
     steps.fixtureUnchangedAfterControl = io.fixtureText() === '';
     steps.textEditInFrontAfterControl = textEditInFront();
     return {steps};
@@ -223,7 +223,7 @@ export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING})
       await io.sleep(500);
     }
   };
-  const click = (client, {shot, target}) => answered(() => client.execute('click', {app: chrome.app, x: target.x, y: target.y}, {lineage: shot.lineage}));
+  const click = (client, {shot, target}) => answered(() => client.execute('click', {app: chrome.app, x: target.x, y: target.y}, inputProof(shot)));
   const pageEvents = async (from, sentAt) => { await io.sleep(timing.settleMs); return pageEventsOf(io.events().slice(from), {from: sentAt, letter}); };
   const textLength = async client => {
     const value = textArea((await client.execute('get_app_state', {app: textEdit.app, includeScreenshot: false})).result)?.value;
@@ -367,13 +367,13 @@ export async function minimizedSelectCheck({record, client, io, screenshots}) {
     if (owned.length) return {problem: `the observation is not the run's TextEdit window (${owned.map(p => p.code).join(', ')}); nothing was sent`, steps};
     steps.expected = minimizedSelectRanges(textArea(shot)?.value);
     if (!steps.expected.before || !steps.expected.minimized) return {problem: 'the run\'s document does not hold the cell\'s two lines once each; nothing was sent', steps};
-    const prior = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_BEFORE}, {lineage: shot.lineage}));
+    const prior = await attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_BEFORE}, inputProof(shot)));
     steps.prior = {...prior, range: readTextView(io, record.pid).range ?? null};
     shot = await observe();
     const button = minimizeButton(shot);
     if (!button) return {problem: 'the run\'s TextEdit window shows no minimize button; nothing more was sent', steps};
     touched = true;
-    steps.minimize = await attempt(() => client.execute('click', {app, element: button.token}, {lineage: shot.lineage}));
+    steps.minimize = await attempt(() => client.execute('click', {app, element: button.token}, inputProof(shot)));
     steps.minimize.minimized = steps.minimize.ok && await until(() => minimizedNow(), io);
     if (!steps.minimize.minimized) return {problem: 'the window did not minimize; no further input was sent', steps};
     const measure = async (name, fn) => {
@@ -381,7 +381,7 @@ export async function minimizedSelectCheck({record, client, io, screenshots}) {
       steps[name] = {...(minimizedBefore ? await fn() : {}), minimizedBefore, minimizedAfter: minimizedNow()};
       return steps[name].minimizedBefore && steps[name].minimizedAfter;
     };
-    if (!await measure('select', () => attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_MINIMIZED}, {lineage: shot.lineage})))) return {steps};
+    if (!await measure('select', () => attempt(() => client.execute('select_text', {app, element: textArea(shot).token, text: SELECT_MINIMIZED}, inputProof(shot))))) return {steps};
     if (!await measure('probeMinimized', async () => { const read = readTextView(io, record.pid); return {range: read.range ?? null, probeMinimized: read.minimized ?? null, focusedIsTextArea: read.focusedIsTextArea ?? null, ...(read.error ? {error: read.error} : {})}; })) return {steps};
     await measure('engineMinimized', async () => {
       shot = await observe();
@@ -512,7 +512,7 @@ export async function hscrollCheck({record, user, client, io, screenshots}) {
   const before = await hscrollRead({record, io, start: HSCROLL_START});
   const unusable = hscrollStartProblem(before);
   if (unusable) return {problem: `${unusable}; nothing was sent`, before};
-  const scroll = await attempt(() => client.execute('scroll', {app, element: textArea(shot).token, direction: 'right', pages: 1}, {lineage: shot.lineage}));
+  const scroll = await attempt(() => client.execute('scroll', {app, element: textArea(shot).token, direction: 'right', pages: 1}, inputProof(shot)));
   const after = await hscrollRead({record, io, settleMs: HSCROLL_SETTLE_MS});
   return {before, scroll, after, userInFront: userInFront()};
 }

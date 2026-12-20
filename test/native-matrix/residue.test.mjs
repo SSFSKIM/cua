@@ -318,6 +318,7 @@ test('hscrollCheck: cua\'s lane sets both bars mid-way by the probe, then scroll
   assert.ok(setAt >= 0 && setAt < scrollAt, 'the bars are set before the scroll');
   assert.deepEqual(state.calls[setAt].args, [HSCROLL_START, 0.5], 'a midpoint showing everywhere: the vertical start centred on it');
   assert.deepEqual(state.calls[scrollAt].args, {app: TEXTEDIT.app, element: GOLDEN.nodes.find(n => n.role === 'AXTextArea').token, direction: 'right', pages: 1});
+  assert.deepEqual(state.calls[scrollAt].options, {lineage: GOLDEN.lineage, observedRevision: GOLDEN.revision});
   assert.deepEqual([out.before.horizontal, out.after.horizontal], [0.5, 0.75]);
   assert.equal(out.before.midpointShows, true, 'the element scroll\'s preparation has nothing to do');
   assert.deepEqual(out.before.set.horizontal, {requested: 0.5, written: true, error: null, contentMoved: true});

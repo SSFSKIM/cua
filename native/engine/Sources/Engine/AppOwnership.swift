@@ -346,7 +346,14 @@ final class AppRequest: @unchecked Sendable {
   func allowsMutation(of element: AXUIElement) -> Bool {
     do {
       try validate()
-      try include(element)
+      let (owner, actual) = try include(element)
+      // A passive read can become a write even on an already known helper.
+      // Join repairs only for the destinations of this mutation.
+      if observing {
+        willMutate(owner)
+        if let actual, actual != owner { willMutate(actual) }
+        try validate()
+      }
       submitted.formUnion(processes.keys)
       submissions += 1
       return true
@@ -372,7 +379,7 @@ final class AppRequest: @unchecked Sendable {
     try validate()
   }
 
-  func willEnable(_ pid: pid_t) {
+  func willMutate(_ pid: pid_t) {
     guard observing, let process = processes[pid] else { return }
     _ = registry.drain(process, request: self, mutating: true)
   }

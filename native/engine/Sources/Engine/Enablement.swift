@@ -502,8 +502,14 @@ final class WebAccessibility: @unchecked Sendable {
         return (nil, prior, nil)
       }
     }
-    AppRequest.current?.willEnable(pid)
+    AppRequest.current?.willMutate(pid)
     let written = entry.access.write(name, true)
+    // A refused leaf returns cannotComplete too, but no call went out.
+    // Don't arm a reset or roll back a write we never submitted.
+    if AppRequest.current?.veto != nil {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
+    }
     AppRequest.current?.note("enablement", pid: pid)
     let writtenAt = now()
     lock.lock()

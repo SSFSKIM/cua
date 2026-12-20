@@ -838,17 +838,31 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
-  # #214: select_text never answers ok for a selection that is not the requested text
-  # (scripts/native-matrix/select-text-hosted.mjs, ./select-text-gate.sh): a loopback page holding a ProseMirror
-  # document, the same DOM in a plain contenteditable, a plain input and a textarea, in Chrome for Testing and Safari
-  # in front and the Electron fixture behind the person's TextEdit, which shows the same document as rich text; each
-  # row read by the harness's own Accessibility reads, the page's DOM selection through its document-bound channel and
-  # the observation's trailer; main's engine run first as the control. Dispatch only: `ci-gate <sha> --gates select-text`.
-  - name: select-text
+  # #214: select_text never answers ok for a selection that is not the requested text; #715: in Chromium's and Safari's
+  # rich text it selects and confirms the rows #214 refused or left unconfirmed (scripts/native-matrix/select-text-hosted.mjs,
+  # ./select-text-gate.sh): a loopback page holding a ProseMirror document, the same DOM in a plain contenteditable, a
+  # plain input and textareas, in Chrome for Testing, the Electron fixture and Safari, each in front and behind the
+  # person's TextEdit, which shows the same document as rich text; each row read by the harness's own Accessibility
+  # reads, the page's DOM selection (block breaks and the image counted) through its document-bound channel and the
+  # observation's trailer; main's engine (#214's base) and #214's head run first on the same runner as the controls. One
+  # lane per gate, TextEdit's rows with Chrome's. Dispatch only: `ci-gate <sha> --gates select-text-chrome`.
+  - name: select-text-chrome
     on: [dispatch]
     lane: hosted-macos
-    timeout: 90
-    run: sh scripts/native-matrix/select-text-gate.sh
+    timeout: 100
+    run: sh scripts/native-matrix/select-text-gate.sh cells chrome,textedit
+    artifacts: ["select-text-out/**"]
+  - name: select-text-electron
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/native-matrix/select-text-gate.sh cells electron
+    artifacts: ["select-text-out/**"]
+  - name: select-text-safari
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/native-matrix/select-text-gate.sh cells safari
     artifacts: ["select-text-out/**"]
   # #214's fallbacks (scripts/native-matrix/select-text-fallback.mjs, ./select-text-gate.sh fallback): on the same stage,
   # this checkout's engine alone, the agent's own sequence where select_text refuses or cannot confirm (Chromium's rich

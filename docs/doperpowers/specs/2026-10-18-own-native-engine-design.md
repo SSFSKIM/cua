@@ -11343,7 +11343,213 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     read-back: the batch closes it, no marker or string read), `testAPasswordFieldIsReadClosedAndNothingOfItKept` (a
     secure field: no marker read, nothing kept) and `testOnlyAFieldWhoseMarkersDifferFromItsValueMayShift` (each of the
     two reads classified first; closed before either, nothing read). Condition 4 is tested with #715.
-  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708).
+  - What #715 does under it, the marker-range write path (`MarkerSelect.swift`; Chromium's and WebKit's rich text, a
+    field whose marker text is not its value): each edge is located by a bounded walk from the index's nearest marker
+    (AXTextMarkerForIndex, then AXNextTextMarkerForTextMarker and AXPreviousTextMarkerForTextMarker, each position
+    measured as the length of AXStringForTextMarkerRange of a range built with AXTextMarkerRangeCreate from the field's
+    start, out of AXTextMarkerRangeForUIElement; AXTextMarkerRangeForUnorderedTextMarkers holds each inside the field). A block's end comes from
+    AXParagraphTextMarkerRangeForTextMarker, then AXLineTextMarkerRangeForTextMarker and
+    AXNextLineEndTextMarkerForTextMarker; two markers are the same place by CFEqual, else by a zero
+    AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers between them, and a line's place by the
+    same test on its line range's ends. The built range's text is read before it is written as
+    AXSelectedTextMarkerRange, and the selection is read back in one batch with AXSelectedTextRange, confirmed by
+    CFEqual identity (WebKit) or by the same-place test plus the line's position at a block break (Chromium). A marker
+    goes only to those attributes and to AXTextMarkerRangeCreate and its CopyStartMarker and CopyEndMarker (resolved
+    by dlsym; no byte or length symbol is resolved), and none reaches the record, the wire or a log: the record keeps
+    offsets, counts and how each edge was found.
+  - The four conditions on that path: every marker call goes through `MarkerField`, which classifies the field just
+    before it (`read` before each parameterized read, `batch` by a classification-only call and then #405's
+    `classifiedRead`, `write` before the write) and closes for good the first time the field classifies closed: the
+    route ends there with no further marker call, answering `selectTextSecure`, or `selectClosedAfterWrite` once
+    something was written. The plan's `MarkerField` is the route's, so a close seen while planning holds after the
+    focus, and a field the focus's pending-click wait read as a password field is asked nothing more on either path,
+    even if it then reads open (`selectTextSecure`). The search refuses a secure field before the route is planned, so
+    one never reaches it.
+    Containment (the high review of 3a745f14..3eb958a7, item 3, binding on this path): classification guards the
+    field, not what a range read spans, and a password field before the editor in the same document lies in the index
+    space the locator searches (WebKit reads a secure field's masked text at its length, the #395 probe). So every
+    marker a read passes or spans is first held between the field's own ends in document order (`MarkerField.side`):
+    one of the ends (CFEqual), or a marker strictly after the start and strictly before the end, each order asked of
+    AXTextMarkerRangeForUnorderedTextMarkers with the two markers given both ways and the reply's ends compared with
+    CFEqual (Chromium orders two markers by their positions, WebKit's `AXTextMarkerRange` by its markers, and both keep
+    two equal places in the order given: their sources, read 2026-12-19). A marker the order puts at an end's place
+    both ways (a tie: in Chromium a block's end and the next block's start are one place, so the end of a password
+    field right before the editor ties the editor's start) is never inside by order; it is inside only where
+    AXUIElementForTextMarker's element is the field or lies within it (its AXParent chain, at most 24 levels, compared
+    with CFEqual: position and structure, never text), and otherwise outside (the final re-review of 4892f8aa..ce28b170,
+    item 3: a tie kept in the given order put the password's end inside, and a line read reached it). The record counts
+    the ties met (`ties`). A marker held outside, a tie included, is never the field's by its place: no text, length
+    or line read takes it, its offset is not measured, and it confirms nothing (the final check of
+    4892f8aa..71eac3cc: a caret that landed at the end of the field above the editor, or at the start of the field
+    after it, ties the editor's start or end, and an earlier rule that let such a marker stand for the field's own end
+    confirmed it as the editor's). Only in the read-back, and only where the field itself shows in the same batch that
+    it holds the selection, does an edge read back tied with an end stand for the field's own marker at that end: its
+    AXFocused true, and its AXSelectedTextRange's edge there, collapsed for a caret, placed in its value's units with
+    one place only, the value's start or end (`uniqueValuePlace`: #716's `readbackPlacement` over the field's own
+    AXStringForRange, each read classified; the focused check of 07890642: Chromium's range counts no image and no
+    block break, so `A<img>B` ends at 2 where its marker text counts 3 and its value 4). Where more than one place fits
+    (a caret beside a blank paragraph or an image at the field's edge) or the read gives nothing that bears it out,
+    nothing is guessed: the read-back is a mismatch (run 50567729408: with a field right after a Chromium editor, the markers Chromium
+    makes at the editor's end, the selection read back there among them, take that field's element); an end the build
+    puts at the source's end is the field's own end marker. A line's bound before the field's start or past its end,
+    by the order, bounds the line at that end of the field: measured as none or all of the marker text and compared as
+    that end, and never read (run 50572997580: Chromium's last line of an editor another element follows ends in that
+    element, so a start on that line never confirmed); a bound, never an edge. The route first shows the app orders markers so
+    (the field's ends, asked end first, come back start first); where it does not, nothing but the ends is held
+    inside and nothing is built (`miss: field`), so the range path runs. A text, length, walk, paragraph or line read
+    takes no other marker; no read starts from the document (the route read the document's start before), and no step
+    leaves the field by its ends. AXTextMarkerForIndex can give a marker outside the field (the search's probes, which
+    gallop from the field's own AXIndexForTextMarker, a hint only: the two attributes count differently in both
+    engines, run 50555244596, where a span of AXIndexForTextMarker built nothing past the first editor); the order
+    places it before or after the field, and no other read takes it. Covered by
+    `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor` (a password field right before the editor, the index
+    drifting and its two counts apart, Chromium and WebKit: from the read log, no text, length, walk, paragraph or line
+    read takes a place in it or a range with an end there; only the index and the order touch it) and
+    `testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement` (the password's end tying the field's start: placed before by
+    its element, and no line, text or place read takes it; the field's own markers at that place inside by theirs), and
+    on the hosted gates by a password field right before the rich editors and two around the tie editor, right before
+    and right after it, which no engine's answer may quote.
+    Condition 4 is covered by `testAFieldThatTurnsSecureMidSequenceStopsTheRouteAtOnce` (a field turned secure after
+    each of a whole route's classifications in turn, for good or for that one classification only: no marker call
+    after the flip, none without a classification of its own, nothing written when the flip comes first), conditions 2 and 3 by
+    `testAClosedFieldNeverReachesMarkerCodeAndTheRecordHoldsNoMarker` (refused as a password field with nothing asked;
+    a confirmed route's record holds no marker and no text), both in `SelectTextReadbackTests`.
+  Date/Author: 2026-12-19, cursor235 for #214 (ruling 1ea561bc:1708); amended 2026-12-19 for #715, and for its high
+  review, final re-review and final check (containment, ties, outside ties); condition 2's gap and its fix are the dated
+  amendment above (#727).
+
+- Decision (#715, design ruling 1ea561bc:1708, 2026-12-19; ticket #715): **`select_text` selects Chromium's and
+  WebKit's rich text by a text-marker range built from the field's own markers, and answers ok only once the
+  selection read back shows exactly it; plain inputs, text areas and AppKit text keep #214's range path.** Engine
+  0.4.26, plugin 0.33.33, REPL host 0.5.10. `MarkerSelect.swift` (the plan, the locator, the build, the read-back, the route),
+  `TextSelection.swift` (the route taken before #214's placement; the read-back record's `route`, `markers`,
+  `rangeBecause`, `unbuilt`, `replanned` and `changedAfter`), `macos/typing.md`.
+  - Scope. Planned before the focus, from reads alone, where the app's pages are Chromium's or WebKit's (Gecko's
+    are out), the field's AXSelectedTextMarkerRange is settable, and its marker text (AXStringForTextMarkerRange of
+    AXTextMarkerRangeForUIElement) is not its value (an input's and a text area's are: the range path). The match,
+    found as before in the value or the attributed string, is aligned with the marker text (ruling 1708's third
+    point): breaks and U+FFFC pair with nothing, text unit for unit, and at a block's start the list marker WebKit's
+    marker text shows and its value does not ("2. ", "• ", "iv. ") is passed over where the item's whole text follows
+    it; Chromium's value shows its list markers, so it passes none, and any other difference leaves the request
+    unplanned. The value's alignment says where the list markers are when the match was found in the attributed
+    string, which shows them. The selection's text units are held to the request's. A match whose edge takes part of
+    a run of breaks is not planned, but for WebKit's block break, two breaks in its value and one in its marker text.
+    The field's text is read again after the focus, on both paths: its value first, by #732's check (one that changed,
+    or could not be read, is refused with nothing written: the #732 entry); then, the value held, its attributed string
+    and its Markdown rendering with that rendering's source offsets, so bold moved between two like words is a change,
+    and where they changed the request is found, planned and placed again in them, one no longer there `textNotFound`
+    with nothing written. Texts are compared unit for unit in UTF-16 (#732's `sameUnits`), as the route's own text
+    checks are, since Swift's `==` holds a precomposed letter equal to its decomposed form (the final check).
+  - The build, after the focus, from the field's own markers only (the ruling's second point): each edge is the
+    marker AXTextMarkerForIndex gives nearest its offset, searched by the field's marker-text length up to each index's
+    marker inside the field (at most 64 probes, each placed against the field first: the containment rule in the
+    entry above), then walked by AXNextTextMarkerForTextMarker (at most 32 steps), each held to
+    its offset by the field's marker text up to it. An edge at a block break is the end of
+    AXParagraphTextMarkerRangeForTextMarker, else AXNextLineEndTextMarkerForTextMarker, of the marker before its
+    unit, when that is exactly the offset and inside the field, and never a step where the break has no unit (Chromium:
+    a step there is the next block's start); at the marker text's end, where the match ends at its source's end, it is
+    the field's own end marker. An edge right before a unit beside a break is that unit's start in its own block: the
+    first stand-in (below) whose own line holds the unit, else one step back from past it: in Chromium a block's end and the next block's start are zero units apart, so the marker
+    the search reaches at that offset can be the block before (run 50559675030: such a start read back on the block
+    before's line), and no marker at all holds a WebKit list item's first character; so is a start at offset 0
+    behind a blank paragraph the marker text does not count (Chromium), since the field's own start lies in that
+    paragraph. The marker before an edge's unit that a paragraph, line end or line is read from is a stand-in: the
+    marker at the unit's offset and the one a step back from past it, each tried in turn and held to what it reads
+    (the paragraph's or line's end exactly at the edge's offset; a line whose start is at or before the unit and whose
+    end is past it, by the field's marker text up to each), since either can read the block across the break (run
+    50563083088: one step back from past a block's last unit read the next block's paragraph, so no end at a block's
+    end built; one step back onto a block's first unit read the line before, so a start there never confirmed). The
+    built range's text must be the plan's, or the plan's with the item's marker before it, which WebKit's range from
+    an item's start reads, before anything is written.
+  - The read-back (the spike's rule): the field's AXSelectedTextMarkerRange, in one classified batch every 15 ms for
+    at most 500 ms. Its text must be the built text; then its ends are the markers written (CFEqual: WebKit gives
+    them back), or the same places by a zero AXLengthForTextMarkerRange of AXTextMarkerRangeForUnorderedTextMarkers
+    between each pair, with each edge beside a break on the line it must read on, by position (the ruling's third
+    point: AXLineTextMarkerRangeForTextMarker's ends compared the same way; Chromium gives fresh markers, and a
+    block's end and the next block's start are zero units apart). A caret is the collapsed range, written once its
+    text confirmed and read back the same way. An edge that is the field's own start or end reads on its own line (a
+    blank paragraph there); any other reads on its unit's line, the line of the first stand-in that holds the unit (the
+    build, above). An edge read back outside the field, a tie with an end included, is a mismatch unless the field
+    shows it holds the selection there (containment, the entry above). Once confirmed, the field's text is read once more and must still be the text the plan was made
+    in, by the same test as after the focus (the record's `changedAfter` otherwise). Anything else is
+    `selectUnconfirmed`; never ok with a note, and the record names the check the last read failed (`mismatchAt`)
+    and, for an edge's line, the offsets of the edge read, its line, the written marker's line and the line due
+    (`lineSeen`).
+    type_text's guard (#359) expects the AXSelectedTextRange the confirming batch read, handed off by the route itself
+    (`runMarkerRoute`'s `handOff`) once the text is still the planned one, never from a read after it; where that batch
+    read none, it is handed a range no field reads, so a `type_text` right after answers unconfirmed and types nothing:
+    a later read could show a late click's caret, which nothing judged (the final re-review, item 4; the final check
+    moved the hand-off into the route so a test fails if it is bypassed or read again).
+  - Kept: in Chromium, text ending right before an inline image, and a caret right after it, are refused as
+    `selectionNotSettable` before anything is written (no marker holds the place; the answer names a click and
+    shift+Right per character, checked). A request planned but not built takes #214's range path, with its
+    placement and refusals, after the focus; the record says why (`unbuilt.miss`), on that path's refusal too.
+    Privacy: the entry above.
+  - Proof, run 50538670699 (585cdfd0). Gates `select-text-chrome` (TextEdit's rows with it), `select-text-electron`
+    and `select-text-safari`, each running #214's base (main before #717), #214's head (cd3dc5fd) and this engine on
+    the same runner, in front and behind the person's TextEdit, each row judged by the page's DOM selection in a
+    serial form that tells a block's end from the break after it: 1311 rows over 3 reps (Chrome 408, TextEdit 87,
+    Electron 408, Safari 408), 0 oks over a wrong selection, 0 `selectUnconfirmed` over a right one, 0 refusals of a
+    selection then held right, 0 refusals where none is due. Every row #214's head refused (other than before the
+    image, and in a Chrome page behind the cover, below) or, in Safari, left unconfirmed was selected exactly and
+    confirmed by markers: 160 requests, 480 rows
+    (Chrome in front 18 and 54, Electron in front and covered 36 and 108, Safari in front and covered 106 and 318,
+    Safari's 402 rows all ok). The plain controls and TextEdit answered as #214's head did; the image's refusal held
+    on its 24 rows; #214's base answered ok over the wrong selection on 272 of its 437 rows. In a Chrome page behind
+    the cover the focus refuses every request on every engine (backgroundClickRefused); the rows #214 refused before
+    it now meet that refusal (tech-debt-tracker). Cost against #214's head on rows both answered ok, p50/p95 ms:
+    Chrome 134/175 and 133/160, Electron in front 127/153 and 129/149, covered 252/270 and 256/291, Safari 18/92
+    and 18/55 in front, 20/150 and 17/122 covered, TextEdit 10/30 and 10/37; the lifted rows took 145/173 (Chrome),
+    138/169 and 263/298 (Electron), 56/75 and 56/79 (Safari), where #214's head refused in 7/13 or answered
+    unconfirmed in 554/572. Gate `select-text-fallback`: a `type_text` right after select_text's own selection (the
+    `direct` rows) typed over exactly the requested text on all 198 rows select_text selected (Chrome in front 30,
+    Electron in front and covered 60, Safari in front and covered 108), `type_text` answering `typeUnconfirmed` on
+    each (#716's); select_text's own answers in the advice step, judged by the DOM where ok, 198 ok and right, the
+    rest the image's refusal and, in Chrome behind the cover, the focus's; every claimed fallback held. The rounds
+    before it: run 50523488017 (Safari's requests at a list item's first
+    character built nothing; behind the cover the judge held the branch to #214's early refusal; one late press,
+    tech-debt-tracker), the medium review of 3a745f14..62c445a6 (a match taking part of a run of breaks was
+    planned past it, a one-unit Chromium block read its line from the next block, the pending-click wait's secure
+    read did not stop the route: all fixed), run 50534641463 (the list items again, the match found in the
+    attributed string). The high review's and the re-reviews' rows on the same gates, each a row of its own: a
+    password field right before the rich editors; the edge editor (blank paragraphs first and last, list items holding
+    paragraphs, a one-character block); the reflowing editor (its focus moves a block break); the tie editor, a
+    password field right before and right after it, its start, end, carets there and its break, confirmed by markers
+    with no answer quoting a password (the record's `ties` shows a tie met; that no marker read reaches a password is
+    the unit test's to show, the gate reads no call log); the bold editor (its focus moves the bold between two like
+    words) and the bare list editor (items with no paragraph), which may answer anything but ok over a wrong selection.
+    Every row starts from the page's top (run 50567729408: a focus that scrolled the bottom editors into view left the
+    plain input off the page).
+    What each of those four rows proves on the gates (run 50675805109 on the final code, as runs 50591090648 and
+    50582184847 before it, each GREEN 4/4 with 0 oks over a wrong selection and 0 `selectUnconfirmed` over a right
+    one), and what
+    only a unit test does (the gate reads no AX call log; no lane's field confirmed a batch with no range; Chromium's
+    fields answer no attributed string):
+    - The tie row: Chromium and WebKit select and confirm, by markers, text and carets at the tie editor's start, end
+      and break with a password field right before and right after it, and no answer quotes a password; on each
+      Chromium lane the rows meet ties at the editor's ends, all held inside by their element (6 or 7 per lane and
+      placement, none outside), and the verdict fails a Chromium lane in front whose tie rows meet none. Not shown live: that no marker read reaches
+      a password field (`testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement`,
+      `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor`), and that an edge held outside confirms nothing (no row
+      met one: `testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed`, and each guard alone,
+      `testANeighboursCaretIsNotTheFieldsByARangeAlone`, `testANeighboursCaretIsNotTheFieldsByFocusAlone`; the
+      field's own range placed in its value, `testAnEdgeHeldOutsideIsPlacedInTheFieldsOwnRangeSpace`,
+      `testAnEdgeWhosePlaceIsAmbiguousIsNotTheFields`).
+    - The bold row: in Safari the focus moves the bold, and the request, found again in the Markdown, selects the
+      other word and confirms (6 of 6). Not shown in Chromium, whose fields answer no attributed string, so the request
+      is `textNotFound` (`testARequestIsFoundAgainInTheTextTheFocusRendered`, `testTheSearchTextIsTheSameOnlyInItsUnits`).
+    - The rows with no range: no lane's field confirmed a marker selection without AXSelectedTextRange (0 of 189
+      Chrome, 366 Electron, 396 Safari rows), so the guard's closed range was never handed off live. That the route
+      hands off only the confirming read's range, and type_text then types nothing, is the unit tests'
+      (`testTheRouteHandsOffTheConfirmingReadsRangeOnly`, `testTheTypingGuardHoldsWhenNoRangeReadsBack`).
+    - The bare list row: Chrome and Safari select and confirm a bare item's end and the caret after it; Electron
+      answers `selectUnconfirmed` (its line there includes or omits the item's marker), never ok over a wrong
+      selection (tech-debt-tracker).
+    Tests: `SelectTextReadbackTests` (the alignment, the plan, the walk and its bounds, the block-end rule, WebKit's
+    list items, the read-back's rules, the one-unit block, the stand-ins, the editor's end a field follows, the privacy
+    tests above), the judges in
+    `test/native-matrix/`.
+  Date/Author: 2026-12-19, cursor235's builder for #715.
 
 - Decision (#716, 2026-12-19; ticket #716 and the coordinator's brief): **`type_text`'s read-back places the field's
   selected range in its value's units before it builds the expected value, so text typed into a Chromium-based app's

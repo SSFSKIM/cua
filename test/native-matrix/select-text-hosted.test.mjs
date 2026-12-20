@@ -258,7 +258,7 @@ test('the last re-review\'s rows: the passwords around an editor, the bold moved
   }
   assert.equal(selectionVerdict(tieRow(caretAtEnd, 27, 27)), 'wrong');
 
-  const SERIAL_BOLD = 'one cat and cat';
+  const SERIAL_BOLD = 'one cat and cat\u2029end';
   const boldPhrase = TARGETS.bold.phrases[0];
   const boldRow = (start, end, over = {}) => rich({lane: 'safari', target: 'bold', phrase: boldPhrase, domBefore: {serial: {text: SERIAL_BOLD, start: null, end: null, inside: false}},
     dom: {serial: {text: SERIAL_BOLD, start, end, inside: true}, moved: 1}, ...over});

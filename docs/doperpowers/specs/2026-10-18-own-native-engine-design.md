@@ -11356,7 +11356,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     AXUIElementForTextMarker's element is the field or lies within it (its AXParent chain, at most 24 levels, compared
     with CFEqual: position and structure, never text), and otherwise outside (the final re-review of 4892f8aa..ce28b170,
     item 3: a tie kept in the given order put the password's end inside, and a line read reached it). The record counts
-    the ties met (`ties`). The route first shows the app orders markers so
+    the ties met (`ties`). A marker at an end's place is measured and compared by the order alone, inside or outside:
+    its offset is none or all of the field's marker text, two at one end's place are the same place, and one held
+    outside stands, in a text read or a line comparison, for the field's own marker at that end, whose place it is
+    (run 50567729408: with a field right after a Chromium editor, the markers Chromium makes at the editor's end, a
+    line's or a paragraph's end and the selection read back there, take that field's element, so no end there built
+    and no line ending there compared). The route first shows the app orders markers so
     (the field's ends, asked end first, come back start first); where it does not, nothing but the ends is held
     inside and nothing is built (`miss: field`), so the range path runs. A text, length, walk, paragraph or line read
     takes no other marker; no read starts from the document (the route read the document's start before), and no step
@@ -11405,8 +11410,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     entry above), then walked by AXNextTextMarkerForTextMarker (at most 32 steps), each held to
     its offset by the field's marker text up to it. An edge at a block break is the end of
     AXParagraphTextMarkerRangeForTextMarker, else AXNextLineEndTextMarkerForTextMarker, of the marker before its
-    unit, when that is exactly the offset, and never a step where the break has no unit (Chromium: a step there is
-    the next block's start). An edge right before a unit beside a break is that unit's start in its own block, one
+    unit, when that is exactly the offset and inside the field, and never a step where the break has no unit (Chromium:
+    a step there is the next block's start); at the marker text's end, where the match ends at its source's end, it is
+    the field's own end marker. An edge right before a unit beside a break is that unit's start in its own block, one
     step back from past it: in Chromium a block's end and the next block's start are zero units apart, so the marker
     the search reaches at that offset can be the block before (run 50559675030: such a start read back on the block
     before's line), and no marker at all holds a WebKit list item's first character; so is a start at offset 0
@@ -11471,11 +11477,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     with no answer quoting a password (the record's `ties` shows a tie met; that no marker read reaches a password is
     the unit test's to show, the gate reads no call log); the bold editor (its focus moves the bold between two like
     words) and the bare list editor (items with no paragraph), which may answer anything but ok over a wrong selection.
+    Every row starts from the page's top (run 50567729408: a focus that scrolled the bottom editors into view left the
+    plain input off the page).
     In Chromium the bold row finds nothing (its fields answer no attributed string, so no Markdown), and no lane's
     field confirms a batch with no AXSelectedTextRange (the verdict counts any it meets): those two cases are the unit
     tests' (`testARequestIsFoundAgainInTheTextTheFocusRendered`, `testTheTypingGuardHoldsWhenNoRangeReadsBack`).
     Tests: `SelectTextReadbackTests` (the alignment, the plan, the walk and its bounds, the block-end rule, WebKit's
-    list items, the read-back's rules, the one-unit block, the stand-ins, the privacy tests above), the judges in
+    list items, the read-back's rules, the one-unit block, the stand-ins, the editor's end a field follows, the privacy
+    tests above), the judges in
     `test/native-matrix/`.
   Date/Author: 2026-12-19, cursor235's builder for #715.
 

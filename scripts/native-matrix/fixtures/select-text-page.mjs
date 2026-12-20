@@ -47,13 +47,14 @@ export const REFLOWED_HTML = '<p>one</p><p> twothree</p>';
 // #715's last re-review, a row per case: an editor with a password field right before and right after it, nothing
 // between (Chromium's marker order puts a block's end and the next block's start at one place, so the editor's ends tie
 // the passwords'); an editor whose focus handler moves its bold from the first of two like words to the second (the same
-// text, another Markdown rendering); an editor whose list items hold their text bare, with no paragraph.
+// text, another Markdown rendering; two paragraphs, so WebKit's marker text is not its value and the marker route takes
+// it); an editor whose list items hold their text bare, with no paragraph.
 export const TIE_BEFORE_VALUE = 'crimson lantern';
 export const TIE_AFTER_VALUE = 'velvet harbor';
 export const PASSWORDS = Object.freeze([PASSWORD_VALUE, TIE_BEFORE_VALUE, TIE_AFTER_VALUE]);
 export const TIE_HTML = '<p>Top line here</p><p>bottom words</p>';
-export const BOLD_HTML = '<p>one <strong>cat</strong> and cat</p>';
-export const BOLD_MOVED_HTML = '<p>one cat and <strong>cat</strong></p>';
+export const BOLD_HTML = '<p>one <strong>cat</strong> and cat</p><p>end</p>';
+export const BOLD_MOVED_HTML = '<p>one cat and <strong>cat</strong></p><p>end</p>';
 export const BARE_HTML = '<ul><li>first bare</li><li>bare item end</li></ul><p>after list</p>';
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
@@ -68,7 +69,8 @@ export const PAGE = `<!doctype html>
 .ed h2{font-size:13px;margin:2px 0}.ed p{margin:1px 0}.ed ul,.ed ol{margin:1px 0;padding-left:20px}
 .callout{display:flex;gap:4px;background:#eef;border-radius:4px;padding:1px 4px;margin:1px 0}.callout-body{flex:1}
 input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-box}textarea{height:48px}
-.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:300px;height:34px}.row #secure{width:200px}
+.row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.row #mini{width:120px}.row #area2{width:240px;height:34px}.row #secure{width:180px}
+.row #bold{width:160px}
 .row #edge{width:200px}.stack{display:flex;flex-direction:column;gap:4px;width:180px}.stack input{width:100%}
 #pw{display:block;width:200px;margin:3px 0}</style>
 </head><body>
@@ -79,10 +81,10 @@ input,textarea{width:708px;font:12px -apple-system,sans-serif;box-sizing:border-
 <div class="col"><label>CE editor</label><div id="ce" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="CE editor" spellcheck="false"></div></div></div>
 <div class="row"><div id="mini" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mini editor" spellcheck="false"></div>
 <textarea id="area2" aria-label="Second textarea" spellcheck="false"></textarea>
-<input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false"></div>
+<input id="secure" type="text" aria-label="Turning input" autocomplete="off" spellcheck="false">
+<div id="bold" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bold editor" spellcheck="false"></div></div>
 <div class="row"><div id="edge" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Edge editor" spellcheck="false"></div>
 <div class="stack"><div id="reflow" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Reflow editor" spellcheck="false"></div>
-<div id="bold" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bold editor" spellcheck="false"></div>
 <div id="bare" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bare list editor" spellcheck="false"></div></div>
 <div class="stack"><input id="pwA" type="password" aria-label="Password before" autocomplete="off"><div id="tie" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Tie editor" spellcheck="false"></div><input id="pwB" type="password" aria-label="Password after" autocomplete="off"></div></div>
 <script type="module">
@@ -216,6 +218,9 @@ const reset = mode => {
   bare.innerHTML = BARE_HTML;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   getSelection().removeAllRanges();
+  // Every row starts from the page's top: a focus that scrolled an editor into view leaves no field above off the page
+  // (run 50567729408: the plain input off the page after the bottom editors' rows).
+  window.scrollTo(0, 0);
 };
 const within = (el, node) => !!node && (el === node || el.contains(node));
 // The CE editors' wrong modes: the browser's own insertion of typed text, taken over before it lands.

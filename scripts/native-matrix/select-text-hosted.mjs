@@ -135,10 +135,10 @@ export const EDGE_PHRASES = Object.freeze([
 export const REFLOW_PHRASES = Object.freeze([{id: 'refocused', from: 'two', to: 'three', want: 'two\u2029three'}]);
 // #715's last re-review, a row per case. The tie editor ("Top line here", "bottom words"), a password field right before
 // and right after it: its start, a caret there, its end, a caret there, and across its break, each a confirmed marker
-// selection whose answer quotes no password. The bold editor ("one **cat** and cat", its bold moved to the second "cat"
-// by its focus handler): the bold word, now the second (`wantPrefix`: where the page's serial form places it), never
-// the first answered ok. The bare list editor ("first bare", "bare item end" as list items with no paragraph, then
-// "after list"): an item's end, and a caret there, never answered ok elsewhere.
+// selection whose answer quotes no password. The bold editor ("one **cat** and cat", "end", its bold moved to the
+// second "cat" by its focus handler): the bold word, now the second (`wantPrefix`: where the page's serial form places
+// it), never the first answered ok. The bare list editor ("first bare", "bare item end" as list items with no
+// paragraph, then "after list"): an item's end, and a caret there, never answered ok elsewhere.
 export const TIE_PHRASES = Object.freeze([
   {id: 'atStart', text: 'Top line'},
   {id: 'caretAtStart', text: 'Top', type: 'cursor_before'},

@@ -122,15 +122,25 @@ async function exercise(host, report, log) {
     return row;
   };
   const start = await checkpoint();
+  const refused = [];
   async function cell(name, code, refusal = null) {
     const extra = {'x-codex-turn-metadata': {...TASK, thread_id: TASK.session_id, call_id: name}};
     const result = await host.js(code, {extra});
     const meta = result._meta ?? {}, text = texts(result);
     const row = {name, ok: result.isError === false, errorName: meta['cua/errorName'] ?? null,
-      route: meta['cua/inputRoute'], stalePoint: meta['cua/stalePoint'], engine: meta['cua/nativeEngine'],
+      beforeInput: meta['cua/beforeInput'], interval: meta['cua/actionInterval'], route: meta['cua/inputRoute'], stalePoint: meta['cua/stalePoint'], engine: meta['cua/nativeEngine'],
       ...(result.isError ? {message: text[0]} : {})};
     report.calls.push(row);
     console.log('held-input:', JSON.stringify(row));
+    // A proven pre-post refusal fails the gate, but is not grounds to lose the other independent
+    // receiver observations. Never retry a refused gesture or proceed past an uncertain effect.
+    if (['shift-element', 'held-point', 'held-key'].includes(name) && result.isError && row.beforeInput === true
+        && row.interval?.startedAt === null && row.interval?.endedAt === null
+        && ['screenChangedSinceScreenshot', 'heldInputUnavailable'].includes(row.errorName)) {
+      assert.equal(row.engine?.build, report.engine.build);
+      refused.push(name);
+      return;
+    }
     assert.equal(result.isError, refusal !== null, `${name}: ${text[0] ?? 'no answer'}`);
     assert.equal(row.errorName, refusal, name);
     assert.equal(row.engine?.build, report.engine.build, 'wrong or missing native engine');
@@ -155,10 +165,10 @@ async function exercise(host, report, log) {
   await cell('shift-element', `await app.modifiedClick(${index}, {key: 'shift'});`);
   const {point} = await observe('pixel');
   await cell('held-point', `await app.modifiedClick(${JSON.stringify(point)}, {key: 'shift', mouseButton: 'right', durationMs: ${HOLD_MS}});`);
-  await cell('ordinary-click', `await app.click(${JSON.stringify(point)});`);
+  if (!refused.includes('held-point')) await cell('ordinary-click', `await app.click(${JSON.stringify(point)});`);
   await checkpoint();
   await cell('held-key', `await app.holdKey('shift+a', {durationMs: ${HOLD_MS}});`);
-  await cell('ordinary-key', "await app.pressKey('s');");
+  if (!refused.includes('held-key')) await cell('ordinary-key', "await app.pressKey('s');");
   const stale = await observe('before-swap');
   assert.deepEqual(stale.point, point);
   process.kill(ready.pid, 'SIGUSR1');
@@ -170,6 +180,7 @@ async function exercise(host, report, log) {
   await sleep(500);
   await checkpoint();
   report.events = readLog(log).filter(e => e.ms >= start.ms);
+  assert.deepEqual(refused, [], `Receiver refused ${refused.join(', ')}; see the per-call reasons`);
   judge(report);
 }
 
@@ -188,8 +199,8 @@ async function main() {
   let host, engine, cleanup, code = 2;
   try {
     engine = engineFor(home);
-    const {engineVersion, build, inputMonitoring, accessibility, screenRecording, canPostHid} = await engine.client.status();
-    report.engine = {engineVersion, build, inputMonitoring, accessibility, screenRecording, canPostHid};
+    const {engineVersion, build, inputMonitoring, accessibility, screenRecording, canPostHid, actualPid} = await engine.client.status();
+    report.engine = {engineVersion, build, inputMonitoring, accessibility, screenRecording, canPostHid, actualPid};
     engine.client.close();
     assert.equal(inputMonitoring, true, 'hosted engine has no ListenEvent grant; cannot prove timed input');
     launchReceiver(scratch, home, log);

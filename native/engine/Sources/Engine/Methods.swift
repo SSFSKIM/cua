@@ -156,7 +156,7 @@ final class Engine: @unchecked Sendable {
       // end_task (#292): the session's task ended, so the enablement no other connection observes goes now, not after
       // the close's grace. The service sends it just before it closes the connection; an older engine answers
       // methodNotFound and the close's grace applies.
-      case "endTask": return Outcome(result: .success(["released": webAccessibility.release(connection: connection.id, immediately: true)]))
+      case "endTask": return Outcome(result: .success(connection.endTask(web: webAccessibility)))
       default: throw EngineError(rpc: .methodNotFound, "Method not found: \(request.method.prefix(64))")
       }
     } catch let error as EngineError {

@@ -18,8 +18,28 @@ let nativeStopRequested = EngineError(name: "nativeStopRequested", "Native work 
 final class NativeCleanup: @unchecked Sendable {
   private let lock = NSLock()
   private var failed = false
+  private let task: NativeCleanup?
   let screenReleases = DispatchGroup()
-  func uncertain() { lock.withLock { failed = true } }
+
+  init(task: NativeCleanup? = nil) { self.task = task }
+
+  // A later invocation neither inherits an earlier call's failure nor erases it
+  // from the pipe. The timer/handoff can outlive the invocation's NativeStop.
+  func uncertain() {
+    lock.withLock { failed = true }
+    task?.uncertain()
+  }
+
+  func screenHoldBegan() {
+    task?.screenReleases.enter()
+    screenReleases.enter()
+  }
+
+  func screenHoldEnded() {
+    screenReleases.leave()
+    task?.screenReleases.leave()
+  }
+
   var confirmed: Bool { lock.withLock { !failed } }
 }
 
@@ -28,7 +48,7 @@ final class NativeCleanup: @unchecked Sendable {
 /// main-queue work can also sample the marker but never consume or answer it.
 final class NativeStop: @unchecked Sendable {
   @TaskLocal static var current: NativeStop?
-  let cleanup = NativeCleanup()
+  let cleanup: NativeCleanup
   let call: String
   let fd: Int32
   var after: Int
@@ -46,7 +66,8 @@ final class NativeStop: @unchecked Sendable {
   private let lock = NSLock()
   private var revoked = false
 
-  init(call: String, after: Int, fd: Int32) {
+  init(call: String, after: Int, fd: Int32, task: NativeCleanup? = nil) {
+    cleanup = NativeCleanup(task: task)
     self.call = call
     self.after = after
     self.fd = fd
@@ -95,7 +116,7 @@ final class NativeStop: @unchecked Sendable {
     lock.withLock { revoked = true }
     if ownsWatch { connection.afterAction.cancel() }
     if connection.menuSpan.belongs(to: cleanup) { connection.endMenuInteraction() }
-    if connection.focusHold.belongs(to: cleanup) { connection.endFocusHold() }
+    connection.focusHold.stopFocus(cleanup, processes: connection.focusHeld)
     if cleanup.screenReleases.wait(timeout: .now() + .seconds(1)) == .timedOut { cleanup.uncertain() }
     for key in apps { connection.lineages[key] = nil }
     ownership?.requireHandoff(affected, on: connection)
@@ -134,7 +155,7 @@ extension ConnectionState {
       stop = active
       stop.after = id
     } else {
-      stop = NativeStop(call: call, after: id, fd: fd)
+      stop = NativeStop(call: call, after: id, fd: fd, task: taskCleanup)
       nativeStop = stop
     }
     return try NativeStop.$current.withValue(stop) {
@@ -164,5 +185,23 @@ extension ConnectionState {
     nativeStop = nil
     NativeStop.$current.withValue(stop) { stop.stop(on: self) }
     return ["after": stop.after, "stopped": true, "cleanupConfirmed": stop.cleanup.confirmed]
+  }
+
+  /// Unlike stop, ending a task must preserve the person's entire window of
+  /// protection. A handoff or the guard's own completion can end it early.
+  func endTask(web: WebAccessibility) -> [String: Any] {
+    guard lastNativeRequest > 0 else {
+      return ["released": web.release(connection: id, immediately: true)]
+    }
+    let deadline = DispatchTime.now() + .milliseconds(Int(menuPressRepairWindowMs) + 500)
+    endMenuInteraction()
+    endFocusHold()
+    let count = web.release(connection: id, immediately: true, cleanup: taskCleanup)
+    let finished = DispatchSemaphore(value: 0)
+    if afterAction.whenLiveEnds({ finished.signal() }), finished.wait(timeout: deadline) == .timedOut {
+      taskCleanup.uncertain()
+    }
+    if taskCleanup.screenReleases.wait(timeout: deadline) == .timedOut { taskCleanup.uncertain() }
+    return ["released": count, "cleanupConfirmed": taskCleanup.confirmed]
   }
 }

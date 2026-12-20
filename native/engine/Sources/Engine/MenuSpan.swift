@@ -31,13 +31,22 @@ let menuSpanIdleMs: Double = 120_000
 
 private let menuLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 
+/// A long-lived share follows the activation it now holds, not necessarily the
+/// one it acquired. Shared with the registry, which alone installs replacements.
+final class ActivationGeneration: @unchecked Sendable {
+  private let lock = NSLock()
+  private var owner = NativeStop.current?.cleanup
+  var cleanup: NativeCleanup? { lock.withLock { owner } }
+  func replaced() { lock.withLock { owner = NativeStop.current?.cleanup } }
+}
+
 /// One connection's held activation span: the app it is held for and how to release it, with the idle bound's timer. A
 /// connection has two, the menu's (here) and the focus hold's (FocusHold.swift); `label` names which in a logged release
 /// failure. A connection's requests run one at a time on its thread, the timer on another; the lock serializes the two,
 /// and the timer never releases while a request runs.
 final class ActivationSpan: @unchecked Sendable {
   private let lock = NSLock()
-  private var held: (app: String, release: () -> Bool, cleanup: NativeCleanup?)?
+  private var held: (app: String, release: () -> Bool, generation: ActivationGeneration)?
   private var busy = false
   /// The idle bound passed while a request ran that was not on the record; it releases as that request ends.
   private var lapseDue = false
@@ -73,10 +82,14 @@ final class ActivationSpan: @unchecked Sendable {
   var app: String? { locked { held?.app } }
 
   /// Mere observation (including resolve_app) does not adopt an earlier invocation's lease.
-  func belongs(to cleanup: NativeCleanup) -> Bool { locked { held?.cleanup === cleanup } }
+  func belongs(to cleanup: NativeCleanup) -> Bool { locked { held?.generation.cleanup === cleanup } }
 
-  /// A new process joined a running focus hold, or its stale activation was replaced.
-  func adopt() { locked { held?.cleanup = NativeStop.current?.cleanup } }
+  /// Serialize with idle expiry, even when only a helper joined or re-armed.
+  func stopFocus(_ cleanup: NativeCleanup, processes: HeldProcesses) {
+    locked {
+      if held?.generation.cleanup === cleanup || processes.stop(cleanup) { releaseHeld() }
+    }
+  }
 
   /// How many spans have been held: unchanged across a request that started none.
   var serial: Int { locked { holds } }
@@ -88,10 +101,10 @@ final class ActivationSpan: @unchecked Sendable {
 
   /// Holds a new span for `app`, releasing any earlier one first. The request that recorded it arms the idle bound as it
   /// ends.
-  func hold(app: String, release: @escaping () -> Bool) {
+  func hold(app: String, generation: ActivationGeneration = ActivationGeneration(), release: @escaping () -> Bool) {
     locked {
       releaseHeld()
-      held = (app, release, NativeStop.current?.cleanup)
+      held = (app, release, generation)
       holds += 1
       armed += 1
     }
@@ -156,7 +169,7 @@ final class ActivationSpan: @unchecked Sendable {
     held = nil
     releases += 1
     if !ending.release() {
-      ending.cleanup?.uncertain()
+      ending.generation.cleanup?.uncertain()
       NativeStop.current?.cleanup.uncertain()
       releaseFailed("\(label) activation release failed for \(ending.app): the deactivation event could not be made")
     }
@@ -166,9 +179,10 @@ final class ActivationSpan: @unchecked Sendable {
 /// Who holds a share of a process's activation: the connection (`ConnectionState.id`) whose request or hold acquired it,
 /// and whether the share is a recorded menu's span. A connection runs one request at a time, so a holder of the joiner's
 /// own connection is a lingering hold, never one mid-action.
-struct ActivationHolder: Equatable {
+struct ActivationHolder {
   let connection: Int
   var menuSpan = false
+  var generation: ActivationGeneration?
 }
 
 /// How a holder that posts its own left mouse down (a left click, a drag, focusField's fallback) takes a process's
@@ -236,6 +250,12 @@ final class HeldActivations: @unchecked Sendable {
     var pointers: Set<Int> = []
     /// Withdrawn by a re-arming whose new activation failed its guard: replaced as a stale one is, and never deactivated.
     var withdrawn = false
+
+    mutating func replace(with next: FakeActivation) {
+      activation = next
+      withdrawn = false
+      for holder in holders.values { holder.generation?.replaced() }
+    }
   }
 
   private let lock = NSLock()
@@ -367,15 +387,14 @@ final class HeldActivations: @unchecked Sendable {
     if var entry = held[pid] {
       if isSpent(entry) {
         meta.activationJoin = .replacedSpent
-        entry.activation = try run(make, pointer: pointer, watches: watches, meta: &meta)
-        entry.withdrawn = false
+        entry.replace(with: try run(make, pointer: pointer, watches: watches, meta: &meta))
       } else {
         let rearming = pointer?.rearmsSpentArm == true && rearms(entry, for: holder)
         meta.activationJoin = rearming ? .rearmed : .shared
         if pointer?.refusedWithoutActivationPointClick == true, entry.activation.activatedWithoutActivationPointClick { throw PointerRefused() }
         if rearming, entry.activation.deactivate() {
           do {
-            entry.activation = try run(make, pointer: pointer, watches: watches, meta: &meta)
+            entry.replace(with: try run(make, pointer: pointer, watches: watches, meta: &meta))
           } catch {
             held[pid]?.withdrawn = true
             throw error
@@ -424,8 +443,7 @@ final class HeldActivations: @unchecked Sendable {
       return
     }
     meta.activationJoin = .replacedSpent
-    entry.activation = try run(make, watches: watches, meta: &meta)
-    entry.withdrawn = false
+    entry.replace(with: try run(make, watches: watches, meta: &meta))
     held[pid] = entry
   }
 
@@ -498,9 +516,10 @@ func menuPressWatchedUser(step: MenuSpanStep, desktop: DesktopMode, frontmost: p
 func recordHeldMenu(_ item: AXUIElement, app key: String, pid: pid_t, connection: ConnectionState, activations: HeldActivations,
                     activation: () -> FakeActivation, beforeActivating: () throws -> Void, announce: () -> Void = {},
                     meta: inout InputMeta) throws {
-  let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id, menuSpan: true),
+  let generation = ActivationGeneration()
+  let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id, menuSpan: true, generation: generation),
                                         watches: connection.afterAction, beforeActivating: beforeActivating, make: activation, meta: &meta)
-  connection.recordMenu(item, app: key, release: release)
+  connection.recordMenu(item, app: key, generation: generation, release: release)
   announce()
 }
 

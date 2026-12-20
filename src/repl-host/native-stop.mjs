@@ -42,6 +42,13 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
       if (message.app) {
         route.capable = message.native_call === call.uuid;
         route.after = message.after;
+        // Only an actual negotiated app write incurs a task-release obligation.
+        // An execute answer or stop receipt retires the call, not the pipe's endTask.
+        if (route.capable) {
+          self.nativeReleases ??= new Map();
+          if (!self.nativeReleases.has(connection)) self.nativeReleases.set(connection, new Set());
+          self.nativeReleases.get(connection).add(call.key);
+        }
       }
       self.nativeWrites.set(message.id, route);
       if (route.capable || message.gesture) route.pending.add(message.id);
@@ -54,6 +61,13 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
     uncertain.add(route.call.key);
   }
 
+  // A fatal kernel result can precede the trusted RPC's unwind. Keep the controller's
+  // handle until the last required answer (or loss of its worker) and stop receipt.
+  function retire(call) {
+    if (call.settled && !call.waiting && ![...call.routes].some(route => route.pending.size))
+      admissions.delete(call.id);
+  }
+
   function answered(self, message) {
     const route = self.nativeWrites.get(message.id);
     if (!route) return;
@@ -61,6 +75,7 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
     const required = route.pending.delete(message.id);
     if (route.gesture === message.id) route.gesture = null;
     if (message.clean === false || (required && message.clean !== true)) lose(route);
+    retire(route.call);
   }
 
   function report(call) {
@@ -87,7 +102,14 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
   }
 
   function revoke(call, cancelled) {
-    if (call.stopped) return;
+    if (call.stopped) {
+      // Cancellation can join a fence already issued for a failed kernel.
+      if (cancelled && !call.cancelled) {
+        call.cancelled = true;
+        report(call);
+      }
+      return;
+    }
     call.stopped = true;
     call.cancelled = cancelled;
     const self = worker();
@@ -114,37 +136,48 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
     }
   }
 
+  function abandon(call) {
+    revoke(call, false);
+    // Even a prior cancellation cannot replace the disconnect signal on an old engine.
+    for (const route of call.routes)
+      if (route.gesture && !route.capable) route.self.relay.interrupt(route.connection);
+  }
+
   return {
-    admit, allowed, dispatch, answered, received,
+    admit, allowed, dispatch, answered, received, abandon,
     cancel(id) {
       const call = admissions.get(id);
       if (call) revoke(call, true);
     },
     close() {
       closed = true;
-      for (const call of admissions.values()) {
-        revoke(call, false);
-        // Even a prior cancellation cannot replace the disconnect signal on an old engine.
-        for (const route of call.routes.values())
-          if (route.gesture && !route.capable) route.self.relay.interrupt(route.connection);
-      }
+      for (const call of admissions.values()) abandon(call);
     },
     workerEnded(self) {
-      for (const route of self.nativeWrites.values()) if (route.pending.size) lose(route);
+      for (const keys of self.nativeReleases?.values() ?? [])
+        for (const key of keys) uncertain.add(key);
+      for (const route of self.nativeWrites.values()) {
+        if (route.pending.size) lose(route);
+        route.pending.clear();
+        route.gesture = null;
+        retire(route.call);
+      }
       for (const route of self.nativeStops.values()) fail(route);
     },
     async finish(call) {
       call.settled = true;
-      admissions.delete(call.id);
+      // Even a trusted handler could return with an outstanding write.
+      if ([...call.routes].some(route => route.pending.size)) abandon(call);
       report(call);
       // The receipt can arrive after JS finished. Keep turn_ended from closing its socket first.
       if (call.waiting) await call.done.promise;
-      for (const route of call.routes.values()) if (route.pending.size) lose(route);
+      retire(call);
     },
     uncertain(key) {
       if (uncertain.has(key)) return true;
       const self = worker();
       return Boolean(self && ([...self.nativeWrites.values()].some(r => r.call.key === key && r.pending.size)
+        || [...self.nativeReleases?.values() ?? []].some(keys => keys.has(key))
         || [...self.nativeStops.values()].some(r => r.call.key === key)));
     },
   };

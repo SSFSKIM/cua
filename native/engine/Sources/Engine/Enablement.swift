@@ -606,7 +606,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// no grace is armed for it (a release that failed: retried now); otherwise its armed grace, timed from its last
   /// activity, releases it. Answers how many processes no connection observes now.
   @discardableResult
-  func release(connection: Int, immediately: Bool = false) -> Int {
+  func release(connection: Int, immediately: Bool = false, cleanup: NativeCleanup? = nil) -> Int {
     lock.lock()
     var emptied: [(String, EnabledProcess)] = []
     var now: [(String, EnabledProcess)] = []
@@ -621,7 +621,7 @@ final class WebAccessibility: @unchecked Sendable {
       }
     }
     lock.unlock()
-    for (key, entry) in now { releaseIfUnobserved(key, entry, .unobserved) }
+    for (key, entry) in now { releaseIfUnobserved(key, entry, .unobserved, cleanup: cleanup) }
     return emptied.count
   }
 
@@ -677,7 +677,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// attribute may read true after a write-back (AppKit's readback). Its cause is re-checked under the entry's lock: a
   /// grace's release and the stop's are made whether or not a connection observes the process, which is then kept, not
   /// retired.
-  private func releaseIfUnobserved(_ key: String, _ entry: EnabledProcess, _ cause: ReleaseCause) {
+  private func releaseIfUnobserved(_ key: String, _ entry: EnabledProcess, _ cause: ReleaseCause, cleanup: NativeCleanup? = nil) {
     entry.io.lock()
     defer { entry.io.unlock() }
     switch cause {
@@ -702,6 +702,7 @@ final class WebAccessibility: @unchecked Sendable {
         entry.on = false
         reset = true
       } else {
+        cleanup?.uncertain()
         releaseFailed("enablement release failed: \(owned) on pid \(key.prefix { $0 != "@" }); kept for a later close or shutdown")
       }
       // Written back, or the process ended: its record entry goes (#293). A failed reset keeps it with the ownership.

@@ -127,6 +127,7 @@
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
 import {EFFECT_PHRASES} from './interruption.mjs';
 import {createEngineClient, createInputAdmission} from './client.mjs';
+import {nativeRuntime} from './native-call.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations, publishedThrough} from './observations.mjs';
@@ -338,7 +339,24 @@ export function createService({nodeRepl, client = null}) {
   }
   const forget = (app, pending) => { if (identities.get(app) === pending) identities.delete(app); };
 
-  const policy = createPolicy({nodeRepl, resolve: identityFor});
+  const runtime = nativeRuntime(nodeRepl);
+  const policy = createPolicy({nodeRepl, resolve: async app => {
+    const scope = runtime?.current();
+    const target = await identityFor(app);
+    if (scope) {
+      const {signal} = scope.controller;
+      if (!scope.apps) {
+        scope.apps = new Set();
+        signal.addEventListener('abort', () => {
+          for (const path of scope.apps) observations.invalidate(path);
+        }, {once: true});
+      }
+      scope.apps.add(target.appPath);
+      if (signal.aborted) observations.invalidate(target.appPath);
+      signal.throwIfAborted();
+    }
+    return target;
+  }});
 
   // The launcher's screenshot directory (src/runtime/launch.mjs), passed on for the engine to create: nothing here writes.
   function screenshotDirectory() {
@@ -360,6 +378,7 @@ export function createService({nodeRepl, client = null}) {
     if (root !== undefined) observations.checkRoot(target.appPath, root);
     const args = {app: target.appPath, includeScreenshot: true, outputDirectory};
     const skyshot = await call('get_app_state', args);
+    runtime?.current();
     const seen = skyshot.app ?? {};
     if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null) || (seen.pid ?? null) !== (target.pid ?? null)) {
       forget(given, identities.get(given));
@@ -452,7 +471,9 @@ export function createService({nodeRepl, client = null}) {
   async function handleRpc(request, admitted = publishedThrough()) {
     switch (request?.type) {
       case 'setup': return {target: 'mac', methods: [...METHODS]};
-      case 'observation_received': return observations.received(request.app, request.receipt);
+      case 'observation_received':
+        runtime?.current();
+        return observations.received(request.app, request.receipt);
       case 'execute': {
         const method = request.method;
         if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);

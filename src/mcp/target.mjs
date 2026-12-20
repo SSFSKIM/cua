@@ -28,6 +28,7 @@
 //   they are, except its cancellation of such a request, which names our id for it (and is dropped when it names none);
 //   a local answer to a `cua-device-` id no longer awaited is dropped.
 // - close(): ends the device session (DELETE, bounded) and settles what is still in flight.
+import {NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DeviceError} from '../remote/client.mjs';
 import {DEVICE_NAME, LOCAL} from '../remote/devices.mjs';
 import {statusResult, withFeedbackNote, WORK_TOOLS} from './surface.mjs';
@@ -109,7 +110,7 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
   // ---- the device session and its requests ----
 
   function fromDevice(link, msg) {
-    if (msg.method === undefined) return;
+    if (msg.method === undefined || msg.method === NATIVE_STOP || msg.method === NATIVE_FENCE) return;
     if (msg.id === undefined) {
       // The device withdrawing one of its requests names it by its own id; the local client knows it by ours.
       if (msg.method === 'notifications/cancelled') {

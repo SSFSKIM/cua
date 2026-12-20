@@ -133,6 +133,30 @@ final class AppOwnershipTests: XCTestCase {
     try input(who, name, lineage: result.result["lineage"] as? String, revision: result.result["revision"] as? Int)
   }
 
+  func testMalformedElementRequestsWithCurrentAndInvalidLineages() throws {
+    app("editor")
+    let read = try observe(a, "editor")
+    deliver(read)
+    let issued = try XCTUnwrap(read.result["lineage"] as? String)
+    func check(_ method: String, _ extra: [String: Any], _ expected: String) {
+      let args = extra.merging(["app": "editor", "element": "t0"]) { old, _ in old }
+      let params: [String: Any] = ["method": method, "args": args, "lineage": issued]
+      XCTAssertThrowsError(try engine.execute(params, a, unixMilliseconds())) { error in
+        XCTAssertEqual((error as? EngineError)?.errorName, "invalidArguments")
+        XCTAssertEqual((error as? EngineError)?.message, expected)
+      }
+    }
+    check("set_value", [:], "value is required")
+    check("select_text", ["text": "a", "selection_type": "cursorAfter"], "selection_type must be text, cursor_before or cursor_after")
+    check("perform_secondary_action", [:], "action is required")
+    check("click", ["x": 1, "y": 2], "click takes either element or coordinates, not both")
+    let args = ["app": "editor", "element": "t0"]
+    for (lineage, name) in [("", "invalidArguments"), ("Lother", "appChangedByPeer")] {
+      refused(name) { try engine.execute(["method": "click", "args": args, "lineage": lineage], a, unixMilliseconds()) }
+    }
+    XCTAssertEqual(a.inputsPosted, 0)
+  }
+
   func testReverseHandoffRequiresItsOwnDeliveredRenderedObservation() throws {
     app("editor")
     let before = try observe(a, "editor")

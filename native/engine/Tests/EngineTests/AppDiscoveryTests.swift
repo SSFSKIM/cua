@@ -50,6 +50,41 @@ final class AppDiscoveryTests: XCTestCase {
     })
   }
 
+  func testStalledInventoryCannotVetoPermissionRelaunchOrBecomeAnAppPeer() throws {
+    let started = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+    let engine = engine(locked: false) {
+      started.signal()
+      XCTAssertEqual(resume.wait(timeout: .now() + 5), .success)
+      return []
+    }
+    let server = Server(paths: ServerPaths(socket: "/unused", directory: "/unused", lock: "/unused", usage: "/unused"),
+                        settings: EngineSettings(peerPolicy: .uid, cursor: false))
+    engine.server = server
+    let primary = try XCTUnwrap(server.register(-1)), inventory = try XCTUnwrap(server.register(-1))
+    let peer = try XCTUnwrap(server.register(-1))
+    func ping(_ connection: ConnectionState, inventoryOnly: Bool) throws {
+      let request = Request(id: 1, method: "ping", params: ["clientApiVersion": serverApiVersion, "inventoryOnly": inventoryOnly])
+      _ = try engine.handle(request, on: connection, receivedAt: unixMilliseconds()).result.get()
+    }
+    try ping(inventory, inventoryOnly: true)
+    try ping(peer, inventoryOnly: false)
+    XCTAssertThrowsError(try ping(peer, inventoryOnly: true), "a previously ordinary peer cannot drop its veto")
+    let execute = Request(id: 2, method: "execute", params: ["method": "list_apps", "deadlineUnixMilliseconds": 0])
+    let denied = engine.handle(execute, on: inventory, receivedAt: 1).result
+    guard case .failure(let error) = denied else { return XCTFail("inventory accepted execute") }
+    XCTAssertEqual(error.errorName, "invalidParams", "refuse before the execute prologue, even for a late request")
+    DispatchQueue.global().async {
+      defer { done.signal() }
+      let request = Request(id: 3, method: "discoverApps", params: ["deadlineUnixMilliseconds": unixMilliseconds() + 5000])
+      _ = engine.handle(request, on: inventory, receivedAt: unixMilliseconds())
+    }
+    defer { resume.signal(); XCTAssertEqual(done.wait(timeout: .now() + 5), .success) }
+    guard started.wait(timeout: .now() + 2) == .success else { return XCTFail("inventory did not start") }
+    XCTAssertEqual(server.beginShutdown(primary).count, 1, "a real peer still blocks relaunch")
+    server.retire(peer)
+    XCTAssertTrue(server.beginShutdown(primary).isEmpty, "the blocking OS read cannot act on this engine")
+  }
+
   func testOnlyADeadlineIsAcceptedAndDiscoveryCannotReadThroughTheLock() {
     let locked = engine(locked: true)
     let connection = ConnectionState(id: 1, fd: -1)

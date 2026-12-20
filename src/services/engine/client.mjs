@@ -588,7 +588,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     flight.target = target;
     try {
       checkActive();
-      const answer = await target.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS);
+      const answer = await target.call('ping', {clientApiVersion: CLIENT_API_VERSION, inventoryOnly: true, ...(desktop ? {desktop} : {})}, PING_MS);
       check(answer, want);
       checkActive();
       const started = performance.now();

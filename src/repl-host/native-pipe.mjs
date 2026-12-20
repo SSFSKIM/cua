@@ -256,6 +256,13 @@ export function nativePipeRelay({send, connectTimeoutMs = DEFAULT_CONNECT_TIMEOU
       }
     },
     get size() { return connections.size; },
+    // Supervisor-only interrupt frame. A successful write is never a receipt.
+    control(connectionId, frame) {
+      const socket = connections.get(connectionId)?.socket;
+      if (!socket?.writable || socket.destroyed) return false;
+      socket.write(frame);
+      return true;
+    },
     // A controller disappeared during a gesture. Only that engine peer must observe EOF immediately.
     interrupt(connectionId) { connections.get(connectionId)?.socket.destroy(); },
     // Live and still-connecting sockets alike are destroyed at once, their connect timers cleared.

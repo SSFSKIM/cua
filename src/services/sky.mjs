@@ -61,6 +61,7 @@ import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
 import {browserDiscoveryRequest, createInputAdmission} from './engine/client.mjs';
+import {publishedThrough} from './engine/observations.mjs';
 import {errorNameOf} from './engine/error-names.mjs';
 import {checkGestureRequest, isHeldInput} from './engine/held-input.mjs';
 import {APPROVAL_META, createLinuxPolicy, toolSurface} from './engine/policy.mjs';
@@ -244,7 +245,7 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
         const method = request.method;
         const discovery = browserDiscoveryRequest(method, request.args);
         if (discovery) return await delegate(discovery);
-        return await admit(method, () => delegate(request));
+        return await admit(method, () => delegate(request, publishedThrough()));
       }
       return await delegate(request);
     } catch (error) {
@@ -255,7 +256,7 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     }
   }
 
-  async function delegate(request) {
+  async function delegate(request, admitted) {
     // #721: neither a fallback engine nor Linux can honor a macOS gesture.
     if ((platform !== 'darwin' || !cuaEngine) && request?.type === 'execute') {
       const method = propertyKey(request.method);
@@ -269,7 +270,8 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     const plan = substitutionFor(request, eligible);
     if (!plan) {
       await approved(request);
-      return (await vendorService()).handleRpc(request);
+      const service = await vendorService();
+      return admitted === undefined ? service.handleRpc(request) : service.handleRpc(request, admitted);
     }
 
     const {method, rule, field, input, reference} = plan;
@@ -286,7 +288,8 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     try { value = await secrets.read(reference.label); } catch (error) { throw readFailure(error, reference.label); }
 
     try {
-      return await service.handleRpc({type: 'execute', method, args: [{...input, [field]: value, ...(rule.conceal ? {concealed: true} : {})}]});
+      const substituted = {type: 'execute', method, args: [{...input, [field]: value, ...(rule.conceal ? {concealed: true} : {})}]};
+      return await (admitted === undefined ? service.handleRpc(substituted) : service.handleRpc(substituted, admitted));
     } catch (error) {
       // #655: route 4 left another app in front, and #654: the person pressed something while it was in front (cua's
       // macOS engine's value-free records), said before anything else, the restore's first.

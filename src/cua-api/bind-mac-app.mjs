@@ -10,6 +10,7 @@
 // engine for a window off screen, #367), else with the vendor's full stop; and getAXState and getAXStateAndScreenshot
 // pass cua's view options `root` and `depth` (#658; src/services/engine/view.mjs), and write the service's `outline`
 // in place of the text when it gives one (a plain observation past its cap), still returning the whole text.
+import {observeMac} from './mac-observation.mjs';
 import {image, screenshot_bytes, text} from './display.mjs';
 
 // #721: use separate verbs all the way to the engine. An older layer may discard
@@ -48,25 +49,28 @@ function clickTarget(target) {
 export function bind_mac_app(sky, app) {
   return {
     async getAXState(options) {
-      const appState = await sky.get_app_state(appStateRequest(app, options));
-      await text(appState.outline ?? appState.text, options);
-      return appState.text;
+      return observeMac(sky, appStateRequest(app, options), async appState => {
+        await text(appState.outline ?? appState.text, options);
+        return appState.text;
+      });
     },
     async getScreenshot(options) {
-      const appState = await sky.get_app_state({app});
-      if (appState.screenshot === null) throw new Error(`Screenshot unavailable for ${app}${typeof appState.screenshotUnavailable === 'string' ? `: ${appState.screenshotUnavailable}` : '.'}`);
-      const bytes = await screenshot_bytes(appState.screenshot.url);
-      await image({bytes, options});
-      return bytes;
+      return observeMac(sky, {app}, async appState => {
+        if (appState.screenshot === null) throw new Error(`Screenshot unavailable for ${app}${typeof appState.screenshotUnavailable === 'string' ? `: ${appState.screenshotUnavailable}` : '.'}`);
+        const bytes = await screenshot_bytes(appState.screenshot.url);
+        await image({bytes, options});
+        return bytes;
+      });
     },
     async getAXStateAndScreenshot(options) {
-      const appState = await sky.get_app_state(appStateRequest(app, options));
-      const state = appState.text;
-      await text(appState.outline ?? state, options);
-      if (appState.screenshot === null) return {state};
-      const bytes = await screenshot_bytes(appState.screenshot.url);
-      await image({bytes, options});
-      return {state, screenshot: bytes};
+      return observeMac(sky, appStateRequest(app, options), async appState => {
+        const state = appState.text;
+        await text(appState.outline ?? state, options);
+        if (appState.screenshot === null) return {state};
+        const bytes = await screenshot_bytes(appState.screenshot.url);
+        await image({bytes, options});
+        return {state, screenshot: bytes};
+      });
     },
     paste(value, options) {
       const format = (options == null ? undefined : options.format) ?? 'text';

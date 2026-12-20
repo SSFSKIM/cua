@@ -130,6 +130,10 @@ const INTERRUPTION_PHASES = ['beforeAction', 'inFlight'];
 export const PREPARATION_EFFECTS = Object.freeze(['scroll', 'activation', 'activationClick', 'foregroundActivation', 'focus', 'focusClick', 'activationRelease']);
 export const secretUnentered = meta => {
   if (!isPlainObject(meta) || meta.beforeInput !== true) return false;
+  // #724: a late owner conflict can follow an effect. A contradictory or
+  // unreadable account is not proof of non-entry, even on a pre-input refusal.
+  if (Object.hasOwn(meta, 'ownershipEffects') && (!Array.isArray(meta.ownershipEffects)
+      || !meta.ownershipEffects.every(e => PREPARATION_EFFECTS.includes(e) || e === 'enablement' || e === 'launch'))) return false;
   if (!Object.hasOwn(meta, 'interruption')) return true;
   const account = meta.interruption;
   return isPlainObject(account) && INTERRUPTION_PHASES.includes(account.phase) && Array.isArray(account.effects)

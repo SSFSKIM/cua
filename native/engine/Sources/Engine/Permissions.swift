@@ -20,6 +20,7 @@ enum EnginePermission: String {
   /// Returns when `granted()`; otherwise makes the system `request()` once and fails `permissionsPending`.
   func require(bundlePath: String = Bundle.main.bundlePath, granted: () -> Bool, request: () -> Void) throws {
     guard !granted() else { return }
+    try NativeStop.check()
     request()
     // The instruction comes first even when the request changed the grant: a screenshot must not go on in a process
     // whose Screen Recording grant has not taken effect yet.

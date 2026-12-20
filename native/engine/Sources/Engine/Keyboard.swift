@@ -349,6 +349,38 @@ func typedUnits(_ text: String, press: (UInt16) -> KeyPress?, pressPerUnit: Bool
 
 // MARK: Posting
 
+/// A single press or one multipart character. Flags alone commit only a restore;
+/// the first down commits the unit. Preserve an earlier failure while attempting
+/// every release still owed, even if making one of the events failed.
+func postKeyUnit(_ events: [KeyEvent], before: (Int) throws -> Void = { _ in },
+                 post: (KeyEvent) -> Bool, pause: () -> Void = {}) throws {
+  var failure: Error?
+  var flags = false, down = false, committed = false
+  for (index, event) in events.enumerated() {
+    if failure == nil {
+      do {
+        try before(index)
+        if !committed { try NativeStop.check() }
+      } catch { failure = error }
+    }
+    let owed = (down && event.kind == .up) || (flags && event.kind == .restore)
+    if failure != nil && !owed { continue }
+    guard post(event) else {
+      if owed { NativeStop.current?.cleanup.uncertain() }
+      if failure == nil { failure = EngineError(name: "eventCreationFailed", "A key event could not be created.") }
+      continue
+    }
+    switch event.kind {
+    case .flags: flags = true
+    case .down: down = true; committed = true
+    case .up: down = false
+    case .restore: flags = false
+    }
+    pause()
+  }
+  if let failure { throw failure }
+}
+
 /// Where key events go and from which source: to one process (input), or to the HID event tap (the keystroke probe,
 /// standing in for a user). The engine's keys come from an HID-system source as the vendor's do (F §6.2); a private
 /// source is probe (d)'s alternative.

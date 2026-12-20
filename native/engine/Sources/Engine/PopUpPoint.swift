@@ -730,7 +730,7 @@ extension PopUpRestoreSystem where Window == AXUIElement {
     }, resolve: { persons, left in
       resolveByNumber(persons, left: left, windowsOf: { attribute(prepare(AXUIElementCreateApplication($0)), kAXWindowsAttribute) as? [AXUIElement] },
                       number: axWindowNumber)
-    }, raise: { gatedPerform($0, kAXRaiseAction) == .success }, hold: { system.holdScreenUpdates(ReenableStamp()) },
+    }, raise: { systemPerform($0, kAXRaiseAction) == .success }, hold: { system.holdScreenUpdates(ReenableStamp()) },
        scheduleRelease: system.scheduleHoldRelease)
   }
 }
@@ -1008,7 +1008,10 @@ func popUpAwaitOpen<Element>(_ target: PopUpTarget<Element>, before: [ListedWind
       guard crossed, !activatedNow() else { return }
       let restored = restore(persons, appWindow, intervened)
       record.restored = restored
-      if !restored.complete && restored.stopped != .personInput { meta.note = popUpRestoreIncomplete(app: app, kind: kind) }
+      if !restored.complete && restored.stopped != .personInput {
+        NativeStop.current?.cleanup.uncertain()
+        meta.note = popUpRestoreIncomplete(app: app, kind: kind)
+      }
       return
     }
     let ms = record.ms ?? 0
@@ -1056,6 +1059,7 @@ func popUpClick<Element>(_ decision: PopUpPoint<Element>, app: String, route: In
     let intervened = person.since(now(), now: now)
     let activated = person.activated(since: now(), pids: pids, now: now)
     var error = AXError.failure
+    try NativeStop.check()
     meta.posting { error = perform(target.element, action); return true }
     if error != .success {
       record.actionError = error.rawValue

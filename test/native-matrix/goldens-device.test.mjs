@@ -174,7 +174,7 @@ test('verify: a check guarding captures already written refuses a wrong window a
 
 test('act: the target found in cua\'s own rendering, clicked by its token in the lineage, then the next observation in that lineage', async () => {
   const before = shot('textedit', 'action.before.skyshot.json'), after = shot('textedit', 'action.after.skyshot.json');
-  const client = fakeClient([before, before, {meta: {inputRoute: 3}}, after]);
+  const client = fakeClient([before, {...before, revision: 17, handoff: true}, {meta: {inputRoute: 3}}, after]);
   const out = await act({id: 'textedit', record: recordOf('textedit', before.app.pid), client, screenshots: '/s', expect: digestOf(before), ...fakeClock()});
   assert.deepEqual(out.problems, []);
   assert.deepEqual(client.calls.map(c => c.method), ['get_app_state', 'get_app_state', 'click', 'get_app_state']);
@@ -183,7 +183,7 @@ test('act: the target found in cua\'s own rendering, clicked by its token in the
   // The document's text area: the first element line naming the document's first line (index 2 in this capture).
   const textArea = before.nodes.find(n => n.role === 'AXTextArea');
   assert.deepEqual(client.calls[1].args, {app: '/Applications/textedit.app', element: textArea.token});
-  assert.deepEqual(client.calls[1].options, {lineage: before.lineage});
+  assert.deepEqual(client.calls[1].options, {lineage: before.lineage, observedRevision: 17});
   assert.equal(client.calls[2].args.disableDiff, undefined);
   assert.deepEqual(out.click, {index: 2, route: 3});
   assert.equal(out.before.lineage, out.after.lineage);
@@ -370,14 +370,25 @@ test('settledState: each read carries the bound\'s remaining time as its deadlin
 
 test('steps: activations and keys in order, each key through the engine only while its guard is in front', async () => {
   const record = recordOf('finder', 400, {setup: [{activate: 'finder'}, {pressKey: 'super+2', guard: {pid: 400, window: 7}}, {pressKey: 'alt+super+a', guard: {pid: 400, window: 7}}]});
-  const client = fakeClient([{meta: {inputRoute: "2'"}}, {meta: {inputRoute: "2'"}}]);
+  const view = {...finderSkyshot({}, 400), revision: 23, handoff: true};
+  const client = fakeClient([view, {meta: {inputRoute: "2'"}}, {meta: {inputRoute: "2'"}}]);
   const activated = [];
   const io = {appWindows: p => [{ownerPid: p, number: 7, bounds: record.window.bounds, onScreen: true}], activate: async id => { activated.push(id); return {ok: true}; }, frontmost: () => ({pid: 400, topWindow: {ownerPid: 400, number: 7}}), sleep: async () => {}};
   const out = await runSteps({id: 'finder', phase: 'setup', run: scratch(), record, client, io});
   assert.deepEqual(activated, ['finder']);
-  assert.deepEqual(client.calls.map(c => [c.method, c.args.key]), [['press_key', 'super+2'], ['press_key', 'alt+super+a']]);
+  assert.deepEqual(client.calls.map(c => [c.method, c.args.key]), [['get_app_state', undefined], ['press_key', 'super+2'], ['press_key', 'alt+super+a']]);
+  for (const c of client.calls.slice(1)) assert.deepEqual(c.options, {lineage: view.lineage, observedRevision: 23});
   assert.deepEqual(out.steps.map(s => s.pressKey ?? s.activate), ['finder', 'super+2', 'alt+super+a']);
 });
+test('steps: a focus change while getting the handoff observation prevents a reset key', async () => {
+  const record = recordOf('finder', 400);
+  const client = fakeClient([finderSkyshot({}, 400)]);
+  const io = {activate: async () => ({ok: true}), sleep: async () => {}, frontmost: () => client.calls.length
+    ? {pid: 401} : {pid: 400, topWindow: {ownerPid: 400, number: 7}}};
+  await assert.rejects(runSteps({id: 'finder', phase: 'reset', record, client, io}), /not sent/);
+  assert.deepEqual(client.calls.map(c => c.method), ['get_app_state']);
+});
+
 test('steps: a key whose guard is not in front stops the steps with nothing more sent', async () => {
   const record = recordOf('finder', 400, {setup: [{pressKey: 'super+2', guard: {pid: 400, window: 7}}, {pressKey: 'alt+super+a', guard: {pid: 400, window: 7}}]});
   const client = fakeClient([]);
@@ -388,13 +399,13 @@ test('steps: a key whose guard is not in front stops the steps with nothing more
 
 test('steps: Finder\'s reset deselects all in the run\'s window; the teardown steps are the scene\'s own', async () => {
   const record = recordOf('finder', 400, {bundleId: 'com.apple.finder'});
-  const client = fakeClient([{meta: {}}, {meta: {}}]);
+  const client = fakeClient([finderSkyshot({}, 400), {meta: {}}, finderSkyshot({}, 400), {meta: {}}]);
   const io = {appWindows: p => [{ownerPid: p, number: 7, bounds: record.window.bounds, onScreen: true}], probe: async () => ({pid, window: 7, requested: {x: 80, y: 80, width: 920, height: 520}, readBack: {x: 80, y: 80, width: 920, height: 520}, matched: true, exitStatus: 0}), activate: async () => ({ok: true}), frontmost: () => ({pid: 400, topWindow: {ownerPid: 400, number: 7}}), sleep: async () => {},
     teardown: () => [{activate: 'finder'}, {pressKey: 'super+w', closes: 'window', guard: {pid: 400, window: 7}}]};
   await runSteps({id: 'finder', phase: 'reset', record, client, io});
-  assert.deepEqual(client.calls.map(c => c.args.key), [DESELECT_ALL_KEY]);
+  assert.deepEqual(client.calls.filter(c => c.method === 'press_key').map(c => c.args.key), [DESELECT_ALL_KEY]);
   await runSteps({id: 'finder', phase: 'teardown', run: scratch(), record, client, io});
-  assert.deepEqual(client.calls.map(c => c.args.key), [DESELECT_ALL_KEY, 'super+w']);
+  assert.deepEqual(client.calls.filter(c => c.method === 'press_key').map(c => c.args.key), [DESELECT_ALL_KEY, 'super+w']);
   const none = await runSteps({id: 'textedit', phase: 'reset', record: recordOf('textedit', 9), client, io});
   assert.deepEqual(none.steps, []);
 });
@@ -509,7 +520,7 @@ test('Finder setup observes only the run\'s own window: another window in front 
   const finder = finderEngine({state: {sidebar: true, statusBar: true, pathBar: false}, drawn: {sidebar: true, statusBar: true, pathBar: false}});
   const {run} = finderRun(finder, {pid: 999});   // the run's record names another process than the engine's Finder
   await assert.rejects(run('setup'), /could not be observed: other_process/);
-  assert.deepEqual(finder.pressed, ['super+2', 'alt+super+a']);
+  assert.deepEqual(finder.pressed, [], 'even the initial list-view key needs a read of the run window');
 });
 
 test('the restored marker is dropped from the saved record before a toggle\'s key is sent, so a run that dies right after it is never read as restored', async () => {
@@ -692,6 +703,7 @@ test('Finder preserves the original error and completed prefix when the failure 
   const original = new Error('key connection lost');
   let recordedFrames;
   finder.client.execute = async (method, args) => {
+    if (method === 'get_app_state') return {result: finderSkyshot({}, 402)};
     assert.equal(method, 'press_key');
     assert.equal(args.key, 'super+2');
     const rows = stepEvidence(file);

@@ -84,7 +84,8 @@ test('settingsFrom names the in-app browser in the notes only when told a backen
 // engine's GTK 3 rule went with that engine; macOS's texts are byte for byte as before), and again when #657
 // rewrote the coordinate rule on macOS and Linux (screenshots sized under a model's image limit on cua's engine), and
 // again when #679 told the Chrome pointer that tab coordinates are the given screenshot's pixels, and again when #659
-// made the host notes say the first successful js call returns the API docs.
+// made the host notes say the first successful js call returns the API docs. #724 distinguishes a running JS cell from
+// native cancellation and confirmed cleanup, including on hosts without the in-app browser.
 function noBackendTexts() {
   const texts = [];
   for (const platform of PLATFORMS) for (const surfaces of SURFACE_SETS) for (const devices of [false, true]) {
@@ -95,6 +96,6 @@ function noBackendTexts() {
   }
   return texts;
 }
-test('without a MAWS backend every hint, js rule block and host note is byte for byte what it was before #368', () => {
-  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), 'e9b1169858a82f8fc33dae25bc0f936335ce9534bdbdd855e6caf099b43d319c');
+test('without a MAWS backend every hint, js rule block and host note matches the pinned no-backend text', () => {
+  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), '0472122d7eefb5299048671d1fc4829ad5b430f3cd20943b8858c3bb7d5b1cc1');
 });

@@ -48,7 +48,7 @@ import {installedEngine} from '../../src/runtime/engine.mjs';
 import {createEngineClient} from '../../src/services/engine/client.mjs';
 import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
 import {stage, stopEngine, typingAidsOff} from './focus-space-stage.mjs';
-import {engineNodeRepl} from './goldens-device.mjs';
+import {engineNodeRepl, inputProof} from './goldens-device.mjs';
 
 const TOOL_SOURCE = fileURLToPath(new URL('./overlay-element-tool.swift', import.meta.url));
 const STABLE = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -316,6 +316,39 @@ function renderCells(judged) {
 }
 
 // ---- the run ---------------------------------------------------------------------------------------------------------
+export function overlayInputs(clients, shots, pause = sleep) {
+  // Each row starts with the engine's connections ended (end_task): no focus hold of an earlier row stands, so Chrome
+  // does not believe it is active and keeps the browser window as its window (the spike's void cells).
+  const releaseClients = async () => {
+    for (const c of Object.values(clients)) { try { await c.release(); } catch {} }
+  };
+  const call = async (desktop, method, args, shot) => {
+    const t0 = Date.now();
+    try {
+      const {result, engineMs} = await clients[desktop].execute(method, args, method === 'get_app_state' ? {} : inputProof(shot));
+      return {ok: true, result, meta: result?.meta ?? {}, note: result?.note ?? null, engineMs: engineMs ?? null, wallMs: Date.now() - t0};
+    } catch (error) {
+      return {ok: false, errorName: error?.errorName ?? error?.name ?? null, message: String(error?.message ?? error).slice(0, 400), meta: error?.meta ?? {},
+        note: null, engineMs: error?.engineMs ?? null, wallMs: Date.now() - t0};
+    }
+  };
+  const observe = async (desktop, pid, includeScreenshot = true) => {
+    const r = await call(desktop, 'get_app_state', {pid, includeScreenshot, outputDirectory: shots});
+    if (!r.ok) throw new Error(`get_app_state: ${r.errorName}: ${r.message}`);
+    return r.result;
+  };
+  const dismiss = async pid => {
+    // A previous row (or the seed) acted on another connection. Observe on this connection even for Escape.
+    const shot = await observe('shared', pid, false);
+    for (let i = 0; i < 2; i++) {
+      const answer = await call('shared', 'press_key', {pid, key: 'Escape'}, shot);
+      if (!answer.ok) throw new Error(`reset Escape: ${answer.errorName}: ${answer.message}`);
+      await pause(250);
+    }
+  };
+  return {releaseClients, call, observe, dismiss};
+}
+
 async function session({label, cellList, out, only}) {
   const {scratch, home, report, finish} = stage({name: `overlay-element-${label}`, issue: 470, out});
   report.label = label;
@@ -349,31 +382,9 @@ async function session({label, cellList, out, only}) {
     stopEngine();
     const openSeam = {open: path => execFileSync('/usr/bin/open', ['-n', '-g', '--env', `HOME=${home}`, '-a', path], {stdio: 'ignore', timeout: 15_000})};
     for (const desktop of ['shared', 'dedicated']) clients[desktop] = createEngineClient({nodeRepl: engineNodeRepl(openSeam), appPath: installed.bundlePath, desktop});
-    const lineages = new Map();
-    // Each row starts with the engine's connections ended (end_task): no focus hold of an earlier row stands, so Chrome
-    // does not believe it is active and keeps the browser window as its window (the spike's void cells).
-    const releaseClients = async () => {
-      for (const c of Object.values(clients)) { try { await c.release(); } catch {} }
-      lineages.clear();
-    };
-    const call = async (desktop, method, args) => {
-      const t0 = Date.now();
-      try {
-        const {result, engineMs} = await clients[desktop].execute(method, args, {lineage: lineages.get(desktop)});
-        if (result?.lineage) lineages.set(desktop, result.lineage);
-        return {ok: true, result, meta: result?.meta ?? {}, note: result?.note ?? null, engineMs: engineMs ?? null, wallMs: Date.now() - t0};
-      } catch (error) {
-        return {ok: false, errorName: error?.errorName ?? error?.name ?? null, message: String(error?.message ?? error).slice(0, 400), meta: error?.meta ?? {},
-          note: null, engineMs: error?.engineMs ?? null, wallMs: Date.now() - t0};
-      }
-    };
     const shots = join(scratch, 'shots');
     fs.mkdirSync(shots, {recursive: true});
-    const observe = async (desktop, pid) => {
-      const r = await call(desktop, 'get_app_state', {pid, includeScreenshot: true, outputDirectory: shots});
-      if (!r.ok) throw new Error(`get_app_state: ${r.errorName}: ${r.message}`);
-      return r.result;
-    };
+    const {releaseClients, call, observe, dismiss} = overlayInputs(clients, shots);
 
     // The person's TextEdit window, the cover: front in every row.
     const coverFile = join(scratch, 'cover.txt');
@@ -403,11 +414,12 @@ async function session({label, cellList, out, only}) {
       setFront(chrome.pid);
       await sleep(1_500);
       if (cellList.some(c => c.kind === 'omnibox')) {
+        const seed = await observe('shared', chrome.pid, false);
         for (const path of ['results-alpha', 'results-beta']) {
           const before = page.lastReady()?.load ?? null;
-          await call('shared', 'press_key', {pid: chrome.pid, key: 'cmd+l'}); await sleep(500);
-          await call('shared', 'type_text', {pid: chrome.pid, text: `${URL_}${path}`}); await sleep(500);
-          await call('shared', 'press_key', {pid: chrome.pid, key: 'Return'});
+          await call('shared', 'press_key', {pid: chrome.pid, key: 'cmd+l'}, seed); await sleep(500);
+          await call('shared', 'type_text', {pid: chrome.pid, text: `${URL_}${path}`}, seed); await sleep(500);
+          await call('shared', 'press_key', {pid: chrome.pid, key: 'Return'}, seed);
           report.seeded = Boolean(await page.newLoad(before, 8_000)) && (report.seeded ?? true);
           await sleep(600);
         }
@@ -421,7 +433,7 @@ async function session({label, cellList, out, only}) {
       await releaseClients();
       if (!chrome || chrome.exitCode !== null) { await launchChrome(); notes.push('launched'); }
       await ask({op: 'hover', x: 200, y: 600});
-      for (let i = 0; i < 2; i++) { await call('shared', 'press_key', {pid: chrome.pid, key: 'Escape'}); await sleep(250); }
+      await dismiss(chrome.pid);
       const prev = page.lastReady()?.load ?? null;
       page.send(`goto:${URL_}`);
       if (!(await page.newLoad(prev))) { notes.push('no reload: relaunch'); await launchChrome(); }
@@ -459,8 +471,8 @@ async function session({label, cellList, out, only}) {
           if (!browserObserved(sky0)) { row.problem = 'the first observation is not the browser window'; continue; }
           // The overlay opened through the engine, in the row's own mode.
           if (cell.kind === 'omnibox') {
-            const k = await call(desktop, 'press_key', {pid, key: 'cmd+l'}); row.steps.push({key: answerKey({...k, route: k.meta?.inputRoute})}); await sleep(800);
-            const t = await call(desktop, 'type_text', {pid, text: `${URL_}results-`}); row.steps.push({type: answerKey({...t, route: t.meta?.inputRoute})}); await sleep(800);
+            const k = await call(desktop, 'press_key', {pid, key: 'cmd+l'}, sky0); row.steps.push({key: answerKey({...k, route: k.meta?.inputRoute})}); await sleep(800);
+            const t = await call(desktop, 'type_text', {pid, text: `${URL_}results-`}, sky0); row.steps.push({type: answerKey({...t, route: t.meta?.inputRoute})}); await sleep(800);
           } else if (cell.kind === 'permission') {
             const origin = await page.listen();
             const prev = page.lastReady()?.load ?? null;
@@ -540,7 +552,7 @@ async function session({label, cellList, out, only}) {
           const t0 = Date.now();
           row.clickAfterObsMs = t0 - tObs;
           const args = cell.how === 'click' ? {pid, ...toPixels(sky, pick.point)} : {pid, element: pick.token};
-          const r = await call(desktop, 'click', args);
+          const r = await call(desktop, 'click', args, sky);
           row.idleAfter = (await ask({op: 'idle'})).hid ?? null;
           const m = r.meta ?? {};
           row.answer = {ok: r.ok, errorName: r.errorName ?? null, message: r.message ?? null, note: r.note ?? null, route: m.inputRoute ?? null, engineMs: r.engineMs,

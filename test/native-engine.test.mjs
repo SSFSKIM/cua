@@ -42,7 +42,7 @@ const run = (args, env) => spawnSync(bin, args, {env: engineEnv(env), encoding: 
 test('ping answers the server API version, the source\'s engine version and, unbundled, the build "unbundled"', {skip}, async t => {
   const {wire} = await engine(t);
   assert.deepEqual(await wire.result('ping', {clientApiVersion: API_VERSION}),
-    {serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
+    {appOwnership: 1, nativeStop: 1, serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
   const refused = await wire.call('ping', {clientApiVersion: 'cua-engine-0'});
   assert.equal(refused.error.code, -10013);
   assert.equal(refused.error.errorName, 'incompatibleClientVersion');
@@ -158,7 +158,8 @@ test('an execute whose deadline has already passed on receipt is refused with th
 test('the input methods validate their arguments and resolve the app without posting anything', {skip}, async t => {
   const {wire} = await engine(t);
   const noSuch = {app: 'io.github.ssfskim.cua.engine-test.no-such-app'};
-  // The app is resolved and checked first (every app-scoped method), then malformed arguments are refused by name.
+  // A fabricated lineage now fails ownership admission before method validation. AppOwnershipTests exercises
+  // all element argument errors (including element plus coordinates) with a genuinely issued synthetic lineage.
   for (const [method, args, name, lineage] of [
     ['click', {app: 'com.apple.finder'}, 'invalidArguments'],
     ['click', {app: 'com.apple.finder', x: 1}, 'invalidArguments'],
@@ -174,14 +175,13 @@ test('the input methods validate their arguments and resolve the app without pos
     ['press_key', {app: 'com.apple.finder'}, 'invalidArguments'],
     ['press_key', {app: 'com.apple.finder', key: 'Ctrl'}, 'invalidKey'],  // the vendor's code has no such alias (F §6.4)
     ['type_text', {app: 'com.apple.finder'}, 'invalidArguments'],
-    ['set_value', {app: 'com.apple.finder', element: 't0'}, 'invalidArguments', 'Labc'],  // no value
+    ['set_value', {app: 'com.apple.finder', element: 't0'}, 'invalidArguments'],  // no value
     ['set_value', {app: 'com.apple.finder', value: 'v'}, 'invalidArguments'],  // no element
-    ['select_text', {app: 'com.apple.finder', element: 't0', text: 'a', selection_type: 'cursorAfter'}, 'invalidArguments', 'Labc'],
-    ['perform_secondary_action', {app: 'com.apple.finder', element: 't0'}, 'invalidArguments', 'Labc'],  // no action
+    ['select_text', {app: 'com.apple.finder', element: 't0', text: 'a', selection_type: 'cursorAfter'}, 'invalidArguments'],
+    ['perform_secondary_action', {app: 'com.apple.finder', element: 't0'}, 'invalidArguments'],  // no action
     ['scroll', {app: 'com.apple.finder', direction: 'sideways'}, 'invalidArguments'],
     ['scroll', {app: 'com.apple.finder', direction: 'up', pages: -1}, 'invalidScrollPages'],
     ['drag', {app: 'com.apple.finder', from_x: 1, from_y: 2, to_x: 3}, 'invalidArguments'],
-    ['click', {app: 'com.apple.finder', element: 't0', x: 1, y: 2}, 'invalidArguments', 'Labc'],
     ['click', {app: 'com.apple.finder', element: 't0'}, 'invalidArguments', ''],
   ]) {
     const answer = await wire.call('execute', {method, args, deadlineUnixMilliseconds: Date.now() + 120_000, ...(lineage === undefined ? {} : {lineage})});
@@ -273,6 +273,7 @@ test('list_apps lists running regular apps in the facade\'s row shape; resolve_a
   assert.equal(byId.bundleIdentifier, 'com.apple.finder');
   assert.equal(byId.isRunning, true);
   assert.equal(typeof byId.pid, 'number');
+  assert.match(byId.resolvedProcess, new RegExp(`^${byId.pid}:[0-9]+$`));
   assert.match(byId.appPath, /\/Finder\.app$/);
   assert.equal(typeof byId.displayName, 'string');
   assert.deepEqual((await wire.execute('resolve_app', {app: byId.displayName})).result, byId);

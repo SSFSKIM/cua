@@ -203,6 +203,7 @@ struct HeldEvents<Event> {
         throw EngineError(rpc: .deadlineExceeded, "The request deadline cannot accommodate this gesture.")
       }
       guard destination() == .original, !admission.stopping else { throw heldUnavailable("The engine or original input target stopped.") }
+      try NativeStop.check()
     }
     var skipped = false
     var unconfirmed = false
@@ -229,6 +230,7 @@ struct HeldEvents<Event> {
         if let flags { post(flags) }
         defer { if let restore, flags != nil { release(restore()) } }
         if flags != nil { try wait(until: now() + preparation, reserving: hold) }
+        try NativeStop.check()
         post(down)
         defer { release(up) }
         let end = now() + hold

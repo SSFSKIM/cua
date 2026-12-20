@@ -79,3 +79,20 @@ test('an index that is not an integer is refused as the vendor\'s client refuses
   observations.observe(APP, skyshot([win(), button('t1', 'OK')]), {disableDiff: true});
   for (const index of ['1', 1.5, null, Number.NaN]) assert.throws(() => observations.element(APP, index), {name: 'TypeError', message: 'elementIndex must be an integer'});
 });
+
+test('stop retires pending handoff, revision and indexes even if the engine keeps its lineage and tokens', () => {
+  const observations = createObservations();
+  const tree = [win(), button('t1', 'OK')];
+  const {handoffReceipt} = observations.read(APP, {...skyshot(tree), handoff: true});
+  assert.ok(handoffReceipt);
+  observations.invalidate(APP);
+  assert.equal(observations.received(APP, handoffReceipt), false);
+  assert.throws(() => observations.ready(APP), {errorName: 'observationRequired'});
+  assert.throws(() => observations.element(APP, 1), {errorName: 'elementNoLongerValid'});
+  assert.equal(observations.lineage(APP), undefined);
+  assert.deepEqual(observations.floors(), {[APP]: 2});
+  observations.observe(APP, skyshot(tree, {revision: 2}));
+  observations.ready(APP);
+  assert.throws(() => observations.element(APP, 1), {errorName: 'elementNoLongerValid'});
+  assert.deepEqual(observations.element(APP, 3), {token: 't1', lineage: 'L1'});
+});

@@ -150,7 +150,7 @@ struct EnablementAccess: @unchecked Sendable {
         _ = AXUIElementCopyMultipleAttributeValues(application, names, AXCopyMultipleAttributeOptions(rawValue: 0), &values)
       },
       read: { bool(attribute(application, $0)) },
-      write: { gatedWrite(application, $0, ($1 ? kCFBooleanTrue : kCFBooleanFalse)!) },
+      write: { gatedWrite(application, $0, ($1 ? kCFBooleanTrue : kCFBooleanFalse)!, restoringEnablement: !$1) },
       current: {
         NSRunningApplication(processIdentifier: pid).map { !$0.isTerminated && processGeneration(launchDate: $0.launchDate, pid: pid) == launched } ?? false
       })
@@ -180,6 +180,7 @@ enum EnablementPrior: Equatable {
 private final class EnabledProcess: @unchecked Sendable {
   let io = NSLock()
   let access: EnablementAccess
+  let pid: pid_t
   /// The attribute the process lists (`enablementAttribute`), once its names could be read; `.some(nil)`: neither.
   var listed: String??
   /// The attribute the engine set after reading it false, which it releases and, until then, neither reads nor writes
@@ -198,7 +199,8 @@ private final class EnabledProcess: @unchecked Sendable {
   /// is filed under, nil without a record or when it could not be read.
   let start: Int64?
 
-  init(access: EnablementAccess, generationKnown: Bool, start: Int64? = nil) {
+  init(pid: pid_t, access: EnablementAccess, generationKnown: Bool, start: Int64? = nil) {
+    self.pid = pid
     self.access = access
     self.generationKnown = generationKnown
     self.start = start
@@ -231,6 +233,34 @@ final class WebAccessibility: @unchecked Sendable {
   /// Per process, the token of the grace release armed at its last activity (#292); absent when none is armed. Every
   /// observation and input replaces it, so only the newest armed timer may release.
   private var pendingRelease: [String: Int] = [:]
+  private var reserved = Set<pid_t>()
+
+  // Pin before the first settle/read, including for helper processes. A release
+  // past its last token check must finish before we observe; one still pending
+  // sees the new observer and cannot reset midway through a long action.
+  func beginUse(_ process: AppProcess, connection: Int) {
+    let entries = lock.withLock {
+      reserved.insert(process.pid)
+      return processes.compactMap { key, entry -> EnabledProcess? in
+        guard entry.pid == process.pid, entry.start == nil || entry.start == process.start else { return nil }
+        observers[key, default: []].insert(connection)
+        pendingRelease[key] = nil
+        return entry
+      }
+    }
+    for entry in entries { entry.io.withLock {} }
+  }
+
+  func endUse(_ process: AppProcess) {
+    let timers = lock.withLock {
+      reserved.remove(process.pid)
+      return processes.compactMap { key, entry -> (String, Int?)? in
+        guard !stopping, entry.pid == process.pid, entry.start == nil || entry.start == process.start else { return nil }
+        return (key, armLocked(key))
+      }
+    }
+    for (key, token) in timers { scheduleLapse(key, token) }
+  }
   private var releaseTokens = 0
   /// Set, under `lock`, once the engine stops (`releaseAll`): from then on no enablement is written and no activity is
   /// recorded, so a request still running on a connection's thread cannot re-enable a process after the stop's reset.
@@ -394,7 +424,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// `appRoleRead` and `enable`.
   func observeEnablement(eligible: Bool, pid: pid_t, launched: Date?, connection: Int, access: @autoclosure () -> EnablementAccess,
                          timings: inout Timings) -> (set: String?, prior: EnablementPrior?)? {
-    guard eligible else { return nil }
+    guard eligible, NativeStop.current?.requested != true else { return nil }
     let access = access()
     timings.time("appRoleRead") { access.readRole() }
     let enabling = timings.time("enable") { enableReporting(pid: pid, launched: launched, connection: connection, access: access) }
@@ -430,7 +460,7 @@ final class WebAccessibility: @unchecked Sendable {
       lock.unlock()
       return (nil, nil, nil)
     }
-    let entry = processes[key] ?? EnabledProcess(access: access, generationKnown: launched != nil, start: record?.startTime(pid))
+    let entry = processes[key] ?? EnabledProcess(pid: pid, access: access, generationKnown: launched != nil, start: record?.startTime(pid))
     processes[key] = entry
     observers[key, default: []].insert(connection)
     let token = armLocked(key)
@@ -472,7 +502,19 @@ final class WebAccessibility: @unchecked Sendable {
         return (nil, prior, nil)
       }
     }
+    AppRequest.current?.willMutate(pid)
+    if NativeStop.current?.requested == true {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
+    }
     let written = entry.access.write(name, true)
+    // A refused leaf returns cannotComplete too, but no call went out.
+    // Don't arm a reset or roll back a write we never submitted.
+    if AppRequest.current?.veto != nil {
+      if let recorded { record?.remove(pid: recorded.pid, start: recorded.start) }
+      return (nil, prior, nil)
+    }
+    AppRequest.current?.note("enablement", pid: pid)
     let writtenAt = now()
     lock.lock()
     freshSinceByProcess[key] = writtenAt
@@ -501,6 +543,7 @@ final class WebAccessibility: @unchecked Sendable {
         lock.lock()
         writtenBack.remove(key)
         lock.unlock()
+        NativeStop.current?.cleanup.uncertain()
         releaseFailed("enablement write uncertain and its rollback failed: \(name) on pid \(pid); kept owned for a later release")
       }
       return (nil, prior, written)
@@ -563,7 +606,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// no grace is armed for it (a release that failed: retried now); otherwise its armed grace, timed from its last
   /// activity, releases it. Answers how many processes no connection observes now.
   @discardableResult
-  func release(connection: Int, immediately: Bool = false) -> Int {
+  func release(connection: Int, immediately: Bool = false, cleanup: NativeCleanup? = nil) -> Int {
     lock.lock()
     var emptied: [(String, EnabledProcess)] = []
     var now: [(String, EnabledProcess)] = []
@@ -578,7 +621,7 @@ final class WebAccessibility: @unchecked Sendable {
       }
     }
     lock.unlock()
-    for (key, entry) in now { releaseIfUnobserved(key, entry, .unobserved) }
+    for (key, entry) in now { releaseIfUnobserved(key, entry, .unobserved, cleanup: cleanup) }
     return emptied.count
   }
 
@@ -634,7 +677,7 @@ final class WebAccessibility: @unchecked Sendable {
   /// attribute may read true after a write-back (AppKit's readback). Its cause is re-checked under the entry's lock: a
   /// grace's release and the stop's are made whether or not a connection observes the process, which is then kept, not
   /// retired.
-  private func releaseIfUnobserved(_ key: String, _ entry: EnabledProcess, _ cause: ReleaseCause) {
+  private func releaseIfUnobserved(_ key: String, _ entry: EnabledProcess, _ cause: ReleaseCause, cleanup: NativeCleanup? = nil) {
     entry.io.lock()
     defer { entry.io.unlock() }
     switch cause {
@@ -642,7 +685,7 @@ final class WebAccessibility: @unchecked Sendable {
       guard unobserved(key) else { return }
     case .grace(let token):
       lock.lock()
-      let current = pendingRelease[key] == token && !stopping
+      let current = pendingRelease[key] == token && !stopping && !reserved.contains(entry.pid)
       if current { pendingRelease[key] = nil }
       lock.unlock()
       guard current else { return }
@@ -659,6 +702,7 @@ final class WebAccessibility: @unchecked Sendable {
         entry.on = false
         reset = true
       } else {
+        cleanup?.uncertain()
         releaseFailed("enablement release failed: \(owned) on pid \(key.prefix { $0 != "@" }); kept for a later close or shutdown")
       }
       // Written back, or the process ended: its record entry goes (#293). A failed reset keeps it with the ownership.

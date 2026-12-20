@@ -682,7 +682,7 @@ test('#212: userIntervened after substitution names what may have taken effect f
 });
 
 // The whole sentence for every combination of the record (present or not), the account (none, either phase, with steps
-// or none) and a password field (#414), on both of the vendor's sentences. Without the record the account is the
+// or none) and a password field (#414), for each intervention (#723 included). Without the record the account is the
 // engine's report beside the plain "entry could not be ruled out": a phase never reads as proof that nothing went in
 // (an older engine reports a refusal before the action without the record), and nothing says entry was under way. The
 // instruction is then the user's check, never an observation (ruling 1247, d); the password warning comes only with a
@@ -691,7 +691,13 @@ test('#212 beside #602: userIntervened\'s whole sentence for each record, accoun
   const open = 'cua: type_text with secret "WORK_PASSWORD" failed (userIntervened) after the secret was read: ';
   const close = 'The runtime\'s error is withheld because it can contain the secret [secret_input_failed]';
   const passwordWarning = 'The password field may have stopped being one while the secret was typed, and may now show it: do not capture the screen or read the app\'s accessibility state; put it right with setValue. ';
+  const gap = "Computer Use server error -10016: Input monitoring was interrupted for '/Applications/Synthetic.app'. Re-query the latest state with `get_app_state` before sending more actions.";
   const instructions = {
+    [gap]: {
+      unentered: 'input monitoring was interrupted for the app; re-query its state (getAXState) before sending more actions',
+      entered: 'input monitoring was interrupted for the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
+      password: 'input monitoring was interrupted for the app; ask the user to hide or clear the password field, before any setValue',
+    },
     [CHANGED]: {
       unentered: 'the user changed the app; re-query its state (getAXState) before sending more actions',
       entered: 'the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
@@ -728,13 +734,13 @@ test('#212 beside #602: userIntervened\'s whole sentence for each record, accoun
           const error = await rejection(harness({answer: failing('userIntervened', meta, message)}).service.handleRpc(typeText(REF('WORK_PASSWORD'))));
           const state = recorded ? 'unentered' : password ? 'password' : 'entered';
           const expected = `${open}${instruction[state]}; ${recorded ? unentered : entered}. ${!recorded && password ? passwordWarning : ''}${close}`;
-          assert.equal(error.message, expected, `${message === CHANGED ? 'changed' : 'still'}, ${label}, ${recorded ? 'the record' : 'no record'}${password ? ', a password field' : ''}`);
+          assert.equal(error.message, expected, `${message === CHANGED ? 'changed' : message === STILL ? 'still' : 'coverage lost'}, ${label}, ${recorded ? 'the record' : 'no record'}${password ? ', a password field' : ''}`);
           sentences.push(error.message);
         }
       }
     }
   }
-  assert.equal(new Set(sentences).size, 30, 'the record makes the field irrelevant; every other combination reads differently');
+  assert.equal(new Set(sentences).size, 45, 'the record makes the field irrelevant; every other combination reads differently');
   for (const sentence of sentences.filter(sentence => !sentence.includes('nothing was entered'))) {
     assert.doesNotMatch(sentence, /being entered|was entering|wait 5 seconds|retry|getAXState|re-query|screenshot/i, sentence);
   }

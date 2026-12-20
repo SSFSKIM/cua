@@ -12,6 +12,39 @@
 // in place of the text when it gives one (a plain observation past its cap), still returning the whole text.
 import {image, screenshot_bytes, text} from './display.mjs';
 
+// #721: use separate verbs all the way to the engine. An older layer may discard
+// unfamiliar options on click or pressKey. Don't let serialization drop one here.
+function gestureOptions(options, click) {
+  const allowed = click ? ['key', 'durationMs', 'mouseButton'] : ['durationMs'];
+  if (!options || typeof options !== 'object' || Array.isArray(options) || Reflect.ownKeys(options).some(k => !allowed.includes(k))) {
+    throw new Error(`Expected options with only ${allowed.join(', ')}`);
+  }
+  const {key, durationMs, mouseButton} = options;
+  const fields = {};
+  if (click && key !== undefined) {
+    if (typeof key !== 'string') throw new Error('key must be a modifier string');
+    fields.key = key;
+  }
+  if (durationMs !== undefined) {
+    if (!Number.isInteger(durationMs)) throw new Error('durationMs must be an integer');
+    fields.duration_ms = durationMs;
+  }
+  if (click && mouseButton !== undefined) {
+    if (typeof mouseButton !== 'string' && !Number.isInteger(mouseButton)) throw new Error('Invalid mouseButton');
+    fields.mouse_button = mouseButton;
+  }
+  return fields;
+}
+
+// A duration from another API is still intent to hold; never silently send an ordinary tap.
+function hasHoldOption(options) {
+  return options?.durationMs !== undefined || options?.duration_ms !== undefined || options?.duration !== undefined;
+}
+
+function clickTarget(target) {
+  return Array.isArray(target) ? {x: target[0], y: target[1]} : {element_index: target};
+}
+
 export function bind_mac_app(sky, app) {
   return {
     async getAXState(options) {
@@ -40,23 +73,33 @@ export function bind_mac_app(sky, app) {
       return sky.paste({app, text: value, format});
     },
     click(target, options) {
-      const request = {app};
-      if (Array.isArray(target)) {
-        request.x = target[0];
-        request.y = target[1];
-      } else {
-        request.element_index = target;
+      if (options?.key !== undefined || hasHoldOption(options)) {
+        throw new Error('Use modifiedClick for a modifier or a duration');
       }
+      const request = {app, ...clickTarget(target)};
       if ((options == null ? undefined : options.mouseButton) !== undefined) request.mouse_button = options.mouseButton;
       if ((options == null ? undefined : options.clickCount) !== undefined) request.click_count = options.clickCount;
       return sky.click(request);
+    },
+    async modifiedClick(target, options) {
+      if (Array.isArray(target) ? target.length !== 2 || !Number.isFinite(target[0]) || !Number.isFinite(target[1]) : !Number.isSafeInteger(target)) {
+        throw new Error('modifiedClick requires an element ID or [x, y]');
+      }
+      return sky.modified_click({app, ...clickTarget(target), ...gestureOptions(options, true)});
     },
     drag(from, to) {
       const [fromX, fromY] = from;
       const [toX, toY] = to;
       return sky.drag({app, from_x: fromX, from_y: fromY, to_x: toX, to_y: toY});
     },
-    pressKey: key => sky.press_key({app, key}),
+    pressKey(key, options = undefined) {
+      if (hasHoldOption(options)) throw new Error('Use holdKey for a duration');
+      return sky.press_key({app, key});
+    },
+    async holdKey(key, options) {
+      if (typeof key !== 'string') throw new Error('holdKey requires a key string');
+      return sky.held_press_key({app, key, ...gestureOptions(options, false)});
+    },
     scroll(target, direction, pages) {
       if (typeof pages == 'object') throw new Error('macOS scroll accepts pages, not pixels.');
       const request = {app, direction};

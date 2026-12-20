@@ -79,6 +79,7 @@ final class Server: @unchecked Sendable {
     engine.webAccessibility.restoreRecorded()
     bindSocket()
     engine.server = self
+    Lifecycle.drainInput = engine.inputAdmission.stopAndDrain
     Lifecycle.beforeSignalExit = { [engine] in engine.webAccessibility.releaseAll() }  // SIGTERM's stop releases too (#292)
     Lifecycle.started(socket: paths.socket)
     let thread = Thread { [self] in acceptLoop() }
@@ -273,6 +274,7 @@ final class Server: @unchecked Sendable {
 
   /// After an accepted shutdown (the listener already closed): the socket removed, then exit, which releases the lock.
   func stopAndExit() -> Never {
+    engine.inputAdmission.stopAndDrain()
     lock.lock()
     let connections = Array(open.values)
     lock.unlock()

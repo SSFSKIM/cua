@@ -56,6 +56,7 @@
 // writer confirms this pipe to the supervisor only on a positive answer, independent of the best-effort hook. Nothing is
 // connected or launched for it, and a connect or request of the ended task still pending never reaches the engine
 // (the client's generation).
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {nativeRuntime, nativeWriter} from './native-call.mjs';
@@ -373,31 +374,44 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       ...(typeof answer.variant === 'string' ? {variant: answer.variant.slice(0, 64)} : {})};
   }
 
-  async function attempt(budgetMs, want, born) {
+  // The worker runs one cell at a time. A new cell can inherit a launch still pending
+  // after discovery timed out, but not the old cell's authority. Bind only startup
+  // steps to the latest live waiter; each request resumes in its own original context.
+  function startupOrigin(born) {
+    runtime?.current(); // A stale or revoked caller must not replace a live waiter.
+    return AsyncLocalStorage.bind(step => {
+      if (born !== epoch) throw new Released();
+      runtime?.current();
+      return step();
+    });
+  }
+
+  async function attempt(budgetMs, want, startup) {
     const deadline = Date.now() + budgetMs;
     let last;
     for (;;) {
-      releasedSince(born);
       const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new NotYet(last);
-      const opening = runtime ? runtime.connect(socketPath) : nodeRepl.nativePipe.createConnection(socketPath);
+      const opening = startup.run(() => {
+        if (remaining <= 0) throw new NotYet(last);
+        return runtime ? runtime.connect(socketPath) : nodeRepl.nativePipe.createConnection(socketPath);
+      });
       let pipe = null;
       try { pipe = await within(opening, remaining, 'cua engine connection timed out'); } catch (error) {
         opening.then(late => late.end(), () => {});
         last = error;
       }
-      if (pipe && born !== epoch) pipe.end();  // released while it opened
+      if (pipe && startup.born !== epoch) pipe.end();  // released while it opened
       else if (pipe) {
         const candidate = new Connection(pipe);
         try {
-          releasedSince(born);
-          const answer = await candidate.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS);
+          const answer = await startup.run(() => candidate.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS));
           const checked = check(answer, want);
-          releasedSince(born);  // a ping answered after release: the socket closes, nothing is published
-          connection = candidate;
-          identity = checked;
-          if (cursor) sendCursor(candidate, cursor);
-          return checked;
+          return startup.run(() => {
+            connection = candidate;
+            identity = checked;
+            if (cursor) sendCursor(candidate, cursor);
+            return checked;
+          });
         } catch (error) {
           candidate.close();
           if (error instanceof SkyComputerUseError && error.errorName === 'incompatibleClientVersion') throw refusedClient(error);
@@ -410,7 +424,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     }
   }
 
-  async function establish(born) {
+  async function establish(startup) {
     if (typeof nodeRepl?.nativePipe?.createConnection !== 'function') {
       throw new SkyComputerUseTransportError('cua engine native pipe is unavailable: the trusted nodeRepl has no nativePipe');
     }
@@ -418,17 +432,18 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     try { want = typeof expected === 'function' ? expected() : expected; } catch (error) { throw new SkyComputerUseTransportError(error.message, {cause: error}); }
     if (belowMinimum(want.engineVersion, minimumVersion))
       throw new Mismatch(`cua engine too old: ${appPath} is version ${want.engineVersion}, older than ${minimumVersion}, the oldest this cua drives; nothing was launched. Approve a newer build with cua engine approve (the owner at the console) if one is pending, else build one with cua install --engine, then cua engine approve`);
-    try { return await attempt(firstConnectMs, want, born); } catch (error) { if (!(error instanceof NotYet)) throw error; }
-    return launch(want, born);
+    try { return await attempt(firstConnectMs, want, startup); } catch (error) { if (!(error instanceof NotYet)) throw error; }
+    return launch(want, startup);
   }
 
   // Launches the bundle through the relay and connects to what answers, as `want` must.
-  async function launch(want, born) {
-    releasedSince(born);
-    try { await nodeRepl.launchServices.openApplication({applicationPath: appPath}); } catch (cause) {
-      throw new SkyComputerUseTransportError(`cua engine launch request failed for ${appPath}: ${String(cause?.message ?? cause).slice(0, 300)}`, {cause});
-    }
-    try { return await attempt(launchWaitMs, want, born); } catch (error) {
+  async function launch(want, startup) {
+    await startup.run(async () => {
+      try { await nodeRepl.launchServices.openApplication({applicationPath: appPath}); } catch (cause) {
+        throw new SkyComputerUseTransportError(`cua engine launch request failed for ${appPath}: ${String(cause?.message ?? cause).slice(0, 300)}`, {cause});
+      }
+    });
+    try { return await attempt(launchWaitMs, want, startup); } catch (error) {
       if (!(error instanceof NotYet)) throw error;
       throw new SkyComputerUseTransportError(`cua engine did not start: nothing answered at ${socketPath} within ${launchWaitMs} ms of launching ${appPath}. The engine logs why it stopped (a peerPolicy in ~/.config/cua/engine.json it does not have, a lock or socket another engine holds) to the unified log: ${UNIFIED_LOG}`, {cause: error.cause});
     }
@@ -451,11 +466,12 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
   function connect({suspend = true} = {}) {
     if (connection && !connection.closed) return Promise.resolve(identity);
     const wait = () => {
+      const run = startupOrigin(epoch);
       if (connecting?.born !== epoch) {
-        const born = epoch;
-        const pending = {born, promise: establish(born).finally(() => { if (connecting === pending) connecting = null; })};
+        const pending = {born: epoch, run};
+        pending.promise = establish(pending).finally(() => { if (connecting === pending) connecting = null; });
         connecting = pending;
-      }
+      } else connecting.run = run;
       return connecting.promise;
     };
     return suspend ? suspended(wait) : wait();
@@ -511,7 +527,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     releasedSince(born);
     await within(target.peerClosed, shutdownWaitMs, 'cua engine did not close after shutdown; its permission relaunch is still pending');
     if (connection === target) connection = null;
-    await launch(identity, born);
+    await launch(identity, {born, run: startupOrigin(born)});
   }
 
   // One request at a time, in call order, a permission relaunch included: -> {result, engineMs}, engineMs the round trip

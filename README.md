@@ -475,8 +475,9 @@ For example, during a held key the engine attempts to release it early and withh
 already in progress can finish. Events already sent can still arrive. This does not undo edits, end the task,
 interrupt another call, or stop browser work. Running JavaScript can keep computing and retain its bindings;
 `timeout_ms` bounds it and `js_reset` waits behind it. Observe the affected app again in a new call before input,
-without inspecting a possibly exposed secret. A failed clipboard restore can follow a successful paste; never
-repeat the paste just because cleanup failed.
+without inspecting a possibly exposed secret. If the engine cannot save every advertised clipboard format,
+it refuses to replace the clipboard. A failed restore can follow a successful paste; never repeat the paste
+just because cleanup failed.
 
 A client can opt in at MCP initialization with `capabilities.experimental["cua/nativeStop"]: true`.
 `notifications/cua/nativeStop` reports the original `requestId`, `state` and a separate `jsSettled` flag.

@@ -12,6 +12,8 @@ import {SEATBELT_EXEC} from '../../src/sandbox/seatbelt.mjs';
 import {startHost, texts} from '../../test/repl-host/supervisor-harness.mjs';
 import {imageSize} from '../accept/chrome-cells.mjs';
 import {isComputerUseApproval} from '../accept/lib.mjs';
+import {guardReading, guardCause, overlaps} from '../hosted-sittings/alert-guard.mjs';
+import {defaultGuardIo} from '../hosted-sittings/guard-device.mjs';
 import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
 import {engineFor, sleep, stage, stopEngine, waitFor} from './focus-space-stage.mjs';
 
@@ -121,9 +123,24 @@ async function exercise(host, report, log) {
     checkFront(row, ready.pid);
     return row;
   };
-  const start = await checkpoint();
+  const guard = defaultGuardIo();
+  report.placement = [];
+  function checkPlacement(name) {
+    const {windows} = guard.screen();
+    const bounds = guardReading(windows, [{scene: 'held', pid: ready.pid, number: ready.window}]);
+    const cause = guardCause(bounds, {front: guard.frontmost()?.bundleId});
+    assert(!cause, cause?.detail);
+    const at = windows.findIndex(w => w.number === ready.window && w.ownerPid === ready.pid);
+    assert(at >= 0 && windows[at].bounds, 'the receiver is not visible');
+    const frame = windows[at].bounds;
+    // No titles or other app identities. Distinguish a covered fixture from a mismatched target.
+    const above = windows.slice(0, at).filter(w => overlaps(w.bounds, frame))
+      .map(w => ({layer: w.layer, bounds: w.bounds, own: w.ownerPid === ready.pid}));
+    report.placement.push({name, frame, above});
+  }
   const refused = [];
   async function cell(name, code, refusal = null) {
+    checkPlacement(name);
     const extra = {'x-codex-turn-metadata': {...TASK, thread_id: TASK.session_id, call_id: name}};
     const result = await host.js(code, {extra});
     const meta = result._meta ?? {}, text = texts(result);
@@ -147,6 +164,11 @@ async function exercise(host, report, log) {
     return text.at(-1);
   }
   await cell('bind', `const app = await cua.getApp(${JSON.stringify(BUNDLE)}, {emit: false});`);
+  // Prime AppKit's first responder path with an ordinary press, separately from the measured pair.
+  // The first unprimed key reached application dispatch for 295 ms but its view for only 275 ms.
+  await cell('ordinary-warmup', "await app.pressKey('s');");
+  await waitFor(() => readLog(log).some(e => e.event === 'received' && e.kind === 'keyUp' && e.code === 1), 'warmup did not reach the receiver');
+  const start = await checkpoint();
   async function observe(name) {
     const answer = await cell(name, `{
       const {state, screenshot} = await app.getAXStateAndScreenshot({disableDiffing: true, emit: false});

@@ -57,7 +57,7 @@ final class Pad: NSView {
   let name: String
   init(_ name: String, _ x: CGFloat) {
     self.name = name
-    super.init(frame: NSRect(x: x, y: 60, width: 160, height: 120))
+    super.init(frame: NSRect(x: x, y: 40, width: 120, height: 100))
   }
   required init?(coder: NSCoder) { fatalError() }
   override var acceptsFirstResponder: Bool { name == "ElementPad" }
@@ -81,14 +81,17 @@ final class Pad: NSView {
 
 let app = Receiver.shared
 app.setActivationPolicy(.regular)
-let size = NSSize(width: 460, height: 240)
+let size = NSSize(width: 300, height: 180)
 let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: size.width, height: size.height),
                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
 window.title = "HeldInput"
+// Launch in the upper left of the hosted screen, away from capture alerts and the Dock.
+// Only place this fixture, once, before it appears. Never move an obstruction.
+window.setFrameTopLeftPoint(NSPoint(x: 24, y: (NSScreen.screens.first?.frame.maxY ?? 0) - 56))
 let content = NSView(frame: NSRect(origin: .zero, size: size))
 window.contentView = content
-let element = Pad("ElementPad", 40)
-let point = Pad("PointPad", 260)
+let element = Pad("ElementPad", 20)
+let point = Pad("PointPad", 160)
 content.addSubview(element)
 content.addSubview(point)
 window.initialFirstResponder = element
@@ -111,7 +114,7 @@ let swapPad = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
 swapPad.setEventHandler {
   MainActor.assumeIsolated {
     point.removeFromSuperview()
-    content.addSubview(Pad("ReplacementPad", 260))
+    content.addSubview(Pad("ReplacementPad", 160))
     window.displayIfNeeded()
     log("swapped")
   }

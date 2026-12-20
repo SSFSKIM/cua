@@ -13,6 +13,8 @@ import {startKernelChild} from '../../src/repl-host/kernel-child.mjs';
 import {createSupervisor, TRUSTED_WORKER} from '../../src/repl-host/supervisor.mjs';
 import {sandboxState} from '../../src/runtime/sandbox.mjs';
 import {createEngineClient} from '../../src/services/engine/client.mjs';
+import {createService} from '../../src/services/engine/service.mjs';
+import {createSkyService} from '../../src/services/sky.mjs';
 import {fakeUpstream, harness, structured, textOf} from '../fixtures/mcp-harness.mjs';
 import {EngineFailure, frame, nativePipe, NO_REPLY, startFakeEngine} from '../helpers/fake-engine.mjs';
 import {kernelNode} from './kernel-harness.mjs';
@@ -108,7 +110,7 @@ test('close during a launch reaches the host before held work, and the controlle
   assert.equal((await closed).completion, 'ended');
 });
 
-test('controller EOF severs an outstanding hold before quiescence and refuses a queued second gesture', own, async t => {
+test('controller EOF severs an outstanding hold before quiescence and refuses later gestures', own, async t => {
   const down = Promise.withResolvers();
   const gone = Promise.withResolvers();
   const {client, server, engine, js} = await setup(t, (_, {socket}) => {
@@ -116,8 +118,8 @@ test('controller EOF severs an outstanding hold before quiescence and refuses a 
     down.resolve();
     return NO_REPLY;
   });
-  // Both engine calls queue before EOF. The second would reconnect when the first loses its answer.
-  const result = js(`await Promise.allSettled([nodeRepl.rpc('engine', 'held_press_key'), nodeRepl.rpc('engine', 'modified_click')]); nodeRepl.write('drained')`);
+  // The second call tries to reconnect after the first lost its answer, but the controller is already gone.
+  const result = js(`try { ${rpc('held_press_key')} } catch {} try { ${rpc('modified_click')} } catch {} nodeRepl.write('drained')`);
   await down.promise;
   client.eof();
   const closed = await server.closed;
@@ -231,4 +233,124 @@ test('an unsupervised native pipe cannot carry enhanced operations', async t => 
   await client.execute('click', {});
   assert.deepEqual(engine.executes().map(r => r.method), ['click']);
   client.close();
+});
+
+test('a caught error with unconfirmed cleanup is not a release acknowledgement', own, async t => {
+  const {client, js} = await setup(t, () => {
+    throw new EngineFailure(-10005, 'original process gone', 'heldInputUnavailable', {meta: {heldCleanupUnconfirmed: true}});
+  });
+  const result = await js(`try { ${rpc('held_press_key')} } catch (e) { nodeRepl.write(e.message) }`);
+  assert.equal(result.result.isError, false);
+  assert.match(textOf(result), /original process gone/);
+  assert.equal(structured(await client.call('end_task').response).code, 'completion_failed');
+});
+
+const busy = {name: 'SkyComputerUseError', errorName: 'inputBusy', meta: {beforeInput: true}};
+
+test('overlapping input never queues behind a held key or reconnects after its lost reply', async t => {
+  const path = join(scratch(t), 'engine.sock');
+  const engine = await startFakeEngine(t, path, {identity, handlers: {
+    execute: ({method}, {socket}) => {
+      if (method === 'held_press_key') { socket.destroy(); return NO_REPLY; }
+      return {};
+    },
+  }});
+  const client = createEngineClient({nodeRepl: {nativePipe: nativePipe(), withSuspendedTimeout: fn => fn()},
+    appPath: '/fixture.app', socketPath: path, expected: identity});
+  t.after(() => client.close());
+  const execute = method => client.execute(method, {});
+  const lost = assert.rejects(execute('held_press_key'), /closed/);
+  await Promise.all([lost, assert.rejects(execute('press_key'), busy), assert.rejects(execute('modified_click'), busy)]);
+  assert.deepEqual(engine.received.map(r => r.method), ['ping', 'execute']);
+  // Only new work may reconnect. Two ordinary calls still run in order, never the competing hold.
+  await Promise.all([execute('click'), execute('press_key'), assert.rejects(execute('modified_click'), busy)]);
+  await execute('modified_click');
+  assert.deepEqual(engine.executes().map(r => r.method), ['held_press_key', 'click', 'press_key', 'modified_click']);
+});
+
+for (const [stage, first, second] of [
+  ['resolution', 'held_press_key', 'press_key'],
+  ['approval', 'press_key', 'held_press_key'],
+]) test(`an input waiting for ${stage} excludes a conflicting call before it can start policy`, async t => {
+  const reached = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const wait = async phase => { if (phase === stage) { reached.resolve(); await resume.promise; } };
+  const approvals = [];
+  const meta = {};
+  const path = join(scratch(t), 'engine.sock');
+  const engine = await startFakeEngine(t, path, {identity, handlers: {
+    async execute({method, args: {app}}) {
+      if (method !== 'resolve_app') return {};
+      await wait('resolution');
+      return {appPath: app, displayName: app, bundleIdentifier: 'fixture.app'};
+    },
+  }});
+  const nodeRepl = {
+    nativePipe: nativePipe(), withSuspendedTimeout: fn => fn(),
+    setResponseMeta(fields) { Object.assign(meta, fields); },
+    async createElicitation({meta}) { approvals.push(meta.tool_name); await wait('approval'); return {action: 'accept'}; },
+  };
+  const client = createEngineClient({nodeRepl, appPath: '/fixture.app', socketPath: path, expected: identity});
+  t.after(() => client.close());
+  const service = createService({nodeRepl, client});
+  const send = (method, app) => service.handleRpc({type: 'execute', method, args: [{app, key: 'Return',
+    ...(method === 'held_press_key' ? {duration_ms: 300} : {})}]});
+  const pending = send(first, '/One.app');
+  await reached.promise;
+  const conflict = assert.rejects(send(second, '/Two.app'), busy);
+  // An already refused call cannot be retried when the first one completes.
+  resume.resolve();
+  await Promise.all([pending, conflict]);
+  assert.equal(meta['cua/beforeInput'], true);
+  assert.deepEqual(approvals, [first]);
+  assert.deepEqual(engine.executes().map(r => [r.method, r.args.app]), [['resolve_app', '/One.app'], [first, '/One.app']]);
+  await send(second, '/Two.app');
+  assert.deepEqual(approvals, [first, second]);
+});
+
+test('a competing reference is refused before reading it, with no stale approval or entry warning', async () => {
+  const meta = {'cua/approval': {action: 'accept'}};
+  const down = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const calls = [];
+  let reads = 0;
+  const sky = createSkyService({platform: 'darwin', cuaEngine: true, setResponseMeta: fields => Object.assign(meta, fields),
+    secrets: {async read() { reads++; return 'synthetic-marker'; }},
+    loadVendor: async () => ({async handleRpc({method}) {
+      calls.push(method);
+      if (method === 'held_press_key') { down.resolve(); await resume.promise; }
+    }}),
+  });
+  const first = sky.handleRpc({type: 'execute', method: 'held_press_key', args: [{app: 'One', key: 'a', duration_ms: 300}]});
+  await down.promise;
+  try {
+    const next = sky.handleRpc({type: 'execute', method: 'type_text', args: [{app: 'Two', text: '{{secret:TEST_LABEL}}'}]});
+    await assert.rejects(next, error => {
+      assert.equal(error.errorName, 'inputBusy');
+      assert.match(error.message, /nothing was entered/i);
+      assert.doesNotMatch(error.message, /synthetic-marker|TEST_LABEL|after the secret was read/);
+      return true;
+    });
+    assert.equal(reads, 0);
+    assert.equal(meta['cua/errorName'], 'inputBusy');
+    assert.equal(meta['cua/approval'], null);
+    assert.equal(meta['cua/beforeInput'], true);
+  } finally { resume.resolve(); await first; }
+  assert.deepEqual(calls, ['held_press_key']);
+});
+
+test('pending substitution cannot defer a write until after a competing gesture', async () => {
+  const reading = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const calls = [];
+  const sky = createSkyService({platform: 'darwin', cuaEngine: true, setResponseMeta: () => {},
+    secrets: {async read() { reading.resolve(); await resume.promise; return 'synthetic-marker'; }},
+    loadVendor: async () => ({async handleRpc({method}) { calls.push(method); }}),
+  });
+  const first = sky.handleRpc({type: 'execute', method: 'type_text', args: [{app: 'One', text: '{{secret:TEST_LABEL}}'}]});
+  await reading.promise;
+  const next = sky.handleRpc({type: 'execute', method: 'modified_click', args: [{app: 'Two', x: 1, y: 1, key: 'shift'}]});
+  resume.resolve();
+  await Promise.all([first, assert.rejects(next, busy)]);
+  assert.deepEqual(calls, ['type_text']);
 });

@@ -125,7 +125,7 @@
 //   write answers `valueUnconfirmed`, an input error with the meta, in place of elementNoLongerValid.
 // - A target gone after the action (#665): a clickUnconfirmed whose control left the page, or a valueUnconfirmed whose
 //   field was removed or replaced, says so in its sentence and as cua/targetGone ("removed" | "replaced").
-import {createEngineClient} from './client.mjs';
+import {createEngineClient, createInputAdmission} from './client.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
 import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
 import {createObservations} from './observations.mjs';
@@ -283,6 +283,9 @@ export function createService({nodeRepl, client = null}) {
   const observations = createObservations();
 
   const setMeta = meta => nodeRepl?.setResponseMeta?.(meta);
+  // Reserve before resolution or approval can defer a conflicting action. A busy call never reaches
+  // policy or the engine, so reset the previous call's metadata here rather than borrowing its app.
+  const admit = createInputAdmission(() => setMeta({...PER_CALL, ...toolSurface(null), 'cua/beforeInput': true}));
   const engine = () => {
     if (client) return client;
     const appPath = nodeRepl?.env?.CUA_ENGINE_APP;
@@ -440,9 +443,8 @@ export function createService({nodeRepl, client = null}) {
       case 'setup': return {target: 'mac', methods: [...METHODS]};
       case 'execute': {
         const method = request.method;
-        if (method === 'list_apps') return listApps();
-        if (!APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
-        return appScoped(method, request.args);
+        if (method !== 'list_apps' && !APP_SCOPED.has(method)) throw new Error(`Sky runtime method is not available: ${method}`);
+        return admit(method, () => method === 'list_apps' ? listApps() : appScoped(method, request.args));
       }
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }

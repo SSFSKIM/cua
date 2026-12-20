@@ -837,6 +837,13 @@ M4 on `feat/117-m4` (2026-10-22 to 2026-10-24; closed PR #211, head a8c3bc1c): i
 
 ## Decision Log
 
+- 2026-12-20 (#723): A disabled or invalid intervention tap breaks coverage even if it immediately recovers.
+  Order the break against each connection's per-app observation, not as a fictional user event: interrupt existing
+  inputs at their next check, refuse new ones on stale state, and clear only with a successful `get_app_state`
+  begun under uninterrupted restored coverage. Recheck the port and enabled state and replace a failed tap on drive.
+  A grant without a working tap is not the deliberate no-grant mode (which stays `off`). This does not change
+  #701's independent HID switch checks: disabling those repairs could leave an app in front while the person types.
+
 - Decision (2026-10-18, verification call at authoring): the spec gets an independent design review and, since the execution section has more than one milestone, the buildability review of the execution section in the same round, both re-run after the round's findings are folded until a round yields nothing worth changing; a `doperpowers:critique` debate runs on the design after M0 revises it from measurements and before M1a starts, because the input, settle and intervention choices are novel and the cost of being wrong is a milestone; every milestone's PR gets a `doperpowers:reviewer-high` whole-branch review; M5 is the acceptance sitting on the mini.
   Rationale: the siblings' council (#115) with the critique moved to where the design is measured rather than guessed.
   Date/Author: 2026-10-18, maws-3f.

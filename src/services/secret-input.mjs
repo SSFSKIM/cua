@@ -156,20 +156,24 @@ export const inputFailedUnentered = (what, label, kind) => new SecretInputError(
 // Never a count of what was entered, which would tell the secret's length.
 const INTERVENED = {
   stillInteracting: 'the user is still interacting with the app; wait 5 seconds and retry',
+  monitoringInterrupted: 'input monitoring was interrupted for the app; re-query its state (getAXState) before sending more actions',
   userChanged: 'the user changed the app; re-query its state (getAXState) before sending more actions',
 };
 const INTERVENED_ENTERED = {
   stillInteracting: 'the user is interacting with the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
+  monitoringInterrupted: 'input monitoring was interrupted for the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
   userChanged: 'the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
 };
 // A password field that may now show the secret: the one instruction is the user's (the review of f35a42b8..cbce12e2, P1).
 const INTERVENED_MAY_SHOW = {
   stillInteracting: 'the user is interacting with the app; ask the user to hide or clear the password field, before any setValue',
+  monitoringInterrupted: 'input monitoring was interrupted for the app; ask the user to hide or clear the password field, before any setValue',
   userChanged: 'the user changed the app; ask the user to hide or clear the password field, before any setValue',
 };
-// Which of the two a runtime's message is, read from the sentence's fixed opening only; null for anything else.
+// Classify by fixed wording only. A monitoring gap is not evidence the person acted (#723).
 export function interventionKind(message) {
   if (typeof message !== 'string') return null;
+  if (message.startsWith("Computer Use server error -10016: Input monitoring was interrupted for '")) return 'monitoringInterrupted';
   if (message.includes('The user is still interacting with \'')) return 'stillInteracting';
   if (message.includes('The user changed \'')) return 'userChanged';
   return null;

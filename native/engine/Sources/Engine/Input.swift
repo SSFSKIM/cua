@@ -762,6 +762,7 @@ func deliverAction(_ action: String, route: InputRoute = .action, tolerates: ((A
   var error = AXError.failure
   try NativeStop.check()
   meta.posting { error = perform(action); return true }
+  if let veto = AppRequest.current?.veto { throw veto }
   guard error == .success || tolerates?(error) == true else {
     throw EngineError(name: "actionFailed", "The element did not accept the \(action) action.")
   }

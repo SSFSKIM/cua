@@ -486,11 +486,14 @@ export function verdict({main, pr214, branch, minReps = REPS}) {
     const after = truthOf(r);
     const focusRefused = answerName(r.answer) === 'backgroundClickRefused' && control?.answer?.errorName === 'selectionNotSettable'
       && after != null && (after.outside === true || after.collapsed === true);
-    if (expected === 'as214' && control && answerName(r.answer) !== answerName(control.answer) && !focusRefused) {
+    // The turning input behind the cover: the focus's refusal, or, where the focus took (run 50578117134, once in three
+    // reps), the closed-field refusal it is due; either way nothing is selected.
+    const coveredSecure = r.target === 'secure' && browserBehind(r) && (r.verdict === 'closed' || answerName(r.answer) === 'backgroundClickRefused');
+    if (expected === 'as214' && control && answerName(r.answer) !== answerName(control.answer) && !focusRefused && !coveredSecure) {
       failures.push(`${at} answered ${answerName(r.answer)} where #214's head answered ${answerName(control.answer)} (a Chrome page behind the cover)`);
     }
     // The plain controls and TextEdit unchanged: as #214's head answered, holding what it held.
-    if (PLAIN_TARGETS.includes(r.target) && control && (answerName(r.answer) !== answerName(control.answer) || r.verdict !== control.verdict)) {
+    if (PLAIN_TARGETS.includes(r.target) && control && !coveredSecure && (answerName(r.answer) !== answerName(control.answer) || r.verdict !== control.verdict)) {
       failures.push(`${at} answered ${answerName(r.answer)} (${r.verdict}) where #214's head answered ${answerName(control.answer)} (${control.verdict}): a plain control changed`);
     }
     if (PLAIN_TARGETS.includes(r.target) && !control && !browserBehind(r)) failures.push(`${at}: no row of #214's head to compare with`);

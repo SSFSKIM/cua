@@ -183,6 +183,14 @@ test('the turning input refused as closed quoting none of it', () => {
   assert.match(verdict({main, pr214, branch: branch([secure({ok: true})])}).failures.join('\n'), /safari\/front\/secure\/turning rep 0 answered ok \(open\) where the closed-field refusal/);
   assert.match(verdict({main, pr214, branch: branch([secure(closed, {type: 'text', turned: 0})])}).failures.join('\n'), /did not turn the input/);
   assert.equal(tally(report([secure(closed), rich()])).secureClosed, 1);
+  // Behind the cover in Chrome: the focus's refusal, or, where the focus took, the closed refusal; nothing else.
+  const coveredSecure = (answer, dom = turned) => ({...secure(answer, dom), lane: 'chrome', placement: 'covered'});
+  const behindFocus = {ok: false, errorName: 'backgroundClickRefused', message: 'Google Chrome for Testing\'s web page does not accept a background click'};
+  const chromeMain = report([rich({answer: {ok: true, meta: {}}, dom: serial(18, 28)}), coveredSecure(behindFocus)], {reps: 1});
+  const chrome214 = report([rich({answer: refused214, dom: serial(null, null, false)}), coveredSecure(behindFocus)], {reps: 1});
+  const chromeBranch = rows => verdict({main: chromeMain, pr214: chrome214, branch: report([rich(), ...rows])});
+  assert.equal(chromeBranch([coveredSecure(closed)]).failures.filter(f => /secure/.test(f)).length, 0, chromeBranch([coveredSecure(closed)]).failures.join('; '));
+  assert.match(chromeBranch([coveredSecure({ok: true})]).failures.join('\n'), /chrome\/covered\/secure\/turning rep 0 answered ok/);
   const guarded = plainRow({lane: 'safari', target: 'area2', answer: {ok: true, meta: {selectReadback: {route: 'range', check: 'confirmed', shiftGuard: 'rich'}}}});
   assert.match(verdict({main, pr214: report([...pr214.rows, guarded], {reps: 1}), branch: branch([secure(closed), guarded])}).failures.join('\n'), /judged the field rich, not plain/);
   assert.equal(selectionKept(rich({domBefore: {inside: true, pm: {text: '', empty: true}}, dom: {inside: true, pm: {text: '', empty: true}}})), true);

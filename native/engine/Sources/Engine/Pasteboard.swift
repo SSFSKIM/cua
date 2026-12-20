@@ -29,6 +29,27 @@ struct PasteboardWrite: Equatable {
 struct PasteboardState {
   let items: PasteboardSnapshot?
   let changeCount: Int
+
+  var complete = true
+
+  // AppKit returns nil on a retrieval error and an empty list for an empty
+  // board. A promised type that fails to materialize is not an empty type.
+  static func capture(_ source: [NSPasteboardItem]?, at count: Int) -> PasteboardState {
+    let incomplete = PasteboardState(items: nil, changeCount: count, complete: false)
+    guard let source else { return incomplete }
+    var items: PasteboardSnapshot = []
+    for item in source {
+      let types = item.types
+      guard !types.isEmpty else { return incomplete }
+      var representations: [PasteRepresentation] = []
+      for type in types {
+        guard let data = item.data(forType: type) else { return incomplete }
+        representations.append(PasteRepresentation(type: type, data: data))
+      }
+      items.append(representations)
+    }
+    return PasteboardState(items: items.isEmpty ? nil : items, changeCount: count)
+  }
 }
 
 protocol PasteboardAccess: AnyObject {
@@ -62,10 +83,7 @@ final class SystemPasteboard: PasteboardAccess, @unchecked Sendable {
   func snapshot() -> PasteboardState {
     onMain {
       let count = pasteboard.changeCount
-      let items = (pasteboard.pasteboardItems ?? []).map { item in
-        item.types.compactMap { type in item.data(forType: type).map { PasteRepresentation(type: type, data: $0) } }
-      }
-      return PasteboardState(items: items.isEmpty ? nil : items, changeCount: count)
+      return PasteboardState.capture(pasteboard.pasteboardItems, at: count)
     }
   }
 

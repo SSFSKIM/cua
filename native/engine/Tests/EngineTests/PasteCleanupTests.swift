@@ -9,7 +9,8 @@ final class PasteCleanupTests: XCTestCase {
     var item: NSPasteboardItem?
     var restored = 0
     var newer = false
-    func snapshot() -> PasteboardState { PasteboardState(items: [[PasteRepresentation(type: .string, data: Data([66]))]], changeCount: changeCount) }
+    var captured: PasteboardState?
+    func snapshot() -> PasteboardState { captured ?? PasteboardState(items: [[PasteRepresentation(type: .string, data: Data([66]))]], changeCount: changeCount) }
     func write(_ item: NSPasteboardItem, expecting expected: Int) -> PasteboardWrite? {
       guard expected == changeCount else { return nil }
       changeCount += 1
@@ -38,6 +39,30 @@ final class PasteCleanupTests: XCTestCase {
         entered: &entered, meta: &meta)
       return (nil, meta)
     } catch { return (error, meta) }
+  }
+
+  func testIncompleteSnapshotCannotTakeTheClipboardOrSendTheKey() throws {
+    let partial = NSPasteboardItem()
+    let missing = LazyPasteProvider([])
+    XCTAssertTrue(partial.setData(Data([65]), forType: .string))
+    XCTAssertTrue(partial.setDataProvider(missing, forTypes: [.html]))
+    XCTAssertNil(partial.data(forType: .html))
+    for source: [NSPasteboardItem]? in [nil, [partial], [NSPasteboardItem()]] {
+      let board = Board()
+      board.captured = PasteboardState.capture(source, at: board.changeCount)
+      let result = attempt(board)
+      XCTAssertEqual((result.error as? EngineError)?.errorName, "clipboardSnapshotIncomplete")
+      XCTAssertEqual(board.changeCount, 1)
+      XCTAssertNil(board.item)
+      XCTAssertEqual(board.restored, 0)
+      XCTAssertTrue(result.meta.beforeInput)
+      XCTAssertNil(result.meta.wire["nativeCleanupUnconfirmed"])
+    }
+    let empty = Board()
+    empty.captured = PasteboardState.capture([], at: empty.changeCount)
+    let result = attempt(empty)
+    XCTAssertNil(result.error)
+    XCTAssertEqual(result.meta.paste?.restore, .restored)
   }
 
   func testFailureAfterClearDoesNotPassForANewerCopy() {

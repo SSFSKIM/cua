@@ -654,6 +654,11 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   // pasted line is not, since no later baseline depends on it.
   let lastContent = parts.lastIndex { if case .content = $0 { return true } else { return false } }
   do {
+    // Do not even post a leading Return if a later line would require
+    // destroying data we cannot restore. Return-only input needs no take.
+    if lastContent != nil && !state.complete {
+      throw EngineError(name: "clipboardSnapshotIncomplete", "The clipboard could not be saved in full. It was left untouched and no paste or Return was sent.")
+    }
     for (index, part) in parts.enumerated() {
       try NativeStop.check()
       // #600: whether the part after this one is a Return, which a stop after this part's waits withholds.

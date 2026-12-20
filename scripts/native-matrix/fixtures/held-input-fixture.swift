@@ -123,8 +123,16 @@ checkpoint.setEventHandler { MainActor.assumeIsolated { reportFront("checkpoint"
 checkpoint.resume()
 
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+  // Separate the fixture's own accessibility geometry from the engine's independent, cross-process hit.
+  let pads = [element, point].map { pad in
+    let frame = window.convertToScreen(pad.convert(pad.bounds, to: nil))
+    let center = NSPoint(x: frame.midX, y: frame.midY)
+    return ["frameMatches": pad.accessibilityFrame() == frame,
+            "viewHit": content.hitTest(window.convertPoint(fromScreen: center)) === pad,
+            "accessibleHit": (window.accessibilityHitTest(center) as? Pad) === pad]
+  }
   let target = window.convertToScreen(point.convert(point.bounds, to: nil))
-  log("ready", ["pid": Int(getpid()), "window": window.windowNumber,
+  log("ready", ["pads": pads, "pid": Int(getpid()), "window": window.windowNumber,
                 "width": window.frame.width, "height": window.frame.height,
                 "x": target.midX - window.frame.minX, "y": window.frame.maxY - target.midY])
 }

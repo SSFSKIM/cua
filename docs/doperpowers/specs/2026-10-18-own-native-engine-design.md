@@ -11383,9 +11383,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     4892f8aa..71eac3cc: a caret that landed at the end of the field above the editor, or at the start of the field
     after it, ties the editor's start or end, and an earlier rule that let such a marker stand for the field's own end
     confirmed it as the editor's). Only in the read-back, and only where the field itself shows in the same batch that
-    it holds the selection (its AXFocused true, and its AXSelectedTextRange starting at 0 for the start, or ending at
-    its marker text's or its value's length for the end), does an edge read back tied with an end stand for the
-    field's own marker at that end (run 50567729408: with a field right after a Chromium editor, the markers Chromium
+    it holds the selection, does an edge read back tied with an end stand for the field's own marker at that end: its
+    AXFocused true, and its AXSelectedTextRange's edge there, collapsed for a caret, placed in its value's units with
+    one place only, the value's start or end (`uniqueValuePlace`: #716's `readbackPlacement` over the field's own
+    AXStringForRange, each read classified; the focused check of 07890642: Chromium's range counts no image and no
+    block break, so `A<img>B` ends at 2 where its marker text counts 3 and its value 4). Where more than one place fits
+    (a caret beside a blank paragraph or an image at the field's edge) or the read gives nothing that bears it out,
+    nothing is guessed: the read-back is a mismatch (run 50567729408: with a field right after a Chromium editor, the markers Chromium
     makes at the editor's end, the selection read back there among them, take that field's element); an end the build
     puts at the source's end is the field's own end marker. A line's bound before the field's start or past its end,
     by the order, bounds the line at that end of the field: measured as none or all of the marker text and compared as
@@ -11525,7 +11529,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       placement, none outside), and the verdict fails a Chromium lane in front whose tie rows meet none. Not shown live: that no marker read reaches
       a password field (`testAMarkerAtAnEndsPlaceIsInsideOnlyByItsOwnElement`,
       `testNoMarkerReadReachesAPasswordFieldBeforeTheEditor`), and that an edge held outside confirms nothing (no row
-      met one: `testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed`).
+      met one: `testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed`, and each guard alone,
+      `testANeighboursCaretIsNotTheFieldsByARangeAlone`, `testANeighboursCaretIsNotTheFieldsByFocusAlone`; the
+      field's own range placed in its value, `testAnEdgeHeldOutsideIsPlacedInTheFieldsOwnRangeSpace`,
+      `testAnEdgeWhosePlaceIsAmbiguousIsNotTheFields`).
     - The bold row: in Safari the focus moves the bold, and the request, found again in the Markdown, selects the
       other word and confirms (6 of 6). Not shown in Chromium, whose fields answer no attributed string, so the request
       is `textNotFound` (`testARequestIsFoundAgainInTheTextTheFocusRendered`, `testTheSearchTextIsTheSameOnlyInItsUnits`).

@@ -193,10 +193,13 @@ struct HeldEvents<Event> {
   func deliver(duration: Int, admission: InputAdmission, now: () -> Double, remaining: () -> Double,
                sleep: (Double) -> Void, destination: () -> HeldDestination, check: () throws -> Void,
                downCommitted: () -> Void = {}, post: (Event) -> Void) throws {
-    func ready(beforeDown: Bool) throws {
+    // AppKit can spend a frame processing flags before dispatching the following key (#721).
+    // Let it do so before starting the pair, not out of the requested hold. No physical modifier is held.
+    let preparation = flags == nil ? 0.0 : 20.0
+    func ready(reserving required: Double) throws {
       try check()
       let budget = remaining()
-      guard budget > 0, !beforeDown || budget >= Double(duration) else {
+      guard budget > 0, budget >= required else {
         throw EngineError(rpc: .deadlineExceeded, "The request deadline cannot accommodate this gesture.")
       }
       guard destination() == .original, !admission.stopping else { throw heldUnavailable("The engine or original input target stopped.") }
@@ -213,20 +216,24 @@ struct HeldEvents<Event> {
     }
     do {
       try admission.duringPosts {
-        try ready(beforeDown: true)
+        func wait(until end: Double, reserving required: Double) throws {
+          while true {
+            try ready(reserving: required)
+            let left = end - now()
+            if left <= 0 { return }
+            sleep(min(left, 10))
+          }
+        }
+        let hold = Double(duration)
+        try ready(reserving: preparation + hold)
         if let flags { post(flags) }
         defer { if let restore, flags != nil { release(restore()) } }
-        if flags != nil { try ready(beforeDown: true) }
-        let end = now() + Double(duration)
+        if flags != nil { try wait(until: now() + preparation, reserving: hold) }
         post(down)
         defer { release(up) }
+        let end = now() + hold
         downCommitted()
-        while true {
-          try ready(beforeDown: false)
-          let left = end - now()
-          if left <= 0 { break }
-          sleep(min(left, 10))
-        }
+        try wait(until: end, reserving: 0)
       }
       if skipped { throw heldUnavailable("The original destination could not be verified at release. Input may have taken effect.") }
     } catch {

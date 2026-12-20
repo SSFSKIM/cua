@@ -56,7 +56,7 @@ final class HeldInputTests: XCTestCase {
         try gate.withRequest(exclusive: true) {
           var clock = 0.0
           try pair.deliver(duration: 100, admission: gate, now: { clock }, remaining: { 300 - clock },
-                           sleep: { clock += $0; XCTFail("must not sleep after the gap") }, destination: { .original },
+                           sleep: { XCTAssertTrue(covered, "must not sleep after the gap"); clock += $0 }, destination: { .original },
                            check: { try guarding.checkHeld(duration: 100, listenGranted: { true }) },
                            post: { event in
             meta.posting {
@@ -383,9 +383,29 @@ final class HeldInputTests: XCTestCase {
       }
       try run.deliver(key: key)
       XCTAssertEqual(run.events, key ? ["flags", "down", "up", "restore"] : ["down", "up"])
-      XCTAssertEqual(run.times, key ? [0, 0, 300, 300] : [0, 300])
+      if key {
+        XCTAssertGreaterThanOrEqual(run.times[1] - run.times[0], 16, "the receiver may process flags for a frame before taking the key")
+        XCTAssertEqual(run.times[2] - run.times[1], 300)
+        XCTAssertEqual(run.times[3], run.times[2])
+      } else { XCTAssertEqual(run.times, [0, 300]) }
       XCTAssertNoThrow(try run.gate.withRequest(exclusive: false) {})
     }
+  }
+
+  func testFlagsPreparationCostsBudgetAndCanBeInterrupted() {
+    let short = Run()
+    short.deadline = 310
+    XCTAssertThrowsError(try short.deliver())
+    XCTAssertEqual(short.events, [], "no flags when the full key hold won't fit")
+    let interrupted = Run()
+    interrupted.tick = { [unowned interrupted] in interrupted.interrupted = true }
+    XCTAssertThrowsError(try interrupted.deliver())
+    XCTAssertEqual(interrupted.events, ["flags", "restore"])
+    XCTAssertLessThanOrEqual(interrupted.now, 25)
+    let blocked = Run()
+    blocked.afterPost = { [unowned blocked] event in if event == "down" { blocked.now += 12 } }
+    XCTAssertNoThrow(try blocked.deliver(key: false))
+    XCTAssertEqual(blocked.times, [0, 312], "time spent submitting down must not shorten the hold")
   }
 
   func testStopBeforeFirstEffectOrBetweenFlagsAndDown() {

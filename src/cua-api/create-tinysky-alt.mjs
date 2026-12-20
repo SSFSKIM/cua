@@ -35,7 +35,8 @@ export async function create_tinysky_alt(options = {}) {
   const cua = {
     rewriteDocumentation: emitter.rewrite_documentation,
     async getState(observation) {
-      const state = await get_state({browsers: agent == null ? undefined : agent.browsers, computer});
+      const browsers = agent?.browsers;
+      const state = await get_state({browsers, computer, discover: browsers !== undefined && computer?.target === 'mac'});
       await emitter.emit(state, observation);
       return state;
     },

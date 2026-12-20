@@ -222,11 +222,12 @@ export function nativePipeRelay({send, connectTimeoutMs = DEFAULT_CONNECT_TIMEOU
     return {path};   // bytes no Node path string can name: Node refuses the path as given
   }
 
-  function write(id, connectionId, data) {
+  function write(id, connectionId, data, onDispatch) {
     const connection = connections.get(connectionId);
     const socket = connection?.socket;
     if (!socket || socket.destroyed || !socket.writable) return fail(id, NOT_CONNECTED_SENTENCE);
     if (typeof data !== 'string') return fail(id, `${WRITE_FAILED_PREFIX}expected base64 data`);
+    onDispatch?.();
     socket.write(Buffer.from(data, 'base64'), error => {
       if (!error) return reply(id, {ok: true, result: null});
       // A write into a pipe the peer left: the close goes first, so the worker's bridge sees close only.
@@ -246,15 +247,17 @@ export function nativePipeRelay({send, connectTimeoutMs = DEFAULT_CONNECT_TIMEOU
   }
 
   return {
-    handle(message) {
+    handle(message, onDispatch) {
       switch (message.op) {
         case 'connect': return open(message.id, message.path);
-        case 'write': return write(message.id, message.connection_id, message.data_base64);
+        case 'write': return write(message.id, message.connection_id, message.data_base64, onDispatch);
         case 'close': return close(message.id, message.connection_id);
         default: return fail(message.id, `unsupported native pipe operation: ${String(message.op)}`);
       }
     },
     get size() { return connections.size; },
+    // A controller disappeared during a gesture. Only that engine peer must observe EOF immediately.
+    interrupt(connectionId) { connections.get(connectionId)?.socket.destroy(); },
     // Live and still-connecting sockets alike are destroyed at once, their connect timers cleared.
     closeAll() {
       closedAll = true;

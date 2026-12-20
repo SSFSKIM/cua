@@ -174,6 +174,9 @@ class Connection {
   // to it is dropped.
   call(method, params, waitMs, {optional = false} = {}) {
     if (this.closed) return Promise.reject(new SkyComputerUseTransportError('cua engine connection is closed'));
+    const gesture = method === 'execute' && (params.method === 'modified_click' || params.method === 'held_press_key');
+    if (gesture && typeof this.pipe.writeGesture !== 'function')
+      return Promise.reject(new SkyComputerUseTransportError('cua engine: modified clicks and held keys require the cua REPL host'));
     const id = this.nextId++;
     let bytes;
     try { bytes = encodeFrame({jsonrpc: '2.0', id, method, params}); } catch (error) { return Promise.reject(error); }
@@ -184,8 +187,16 @@ class Connection {
         // The engine may still be working on it; a fresh connection is the only state the next request can trust.
         if (!optional) this.close(new SkyComputerUseTransportError('cua engine connection closed after a timed-out request'));
       }, waitMs);
-      this.pending.set(id, {resolve, reject, timer});
-      this.pipe.write(bytes);
+      const waiter = {resolve, reject, timer};
+      this.pending.set(id, waiter);
+      try {
+        if (gesture) waiter.acknowledge = this.pipe.writeGesture(bytes);
+        else this.pipe.write(bytes);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -194,6 +205,9 @@ class Connection {
     if (!waiter) return;
     this.pending.delete(message.id);
     clearTimeout(waiter.timer);
+    // The engine answers only after release, on failure too. A socket write, timeout, abandoned waiter or
+    // late answer proves nothing: acknowledge only a valid response for this exact request on this pipe.
+    waiter.acknowledge?.();
     if (Object.hasOwn(message, 'result')) waiter.resolve(message.result);
     else waiter.reject(serverError(message.error));
   }

@@ -17,6 +17,8 @@ import {REPL_HOST_NAME, REPL_HOST_VERSION} from './identity.mjs';
 // The protocol versions the vendor's rmcp 1.5.0 knows: a client asking for one of them gets it, any other gets the latest.
 export const PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
 export const SANDBOX_CAPABILITY = 'codex/sandbox-state-meta';
+// Private proxy -> supervisor notification. Unlike a cancellation, this ends the controller's lifetime.
+export const CONTROLLER_CLOSED = 'notifications/cua/controller_closed';
 export const SERVER_INSTRUCTIONS = 'Use `js` for `node_repl` execution with persistent, redeclarable top-level bindings, `js_reset` to clear bindings, and `js_add_node_module_dir` to add package directories.';
 export const DEFAULT_TIMEOUT_MS = 30_000;
 

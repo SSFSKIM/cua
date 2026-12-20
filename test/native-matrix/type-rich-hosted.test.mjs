@@ -1,9 +1,9 @@
-// #716's type_text rows (scripts/native-matrix/type-rich-hosted.mjs): a row's truth by the page's own reading, what the
+// #716's and #719's type_text rows (scripts/native-matrix/type-rich-hosted.mjs): a row's truth by the page's own reading, what the
 // branch must answer, and the verdict over main's engine and the branch's. The stage runs only on a hosted runner (the
 // gate type-rich).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CELLS, CONTROLS, PLACEMENTS, RICH_TARGETS, branchWants, cellTruth, cellsCost, cellsTally, cellsVerdict, pastFirstBlock, textOf}
+import {CELLS, CONTROLS, PLACEMENTS, RICH_TARGETS, branchWants, cellTruth, cellsCost, cellsTally, cellsVerdict, pastFirstBlock, residualIn, textOf}
   from '../../scripts/native-matrix/type-rich-hosted.mjs';
 
 const B = ' ';
@@ -23,66 +23,115 @@ test('a row is right when the editor holds its text with the DOM selection repla
   assert.equal(cellTruth({rest: null, typed: null, text: 'XQ'}), null);
 });
 
-test('the branch: ok over right text, typeUnconfirmed over wrong, Safari past its first block unplaced; residual rows reported only', () => {
+test('the branch: ok over right text, Safari past its first block included; typeUnconfirmed over wrong; residual rows reported only', () => {
   const r = (lane, cell, truth, extra = {}) => ({lane, placement: 'front', target: 'pm', cell, truth, ...extra});
   assert.deepEqual(branchWants(r('chrome', 'blockEnd', 'right')), {ok: true});
   assert.deepEqual(branchWants(r('electron', 'blockEnd', 'wrong')), {ok: false, errorName: 'typeUnconfirmed'});
-  assert.deepEqual(branchWants(r('safari', 'blockEnd', 'right')), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
-  assert.deepEqual(branchWants(r('safari', 'returnTyped', 'right', {text: 'X\nQ'})), {ok: false, errorName: 'typeUnconfirmed'},
-    'Safari shows a typed Return as two breaks');
+  assert.deepEqual(branchWants(r('safari', 'blockEnd', 'right')), {ok: true}, 'Safari\'s markers place its selection (#719)');
+  assert.deepEqual(branchWants(r('safari', 'returnTyped', 'right', {text: 'X\nQ'})), {ok: true}, 'a typed Return as the new block Safari shows');
+  assert.deepEqual(branchWants(r('safari', 'otherSideEnd', 'wrong')), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'},
     'an ending Return over a selection to a block\'s end reads as a wrong result too');
+  assert.deepEqual(branchWants(r('safari', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed', either: true});
+  assert.deepEqual(branchWants(r('safari', 'returnSel', 'wrong', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('safari', 'firstMid', 'right')), {ok: true}, 'the first block counts alike');
+  assert.deepEqual(branchWants(r('safari', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: false, errorName: 'typeUnconfirmed'},
+    'a Return in Safari\'s first block: no marker asked there, the value shows two breaks');
+  assert.deepEqual(branchWants(r('chrome', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true});
+  assert.equal(pastFirstBlock({target: 'pm', cell: 'returnFirst'}), false);
   assert.deepEqual(branchWants({...r('safari', 'areaLine2', 'right'), target: 'area'}), {ok: true}, 'a plain control');
+  assert.deepEqual(branchWants(r('safari', 'secretLater', 'right', {concealed: true})), {ok: false, errorName: 'typeUnconfirmed', reason: 'concealedMismatch'},
+    'a concealed request past Safari\'s first block keeps main\'s answer');
+  assert.equal(branchWants(r('chrome', 'secretLater', 'right', {concealed: true})), null, 'held to main\'s answer alone');
   assert.equal(branchWants(r('chrome', 'otherSideEnd', 'wrong', {residual: true})), null);
+  assert.equal(residualIn(CELLS.find(c => c.id === 'otherSideEnd'), 'chrome'), true);
+  assert.equal(residualIn(CELLS.find(c => c.id === 'otherSideEnd'), 'safari'), false, 'Safari\'s markers tell the sides of a break apart');
+  assert.equal(residualIn(CELLS.find(c => c.id === 'blockEnd'), 'chrome'), false);
   assert.equal(pastFirstBlock({target: 'ce', cell: 'laterMid'}), true);
   assert.equal(pastFirstBlock({target: 'input', cell: 'inputMid'}), false);
   assert.equal(textOf(CELLS.find(c => c.id === 'returnTyped')), 'X\nQ');
   assert.equal(textOf(CELLS.find(c => c.id === 'returnSel')), 'XQ\n');
   assert.equal(textOf(CELLS.find(c => c.id === 'blockEnd')), 'XQ');
+  assert.equal(textOf(CELLS.find(c => c.id === 'secretLater')), 'XQ');
+  assert.ok(CELLS.filter(c => c.concealed).length >= 2);
   assert.equal(textOf(CONTROLS[0]), 'XQ');
 });
 
-// A pair of reports where every placement types right and wrong rows in both editors, as the gate needs.
-function reports({branchAnswer = () => ({ok: true}), mainAnswer = () => ({ok: false, errorName: 'typeUnconfirmed'})} = {}) {
+const UNPLACED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'selectionUnplaced'}}};
+const CONCEALED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'concealedMismatch', concealed: true}}};
+// A pair of reports where every placement types right and wrong rows in both editors, as the gate needs: main (with
+// #716) unplaced in Safari past the first block, ok in Chromium; a concealed row each.
+function reports({branchAnswer = () => ({ok: true}), mainAnswer = lane => (lane === 'safari' ? UNPLACED : {ok: true})} = {}) {
   const rows = engine => PLACEMENTS.flatMap(([lane, placement]) => RICH_TARGETS.flatMap(target => [
     {lane, placement, target, cell: 'firstMid', truth: 'right', rep: 0, type: {ok: true}},
-    {lane, placement, target, cell: 'blockEnd', truth: 'right', rep: 0, type: engine === 'main' ? mainAnswer() : lane === 'safari'
-      ? {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'selectionUnplaced'}}} : branchAnswer()},
+    {lane, placement, target, cell: 'returnFirst', truth: 'right', rep: 0, type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : {ok: true}},
+    {lane, placement, target, cell: 'blockEnd', truth: 'right', rep: 0, type: engine === 'main' ? mainAnswer(lane) : branchAnswer(lane)},
     {lane, placement, target, cell: 'dropLater', truth: 'wrong', rep: 0, type: {ok: false, errorName: 'typeUnconfirmed'}},
-    {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: true, rep: 0, type: {ok: true}},
+    {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: lane !== 'safari', rep: 0,
+      type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : {ok: true}},
+    {lane, placement, target, cell: 'secretLater', truth: 'right', concealed: true, rep: 0, type: lane === 'safari' ? CONCEALED : {ok: true}},
   ]));
   const lanes = Object.fromEntries(PLACEMENTS.map(([lane]) => [lane, {done: true}]));
   return {main: {label: 'main', reps: 1, lanes, rows: rows('main')}, branch: {label: 'branch', reps: 3, lanes, rows: rows('branch')}};
 }
+const failuresOf = pair => cellsVerdict(pair).failures.join('\n');
 
-test('the verdict: main shows the fault on every right row past the first block, the branch answers as it must', () => {
+test('the verdict: main shows Safari\'s fault past the first block, the branch answers as it must', () => {
   assert.deepEqual(cellsVerdict(reports()).failures, []);
-  assert.match(cellsVerdict(reports({mainAnswer: () => ({ok: true})})).failures.join('\n'), /main .* ok, so the control does not show the fault/);
-  assert.match(cellsVerdict(reports({branchAnswer: () => ({ok: false, errorName: 'typeUnconfirmed'})})).failures.join('\n'), /branch chrome front pm blockEnd rep 0: right, answered typeUnconfirmed/);
+  assert.match(failuresOf(reports({mainAnswer: () => ({ok: true})})), /main safari .* ok, so the control does not show the fault/);
+  assert.doesNotMatch(failuresOf(reports({mainAnswer: () => ({ok: true})})), /main chrome/, 'Chromium is no control since #716');
+  assert.match(failuresOf(reports({branchAnswer: lane => (lane === 'safari' ? UNPLACED : {ok: true})})),
+    /branch safari front pm blockEnd rep 0: right, answered typeUnconfirmed selectionUnplaced, wanted ok/);
   const wrongOk = reports();
   wrongOk.branch.rows.find(r => r.cell === 'dropLater').type = {ok: true};
-  assert.match(cellsVerdict(wrongOk).failures.join('\n'), /dropLater rep 0: wrong, answered ok, wanted typeUnconfirmed/);
-  const safariMismatch = reports();
-  safariMismatch.branch.rows.find(r => r.lane === 'safari' && r.cell === 'blockEnd').type = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'valueMismatch'}}};
-  assert.match(cellsVerdict(safariMismatch).failures.join('\n'), /safari .* wanted typeUnconfirmed selectionUnplaced/);
+  assert.match(failuresOf(wrongOk), /dropLater rep 0: wrong, answered ok, wanted typeUnconfirmed/);
+  const otherSide = reports();
+  otherSide.branch.rows.find(r => r.lane === 'safari' && r.cell === 'otherSideEnd').type = {ok: true};
+  assert.match(failuresOf(otherSide), /safari front pm otherSideEnd rep 0: wrong, answered ok/, 'a false confirmation in Safari');
+  const firstReturn = reports();
+  firstReturn.branch.rows.find(r => r.lane === 'safari' && r.cell === 'returnFirst').type = {ok: true};
+  assert.match(failuresOf(firstReturn), /safari front pm returnFirst rep 0: right, answered ok, wanted typeUnconfirmed/, 'the residual the docs state');
   const unread = reports();
   unread.branch.rows[0].truth = null;
-  assert.match(cellsVerdict(unread).failures.join('\n'), /the page showed no selection/);
+  assert.match(failuresOf(unread), /the page showed no selection/);
   const thin = reports();
   thin.branch.reps = 1;
-  assert.match(cellsVerdict(thin).failures.join('\n'), /1 reps, 3 required/);
+  assert.match(failuresOf(thin), /1 reps, 3 required/);
   const noWrong = reports();
   noWrong.branch.rows = noWrong.branch.rows.filter(r => !(r.lane === 'electron' && r.placement === 'covered' && r.cell === 'dropLater'));
-  assert.match(cellsVerdict(noWrong).failures.join('\n'), /branch electron covered pm: no wrong row/);
+  assert.match(failuresOf(noWrong), /branch electron covered pm: no wrong row/);
   assert.match(cellsVerdict({main: null, branch: reports().branch}).failures.join('\n'), /main: no report/);
+});
+
+test('the verdict: Chromium confirms as main did, and a concealed row answers as main did and asks no marker', () => {
+  const chromium = reports();
+  chromium.main.rows.find(r => r.lane === 'electron' && r.cell === 'otherSideEnd').type = {ok: false, errorName: 'typeUnconfirmed'};
+  assert.match(failuresOf(chromium), /branch electron front pm otherSideEnd rep 0: answered ok where main answered typeUnconfirmed/,
+    'a residual row is held to main as well');
+  const reason = reports();
+  reason.main.rows.find(r => r.lane === 'chrome' && r.cell === 'dropLater').type = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'valueMismatch'}}};
+  assert.deepEqual(cellsVerdict(reason).failures, [], 'a Chromium row is held to main by whether it confirmed');
+  const concealedOk = reports();
+  concealedOk.branch.rows.find(r => r.lane === 'safari' && r.cell === 'secretLater').type = {ok: true};
+  assert.match(failuresOf(concealedOk), /branch safari front pm secretLater rep 0: answered ok where main answered typeUnconfirmed\/concealedMismatch/);
+  const concealedChrome = reports();
+  concealedChrome.branch.rows.find(r => r.lane === 'chrome' && r.cell === 'secretLater').type = CONCEALED;
+  assert.match(failuresOf(concealedChrome), /branch chrome front pm secretLater rep 0: answered typeUnconfirmed\/concealedMismatch where main answered ok/);
+  const marked = reports();
+  marked.branch.rows.find(r => r.lane === 'safari' && r.cell === 'secretLater').type = {...CONCEALED, meta: {typeReadback: {...CONCEALED.meta.typeReadback, markers: 'unread'}}};
+  assert.match(failuresOf(marked), /secretLater rep 0: a concealed request's record names a marker read/);
+  const unmatched = reports();
+  unmatched.main.rows = unmatched.main.rows.filter(r => !(r.lane === 'chrome' && r.cell === 'secretLater'));
+  assert.match(failuresOf(unmatched), /branch chrome front pm secretLater rep 0: main has no row to hold it to/);
 });
 
 test('the tally and the cost read the answers and the read-back\'s own times', () => {
   const {branch} = reports();
   const tally = cellsTally(branch);
-  assert.equal(tally.right.chrome.ok, 4);
-  assert.equal(tally.right.safari['typeUnconfirmed/selectionUnplaced'], 4);
+  assert.equal(tally.right.chrome.ok, 8);
+  assert.equal(tally.right.safari.ok, 8);
+  assert.equal(tally.right.safari['typeUnconfirmed/concealedMismatch'], 4);
+  assert.equal(tally.wrong.safari.typeUnconfirmed, 8);
   assert.equal(tally.residual.chrome.ok, 2);
   const timed = {rows: [{lane: 'chrome', truth: 'right', wallMs: 30, type: {meta: {typeReadback: {snapshotMs: 4, pollMs: 20}}}},
     {lane: 'chrome', truth: 'right', wallMs: 50, type: {meta: {typeReadback: {snapshotMs: 6, pollMs: 40}}}}]};

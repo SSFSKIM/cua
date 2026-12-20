@@ -1,12 +1,12 @@
 #!/bin/sh
-# The type-rich gate (#716; ./type-rich-hosted.mjs): on a GitHub-hosted runner, main's engine and this checkout's, each
+# The type-rich gate (#716, #719; ./type-rich-hosted.mjs): on a GitHub-hosted runner, main's engine and this checkout's, each
 # built and approved in a disposable home of its own, run the same cells on #214's stage with this checkout's harness,
 # main's first (one rep, the control); then the two are judged together. Main's engine is built by main's own checkout
 # (a worktree at BASE). The engines share one bundle id, so each approval takes over the TCC rows: they run one after the
 # other, never side by side. `probe` runs instead the reading the fix is built on, on this checkout's engine alone.
 #   sh scripts/native-matrix/type-rich-gate.sh [probe]
 set -eu
-BASE=db1bf1c85e1f550691116ac5c6eb6bf10e366efe  # main when #716 branched (#714 merged): its read-back is main's
+BASE=259131ad25946842d5c10b1fc56099b62058ca47  # main under #719 (#716 and #735 merged): its read-back is main's
 MODE="${1:-cells}"
 OUT="$PWD/type-rich-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// #716's type_text rows on #214's stage (./select-text-hosted.mjs: its loopback page, Chrome for Testing, the Electron
+// #716's and #719's type_text rows on #214's stage (./select-text-hosted.mjs: its loopback page, Chrome for Testing, the Electron
 // fixture, Safari, the person's TextEdit as the cover), on a GitHub-hosted macOS runner (ci-kit gate `type-rich`,
 // dispatch only, through ./type-rich-gate.sh), after an engine is built and approved in a disposable home that is $HOME.
 //
 // type_text's read-back compares the field's AXValue with what it held before, its AXSelectedTextRange replaced by the
 // text. Chromium's rich text counts that range in units its value does not (no unit for a block break or an inline
 // image, which AXValue shows as line breaks), and Safari's in units of its own: past the first block both answered
-// typeUnconfirmed over text typed exactly (#214's fallback gate, runs 49988018867 and 50046734893).
+// typeUnconfirmed over text typed exactly (#214's fallback gate, runs 49988018867 and 50046734893). #716 placed
+// Chromium's range in its value's units; #719 places Safari's selection there by the field's own text markers, for a
+// plain request only (a concealed one keeps its read-back, which asks no marker).
 //
 //   probe   every way each lane's rich text tells where its selection lies (./select-text-ax.swift `caret`), at the
 //           places the page sets its DOM selection, before and after a type_text: the reading the fix is built on
@@ -17,7 +19,8 @@
 //           types the row's text; each row is judged by the editor's own text after it (`cellTruth`), never by the
 //           engine's answer.
 //   judge   the gate's verdict over the cells of main's engine and this checkout's (`cellsVerdict`), with the
-//           read-back's time on each.
+//           read-back's time on each. Main is the control: its Safari rows past the first block show the fault, and
+//           this checkout's Chromium rows and concealed rows must answer as main's do.
 //
 //   node scripts/native-matrix/type-rich-hosted.mjs probe|cells|judge --out <dir> [--label <name>] [--reps <n>]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
@@ -83,6 +86,13 @@ export const CELLS = Object.freeze([
   {id: 'elsewhere', place: 'blockStart', wrong: 'elsewhere'},
   {id: 'otherSideEnd', place: 'blockEnd', wrong: 'otherSide', residual: true},
   {id: 'otherSideStart', place: 'blockStart', wrong: 'otherSide', residual: true},
+  // #719's fifth condition: a concealed request (type_text's `concealed`, as the wrapper sends a secret) never takes the
+  // marker path, so it answers as main's engine does, and its record names no marker read.
+  {id: 'secretLater', place: 'laterMid', concealed: true},
+  {id: 'secretSel', place: 'selMid', concealed: true},
+  // A Return typed in the first block: Safari's value shows the new block as two breaks, and its markers are asked only
+  // past the first block, so there it stays unconfirmed (#719's residual, `safariUnconfirmed`).
+  {id: 'returnFirst', place: 'firstMid', text: 'X\nQ'},
 ]);
 // The plain controls, whose range space is their value: no change.
 export const CONTROLS = Object.freeze([
@@ -93,8 +103,14 @@ export const CONTROLS = Object.freeze([
 export const RICH_TARGETS = Object.freeze(['pm', 'ce']);
 const placeOf = cell => cell.from ? {from: cell.from, to: cell.to} : PLACE[cell.place ?? cell.id];
 export const textOf = cell => cell.text ?? PLACE[cell.place ?? cell.id]?.text ?? MARKER;
+const FIRST_BLOCK = new Set(['firstMid', 'returnFirst']);
 // A row past the first block of a rich editor: main's read-back replaces other units there.
-export const pastFirstBlock = row => RICH_TARGETS.includes(row.target) && row.cell !== 'firstMid';
+export const pastFirstBlock = row => RICH_TARGETS.includes(row.target) && !FIRST_BLOCK.has(row.cell);
+// A row Safari answers typeUnconfirmed whatever its truth, on main and the branch alike: a Return typed in its first block.
+export const safariUnconfirmed = row => row.lane === 'safari' && RICH_TARGETS.includes(row.target) && row.cell === 'returnFirst';
+// A row the gate reports only: Chromium reports one offset either side of a break, so text put on its other side reads
+// right there (#716's stated limit); Safari's markers tell the sides apart, so its rows are judged.
+export const residualIn = (cell, lane) => cell.residual === true && lane !== 'safari';
 
 // A row's truth, by the page's own reading alone: 'right' when the field's text after the typing is its text before it
 // with the DOM selection replaced by the typed text (a Return a new block: the serial's U+2029), else 'wrong'; null when
@@ -111,24 +127,30 @@ export function cellTruth(row) {
   return typed.value === rest.value.slice(0, rest.start) + text + rest.value.slice(rest.end) ? 'right' : 'wrong';
 }
 
-// What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, and in Safari's rich text past
-// its first block typeUnconfirmed saying the place could not be checked (its value shows a typed Return's new block as
-// two breaks, so text with a Return reads as no text typed and may answer valueMismatch); typeUnconfirmed wherever it
-// came out wrong, and on an `unsure` row. Null for a residual row, reported only.
+// What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, Safari's rich text past its
+// first block included (#719); typeUnconfirmed wherever it came out wrong, and on a Return typed in Safari's first block
+// (`safariUnconfirmed`). An `unsure` row (an ending Return over a
+// selection to a block's end) is typeUnconfirmed in Chromium, whose range reads a wrong result the same; Safari's
+// markers place it, so there a right one may answer either (`either`). A concealed row past Safari's first block keeps
+// main's concealed mismatch; elsewhere it is judged against main's answer alone (`cellsVerdict`). Null for a residual row
+// and that concealed row, reported only.
 export function branchWants(row) {
   if (row.residual) return null;
-  if (row.truth === 'wrong' || row.unsure) return {ok: false, errorName: 'typeUnconfirmed'};
-  if (row.lane === 'safari' && pastFirstBlock(row)) {
-    return {ok: false, errorName: 'typeUnconfirmed', ...(String(row.text ?? '').includes('\n') ? {} : {reason: 'selectionUnplaced'})};
-  }
+  if (row.truth === 'wrong' || safariUnconfirmed(row)) return {ok: false, errorName: 'typeUnconfirmed'};
+  if (row.concealed) return row.lane === 'safari' && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'concealedMismatch'} : null;
+  if (row.unsure) return row.lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed', either: true} : {ok: false, errorName: 'typeUnconfirmed'};
   return {ok: true};
 }
-const answered = (answer, want) => !!answer && (want.ok ? answer.ok === true : answer.ok === false && answer.errorName === want.errorName
-  && (!want.reason || answer.meta?.typeReadback?.reason === want.reason));
+const answered = (answer, want) => !!answer && ((want.either && answer.ok === true) || (want.ok ? answer.ok === true
+  : answer.ok === false && answer.errorName === want.errorName && (!want.reason || answer.meta?.typeReadback?.reason === want.reason)));
+const answerName = a => (a?.ok ? 'ok' : `${a?.errorName ?? 'error'}${a?.meta?.typeReadback?.reason ? `/${a.meta.typeReadback.reason}` : ''}`);
 
 const key = r => `${r.lane} ${r.placement} ${r.target} ${r.cell}`;
-// The gate's verdict. Main is the control: every right row past a rich editor's first block answers typeUnconfirmed
-// there, and every control row and first-block row ok. The branch: `branchWants` on every row and rep. No harness row.
+// The gate's verdict. Main is the control (main with #716): every right Safari row past a rich editor's first block
+// answers typeUnconfirmed there, and every control row and first-block row ok. The branch: `branchWants` on every row
+// and rep; every concealed row answered as main's row of its key was, by answer and reason, and every Chromium row
+// confirmed or not as it was (#719 touches neither); no concealed row's record names a marker read (`markers`). No
+// harness row.
 export function cellsVerdict({main, branch, minReps = REPS}) {
   const failures = [];
   for (const [name, report] of [['main', main], ['branch', branch]]) {
@@ -140,9 +162,18 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   if (!main || !branch) return {pass: false, failures};
   if ((branch.reps ?? 0) < minReps) failures.push(`branch: ${branch.reps ?? 0} reps, ${minReps} required`);
   for (const r of main.rows ?? []) {
-    if (r.truth !== 'right' || r.residual) continue;
-    if (pastFirstBlock(r) && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
-    if (!pastFirstBlock(r) && !r.type?.ok) failures.push(`main ${key(r)}: ${r.type?.errorName ?? 'error'} on a control row`);
+    if (r.truth !== 'right' || r.residual || r.concealed) continue;
+    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
+    if (!pastFirstBlock(r) && !safariUnconfirmed(r) && !r.type?.ok) failures.push(`main ${key(r)}: ${r.type?.errorName ?? 'error'} on a control row`);
+  }
+  const mainAnswer = new Map((main.rows ?? []).filter(r => r.truth).map(r => [key(r), r.type]));
+  for (const r of branch.rows ?? []) {
+    if (!r.truth || !(r.concealed || r.lane !== 'safari')) continue;
+    if (!mainAnswer.has(key(r))) { failures.push(`branch ${key(r)} rep ${r.rep}: main has no row to hold it to`); continue; }
+    const was = mainAnswer.get(key(r));
+    const differs = r.concealed ? answerName(was) !== answerName(r.type) : (was?.ok === true) !== (r.type?.ok === true);
+    if (differs) failures.push(`branch ${key(r)} rep ${r.rep}: answered ${answerName(r.type)} where main answered ${answerName(was)} (#719 changes neither Chromium nor a concealed request)`);
+    if (r.concealed && r.type?.meta?.typeReadback?.markers !== undefined) failures.push(`branch ${key(r)} rep ${r.rep}: a concealed request's record names a marker read`);
   }
   for (const r of branch.rows ?? []) {
     if (!r.truth) continue;
@@ -155,7 +186,7 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   for (const report of [main, branch]) {
     for (const [lane, placement] of PLACEMENTS) {
       for (const target of RICH_TARGETS) {
-        const rows = (report.rows ?? []).filter(r => r.lane === lane && r.placement === placement && r.target === target && pastFirstBlock(r));
+        const rows = (report.rows ?? []).filter(r => r.lane === lane && r.placement === placement && r.target === target && pastFirstBlock(r) && !r.concealed);
         if (!rows.some(r => r.truth === 'right')) failures.push(`${report.label ?? '?'} ${lane} ${placement} ${target}: no right row past the first block`);
         if (!rows.some(r => r.truth === 'wrong' && !r.residual)) failures.push(`${report.label ?? '?'} ${lane} ${placement} ${target}: no wrong row`);
       }
@@ -264,7 +295,7 @@ async function cellRow(s, lane, person, row) {
     const rest = await control('state');
     row.rest = rest?.serial ? {serial: rest.serial} : {value: rest?.value, start: rest?.start, end: rest?.end, inside: rest?.inside};
     const t0 = Date.now();
-    row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.text}));
+    row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.text, ...(row.concealed ? {concealed: true} : {})}));
     row.wallMs = Date.now() - t0;
     await sleep(300);
     const typed = await control('state');
@@ -277,6 +308,7 @@ async function cellRow(s, lane, person, row) {
 }
 
 const logCell = r => process.stdout.write(`${JSON.stringify({cell: true, lane: r.lane, placement: r.placement, target: r.target, id: r.cell, rep: r.rep, wrong: r.wrong ?? null,
+  concealed: r.concealed === true,
   truth: r.truth, type: brief(r.type), readback: r.type?.meta?.typeReadback ?? null, wallMs: r.wallMs ?? null,
   selected: r.rest?.serial ? [r.rest.serial.start, r.rest.serial.end] : r.rest ? [r.rest.start, r.rest.end] : null,
   message: r.type?.ok ? null : String(r.type?.message ?? '').slice(0, 400), problem: r.problem ?? null})}\n`);
@@ -296,7 +328,7 @@ async function cells(s, scratch, person, report, reps) {
           const rows = [...RICH_TARGETS.flatMap(target => CELLS.map(cell => ({target, cell}))), ...CONTROLS.map(cell => ({target: cell.target, cell}))];
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
-              wrong: cell.wrong, residual: cell.residual === true, unsure: cell.unsure === true});
+              wrong: cell.wrong, residual: residualIn(cell, label), unsure: cell.unsure === true, concealed: cell.concealed === true});
             report.rows.push(row);
             logCell(row);
           }
@@ -313,7 +345,7 @@ async function cells(s, scratch, person, report, reps) {
 
 const q = v => (v === null || v === undefined ? '-' : JSON.stringify(v).replace(/[\u00A0\u2028\u2029\uFFFC]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 export function render(report) {
-  const lines = [`# type-rich (#716) ${report.mode}: ${report.result}`, ''];
+  const lines = [`# type-rich (#716, #719) ${report.mode}: ${report.result}`, ''];
   for (const [k, v] of Object.entries(report.versions ?? {})) lines.push(`- ${k}: ${q(v)}`);
   if (report.engine) lines.push(`- engine: ${report.engine.engineVersion} build ${String(report.engine.build).slice(0, 12)}`);
   if (report.problem) lines.push(`- problem: ${report.problem}`);
@@ -328,10 +360,10 @@ export function render(report) {
   }
   if (report.mode === 'cells') {
     lines.push(`- label: ${report.label}, reps: ${report.reps}`, '', `## Tally`, '', `- ${q(cellsTally(report))}`, '', '## Rows', '',
-      '| lane | placement | target | row | rep | truth | type_text | reason | snapshot ms | poll ms | placements |', '|---|---|---|---|---|---|---|---|---|---|---|');
+      '| lane | placement | target | row | rep | truth | type_text | reason | snapshot ms | poll ms | placements | markers |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of report.rows ?? []) {
       const rb = r.type?.meta?.typeReadback ?? {};
-      lines.push(`| ${r.lane} | ${r.placement} | ${r.target} | ${r.cell} | ${r.rep} | ${r.truth ?? '-'} | ${brief(r.type)} | ${rb.reason ?? '-'} | ${q(rb.snapshotMs)} | ${q(rb.pollMs)} | ${q(rb.placements)}${rb.placement !== undefined ? ` @${rb.placement}` : ''} |`);
+      lines.push(`| ${r.lane} | ${r.placement} | ${r.target} | ${r.cell} | ${r.rep} | ${r.truth ?? '-'} | ${brief(r.type)} | ${rb.reason ?? '-'} | ${q(rb.snapshotMs)} | ${q(rb.pollMs)} | ${q(rb.placements)}${rb.placement !== undefined ? ` @${rb.placement}` : ''} | ${rb.markers ?? '-'} |`);
     }
     for (const r of (report.rows ?? []).filter(x => x.problem)) lines.push(`- ${key(r)} rep ${r.rep}: ${r.problem}`);
   }
@@ -343,19 +375,23 @@ function judge(out) {
   const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
   const main = read('cells-main'), branch = read('cells-branch');
   const judged = cellsVerdict({main, branch});
-  // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times.
-  const control = r => r.truth === 'right' && !pastFirstBlock(r), rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari';
-  const report = {cell: 'type-rich', issue: 716, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
+  // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times; Safari's
+  // rich rows past the first block apart (#719's marker reads).
+  const control = r => r.truth === 'right' && !pastFirstBlock(r) && !r.concealed, rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari' && !r.concealed;
+  const safari = r => r.truth === 'right' && pastFirstBlock(r) && r.lane === 'safari' && !r.concealed;
+  const report = {cell: 'type-rich', issue: 719, versions: branch?.versions ?? main?.versions, engine: branch?.engine, mainEngine: main?.engine ?? null,
     reps: {main: main?.reps ?? null, branch: branch?.reps ?? null}, rows: {main: main?.rows?.length ?? 0, branch: branch?.rows?.length ?? 0},
     tally: {main: cellsTally(main), branch: cellsTally(branch)},
-    cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)}},
+    cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)},
+      safari: {main: cellsCost(main, safari), branch: cellsCost(branch, safari)}},
     residual: (branch?.rows ?? []).filter(r => r.residual).map(r => ({key: key(r), rep: r.rep, truth: r.truth, answer: brief(r.type)})),
     failures: judged.failures};
   report.result = judged.pass ? 'PASS' : 'FAIL';
   fs.mkdirSync(out, {recursive: true});
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  const lines = [`# type-rich (#716) verdict: ${report.result}`, '', `- main engine: ${q(main?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}, rows: ${q(report.rows)}`,
+  const lines = [`# type-rich (#716, #719) verdict: ${report.result}`, '', `- main engine: ${q(main?.engine)}`, `- branch engine: ${q(branch?.engine)}`, `- reps: ${q(report.reps)}, rows: ${q(report.rows)}`,
     `- main: ${q(report.tally.main)}`, `- branch: ${q(report.tally.branch)}`, `- cost, control rows: ${q(report.cost.control)}`, `- cost, rich rows past the first block (Chromium): ${q(report.cost.rich)}`,
+    `- cost, Safari's rich rows past the first block: ${q(report.cost.safari)}`,
     '', `## The residual rows (${report.residual.length})`, ...report.residual.map(r => `- ${r.key} rep ${r.rep}: ${r.truth}, ${r.answer}`),
     '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), ''];
   fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));

@@ -1,5 +1,5 @@
 # UnderlyingLabelVerifiedTests.testOnlyUnverifiedKeepsBeneathALayerTurnIntoRefusals: main's own line for every case,
-# written by the test with CUA_RECORD_UNDERLYING_LABEL_MAIN=<this file> on main's engine source (44a4352c0, before #709)
+# written by the test with CUA_RECORD_UNDERLYING_LABEL_MAIN=<this file> on main's engine source (c20867ba5, before #709)
 # with this test file in place. A line: the verdict's reason, kept/refused, identity, node, current, control beneath,
 # its identity, whether the refusal is its (U), the hit's correction, the control on top; the press gate's reason and
 # kept/refused; what #454's and #458's routes read from a kept first check; the verdict's and the press gate's

@@ -9,7 +9,7 @@ import XCTest
 // frame, the record, a label that does not differ), kept the point and let the click pass through the layer to it. Here:
 // the spike's repro (branch spike/521-unverified-replacement, `testTheControlBeneathAnInertLayerIsMatchedTheSameWay`) as a
 // refusal; no other control promoted, by #433's loop or #442's named candidate; the first check refusing inside the
-// guard, so no route reads the control beneath; and a per-line differential against main's own verdicts (44a4352c0),
+// guard, so no route reads the control beneath; and a per-line differential against main's own verdicts (c20867ba5),
 // frozen in Fixtures/underlying-label-main.txt, in which every line that changed is main's keep through a re-created
 // control beneath turned into a refusal of that same control, in a class whose label never verified. The trees are
 // synthetic; every label enters through the record's real decoder (`decodedLabels`). This file compiles on main's source,
@@ -490,7 +490,7 @@ final class UnderlyingLabelVerifiedTests: XCTestCase {
     XCTAssertEqual(gate.press.wire["labelUnverified"] as? Bool, true)
   }
 
-  /// The differential (the ruling's proof, as #521's): every scene's every case against main's own line (44a4352c0,
+  /// The differential (the ruling's proof, as #521's): every scene's every case against main's own line (c20867ba5,
   /// frozen). A line may differ only as main's keep through a re-created control beneath turned into a refusal of that same
   /// control, with nothing found in its place, in a case whose label never verified; the press gate's line with it (the
   /// verdict's refusal), or after a wait its keep of main's press. No verified case changes, no refusal of main's, and no
@@ -583,7 +583,7 @@ private func write(_ scenes: [Scene: [String]], to url: URL) throws {
   }
   let header = [
     "# UnderlyingLabelVerifiedTests.testOnlyUnverifiedKeepsBeneathALayerTurnIntoRefusals: main's own line for every case,",
-    "# written by the test with CUA_RECORD_UNDERLYING_LABEL_MAIN=<this file> on main's engine source (44a4352c0, before #709)",
+    "# written by the test with CUA_RECORD_UNDERLYING_LABEL_MAIN=<this file> on main's engine source (c20867ba5, before #709)",
     "# with this test file in place. A line: the verdict's reason, kept/refused, identity, node, current, control beneath,",
     "# its identity, whether the refusal is its (U), the hit's correction, the control on top; the press gate's reason and",
     "# kept/refused; what #454's and #458's routes read from a kept first check; the verdict's and the press gate's",

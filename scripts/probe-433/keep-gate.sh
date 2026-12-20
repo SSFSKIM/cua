@@ -7,7 +7,7 @@
 #   sh scripts/probe-433/keep-gate.sh cft|safari|electron
 set -eu
 LANE="$1"
-BASE=44a4352c010a39268c0f7d0f2abe52ec7be5cd2c  # #709's base
+BASE=c20867ba56c2f6251c29b04310f692fdfadf8e41  # #709's base (main with #736 and #737)
 # #433's overlay cells (the veil over a live, rebuilt, re-rendered or twinned link; the scrim; the veil over nothing) and
 # #442's shapes under the record's inert layer.
 CELLS=overcontrol,bgbutton,rebuildunder,scrim,nounder,tipremount,twinunder,siblingstack,widen,shrinkfront,textoutside,parentpad,contentsfront,relabelfront,relabelfirst,rescrim,scrimhidden,overflowlink,deepfront

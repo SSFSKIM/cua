@@ -43,6 +43,7 @@ final class Engine: @unchecked Sendable {
   let webAccessibility: WebAccessibility
   /// The intervention tap and its ledger (Intervention.swift).
   let intervention: InterventionMonitor
+  let inputAdmission = InputAdmission()
   /// The owner's per-app route-4 override, `routes` in engine.json as read at launch (Config.swift).
   let routes: [String: Int]
   /// Route 3's consecutive guard failures per app, for `routeAdvice` and status (Routes.swift).
@@ -235,10 +236,29 @@ final class Engine: @unchecked Sendable {
   /// and so does one whose thread posted an activation, its click or its deactivation anywhere in the request, both read
   /// once every one of the request's own cleanups has run.
   func execute(_ params: [String: Any], _ connection: ConnectionState, _ receivedAt: Int64, dispatch: MethodDispatch? = nil) throws -> Any {
+    let requested = params["method"] as? String ?? ""
+    let ordinary = HeldInput.ordinaryMethod(requested)
+    // Even an observation can end a held activation in the prologue. Admit before cancelling
+    // watches, taking locks or resolving a target, not just around the final event posts.
+    do {
+      return try inputAdmission.withRequest(exclusive: ordinary != nil) {
+        var normalized = params
+        if let ordinary { normalized["method"] = ordinary }
+        return try admittedExecute(normalized, connection, receivedAt, enhanced: ordinary == nil ? nil : requested, dispatch: dispatch)
+      }
+    } catch let error as EngineError where error.errorName == "inputBusy" && (ordinary != nil || inputMethods.contains(requested)) {
+      let context = ExecutionContext(connection: connection, receivedAt: receivedAt, hidIdleMs: hidIdleMilliseconds(),
+                                     deadline: receivedAt, lineage: params["lineage"] as? String)
+      throw withMeta(error, .beforeInput(context))
+    }
+  }
+
+  private func admittedExecute(_ params: [String: Any], _ connection: ConnectionState, _ receivedAt: Int64,
+                               enhanced: String?, dispatch: MethodDispatch?) throws -> Any {
     let released = connection.menuSpan.released + connection.focusHold.released
     let activationPosts = ActivationPosts.reading
     do {
-      return try executeRequest(params, connection, receivedAt, dispatch: dispatch ?? dispatchMethod)
+      return try executeRequest(params, connection, receivedAt, enhanced: enhanced, dispatch: dispatch ?? dispatchMethod)
     } catch let error as EngineError where error.interruption != nil {
       // Activation posts the method's meta could not see, made while the request joined or unwound a hold.
       let ended: [InputEffect] = connection.menuSpan.released + connection.focusHold.released != released ? [.activationRelease] : []
@@ -247,7 +267,7 @@ final class Engine: @unchecked Sendable {
   }
 
   private func executeRequest(_ params: [String: Any], _ connection: ConnectionState, _ receivedAt: Int64,
-                              dispatch: MethodDispatch) throws -> Any {
+                              enhanced: String?, dispatch: MethodDispatch) throws -> Any {
     // Before anything else, the connection's after-action watch ends (#200, Activation.swift): no repair of an earlier
     // action is made once this request, which may act or observe, has begun; its own guard takes over. So does every
     // closed connection's watch still running (#237): another client's request is never answered by it either. A request
@@ -273,6 +293,19 @@ final class Engine: @unchecked Sendable {
     let hidIdle = signposted("prologue.hidIdle") { hidIdleMilliseconds() }
     let context = ExecutionContext(connection: connection, receivedAt: receivedAt, hidIdleMs: hidIdle,
                                    deadline: deadline, lineage: params["lineage"] as? String)
+    let gesture: HeldInput?
+    do {
+      gesture = try enhanced.map { method in
+        guard let app = args["app"] as? String, !app.isEmpty, args["pid"] == nil else {
+          throw EngineError.invalidArguments("Held input requires one app")
+        }
+        return try HeldInput(method: method, args: args, lineage: context.lineage)
+      }
+      if enhanced == nil, method == "click" || method == "press_key",
+         args["duration"] != nil || args["duration_ms"] != nil || args["durationMs"] != nil || (method == "click" && args["key"] != nil) {
+        throw EngineError.invalidArguments("Use modified_click or held_press_key for enhanced input")
+      }
+    } catch let error as EngineError { throw withMeta(error, .beforeInput(context)) }
     // The lock screen, then every app-scoped method resolves, so the forbidden list holds on every call whoever the
     // client is. An input method refused here carries the input meta like any other error of an input method (nothing
     // posted).
@@ -362,7 +395,12 @@ final class Engine: @unchecked Sendable {
       }
     }
     let dispatched = monotonicMilliseconds()
-    let answer = try dispatch(method, args, context, target)
+    let answer: Any
+    if let gesture {
+      answer = try performHeld(gesture, args: args, context: context, app: target)
+    } else {
+      answer = try dispatch(method, args, context, target)
+    }
     // #663: a click, set_value or select_text that answered retargets on purpose: the app's settle pending from before
     // it is dropped (a control click's own arm, recorded as it answered, stays).
     if discardsPendingFocusMove(method), let pid = target?.pid { recentFocusMoves.clear(pid: pid, recordedBefore: dispatched) }

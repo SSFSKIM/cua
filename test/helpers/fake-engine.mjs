@@ -3,6 +3,7 @@
 // EngineProtocol), answering from per-method handlers and recording what it was sent. No app is observed or driven.
 // `nativePipe()` is a stand-in for the trusted worker's `nodeRepl.nativePipe` over node:net, shaped as
 // src/repl-host/privileged-node-repl.mjs exposes it (createConnection → {write, on, off, end}).
+import {registerGestureWriter} from '../../src/services/engine/gesture-writer.mjs';
 import {createConnection, createServer} from 'node:net';
 import {rmSync} from 'node:fs';
 
@@ -96,12 +97,14 @@ export function nativePipe({connections = []} = {}) {
           socket.on('error', error => { for (const listener of listeners.error) listener(error); });
           socket.on('close', () => { for (const listener of listeners.close) listener(); });
           connections.push(socket);
-          resolve({
+          const pipe = {
             write(data) { socket.write(Buffer.from(data)); },
             on(event, listener) { listeners[event].add(listener); },
             off(event, listener) { listeners[event].delete(listener); },
             end() { socket.end(); },
-          });
+          };
+          // Direct clients have no supervising task to notify on receipt.
+          resolve(registerGestureWriter(pipe, data => { pipe.write(data); return () => {}; }));
         });
       });
     },

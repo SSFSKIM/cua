@@ -91,7 +91,7 @@ import {randomUUID} from 'node:crypto';
 import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {REPL_HOST_META_KEY, REPL_HOST_VERSION} from './identity.mjs';
-import {InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
+import {CONTROLLER_CLOSED, InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
 import {assembleResult, deferDocuments, DOCUMENTS_META, imageFromDataUrl, sentenceResult} from './results.mjs';
 import {ownedGroupReaper, servesAsShim, startKernelChild} from './kernel-child.mjs';
 import {executionBudget, timer} from './budget.mjs';
@@ -231,6 +231,9 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   let execution = null;       // the execution waiting on the kernel
   let work = Promise.resolve();
   const turns = new Map();    // JSON [session, turn] -> the acknowledgement promise
+  // Outstanding writes survive their worker. Only that worker can acknowledge one, via its own id map.
+  const gestures = new Set();
+  let controllerGone = false;
   let turnCounter = 0;
   let clientRequestCounter = 0;
   const clientRequests = new Map();   // MCP id this host sent the client -> {worker, id, message, resume} (an elicitation)
@@ -372,7 +375,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   function launchWorker(policy) {
     if (terminated) return null;
     const self = {key: null, launch: workerLaunch(settings, policy), sandboxed: !policy.disabled, pending: new Map(), turns: new Map(), resets: new Map(), queue: [], attempts: 0, ready: false, failed: false,
-      deadlines: {afterCode: 0, turnEnded: 0}, bounds: new Map(), suspensions: new Map()};
+      deadlines: {afterCode: 0, turnEnded: 0}, bounds: new Map(), suspensions: new Map(), gestures: new Map()};
     self.key = self.launch.key;
     // Work for the worker waits in `queue` until it announced it is ready (the header).
     self.post = message => {
@@ -489,11 +492,35 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   async function stopWorker() {
     const current = worker;
     if (current) {
+      interruptGestures(current);
       worker = null;
       current.cancelReady?.();
       stopping(current.child);
     }
     await Promise.all([...stops]);
+  }
+
+  // The supervisor owns the socket. Record the obligation at the last dispatch boundary, not at the
+  // start of a cell, a connect or a queued execute. Only the same worker's matching answer can retire it.
+  function writeGesture(self, current, message) {
+    const turn = current?.requestMeta?.['x-codex-turn-metadata'];
+    const key = JSON.stringify([turn?.session_id, turn?.turn_id]);
+    if (controllerGone || !turn?.session_id || !turn.turn_id || current.expired || turns.has(key))
+      return self.child.send({type: 'native_pipe_response', id: message.id, ok: false, error: 'no active controller for this gesture'});
+    self.relay.handle({...message, op: 'write'}, () => {
+      const gesture = {key, connectionId: message.connection_id};
+      gestures.add(gesture);
+      self.gestures.set(message.id, gesture);
+    });
+  }
+
+  function interruptGestures(self) {
+    for (const {connectionId} of self.gestures.values()) self.relay.interrupt(connectionId);
+  }
+
+  function controllerClosed() {
+    controllerGone = true;
+    if (worker) interruptGestures(worker);
   }
 
   function fromWorker(self, message) {
@@ -551,7 +578,11 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
           () => reply({type: 'privileged_result', id: message.id, ok: true}),
           error => reply({type: 'privileged_result', id: message.id, ok: false, error: error.message}));
       case 'native_pipe_request':
+        if (message.op === 'write_gesture') return writeGesture(self, current, message);
         return self.relay.handle(message);
+      case 'gesture_answered':
+        gestures.delete(self.gestures.get(message.id));
+        return self.gestures.delete(message.id);
       default:
         // A privileged request this host does not serve (the vendor's config, fetch and telemetry bridges, which the
         // ported worker never sends) is refused rather than left waiting.
@@ -684,7 +715,13 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   // The key is reserved before the handlers start; every request for it shares the one acknowledgement.
   function turnEnded(id, args, requestMeta) {
     const key = JSON.stringify([args.sessionId, args.turnId]);
-    if (!turns.has(key)) turns.set(key, notifyTurnEnded(args, requestMeta).then(() => sentenceResult('{}', {isError: false})));
+    if (!turns.has(key)) turns.set(key, notifyTurnEnded(args, requestMeta).then(() => {
+      // The hook is best effort. A lost engine response (even one caught by the cell), or a lost
+      // worker, is not evidence of release. Fail only that task's completion, including every repeat.
+      if ([...gestures].some(gesture => gesture.key === key))
+        return sentenceResult('The engine did not confirm release of a held input.');
+      return sentenceResult('{}', {isError: false});
+    }));
     return turns.get(key).then(result => toolResult(id, result));
   }
 
@@ -751,6 +788,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     // Notifications (initialized, cancelled) need nothing: a running cell is never stopped by a cancellation.
     // Responses answer the elicitations this host asked the client.
     if (msg.method !== undefined && msg.id !== undefined) onRequest(msg);
+    else if (msg.method === CONTROLLER_CLOSED) controllerClosed();
     else if (msg.method === undefined && msg.id !== undefined) onClientResponse(msg);
   });
 
@@ -800,6 +838,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   }
 
   function shutdown({drain}) {
+    controllerClosed();
     closing = true;
     if (drain) {
       if (!draining) {

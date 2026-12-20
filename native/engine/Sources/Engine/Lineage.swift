@@ -212,6 +212,18 @@ final class Revision {
   /// `recordedAt`; an entry carried from an earlier revision keeps its own.
   var recordedAt: Double?
 
+  // Ordinary re-fetches may rebind tokens in place. They cannot turn a replacement into
+  // evidence that the user of this observation saw that handle at the recorded frame.
+  private var rebound: Set<Int> = []
+
+  func noteRefetch(_ number: Int, sameHandle: Bool, sameIdentity: Bool) {
+    if !sameHandle || !sameIdentity { rebound.insert(number) }
+  }
+
+  func stillObserved(_ number: Int, recordedAt time: Double?) -> Bool {
+    time != nil && time == recordedAt && !rebound.contains(number)
+  }
+
   /// A sibling list of this revision with its handles: the menu bar's items, a node's children, or (no parent) the
   /// window's root.
   func siblings(of parent: Int?, menu inMenu: Bool) -> [(index: Int, element: AXUIElement)] {
@@ -234,17 +246,33 @@ final class Revision {
 
 final class Lineage {
   let id: String
+  /// The observation's process incarnation. A path and PID alone cannot authorize a held pair.
+  let observedStart: Int64?
   private(set) var revision = 0
   private(set) var nextNumber = 0
   private(set) var current: Revision?
   /// The screenshot of the lineage's last observation that returned one, which coordinate clicks are placed in
   /// (Screenshot.swift). An observation without a screenshot leaves it: the model's coordinates still come from it.
-  var screenshot: ObservedScreenshot?
+  var screenshot: ObservedScreenshot? {
+    didSet { screenshotRevision = screenshot == nil ? nil : revision }
+  }
+  private var screenshotRevision: Int?
+
+  /// A failed observation may have committed a newer walk or left the old screenshot behind.
+  /// Only the service's last successfully rendered revision can authorize an enhanced click.
+  func permitsHeldClick(id: String?, revision raw: Any?, start: Int64, coordinate: Bool) -> Bool {
+    guard id == self.id, start == observedStart, let number = numberArg(raw), let expected = Int(exactly: number),
+          expected > 0, expected == revision else { return false }
+    return !coordinate || screenshotRevision == expected
+  }
   /// Per process serving the lineage's elements, the watch over its layout changes and destroyed elements (F §3.5,
   /// which watches the app alone; cua watches every process whose elements the tree holds, a panel's service too).
   private var watches: [pid_t: (state: InvalidationState, monitor: InvalidationMonitor?)] = [:]
 
-  init() { id = "L" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased() }
+  init(observedStart: Int64? = nil) {
+    self.observedStart = observedStart
+    id = "L" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+  }
 
   /// A new allocation number; none is handed out twice in a lineage.
   func allocate() -> Int {
@@ -267,8 +295,13 @@ final class Lineage {
   /// The entry as it reads now, after a re-check that always re-reads (`Refetch.always`, `.ignoringValue`): its handle,
   /// its identity (which carries the value a write changed) and its actions.
   private func renew(_ number: Int, element: AXUIElement, data: ElementData, owner: pid_t, actions: [String]) {
+    let identity = ElementIdentity(data, pid: owner)
+    if let previous = entry(number) {
+      current?.noteRefetch(number, sameHandle: CFEqual(previous.element, element),
+                           sameIdentity: previous.identity.pid == owner && previous.identity.matches(identity, sameElement: true))
+    }
     current?.entries[number]?.element = element
-    current?.entries[number]?.identity = ElementIdentity(data, pid: owner)
+    current?.entries[number]?.identity = identity
     current?.entries[number]?.actions = actions
   }
 
@@ -287,6 +320,9 @@ final class Lineage {
   }
 
   func replace(_ number: Int, element: AXUIElement, owner: pid_t) {
+    if let previous = entry(number) {
+      current?.noteRefetch(number, sameHandle: CFEqual(previous.element, element), sameIdentity: previous.identity.pid == owner)
+    }
     current?.entries[number]?.element = element
     if let identity = current?.entries[number]?.identity { current?.entries[number]?.identity = identity.owned(by: owner) }
   }
@@ -630,7 +666,7 @@ extension ConnectionState {
 extension Revision {
   /// #470: the recorded entries from the observed window's root down to `number`, root first, from the tree in memory (no
   /// read); nil for a number the tree does not hold under its root (a menu-bar entry, an unknown number).
-  func recordedPath(to number: Int) -> [LineageEntry]? {
+  func recordedPath(to number: Int, originalOnly: Bool = false) -> [LineageEntry]? {
     guard entries[number] != nil, let root else { return nil }
     var parentOf: [Int: Int] = [:]
     parentOf.reserveCapacity(entries.count)
@@ -642,6 +678,7 @@ extension Revision {
       path.append(parent)
       current = parent
     }
+    if originalOnly && path.contains(where: { !stillObserved($0, recordedAt: entries[$0]?.recordedAt) }) { return nil }
     let found = path.reversed().compactMap { entries[$0] }
     return found.count == path.count ? found : nil
   }

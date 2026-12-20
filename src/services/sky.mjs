@@ -60,8 +60,10 @@ import {realpathSync, statSync} from 'node:fs';
 import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
+import {createInputAdmission} from './engine/client.mjs';
 import {errorNameOf} from './engine/error-names.mjs';
-import {APPROVAL_META, createLinuxPolicy} from './engine/policy.mjs';
+import {checkGestureRequest, isHeldInput} from './engine/held-input.mjs';
+import {APPROVAL_META, createLinuxPolicy, toolSurface} from './engine/policy.mjs';
 import {readInterruption} from './engine/interruption.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
@@ -200,6 +202,11 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   nodeRepl = globalThis.nodeRepl, openApplication = target => globalThis.nodeRepl.launchServices.openApplication(target),
   now = () => performance.now(), setResponseMeta = meta => globalThis.nodeRepl?.setResponseMeta?.(meta)}) {
   const eligible = ELIGIBLE_BY_PLATFORM[platform] ?? {};
+  // A substitution can wait for a read before the engine service even sees the request. Refuse a
+  // conflicting call here, before reading any value or inheriting the last call's approval.
+  const admit = platform === 'darwin' && cuaEngine ? createInputAdmission(() => {
+    setResponseMeta({...toolSurface(null), [APPROVAL_META]: null, 'cua/beforeInput': true});
+  }) : null;
   let vendor = null;
   const vendorService = () => (vendor ??= loadVendor());
   const linuxPolicy = platform === 'linux'
@@ -233,6 +240,7 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     const started = now();
     let errorName = null;
     try {
+      if (admit && request?.type === 'execute') return await admit(request.method, () => delegate(request));
       return await delegate(request);
     } catch (error) {
       errorName = errorNameOf(error);
@@ -243,6 +251,12 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   }
 
   async function delegate(request) {
+    // #721: neither a fallback engine nor Linux can honor a macOS gesture.
+    if ((platform !== 'darwin' || !cuaEngine) && request?.type === 'execute') {
+      const method = propertyKey(request.method);
+      if (isHeldInput(method)) throw new Error('Held input is not available without the native cua macOS engine');
+      if (platform === 'darwin') checkGestureRequest(method, request.args);
+    }
     const app = platform === 'linux' ? launchAppId(request) : null;
     if (app !== null) return launchLinuxApp(app, request);
     // by the key the service looks the method up by, so an array naming it is launch_app too

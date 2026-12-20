@@ -35,6 +35,7 @@ import {randomUUID} from 'node:crypto';
 import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fail} from '../runtime/errors.mjs';
+import {CONTROLLER_CLOSED} from '../repl-host/tools.mjs';
 
 // Schema 2 names the host it was recorded from; a schema 1 record (which did not) is a miss.
 const RECORD_SCHEMA = 2;
@@ -208,7 +209,12 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
         if (record && !msg.params?.cursor) { later({jsonrpc: '2.0', id: msg.id, result: record.tools}); return true; }
         liveToolsLists.add(msg.id);
       }
-      if (state === 'starting' || state === 'stopping') { held.push(msg); return true; }
+      if (state === 'starting' || state === 'stopping') {
+        // Close during the handshake: the host must know before any held cell can dispatch a gesture.
+        if (msg.method === CONTROLLER_CLOSED) held.unshift(msg);
+        else held.push(msg);
+        return true;
+      }
       return runtime.send(outgoing(msg));
     },
     // True while a runtime is up and answering: what `stop` would end.

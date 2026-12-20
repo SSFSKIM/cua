@@ -93,6 +93,7 @@ import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs
 import {realHome} from '../runtime/layout.mjs';
 import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
 import {jsonLine, lines} from '../repl-host/jsonl.mjs';
+import {CONTROLLER_CLOSED} from '../repl-host/tools.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
 import {INDEX_FLOORS_META, raiseFloors} from '../services/engine/index-floors.mjs';
@@ -446,7 +447,7 @@ export function createServer({
   }
 
   function onNotification(msg) {
-    if (lifecycle.state === 'failed') return;
+    if (lifecycle.state === 'failed' || msg.method === CONTROLLER_CLOSED) return;
     if (msg.method === 'notifications/cancelled') {
       if (target?.cancel(msg.params)) return;                // a call routed to a device
       const key = idKey(msg.params?.requestId);
@@ -541,6 +542,10 @@ export function createServer({
       const deviceClosed = target ? target.close() : Promise.resolve();
       disarm();
       upstream.closing?.();
+      // The normal completion waits for the running cell. The host must interrupt a held gesture before
+      // that wait, on loss of the connection itself (not a cancellation or an individual HTTP stream).
+      if (replHost === 'cua' && engine === 'cua' && platform === 'darwin')
+        upstream.send({jsonrpc: '2.0', method: CONTROLLER_CLOSED});
       const {completion} = failed ? {completion: 'failed'} : await lifecycle.close();
       lifecycle.abandon();
       tearingDown = true;

@@ -1327,6 +1327,17 @@ it. `linux-engine.md` ends with a paragraph of its own:
 
 > To read less of a busy window, `getAXState({root: <ID>, depth: <n>})` shows a view: `root` the element with that ID and what it holds, `depth` the levels shown below it or the window. A view leaves out unnamed containers, which count for no level, ends a line cut at the depth with `(+k)` for the k elements under it, and cuts every line but the root's at 300 characters; its IDs are the tree's own. A `root` the window no longer holds answers `Unknown element ID <n> for this window; observe it again with getAXState() for its current IDs.`, and nothing is shown. When a window's state would be longer than 30,000 characters, it is shown as an outline in its place, the view to the deepest depth that fits about 12,000 characters, with a line beginning `[outline:` that says how to read the rest; `getAXState()` still returns the whole state, so code can search it. `cua.getApp({ windowId }, options)` takes the same `root` and `depth`, and `{emit: false}` to show nothing.
 
+### Tables 1 and 3 addition (2026-12-20, #721)
+
+The macOS App returned by cua's own host adds `modifiedClick(target, options)` and `holdKey(key, options)`;
+these are not members of a decorated Tab or Linux window. Their trusted service names are `modified_click` and
+`held_press_key`. The separate names are intentional: a legacy facade can silently drop unknown options to
+`click` or `pressKey`. See `docs/doperpowers/specs/2026-12-20-held-input-design.md` for the target, time and
+release contract. The macOS first paragraph in `docs/cua-api/agent-cursor.md` includes the following in both
+lookup and inline modes; the shared core stays unchanged.
+
+> On a frontmost macOS app, `await app.modifiedClick(target, {key: "cmd+shift"})` clicks once at an element ID or screenshot point. Options: `key` (`cmd`, `shift`, `alt`/`option`, `ctrl` joined by `+`), `durationMs` to hold the button, or both; `mouseButton` as for `click`. `await app.holdKey("shift+a", {durationMs: 300})` holds one key, not a sequence. Use integer milliseconds (1–30000) within the call timeout. Await release before other input. If refused or interrupted, observe again; never substitute a plain click or key.
+
 ### Table 3 amendment (2026-12-16, #708)
 
 #708 (the own native engine spec's Decision Log, the #708 entry) keeps an element's ID across a full read where the

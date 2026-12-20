@@ -42,6 +42,13 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
       if (message.app) {
         route.capable = message.native_call === call.uuid;
         route.after = message.after;
+        // Only an actual negotiated app write incurs a task-release obligation.
+        // An execute answer or stop receipt retires the call, not the pipe's endTask.
+        if (route.capable) {
+          self.nativeReleases ??= new Map();
+          if (!self.nativeReleases.has(connection)) self.nativeReleases.set(connection, new Set());
+          self.nativeReleases.get(connection).add(call.key);
+        }
       }
       self.nativeWrites.set(message.id, route);
       if (route.capable || message.gesture) route.pending.add(message.id);
@@ -147,6 +154,8 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
       for (const call of admissions.values()) abandon(call);
     },
     workerEnded(self) {
+      for (const keys of self.nativeReleases?.values() ?? [])
+        for (const key of keys) uncertain.add(key);
       for (const route of self.nativeWrites.values()) {
         if (route.pending.size) lose(route);
         route.pending.clear();
@@ -168,6 +177,7 @@ export function nativeDispatch({publish, withdraw, worker, turns}) {
       if (uncertain.has(key)) return true;
       const self = worker();
       return Boolean(self && ([...self.nativeWrites.values()].some(r => r.call.key === key && r.pending.size)
+        || [...self.nativeReleases?.values() ?? []].some(keys => keys.has(key))
         || [...self.nativeStops.values()].some(r => r.call.key === key)));
     },
   };

@@ -75,3 +75,19 @@ test('a fatal JS reply cannot orphan a legacy hold on controller disconnect', ow
   assert.deepEqual(engine.received.map(m => m.method), ['ping', 'execute'],
     'the held pipe must be interrupted, not left open for turn cleanup behind the hold');
 });
+
+for (const [method, capable, completion] of [
+  ['click', true, 'completion_failed'],
+  ['list_apps', true, 'ended'],
+  ['click', false, 'ended'],
+]) {
+  test(`worker lost after answered ${method} (capable=${capable}) before task release`, own, async t => {
+    const {client, server, js, stopWorker} = await setup(t, () => ({}), {
+      handlers: capable ? {ping: () => ({serverApiVersion: API_VERSION, ...identity, nativeStop: 1})} : {},
+    });
+    assert.equal((await js(`await nodeRepl.rpc('engine', '${method}')`)).result.isError, false);
+    await stopWorker();
+    client.eof();
+    assert.equal((await server.closed).completion, completion);
+  });
+}

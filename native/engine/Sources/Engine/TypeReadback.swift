@@ -155,8 +155,11 @@ enum TypeReadbackReason: String, Equatable {
 
 /// #716: why a plain request answered `selectionUnplaced`: the range could not be placed in the value's units, the last
 /// read was a candidate a wrong result reads as well, or (Safari) it read as the text typed a little later than the range.
+/// #719 (`caret`): Safari's marked placement read as expected, but its caret never stood right after the text, so a wrong
+/// result that reads alike was not ruled out (text typed on the other side of an image, which the value shows nothing
+/// of; two hard breaks for a paragraph's two).
 enum TypeReadbackUnplaced: String, Equatable {
-  case range, ambiguous, later
+  case range, ambiguous, later, caret
 }
 
 /// Whether a field's value and range may not be read by themselves: role or subrole AXSecureTextField, or a role or
@@ -1533,6 +1536,7 @@ final class TypeReadback<Element> {
     let placeholder = own && readbackPlaceholderLine(returnIsText: returnIsText, typedEndsInReturn: typedUnits.last?.text == [0x0D],
                                                      suffixEmpty: range.location + range.length == (before as NSString).length)
     var collided = false
+    var markedCaretUnseen = false  // #719: the last read was a marked placement's expected value, its caret not yet seen
     var typedLater = false  // Safari's: a mismatch that reads as the text typed a little later (`readbackTypedLater`)
     let poll: ReadbackPoll
     var excerpt: (() -> ReadbackExcerpt)?  // a plain mismatch's, made only once the field is known to be the same
@@ -1632,6 +1636,11 @@ final class TypeReadback<Element> {
       // line of its own reads the same for text whose ending Return was dropped (the review of 7fb7b9a39..16e94e46b).
       let emptyLine = !own ? nil : readbackEmptyLineExpected(role: identity.role, before: Array(before.utf16), range: range, typed: Array(typed.utf16))
       let value = reads.value
+      // #719: a marked placement (Safari's, by its markers) confirms only with the caret right after the text, read in the
+      // range space, whose image and break units tell what the value cannot (the fourth review of #719: text typed on the
+      // other side of an image, or two hard breaks for a paragraph, read as the value expects).
+      var marked = false
+      if case .marked = placement { marked = true }
       // The placeholder line (`readbackPlaceholderLine`): the read must be the expected value and one "\n", the caret at
       // the expected value's length, then a fresh read after that caret read; a caret one further on is a doubled
       // Return, a mismatch; an unreadable caret is accepted, the ruling's stated residual.
@@ -1648,6 +1657,7 @@ final class TypeReadback<Element> {
         let seenWith = caretSeenWith
         caretSeenWith = nil
         collided = false
+        markedCaretUnseen = false
         guard let read = value(element) else { return .unreadable }
         if readbackMayBeTruncated(read) { return .differs(cut: true, actual: read) }  // a cut read never counts as equal
         // Code units, never Swift's ==, which takes canonically equivalent strings of different lengths for equal.
@@ -1656,8 +1666,9 @@ final class TypeReadback<Element> {
             collided = true
             return .differs(cut: false, actual: read)
           }
-          let judged = equalAfterCaret(element, .expected(index), seenWith: seenWith, unchanged: unchanged[index], carets: carets)
+          let judged = equalAfterCaret(element, .expected(index), seenWith: seenWith, unchanged: unchanged[index] || marked, carets: carets)
           if judged == .equal, expecteds.count > 1 { record.placement = index }
+          markedCaretUnseen = marked && !unchanged[index] && judged == .equalUnconsumed && caretSeenWith == nil
           return judged
         }
         if placeholder, read.utf16.elementsEqual(withPlaceholder.utf16) { return placeholderAfterCaret(element, read, seenWith: seenWith) }
@@ -1685,7 +1696,12 @@ final class TypeReadback<Element> {
     if let role = refocus.role, case .changed(let why) = readbackClassify(identity, role: role, subrole: nil) { throw unconfirmed(why, beforeKey) }
     switch poll.last {
     case .equal?: return
-    case .equalUnconsumed?: throw unconfirmed(.unchanged, beforeKey)
+    case .equalUnconsumed?:
+      if !concealed, markedCaretUnseen {
+        record.unplaced = .caret
+        throw unconfirmed(.selectionUnplaced, beforeKey)
+      }
+      throw unconfirmed(.unchanged, beforeKey)
     case .unreadable?, nil: throw unconfirmed(.valueUnreadable, beforeKey)
     case .differs(cut: true, _)?: throw unconfirmed(.possiblyTruncated, beforeKey)
     case .differs?: break

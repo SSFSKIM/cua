@@ -283,6 +283,38 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     }
   }
 
+  func testAMarkedPlacementConfirmsOnlyWithItsCaretRightAfterTheText() {
+    // An image, which the value shows nothing of: text the page put on its other side reads as the value expects, but
+    // Safari's range counts the image, so the caret tells (the fourth review of #719).
+    for (name, shift, text) in [("right", 0, "XQ"), ("past the image", 1, "XQ"), ("right, a Return", 0, "X\nQ"), ("past the image, a Return", 1, "X\nQ")] {
+      let f = SafariField(blocks: ["Quarterly plan", "We keep it", "Logo \u{FFFC}bc"])
+      let caret = f.place("Logo ", end: true)
+      f.selection = (caret, caret)
+      f.mangle = { t, at in at.0 == caret ? (t, (at.0 + shift, at.1 + shift)) : (t, at) }  // the first key's place only
+      let before = f.value
+      let (error, record) = type(text, into: f)
+      if shift == 1 {
+        XCTAssertEqual(f.value, (before as NSString).replacingCharacters(in: NSRange(location: (before as NSString).range(of: "Logo ").upperBound, length: 0),
+                                                                        with: text.replacingOccurrences(of: "\n", with: "\n\n")),
+                       "\(name): the value reads as if typed before the image")
+      }
+      XCTAssertEqual(record["markers"] as? String, "placed", name)
+      if shift == 0 {
+        XCTAssertNil(error, "\(name): \(error?.message ?? "") \(record)")
+      } else {
+        XCTAssertEqual(error?.errorName, "typeUnconfirmed", "\(name): \(record)")
+        XCTAssertEqual(record["reason"] as? String, "selectionUnplaced", name)
+        XCTAssertEqual(record["unplaced"] as? String, "caret", name)
+      }
+    }
+    // Two hard breaks where the paragraph's two breaks were expected: the caret one unit further on.
+    let hard = field(caret: "no new", end: true)
+    hard.mangle = { t, at in (t.flatMap { $0 == .block ? [SafariField.Token.hardBreak, .hardBreak] : [$0] }, at) }
+    let (hardError, hardRecord) = type("X\nQ", into: hard)
+    XCTAssertEqual(hardError?.errorName, "typeUnconfirmed", "\(hardRecord)")
+    XCTAssertEqual(hardRecord["unplaced"] as? String, "caret")
+  }
+
   func testASelectionThatMovesBeforeTheMarkersAreReadIsNeverAdopted() {
     // A click lands between the snapshot's range read and the markers' selection read: the markers describe the click's
     // caret, not the snapshot's selection (the review of 44a4352c..ee8b71a1, item 1). They place nothing, and the text

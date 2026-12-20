@@ -11468,8 +11468,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     gives one (main showed AXSelectedText where the two were canonically equal, other units). After the focus and
     #359's settle, before the in-flight check and the write, the field's value is read again through #405's
     `classifiedRead` (one batch with the role and subrole; a field closed there ends as `selectTextSecure` with nothing
-    of it kept) and compared unit for unit with the value the match was planned in; a failed read, no text or any
-    difference answers `selectTextChanged` (`selectUnconfirmed`, "Nothing was selected: …"), nothing written. A
+    of it kept) and compared unit for unit with the value the match was planned in (`SearchTextHeld`); a difference
+    answers `selectTextChanged` saying the field changed its text, and a failed read or no text saying its text could not
+    be checked again (both `selectUnconfirmed`, "Nothing was selected: …"), nothing written. A
     Markdown match's offsets and the range-space placement (`placedMatch`) count in that same value, so the one
     comparison covers them. The added read is that classified batch alone: no attributed, parameterized or marker
     read is added (ruling 1708's conditions untouched).
@@ -11494,10 +11495,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - Proof: `SelectTextUnicodeTests` (3 tests): the Kelvin case in both orders through main's `textMatch`,
     `shiftCouldRepeat` and `selectionCheck`, AXSelectedText, a decomposed letter, a marker with breaks, the excerpt;
     the field rewriting "éAA" on focus (the planned offset, the read-back alone confirming the first A, the read after
-    the focus refusing it, any change refusing); that read's classification (one batch with the role and subrole, a
-    password field and an unreadable role thrown as `selectTextSecure`, a failed batch refusing). With main's logic
-    (main's `!=`, and the plan taken as held after the focus) 16 assertions fail across the three; with `sameUnits` as
-    Swift's `==`, 7 (both gaps); with the fix, none.
+    the focus refusing it, any change refusing, a failed read answered as unchecked, not as changed); that read's
+    classification (one batch with the role and subrole, a password field and an unreadable role thrown as
+    `selectTextSecure`, a failed batch refusing). With main's logic (main's `!=` and excerpt, and the plan taken as held
+    after the focus) 13 assertions fail across the three; with `sameUnits` as Swift's `==`, 6 (both gaps); with the
+    fix, none. The medium review of 36fb4d38e..f21ad5d0 found it correct, with the failed read's wording fixed. Hosted
+    gates: the PR's own CI.
   Date/Author: 2026-12-20, cursor235's builder for #732.
 
 ## Outcomes & Retrospective

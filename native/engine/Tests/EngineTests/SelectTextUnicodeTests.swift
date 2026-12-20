@@ -43,7 +43,7 @@ final class SelectTextUnicodeTests: XCTestCase {
   /// in the text read before the focus; after the rewrite, 2 is the first A. Written there, the field selects the first
   /// A and its read-back reads "A" where it was written, so main confirmed it and type_text replaced it. Swift's == takes
   /// the two texts for one. The field's text is read again after the focus and the settle, and a text whose units differ
-  /// from the planned text's is refused with nothing written.
+  /// from the planned text's, or that cannot be read again, is refused with nothing written, each saying which.
   func testAFieldThatRewritesItsTextWhenFocusedIsRefusedBeforeTheWrite() throws {
     let before = "\u{E9}AA", after = "e\u{301}AA"
     XCTAssertTrue(before == after, "canonically the same: Swift's == cannot see the rewrite")
@@ -54,14 +54,19 @@ final class SelectTextUnicodeTests: XCTestCase {
                    "the read-back alone confirms the first A: the offsets must be checked before the write")
     XCTAssertEqual(textMatch(of: "A", prefix: "A", suffix: "", markdown: nil, plain: after)?.range, NSRange(location: 3, length: 1),
                    "where the requested A is after the rewrite")
-    XCTAssertFalse(try selectionSearchTextHeld(Engine.element(1), planned: before, ax: field(after)))
-    XCTAssertTrue(try selectionSearchTextHeld(Engine.element(1), planned: before, ax: field(before)))
-    XCTAssertFalse(try selectionSearchTextHeld(Engine.element(1), planned: "abc", ax: field("abc ")), "any change fails closed, after the match too")
-    XCTAssertFalse(try selectionSearchTextHeld(Engine.element(1), planned: "abc", ax: field(nil)), "no value now")
-    let error = selectTextChanged(app: "Notes", type: .text)
-    XCTAssertEqual(error.errorName, "selectUnconfirmed")
-    XCTAssertTrue(error.message.hasPrefix("Nothing was selected: Notes's field changed its text after the requested text was found in it"), error.message)
-    XCTAssertTrue(error.message.contains("never retry blindly"), error.message)
+    XCTAssertEqual(try selectionSearchTextHeld(Engine.element(1), planned: before, ax: field(after)), .changed)
+    XCTAssertEqual(try selectionSearchTextHeld(Engine.element(1), planned: before, ax: field(before)), .held)
+    XCTAssertEqual(try selectionSearchTextHeld(Engine.element(1), planned: "abc", ax: field("abc ")), .changed, "any change fails closed, after the match too")
+    XCTAssertEqual(try selectionSearchTextHeld(Engine.element(1), planned: "abc", ax: field(nil)), .unread, "no value now: not known, not taken as held")
+    let changed = selectTextChanged(app: "Notes", type: .text, held: .changed)
+    XCTAssertEqual(changed.errorName, "selectUnconfirmed")
+    XCTAssertTrue(changed.message.hasPrefix("Nothing was selected: Notes's field changed its text after the requested text was found in it"), changed.message)
+    XCTAssertTrue(changed.message.contains("never retry blindly"), changed.message)
+    let unread = selectTextChanged(app: "Notes", type: .text, held: .unread)
+    XCTAssertEqual(unread.errorName, "selectUnconfirmed")
+    XCTAssertTrue(unread.message.hasPrefix("Nothing was selected: Notes's field could not be read again once it had focus, so whether it still holds the text"),
+                  unread.message)
+    XCTAssertFalse(unread.message.contains("changed its text"), "a read that failed does not say the text changed: \(unread.message)")
   }
 
   /// #405 for the read after the focus: the value is requested in one batch with the role and subrole, and a field that
@@ -77,7 +82,7 @@ final class SelectTextUnicodeTests: XCTestCase {
     XCTAssertThrowsError(try selectionSearchTextHeld(Engine.element(1), planned: "PLAINTEXT", ax: field("PLAINTEXT", role: nil)), "a role it cannot read")
     var failing = AXOps()
     failing.batch = { _, _ in nil }
-    XCTAssertFalse(try selectionSearchTextHeld(Engine.element(1), planned: "PLAINTEXT", ax: failing))
+    XCTAssertEqual(try selectionSearchTextHeld(Engine.element(1), planned: "PLAINTEXT", ax: failing), .unread)
   }
 
   private final class Requests { var names: [[String]] = [] }

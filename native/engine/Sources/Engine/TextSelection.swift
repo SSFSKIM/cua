@@ -200,29 +200,43 @@ func selectionSearchText(_ element: AXUIElement, observedRole: String, ax: AXOps
 /// "é" and "e\u{301}") for one, so a selection on the other could be confirmed.
 func sameUnits(_ a: String, _ b: String) -> Bool { a.utf16.elementsEqual(b.utf16) }
 
+/// What the field's text, read again after the focus and the settle, shows of the text the match was planned in
+/// (`selectionSearchTextHeld`).
+enum SearchTextHeld: Equatable {
+  /// The same UTF-16 units.
+  case held
+  /// Other text.
+  case changed
+  /// The read failed or gave no text: whether the text held is not known.
+  case unread
+}
+
 /// #732: whether the field's text, read again after the focus and the settle, is still the text the match was planned
 /// in (`selectionSearchText`'s plain value, which a Markdown match's offsets and the range space's placement count in
 /// too), unit for unit (`sameUnits`). A field can rewrite its text when it takes focus (a plain input decomposing "é"),
 /// which moves the planned offsets onto other text that may read back the same. The value is read in one batch with
 /// the role and subrole (#405's `classifiedRead`): a field that now classifies as a password field, or whose kind cannot
-/// be read, ends the request as `selectTextSecure` with nothing of it kept; a read that fails, or gives no text, is not
-/// the planned text.
-func selectionSearchTextHeld(_ element: AXUIElement, planned: String?, ax: AXOps) throws -> Bool {
+/// be read, ends the request as `selectTextSecure` with nothing of it kept. Anything but `held` refuses the write.
+func selectionSearchTextHeld(_ element: AXUIElement, planned: String?, ax: AXOps) throws -> SearchTextHeld {
   switch classifiedRead([kAXValueAttribute], request: { ax.batch(element, $0) }) {
   case .closed: throw selectTextSecure
-  case .failed: return false
+  case .failed: return .unread
   case .read(let read):
-    guard let planned, let now = plainText(read.values[kAXValueAttribute]) else { return false }
-    return sameUnits(now, planned)
+    guard let planned, let now = plainText(read.values[kAXValueAttribute]) else { return .unread }
+    return sameUnits(now, planned) ? .held : .changed
   }
 }
 
-/// #732's answer when the field's text changed after the match was planned (`selectionSearchTextHeld`): refused before
-/// anything is written, rather than found again in the new text (the Decision Log's #732 entry says why). The field
-/// keeps the focus it was given, so a retry searches the text it holds then.
-func selectTextChanged(app: String, type: TextSelectionType, reach: FallbackReach = .inReach) -> EngineError {
-  EngineError(name: "selectUnconfirmed",
-    "Nothing was selected: \(app)'s field changed its text after the requested text was found in it (as some fields do when they take focus), so where that text is now is not known. Do not type yet. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly; a retry searches the text the field holds then. \(selectByKeys(type, app: app, reach: reach))")
+/// #732's answer when the field's text read after the focus is not the text the match was planned in, or could not be
+/// read (`selectionSearchTextHeld`): refused before anything is written, rather than found again in the new text (the
+/// Decision Log's #732 entry says why). The field keeps the focus it was given, so a retry searches the text it holds
+/// then.
+func selectTextChanged(app: String, type: TextSelectionType, held: SearchTextHeld, reach: FallbackReach = .inReach) -> EngineError {
+  let cause = held == .unread
+    ? "\(app)'s field could not be read again once it had focus, so whether it still holds the text the requested text was found in could not be checked"
+    : "\(app)'s field changed its text after the requested text was found in it (as some fields do when they take focus), so where that text is now is not known"
+  return EngineError(name: "selectUnconfirmed",
+    "Nothing was selected: \(cause). Do not type yet. Observe the app (take a screenshot or call getAXState()) before any retry, and never retry blindly; a retry searches the text the field holds then. \(selectByKeys(type, app: app, reach: reach))")
 }
 
 // MARK: #214: the value's offsets moved into the element's range space
@@ -823,9 +837,8 @@ extension Engine {
       // may land after the write and move the caret back: its range is let settle first.
       awaitPendingClick(on: target.element, pids: [appPid, target.owner], meta: &meta)
       // #732: the match was planned in the text read before the focus; a field that changed it since is refused here.
-      guard try selectionSearchTextHeld(target.element, planned: searched.plain, ax: ax) else {
-        throw selectTextChanged(app: app.displayName, type: selectionType, reach: reach())
-      }
+      let held = try selectionSearchTextHeld(target.element, planned: searched.plain, ax: ax)
+      if held != .held { throw selectTextChanged(app: app.displayName, type: selectionType, held: held, reach: reach()) }
       try guarding.checkInFlight()
       // #214: the text's own range is written first, for a caret too, and read back from the element itself (never the
       // app's focused element, which a minimized window does not answer) until it shows exactly the match's text; a caret

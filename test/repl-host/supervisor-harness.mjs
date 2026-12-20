@@ -155,7 +155,7 @@ export async function startHost(t, {node, env = {}, sandbox = 'double', launcher
   const kill = child.kill.bind(child), end = child.stdin.end.bind(child.stdin);
   child.kill = (...args) => { if (child.exitCode === null && child.signalCode === null) track(); return kill(...args); };
   child.stdin.end = (...args) => { if (child.exitCode === null && child.signalCode === null) track(); return end(...args); };
-  const host = {child, cwd, root, codexHome, tmp, trusted, denied, double, send, request, call, js, exited, frames, serverRequests, track, stderr: () => stderr};
+  const host = {child, cwd, root, codexHome, tmp, trusted, denied, double, send, request, call, js, get lastRequestId() { return nextId; }, exited, frames, serverRequests, track, stderr: () => stderr};
   if (initialize) {
     host.initialized = await request('initialize', {protocolVersion: '2025-06-18', capabilities, clientInfo: {name: 'test', version: '0'}});
     send({jsonrpc: '2.0', method: 'notifications/initialized'});

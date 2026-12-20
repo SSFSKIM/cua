@@ -49,17 +49,17 @@
 // still waits for fails at once, and it is sent `{hide: true}` (when the session has a cursor, unawaited) and then
 // `endTask` (#292), which tells the engine the task ended, so it writes back at once the web enablement no other
 // connection holds, where a close alone (a transport failure) leaves it for the engine's grace. The connection closes
-// once endTask is answered, or after at most a second (`endTaskWaitMs`), or on an error: the relay closes fully, and
+// once endTask is answered, at its bound, or on an error: the relay closes fully, and
 // the engine stops reading a connection whose answer it could not write, so closing before endTask was read could
-// lose it (the review of d2568c76..96c6f093). An older engine answers methodNotFound, which nothing reads. So
-// end_task frees the engine for other clients (its `status` stops counting the connection, and `cua engine approve`
-// and `stop` proceed) within that second. The engine reads the hide before the close, so the cursor fades and its
-// panel goes once the fade is over, and an after-action watch still running finishes on the engine's side. Nothing is
+// lose it (the review of d2568c76..96c6f093). Legacy and discovery-only releases are best effort (one second).
+// After tagged app work the engine drains holds and the remaining repair window before its receipt. The trusted
+// writer confirms this pipe to the supervisor only on a positive answer, independent of the best-effort hook. Nothing is
 // connected or launched for it, and a connect or request of the ended task still pending never reaches the engine
 // (the client's generation).
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {gestureWriter} from './gesture-writer.mjs';
+import {nativeRuntime, nativeWriter} from './native-call.mjs';
 import {isHeldInput} from './held-input.mjs';
 import {
   CLIENT_API_VERSION, FrameDecoder, SkyComputerUseError, SkyComputerUseTransportError, VENDOR_CODES, encodeFrame, serverError, validResponse,
@@ -80,6 +80,8 @@ const SHUTDOWN_WAIT_MS = 10_000;
 const CURSOR_MS = 5_000;
 // The bound on end_task's wait for endTask's answer before the close (#292).
 const END_TASK_MS = 1_000;
+// A menu repair can still be protecting the person's window for up to 3 s.
+const NATIVE_END_TASK_MS = 4_000;
 const DISCOVERY_MS = 5_000;
 const discoveryTimeout = () => new Error('App discovery timed out after 5 s. Ignore this for browser work; use cua.listApps() if you need native apps.');
 const METHOD_NOT_FOUND = -32601;
@@ -185,6 +187,15 @@ class Connection {
     this.closed = false;
     this.pid = null;  // the engine's process, read with status before this connection's first screenshot
     this.decoder = new FrameDecoder();
+    this.writer = nativeWriter(pipe);
+    this.writer?.onStop((call, after, reply) => {
+      // A later write may already be on its way to the supervisor, where the fence will
+      // refuse it. Only a *dispatched* id matters: still awaiting its answer, or just answered.
+      if (this.closed || !(this.pending.get(after)?.nativeCall === call ||
+          (this.answered?.id === after && this.answered.nativeCall === call))) return reply(false);
+      this.stop?.reply(false); // a previous timed-out control; a late -N cannot answer its successor
+      this.stop = {after, reply};
+    });
     pipe.on('data', chunk => {
       try {
         for (const message of this.decoder.push(chunk)) {
@@ -208,9 +219,9 @@ class Connection {
   // to it is dropped.
   call(method, params, waitMs, {optional = false} = {}) {
     if (this.closed) return Promise.reject(new SkyComputerUseTransportError('cua engine connection is closed'));
+    const app = method === 'execute' && params.method !== 'list_apps';
     const gesture = method === 'execute' && isHeldInput(params.method);
-    const writeGesture = gesture && gestureWriter(this.pipe);
-    if (gesture && !writeGesture)
+    if (gesture && !this.writer)
       return Promise.reject(new SkyComputerUseTransportError('cua engine: modified clicks and held keys require the cua REPL host'));
     const id = this.nextId++;
     let bytes;
@@ -218,15 +229,22 @@ class Connection {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        waiter.acknowledge?.(null); // transport lost, distinct from an explicit cleanup failure
         reject(new SkyComputerUseTransportError(optional ? `cua engine ${method}: no answer within ${waitMs} ms` : `cua engine ${method} timed out`));
         // The engine may still be working on it; a fresh connection is the only state the next request can trust.
         if (!optional) this.close(new SkyComputerUseTransportError('cua engine connection closed after a timed-out request'));
       }, waitMs);
-      const waiter = {resolve, reject, timer};
+      const waiter = {resolve, reject, timer, release: method === 'endTask' && Boolean(this.answered)};
       this.pending.set(id, waiter);
       try {
-        if (writeGesture) waiter.acknowledge = writeGesture(bytes);
-        else this.pipe.write(bytes);
+        if (this.writer && (app || method === 'shutdown')) {
+          waiter.nativeCall = params.nativeCall;
+          waiter.acknowledge = this.writer.write(bytes, {after: id, native_call: params.nativeCall, gesture, app}, error => {
+            if (!this.pending.delete(id)) return;
+            clearTimeout(timer);
+            reject(error);
+          });
+        } else this.pipe.write(bytes);
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -236,26 +254,55 @@ class Connection {
   }
 
   settle(message) {
+    // A serial receipt follows the ordinary answer. Never bank an unsolicited negative id, or
+    // accept an affirmative response from a different connection or before the action answered.
+    if (message.id < 0) {
+      const stop = this.stop;
+      if (!stop || message.id !== -stop.after) return;
+      this.stop = null;
+      const result = message.result;
+      stop.reply(message.method === undefined && !this.pending.has(stop.after) && result?.after === stop.after &&
+        result.stopped === true && result.cleanupConfirmed === true && result.meta?.nativeCleanupUnconfirmed !== true &&
+        result.meta?.heldCleanupUnconfirmed !== true);
+      return;
+    }
     const waiter = this.pending.get(message.id);
     if (!waiter) return;
     this.pending.delete(message.id);
     clearTimeout(waiter.timer);
     // The engine reports even a skipped release (e.g. the original process exited). Only a valid
     // answer to this exact request with cleanup confirmed retires the supervisor's obligation.
-    if (message.error?.meta?.heldCleanupUnconfirmed !== true) waiter.acknowledge?.();
+    if (waiter.nativeCall) this.answered = {id: message.id, nativeCall: waiter.nativeCall};
+    const meta = (message.error ?? message.result)?.meta;
+    waiter.acknowledge?.(meta?.heldCleanupUnconfirmed !== true && meta?.nativeCleanupUnconfirmed !== true);
+    if (waiter.release) {
+      const result = message.result;
+      if (message.method !== undefined || result?.cleanupConfirmed !== true || !Number.isSafeInteger(result.released) ||
+          result.released < 0 || meta?.nativeCleanupUnconfirmed === true || meta?.heldCleanupUnconfirmed === true) {
+        waiter.reject(new SkyComputerUseTransportError('cua engine did not confirm native cleanup'));
+        return;
+      }
+      this.writer.released();
+    }
     if (Object.hasOwn(message, 'result')) waiter.resolve(message.result);
     else waiter.reject(serverError(message.error));
   }
 
   // Fails every request still waiting, now; a late answer to one is dropped. The connection stays open.
   abandon(error) {
-    for (const {reject, timer} of this.pending.values()) { clearTimeout(timer); reject(error); }
+    for (const {reject, timer, acknowledge} of this.pending.values()) {
+      clearTimeout(timer);
+      acknowledge?.(null);
+      reject(error);
+    }
     this.pending.clear();
   }
 
   close(error = new SkyComputerUseTransportError('cua engine connection is closed')) {
     if (this.closed) return;
     this.closed = true;
+    this.stop?.reply(false);
+    this.stop = null;
     this.abandon(error);
     try { this.pipe.end(); } catch { /* already gone */ }
   }
@@ -284,8 +331,9 @@ function within(promise, ms, message) {
 // `minimumVersion` the oldest engine it drives (MIN_ENGINE_VERSION): a bundle older than it, read at the connect, is
 // refused before anything is connected to or launched, since the bundle may have changed since the selection read it.
 export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFor(appPath), expected = () => bundleIdentity(appPath), minimumVersion = MIN_ENGINE_VERSION,
-  firstConnectMs = FIRST_CONNECT_MS, launchWaitMs = LAUNCH_WAIT_MS, deadlineGraceMs = DEADLINE_GRACE_MS, cursor = null, cursorWaitMs = CURSOR_MS, endTaskWaitMs = END_TASK_MS,
+  firstConnectMs = FIRST_CONNECT_MS, launchWaitMs = LAUNCH_WAIT_MS, deadlineGraceMs = DEADLINE_GRACE_MS, cursor = null, cursorWaitMs = CURSOR_MS, endTaskWaitMs,
   shutdownWaitMs = SHUTDOWN_WAIT_MS, desktop = null, log = line => process.stderr.write(`cua engine client: ${line}\n`)}) {
+  const runtime = nativeRuntime(nodeRepl);
   let connection = null;
   let identity = null;
   let connecting = null;
@@ -297,7 +345,10 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
   // neither publishes a connection nor writes a frame (#237's review: a connect in flight at end_task would otherwise
   // publish a live connection and send the ended task's request after end_task returned).
   let epoch = 0;
-  const releasedSince = born => { if (born !== epoch) throw new Released(); };
+  const releasedSince = born => {
+    if (born !== epoch) throw new Released();
+    runtime?.checkOrigin(); // No publishing or retrying a revoked connect, even after a wait.
+  };
 
   function suspended(fn) {
     if (typeof nodeRepl?.withSuspendedTimeout !== 'function') throw new Error('Computer Use requires nodeRepl.withSuspendedTimeout');
@@ -319,33 +370,48 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     // `variant`: a non-shipping build's name (#187's control build, `control-no-inert-click`), absent for a release.
     return {serverApiVersion: answer.serverApiVersion, engineVersion: answer.engineVersion, build: answer.build,
       ...(answer.appOwnership === 1 ? {appOwnership: 1} : {}),
+      ...(answer.nativeStop === 1 && runtime ? {nativeStop: 1} : {}),
       ...(typeof answer.variant === 'string' ? {variant: answer.variant.slice(0, 64)} : {})};
   }
 
-  async function attempt(budgetMs, want, born) {
+  // The worker runs one cell at a time. A new cell can inherit a launch still pending
+  // after discovery timed out, but not the old cell's authority. Bind only startup
+  // steps to the latest live waiter; each request resumes in its own original context.
+  function startupOrigin(born) {
+    runtime?.current(); // A stale or revoked caller must not replace a live waiter.
+    return AsyncLocalStorage.bind(step => {
+      if (born !== epoch) throw new Released();
+      runtime?.current();
+      return step();
+    });
+  }
+
+  async function attempt(budgetMs, want, startup) {
     const deadline = Date.now() + budgetMs;
     let last;
     for (;;) {
-      releasedSince(born);
       const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new NotYet(last);
-      const opening = nodeRepl.nativePipe.createConnection(socketPath);
+      const opening = startup.run(() => {
+        if (remaining <= 0) throw new NotYet(last);
+        return runtime ? runtime.connect(socketPath) : nodeRepl.nativePipe.createConnection(socketPath);
+      });
       let pipe = null;
       try { pipe = await within(opening, remaining, 'cua engine connection timed out'); } catch (error) {
         opening.then(late => late.end(), () => {});
         last = error;
       }
-      if (pipe && born !== epoch) pipe.end();  // released while it opened
+      if (pipe && startup.born !== epoch) pipe.end();  // released while it opened
       else if (pipe) {
         const candidate = new Connection(pipe);
         try {
-          const answer = await candidate.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS);
+          const answer = await startup.run(() => candidate.call('ping', {clientApiVersion: CLIENT_API_VERSION, ...(desktop ? {desktop} : {})}, PING_MS));
           const checked = check(answer, want);
-          releasedSince(born);  // a ping answered after release: the socket closes, nothing is published
-          connection = candidate;
-          identity = checked;
-          if (cursor) sendCursor(candidate, cursor);
-          return checked;
+          return startup.run(() => {
+            connection = candidate;
+            identity = checked;
+            if (cursor) sendCursor(candidate, cursor);
+            return checked;
+          });
         } catch (error) {
           candidate.close();
           if (error instanceof SkyComputerUseError && error.errorName === 'incompatibleClientVersion') throw refusedClient(error);
@@ -358,7 +424,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     }
   }
 
-  async function establish(born) {
+  async function establish(startup) {
     if (typeof nodeRepl?.nativePipe?.createConnection !== 'function') {
       throw new SkyComputerUseTransportError('cua engine native pipe is unavailable: the trusted nodeRepl has no nativePipe');
     }
@@ -366,17 +432,18 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     try { want = typeof expected === 'function' ? expected() : expected; } catch (error) { throw new SkyComputerUseTransportError(error.message, {cause: error}); }
     if (belowMinimum(want.engineVersion, minimumVersion))
       throw new Mismatch(`cua engine too old: ${appPath} is version ${want.engineVersion}, older than ${minimumVersion}, the oldest this cua drives; nothing was launched. Approve a newer build with cua engine approve (the owner at the console) if one is pending, else build one with cua install --engine, then cua engine approve`);
-    try { return await attempt(firstConnectMs, want, born); } catch (error) { if (!(error instanceof NotYet)) throw error; }
-    return launch(want, born);
+    try { return await attempt(firstConnectMs, want, startup); } catch (error) { if (!(error instanceof NotYet)) throw error; }
+    return launch(want, startup);
   }
 
   // Launches the bundle through the relay and connects to what answers, as `want` must.
-  async function launch(want, born) {
-    releasedSince(born);
-    try { await nodeRepl.launchServices.openApplication({applicationPath: appPath}); } catch (cause) {
-      throw new SkyComputerUseTransportError(`cua engine launch request failed for ${appPath}: ${String(cause?.message ?? cause).slice(0, 300)}`, {cause});
-    }
-    try { return await attempt(launchWaitMs, want, born); } catch (error) {
+  async function launch(want, startup) {
+    await startup.run(async () => {
+      try { await nodeRepl.launchServices.openApplication({applicationPath: appPath}); } catch (cause) {
+        throw new SkyComputerUseTransportError(`cua engine launch request failed for ${appPath}: ${String(cause?.message ?? cause).slice(0, 300)}`, {cause});
+      }
+    });
+    try { return await attempt(launchWaitMs, want, startup); } catch (error) {
       if (!(error instanceof NotYet)) throw error;
       throw new SkyComputerUseTransportError(`cua engine did not start: nothing answered at ${socketPath} within ${launchWaitMs} ms of launching ${appPath}. The engine logs why it stopped (a peerPolicy in ~/.config/cua/engine.json it does not have, a lock or socket another engine holds) to the unified log: ${UNIFIED_LOG}`, {cause: error.cause});
     }
@@ -399,11 +466,12 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
   function connect({suspend = true} = {}) {
     if (connection && !connection.closed) return Promise.resolve(identity);
     const wait = () => {
+      const run = startupOrigin(epoch);
       if (connecting?.born !== epoch) {
-        const born = epoch;
-        const pending = {born, promise: establish(born).finally(() => { if (connecting === pending) connecting = null; })};
+        const pending = {born: epoch, run};
+        pending.promise = establish(pending).finally(() => { if (connecting === pending) connecting = null; });
         connecting = pending;
-      }
+      } else connecting.run = run;
       return connecting.promise;
     };
     return suspend ? suspended(wait) : wait();
@@ -428,11 +496,30 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     return target;
   }
 
+  // A checked app answer, including an ordinary error, can leave obligations on this pipe.
+  // No tagged app answer: legacy/inventory, or the supervisor already counts a lost write.
+  async function endTask(target) {
+    const required = Boolean(target.answered);
+    try {
+      await target.call('endTask', {}, endTaskWaitMs ?? (required ? NATIVE_END_TASK_MS : END_TASK_MS), {optional: true});
+    } catch (error) {
+      if (required) {
+        target.close();
+        throw error;
+      }
+    }
+  }
+
   // The owed relaunch (see the header): shutdown on `target`, the checked connection, the engine's close awaited, then a
   // launch, none of it for a task that ended meanwhile: end_task leaves the pipe open until endTask is answered, so the
   // generation is checked before each frame or launch.
   async function relaunchForPermissions(target, born) {
     releasedSince(born);
+    if (target.answered) {
+      // Before intentionally losing a capable pipe, settle its own obligations.
+      await endTask(target);
+      releasedSince(born);
+    }
     try { await target.call('shutdown', {}, shutdownWaitMs); } catch (error) {
       if (error instanceof SkyComputerUseError && error.errorName === 'busy') throw permissionsPending.error;
       throw error;
@@ -440,7 +527,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     releasedSince(born);
     await within(target.peerClosed, shutdownWaitMs, 'cua engine did not close after shutdown; its permission relaunch is still pending');
     if (connection === target) connection = null;
-    await launch(identity, born);
+    await launch(identity, {born, run: startupOrigin(born)});
   }
 
   // One request at a time, in call order, a permission relaunch included: -> {result, engineMs}, engineMs the round trip
@@ -551,6 +638,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
     execute(method, args, {deadlineMs = DEFAULT_DEADLINE_MS, lineage, observedRevision, resolvedProcess, suspend = true, discovery = false} = {}) {
       if (method === 'list_apps' && discovery === true) return discoverApps();
       const params = () => ({method, args, deadlineUnixMilliseconds: Date.now() + deadlineMs, ...(lineage ? {lineage} : {}),
+        ...(method !== 'list_apps' && identity?.nativeStop === 1 ? {nativeCall: runtime.current().id} : {}),
         ...(resolvedProcess !== undefined && identity?.appOwnership === 1 ? {resolvedProcess} : {}),
         ...(lineage && identity?.appOwnership === 1 && observedRevision !== undefined ? {observedRevision} : {})});
       return admit(method, () => call('execute', params, {waitMs: deadlineMs + deadlineGraceMs, suspend,
@@ -573,8 +661,7 @@ export function createEngineClient({nodeRepl, appPath, socketPath = socketPathFo
       connection = null;
       target.abandon(new SkyComputerUseTransportError('cua engine connection closed by end_task before response'));
       if (cursor && !target.noCursor) sendCursor(target, {hide: true});
-      try { await target.call('endTask', {}, endTaskWaitMs, {optional: true}); } catch { /* answered or not, the close follows */ }
-      target.close();
+      try { await endTask(target); } finally { target.close(); }
     },
     close() { inventory?.target?.close(); connection?.close(); },
   };

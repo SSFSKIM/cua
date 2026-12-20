@@ -195,7 +195,7 @@ const BROWSER_HEAD = '- Use for the user\'s existing Chrome profiles when no API
 const SECRETS_NOTE = '- Never read ~/.config/claude-secrets; type secrets as {{secret:KEY}}.';
 const GENERAL_NOTES = [
   '- Call end_task as soon as the task is done, before your final reply. An error spends the connection: report it.',
-  '- One controller per task, one js call at a time. Only timeout_ms stops a running cell, not cancelling.',
+  '- One controller per task, one js call at a time. timeout_ms bounds running JavaScript. Cancelling does not end it or prove cleanup.',
   '- Observe, act, verify: a call returning is not success. If the state is unchanged, stop and find out why rather than repeat.',
   '- Batch deterministic steps. Wait for a visible readiness condition in a bounded poll, not a fixed delay.',
   SECRETS_NOTE,

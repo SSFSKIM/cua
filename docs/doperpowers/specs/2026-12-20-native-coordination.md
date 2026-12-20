@@ -27,7 +27,7 @@ Keep the production changes independent of probes. Architecture review for O; fo
 
 | Child | Base | Artifact | Status |
 | --- | --- | --- | --- |
-| O | c72858f25 | [Design](2026-12-20-native-action-ownership-design.md) (#724 / #369) | A: handoff, B: stop; implementation in progress |
+| O | c72858f25 | [Design](2026-12-20-native-action-ownership-design.md) (#724 / #369) | [A: handoff](https://github.com/SSFSKIM/cua/pull/736), [B: stop](https://github.com/SSFSKIM/cua/pull/737) |
 | P | c72858f25 | [Synthetic comparison](https://github.com/SSFSKIM/cua/blob/e20a6f09bc2656689a2b2562a8976439ecba7f16/docs/doperpowers/ledgers/2026-12-20-paste-restore-256.md) (#256) | Complete: discard rolling quiet |
 | D | c72858f25 | [#735](https://github.com/SSFSKIM/cua/pull/735) (bounded lookup only) | Landed at `259131ad2` |
 
@@ -37,4 +37,6 @@ P: a callback cannot identify the target reader. With the same average clipboard
 
 D: a facade timeout alone leaves the worker draining the RPC. Even a separate socket using ordinary `execute` can keep the engine's input gate occupied. Use a deadline-only `discoverApps` on an isolated connection; a missing method contributes a partial error rather than falling back to ordinary input admission. This bounds the wait for the native list, not the browser, an OS call already in progress, or an explicit `listApps()`.
 
-O and the final integration check are pending.
+O/D integration: the child branches changed tracking and evidence, not X1 or X2. At `b98046cf9` the receiver and Swift checks passed. The independent interface review found two X1 failures around a late lookup. The real worker could resume a successful cold start under a retired or stopped invocation. The server could also count a stalled inventory as a controller and deny a pending permission relaunch. A first `ping` with `inventoryOnly: true` now limits that socket permanently to inventory handshakes and `discoverApps`. It alone gives up its shutdown veto; ordinary and unclassified sockets retain theirs. An old server can still veto a relaunch until its inventory completes.
+
+At `6e20b34c9` focused tests covered both fixes, including cancellation before the next cell joined startup. A delayed inventory response arriving during an independent stop could not confirm the stop or excuse a failed task release. X2 retains the restore result separately from delivery. The independent corrective review found no remaining defect in the two X1 paths. [Hosted checks](https://github.com/SSFSKIM/cua/actions/runs/50678091641) and the [two-client receiver](https://github.com/SSFSKIM/cua/actions/runs/50678096779) passed on `d2164adb5`. This checks scoped cancellation reaching the local host, not silent turn ends, browser work or remote revocation.

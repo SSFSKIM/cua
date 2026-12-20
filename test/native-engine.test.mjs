@@ -42,7 +42,7 @@ const run = (args, env) => spawnSync(bin, args, {env: engineEnv(env), encoding: 
 test('ping answers the server API version, the source\'s engine version and, unbundled, the build "unbundled"', {skip}, async t => {
   const {wire} = await engine(t);
   assert.deepEqual(await wire.result('ping', {clientApiVersion: API_VERSION}),
-    {appOwnership: 1, serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
+    {appOwnership: 1, nativeStop: 1, serverApiVersion: API_VERSION, engineVersion: engineVersionFromSource(), build: 'unbundled'});
   const refused = await wire.call('ping', {clientApiVersion: 'cua-engine-0'});
   assert.equal(refused.error.code, -10013);
   assert.equal(refused.error.errorName, 'incompatibleClientVersion');

@@ -215,6 +215,7 @@ async function exercise(host, peer, engine, report, log) {
   const status = engine.newClient();
   try {
     await handoff({host, peer, status, report, log, cell, checkpoint});
+    await stopDuringHold({host, peer, status, report, log, cell, checkpoint, checkPlacement});
   } finally {
     status.close();
   }
@@ -347,7 +348,96 @@ async function handoff({host, peer, status, report, log, cell, checkpoint}) {
   console.log('held-input: handoff', JSON.stringify({connections: proof.connections, received: expected}));
 }
 
-const render = report => `# Held input (#721) and app handoff (#724): ${report.result}\n\n`
+// Cancel only after AppKit has delivered down to the view. The receiver's clock measures
+// the physical interval; the driver's clock measures observation of the supervisor's fence.
+// No comparison of epochs, nor inference that an acknowledgement means AppKit processed up.
+async function stopDuringHold({host, peer, status, report, log, cell, checkpoint, checkPlacement}) {
+  const pad = 'ReplacementPad', durationMs = 5000;
+  const task = {session_id: 'stop-A', turn_id: 'receiver'}, other = {...task, session_id: 'stop-B'};
+  const run = (name, code) => cell(`stop-${name}`, code, null, host, task);
+  const byPeer = (name, code) => cell(`peer-${name}`, code, null, peer, other);
+  const bind = `const receiver = await cua.getApp(${JSON.stringify(BUNDLE)}, {emit: false});`;
+  const start = readLog(log).length;
+  const events = () => readLog(log).slice(start);
+  const proof = report.stop = {durationMs, notices: []};
+  try {
+    await checkpoint(pad);
+    await byPeer('bind', bind);
+    await run('bind', bind);
+    assert.equal((await status.status()).connections, 2);
+    checkPlacement('stop-down');
+    const extra = {'x-codex-turn-metadata': {...task, thread_id: task.session_id, call_id: 'stop-down'}};
+    const reply = host.js(`let progress = 40;
+      try { await receiver.holdKey('shift+a', {durationMs: ${durationMs}}); } catch { progress++; }
+      try { await receiver.pressKey('x'); } catch { progress++; }
+      nodeRepl.write(progress);`, {extra, timeoutMs: 15000});
+    const requestId = host.lastRequestId;
+    const until = performance.now() + 10000;
+    let down;
+    while (!(down = events().find(e => e.event === 'received' && e.kind === 'keyDown'))) {
+      if (host.frames.some(m => m.id === requestId) || performance.now() >= until) {
+        const result = await reply;
+        assert.fail(`no held down: ${texts(result).join(' ')}`);
+      }
+      await sleep(5);
+    }
+    const began = performance.now();
+    host.send({jsonrpc: '2.0', method: 'notifications/cancelled', params: {requestId}});
+    const fence = m => m.method === 'notifications/cua/nativeFence' && m.params.requestId === requestId;
+    let confirmed = false;
+    do {
+      for (const {params: {state, jsSettled}} of host.frames.filter(fence).slice(proof.notices.length)) {
+        proof.notices.push({state, jsSettled, observedAfterMs: performance.now() - began});
+        confirmed ||= state === 'confirmed' && jsSettled;
+      }
+      if (confirmed || host.frames.some(m => m.id === requestId) || performance.now() >= until) break;
+      await sleep(5);
+    } while (true);
+    const result = await reply;
+    assert.equal(result.isError, false, texts(result).join(' '));
+    assert.equal(texts(result).at(-1), '42', 'the hold and the attempted next key must both stop; JS continues');
+    assert.equal(proof.notices[0]?.state, 'pending');
+    assert(confirmed && proof.notices.every(n => n.state !== 'unconfirmed'), 'no clean stop receipt');
+    const up = await waitFor(() => events().find(e => e.event === 'received' && e.kind === 'keyUp'), 'no key release', 2000);
+    proof.receiverMs = up.ms - down.ms;
+    assert(proof.receiverMs >= 0 && proof.receiverMs < durationMs / 2, 'release waited for the hold timer');
+    await checkpoint(pad);
+    const held = events().filter(e => e.event === 'dispatch');
+    assert.deepEqual(held.map(e => [e.kind, e.flags]), [['flagsChanged', SHIFT], ['keyDown', SHIFT], ['keyUp', SHIFT], ['flagsChanged', 0]]);
+    // A new call cannot spend the old observation. A different controller can act after
+    // observing, and A can recover using the same JS bindings after its own fresh read.
+    checkPlacement('stop-stale');
+    const stale = await host.js("await receiver.pressKey('z');", {extra: {
+      'x-codex-turn-metadata': {...task, thread_id: task.session_id, call_id: 'stop-stale'},
+    }});
+    assert.equal(stale.isError, true);
+    assert.match(texts(stale).join(' '), /fresh app state|observe.*again/i);
+    const observe = 'await receiver.getAXState({disableDiffing: true, emit: false});';
+    await byPeer('fresh', observe);
+    await byPeer('key', "await receiver.pressKey('k');");
+    await run('fresh', observe);
+    assert.equal(await run('key', "await receiver.pressKey('s'); nodeRepl.write(progress);"), '42');
+    for (const [driver, owner] of [[host, task], [peer, other]]) {
+      const ended = await driver.call('turn_ended', {hook_event_name: 'Stop', ...owner});
+      assert.equal(ended.isError, false, texts(ended).join(' '));
+    }
+    await waitFor(async () => (await status.status()).connections === 0, 'stop left a connection', 5000);
+    await sleep(500);
+    await checkpoint(pad);
+  } finally {
+    proof.events = events();
+  }
+  assert(!proof.events.some(e => e.event === 'resigned' || e.event === 'axPress'));
+  const expected = [[0, SHIFT], [40, 0], [1, 0]].flatMap(([code, flags]) => ['keyDown', 'keyUp'].map(kind => [kind, code, flags]));
+  for (const event of ['dispatch', 'received']) {
+    const input = proof.events.filter(e => e.event === event && e.kind !== 'flagsChanged');
+    assert(input.every(e => e.active && (event === 'dispatch' || e.pad === pad)));
+    assert.deepEqual(input.map(e => [e.kind, e.code, e.flags]), expected);
+  }
+  console.log('held-input: stop', JSON.stringify({durationMs, receiverMs: proof.receiverMs, notices: proof.notices}));
+}
+
+const render = report => `# Held input (#721), app handoff and stop (#724): ${report.result}\n\n`
   + `Engine: ${JSON.stringify(report.engine)}\n\nReceiver intervals (ms for ${HOLD_MS} ms): ${JSON.stringify(report.elapsedMs ?? null)}\n`
   + (report.problem ? `\n${report.problem}\n` : '');
 
@@ -379,7 +469,7 @@ async function main() {
     report.events ??= readLog(log);
     if (host) report.hostError = host.stderr().slice(-2000);
     if (peer) report.peerError = peer.stderr().slice(-2000);
-    console.error('held-input: receiver', JSON.stringify(report.handoff?.events ?? report.events));
+    console.error('held-input: receiver', JSON.stringify(report.stop?.events ?? report.handoff?.events ?? report.events));
   } finally {
     try { await Promise.all(cleanups.map(cleanup => cleanup())); } finally {
       if (report.ready) { try { process.kill(report.ready.pid); } catch {} }

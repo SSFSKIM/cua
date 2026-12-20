@@ -16,10 +16,10 @@ export const VENDOR_ERROR_NAMES = Object.freeze([...Object.keys(VENDOR_CODES), '
 export const ENGINE_ERROR_NAMES = Object.freeze([
   // EngineError(name: "…")
   'actionFailed', 'activationFailed', 'appChangedByPeer', 'appWindowOverPoint', 'backgroundClickRefused', 'busy', 'cannotClickOffscreenElement', 'clickUnconfirmed',
-  'clipboardConflict', 'clipboardReadTimedOut', 'clipboardWriteFailed', 'concealedInputUnavailable', 'desktopGateClosed', 'elementAmbiguousAfterRefetch',
+  'clipboardConflict', 'clipboardReadTimedOut', 'clipboardRestoreFailed', 'clipboardSnapshotIncomplete', 'clipboardWriteFailed', 'concealedInputUnavailable', 'desktopGateClosed', 'elementAmbiguousAfterRefetch',
   'elementAmbiguousBeforeRefetch', 'elementNoLongerValid', 'encodingFailed', 'eventCreationFailed', 'foregroundRestoreFailed', 'heldInputUnavailable', 'inputBusy', 'inputSourceChanged',
   'internalError', 'invalidArguments', 'invalidDate', 'invalidKey', 'invalidNumber', 'invalidScrollPages', 'invalidSecondaryAction',
-  'keyboardLayoutUnavailable', 'launchFailed', 'menuActivationLapsed', 'menuBarItemUnsupported', 'menuUnconfirmed', 'noCapturableWindow',
+  'keyboardLayoutUnavailable', 'launchFailed', 'menuActivationLapsed', 'menuBarItemUnsupported', 'menuUnconfirmed', 'nativeStopRequested', 'noCapturableWindow',
   'noScreenshotForCoordinates', 'noWindowsAvailable', 'pasteUnconfirmed', 'pointOutsideScreenshot', 'responseTooLarge', 'screenCaptureFailed',
   'screenChangedSinceScreenshot', 'scrollUnconfirmed', 'selectUnconfirmed', 'selectionNotSettable', 'textNotFound', 'timeoutReached', 'typeUnconfirmed', 'unknownMethod',
   'unsupportedValueType', 'valueNotSettable', 'valueUnconfirmed', 'windowOnAnotherSpace',

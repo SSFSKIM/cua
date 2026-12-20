@@ -395,7 +395,8 @@ They do not raise a window, substitute an ordinary click for an unverified targe
 call to release. If interrupted, the target may already have acted: check its state before deciding what to do next.
 While the engine owns a gesture, another session's app action or observation can fail with `inputBusy` rather
 than interfere with release. Wait for the gesture to finish, then observe the target again. A disconnected
-controller ends a hold; cancelling one running JS call is not a disconnect and does not guarantee a stop.
+controller ends a hold. Cancellation can interrupt it too (see **Stopping a call**); neither indication by
+itself proves that the key or button was released.
 Do not pass these options to `click` or `pressKey`: older versions can ignore them and send ordinary input.
 
 **Screenshot size.** Claude Code shows any image over 2000 pixels a side smaller, and the model API resizes one over
@@ -466,9 +467,25 @@ The model sees four tools: `js` and `js_reset` (the vendor-compatible REPL tools
 keys of your stored secrets, never values; see Secrets). Calls on one connection form a task until the model calls
 `end_task`, which waits for running JavaScript and then has the runtime complete the task. The plugin no longer
 installs `Stop`/`SubagentStop` hooks for this; if completion cannot be confirmed, the connection fails closed and stops
-its runtime, and native cleanup of what was already submitted is unconfirmed. With either host a forwarded MCP
-cancellation does not stop a running cell and `js_reset` waits behind it, so a cell's `timeout_ms` is what bounds
-runaway work; cancelling never means control has been handed back.
+its runtime, and native cleanup of what was already submitted is unconfirmed.
+
+**Stopping a call.** When a local client cancels a `js` request, cua's own macOS host and supporting engine
+stop the remaining native actions of that call, including pending work and attempts from a `catch` block.
+For example, during a held key the engine attempts to release it early and withholds the next key. An OS request
+already in progress can finish. Events already sent can still arrive. This does not undo edits, end the task,
+interrupt another call, or stop browser work. Running JavaScript can keep computing and retain its bindings;
+`timeout_ms` bounds it and `js_reset` waits behind it. Observe the affected app again in a new call before input,
+without inspecting a possibly exposed secret. If the engine cannot save every advertised clipboard format,
+it refuses to replace the clipboard. A failed restore can follow a successful paste; never repeat the paste
+just because cleanup failed.
+
+A client can opt in at MCP initialization with `capabilities.experimental["cua/nativeStop"]: true`.
+`notifications/cua/nativeStop` reports the original `requestId`, `state` and a separate `jsSettled` flag.
+`requested` means cancellation reached cua; `pending` means further native dispatch is blocked but cleanup
+is outstanding. Only `confirmed` means native work stopped with the required cleanup acknowledged, not that
+the target app applied or reversed the input. Treat `unconfirmed` or no receipt as unknown. Not every client
+forwards Esc as cancellation. Do not rely on this guarantee with older engines, the vendor host or engine,
+Linux or a remote device. `end_task` is still required.
 
 **REPL host.** cua now supplies its own execution host (`src/repl-host/`) and model-facing API (`src/cua-api/`, with
 the documents in `docs/cua-api/`). The choice is fixed when a connection opens, including its later idle relaunches.
@@ -1885,7 +1902,7 @@ Every surface:
   needs) in a bounded poll, not a fixed delay; navigation can return before the page is usable. Batch the
   deterministic steps between two observations into one call, which cuts model round trips, where most of the run's
   wall time went.
-- **`timeout_ms` bounds a cell.** Cancelling a call does not stop a running cell, and `js_reset` waits for it.
+- **`timeout_ms` bounds a cell.** Cancelling can stop native actions, not running JavaScript. `js_reset` waits for it.
 - **Cells have no network and write only scratch space.** Under the default sandbox (`scoped`, Configuration) `fetch`,
   sockets and DNS fail in a cell, files can be written only under the connection's run directory and `$TMPDIR` (the
   connection's own, inside it), and the secret store, `~/.config/cua` and cua's own home cannot be read. Do the work

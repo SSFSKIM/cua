@@ -342,9 +342,9 @@ final class AppRequest: @unchecked Sendable {
     return true
   }
 
-  // AX's leaf closures return AXError, not throws. Latch a refusal there so even
-  // code treating cannotComplete as a possible success cannot continue or retry.
-  func allowsMutation(of element: AXUIElement) -> Bool {
+  // AX's leaf closures return AXError, not throws. Latch a refusal there so
+  // even code tolerating an AX error cannot turn it into success or retry.
+  func allowsMutation(of element: AXUIElement, restoringEnablement: Bool = false) -> Bool {
     do {
       try validate()
       let (owner, actual) = try include(element)
@@ -355,6 +355,10 @@ final class AppRequest: @unchecked Sendable {
         if let actual, actual != owner { willMutate(actual) }
         try validate()
       }
+      // Including a helper may drain a repair or wait for a web reset.
+      // Fence after that wait, before counting even a possible submission.
+      // Only undoing our own enablement is owed despite a stop.
+      if !restoringEnablement { try NativeStop.check() }
       submitted.formUnion(processes.keys)
       submissions += 1
       return true
@@ -419,6 +423,7 @@ final class AppRequest: @unchecked Sendable {
       if let app = target?.pid { changed.insert(app) }
       if effects.isEmpty { effects.insert("input") }
     }
+    NativeStop.current?.track(processes.values, in: registry)
     for process in processes.values { web.endUse(process) }
     let sequence = registry.finish(self)
     launch = nil
@@ -427,7 +432,8 @@ final class AppRequest: @unchecked Sendable {
 
   func failure(_ error: EngineError, input: Bool, receivedAt: Int64) -> EngineError {
     var error = error
-    if var veto { veto.extra = error.extra; error = veto }
+    // A stop veto fences success, not an independent failure already in flight.
+    if var veto, veto.errorName != nativeStopRequested.errorName { veto.extra = error.extra; error = veto }
     guard error.errorName == "inputBusy" || error.errorName == "appChangedByPeer" else { return error }
     let context = ExecutionContext(connection: connection, receivedAt: receivedAt, hidIdleMs: hidIdleMilliseconds(),
                                    deadline: receivedAt, lineage: lineageID)

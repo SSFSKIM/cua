@@ -150,6 +150,18 @@ func writeResponse(id: Any, outcome: Result<Any, EngineError>, write: (Data) -> 
 /// The response frame's body for `id`: the result, or the error; a result too large for a frame, or one that cannot
 /// be encoded, becomes an error for the same id, so the client never waits on a frame it would reject.
 func responseBody(id: Any, outcome: Result<Any, EngineError>, onWrite: ((() -> Void)?) -> Void = { _ in }) -> Data {
+  // A fallback reply may drop the unusable payload, never a cleanup warning
+  // needed for task completion even when no stop was requested.
+  func fallback(_ failure: EngineError, _ fields: [String: Any]?) -> Data {
+    let meta = fields?["meta"] as? [String: Any]
+    var warnings: [String: Bool] = [:]
+    for key in ["nativeCleanupUnconfirmed", "heldCleanupUnconfirmed"] where meta?[key] as? Bool == true {
+      warnings[key] = true
+    }
+    var error = failure
+    if !warnings.isEmpty { error.extra["meta"] = warnings }
+    return encodeJSON(["jsonrpc": "2.0", "id": id, "error": error.wire])!
+  }
   switch outcome {
   case .success(let result):
     let pending = result as? PendingResponse
@@ -159,12 +171,12 @@ func responseBody(id: Any, outcome: Result<Any, EngineError>, onWrite: ((() -> V
         onWrite(pending?.onWritten)
         return body
       }
-      return responseBody(id: id, outcome: .failure(EngineError(name: "responseTooLarge", "Response exceeds maximum frame size")))
+      return fallback(EngineError(name: "responseTooLarge", "Response exceeds maximum frame size"), pending?.result ?? result as? [String: Any])
     }
-    return responseBody(id: id, outcome: .failure(EngineError(name: "encodingFailed", "The result could not be encoded as JSON")))
+    return fallback(EngineError(name: "encodingFailed", "The result could not be encoded as JSON"), pending?.result ?? result as? [String: Any])
   case .failure(let error):
     return encodeJSON(["jsonrpc": "2.0", "id": id, "error": error.wire])
-      ?? encodeJSON(["jsonrpc": "2.0", "id": id, "error": EngineError(name: "encodingFailed", "The error could not be encoded as JSON").wire])!
+      ?? fallback(EngineError(name: "encodingFailed", "The error could not be encoded as JSON"), error.extra)
   }
 }
 
@@ -195,6 +207,9 @@ func parseRequest(_ body: Data) -> Result<Request, RequestFailure> {
   }
   guard let method = request["method"] as? String else {
     return .failure(RequestFailure(id, EngineError(rpc: .invalidRequest, "Invalid request: method is required")))
+  }
+  if method == "stopNative", body.count > nativeStopFrameLimit {
+    return .failure(RequestFailure(id, EngineError(rpc: .invalidRequest, "Stop frame too large")))
   }
   let params: [String: Any]
   switch request["params"] {

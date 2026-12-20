@@ -601,6 +601,12 @@ final class FakeMarkerText {
   /// Where a write lands (the app's own placement), and what the field holds selected.
   var landing: (Place, Place) -> (Place, Place) = { ($0, $1) }
   private(set) var selected: (Place, Place)?
+  /// The batches that read the field's selection, and the AXSelectedTextRange the n-th of them serves given the field's
+  /// own (nil: none served; another: a late click's caret). The field's own is in its marker text's units, and only
+  /// while it holds the selection: AXFocused is true then alone.
+  private(set) var selectionReads = 0
+  var rangeServed: (Int, NSRange?) -> NSRange? = { $1 }
+  private func holds(_ p: Place) -> Bool { p.block >= 1 && p.block <= lastField }
   private var writtenMarkers: (CFTypeRef, CFTypeRef)?
   private var generation = 0
 
@@ -776,6 +782,8 @@ final class FakeMarkerText {
     var read = classification()
     // A batch carries its own classification: one the field answers closed is that classification, its values dropped.
     if names.contains(where: { !classifyingAttributes.contains($0) }), !closed { note("batch") }
+    if names.contains(selectedTextMarkerRangeAttribute) { selectionReads += 1 }
+    let focused = selected.map { holds($0.0) && holds($0.1) } ?? false
     for name in names where !classifyingAttributes.contains(name) {
       switch name {
       case selectedTextMarkerRangeAttribute:
@@ -784,8 +792,11 @@ final class FakeMarkerText {
         generation += 1  // Chromium: other markers for the same places
         read.values[name] = [marker(a), marker(b)] as CFArray
       case kAXSelectedTextRangeAttribute:
-        guard let (a, b) = selected else { continue }
-        read.values[name] = axRangeValue(CFRange(location: offset(a), length: offset(b) - offset(a)))
+        let fieldStart = offset(Place(block: 1, offset: 0))
+        let own = selected.flatMap { focused ? NSRange(location: offset($0.0) - fieldStart, length: offset($0.1) - offset($0.0)) : nil }
+        guard let range = rangeServed(selectionReads, own) else { continue }
+        read.values[name] = axRangeValue(CFRange(location: range.location, length: range.length))
+      case kAXFocusedAttribute: read.values[name] = focused ? kCFBooleanTrue : kCFBooleanFalse
       default: read.absent.insert(name)
       }
     }
@@ -823,21 +834,22 @@ extension SelectTextReadbackTests {
 
   /// The route run end to end on a fake: the request found in the field's value as select_text finds it, planned over the
   /// field's marker text, then built, written and read back. -> the outcome, or nil when it did not plan.
-  private func route(_ fake: FakeMarkerText, _ text: String, prefix: String = "", suffix: String = "",
-                     type: TextSelectionType = .text) throws -> MarkerRouteOutcome? {
+  private func route(_ fake: FakeMarkerText, _ text: String, prefix: String = "", suffix: String = "", type: TextSelectionType = .text,
+                     stillPlanned: () throws -> Bool = { true }, handOff: (NSRange) -> Void = { _ in }) throws -> MarkerRouteOutcome? {
     guard let found = textMatch(of: text, prefix: prefix, suffix: suffix, markdown: nil, plain: fake.value),
           let plan = markerPlan(found.range, source: Array(fake.value.utf16), marker: Array(fake.markerText.utf16),
                                 engine: fake.kind == .chromium ? .chromium : .other) else { return nil }
     var clock = 0.0
-    return try runMarkerRoute(plan, type: type, field: MarkerField(fake.ax), write: { fake.write($0) }, now: { clock }, sleep: { clock += $0 })
+    return try runMarkerRoute(plan, type: type, field: MarkerField(fake.ax), write: { fake.write($0) }, now: { clock }, sleep: { clock += $0 },
+                              stillPlanned: stillPlanned, handOff: handOff)
   }
   private func check(_ outcome: MarkerRouteOutcome?) -> SelectionCheck? {
-    if case let .answered(check, _, _, _, _, _, _) = outcome { return check }
+    if case let .answered(check, _, _, _, _, _, _, _) = outcome { return check }
     return nil
   }
   private func record(_ outcome: MarkerRouteOutcome?) -> MarkerSelectRecord? {
     switch outcome {
-    case let .answered(_, record, _, _, _, _, _): return record
+    case let .answered(_, record, _, _, _, _, _, _): return record
     case let .unbuilt(record), let .writeRefused(record): return record
     case nil: return nil
     }
@@ -1110,7 +1122,7 @@ extension SelectTextReadbackTests {
     fake.landing = { a, b in (a, b.offset == fake.blocks[b.block].count && b.block + 1 < fake.blocks.count ? Place(block: b.block + 1, offset: 0) : b) }
     let outcome = try route(fake, "beta step")
     XCTAssertEqual(check(outcome), .mismatch)
-    if case let .answered(_, _, judgement, _, _, _, _) = outcome { XCTAssertTrue(judgement.elsewhere, "the text read right, its place not") }
+    if case let .answered(_, _, judgement, _, _, _, _, _) = outcome { XCTAssertTrue(judgement.elsewhere, "the text read right, its place not") }
     // Two lines that read alike on either side of a break ("Item", "Item"): the line is compared by position.
     let alike = FakeMarkerText(.chromium, field: markerDoc)
     alike.landing = fake.landing
@@ -1299,6 +1311,77 @@ extension SelectTextReadbackTests {
     XCTAssertEqual(unordered.writes, 0)
   }
 
+  func testTheRouteHandsOffTheConfirmingReadsRangeOnly() throws {
+    // The route hands type_text the range of the read that confirmed (#359), once, and only after the field's text is
+    // still the text planned in (the final check of 4892f8aa..71eac3cc: a route that bypassed the hand-off, or read the
+    // range again after confirming, passed every test).
+    for type in [TextSelectionType.text, .cursorAfter] {
+      let fake = FakeMarkerText(.chromium, field: markerDoc)
+      var handed: [NSRange] = []
+      XCTAssertEqual(check(try route(fake, "beta step", type: type, handOff: { handed.append($0) })), .confirmed, "\(type)")
+      let place = fake.offset(Place(block: 6, offset: type == .text ? 3 : 12)) - fake.offset(Place(block: 1, offset: 0))
+      XCTAssertEqual(handed, [NSRange(location: place, length: type == .text ? 9 : 0)], "\(type): the confirming read's own range, handed once")
+      // The confirming read serves no range, and every read after it a late click's caret: the hand-off is the guard's
+      // closed range, never the caret read later.
+      let late = FakeMarkerText(.chromium, field: markerDoc)
+      let confirming = type == .text ? 1 : 2
+      late.rangeServed = { n, _ in n > confirming ? NSRange(location: 9, length: 0) : nil }
+      var lateHanded: [NSRange] = []
+      XCTAssertEqual(check(try route(late, "beta step", type: type, handOff: { lateHanded.append($0) })), .confirmed, "\(type)")
+      XCTAssertEqual(late.selectionReads, confirming, "\(type): no read after the confirming one")
+      XCTAssertEqual(lateHanded, [selectionUnestablished], "\(type)")
+      // A field whose text changed after it confirmed hands nothing off and answers a mismatch.
+      let changed = FakeMarkerText(.chromium, field: markerDoc)
+      var changedHanded: [NSRange] = []
+      let outcome = try route(changed, "beta step", type: type, stillPlanned: { false }, handOff: { changedHanded.append($0) })
+      guard case let .answered(check, _, _, _, _, _, _, wasChanged) = outcome else { return XCTFail("\(type): \(String(describing: outcome))") }
+      XCTAssertEqual(check, .mismatch, "\(type)")
+      XCTAssertTrue(wasChanged, "\(type)")
+      XCTAssertEqual(changedHanded, [], "\(type)")
+    }
+    // An unconfirmed read hands nothing off.
+    let off = FakeMarkerText(.chromium, field: markerDoc)
+    off.landing = { a, _ in (a, a) }
+    var offHanded: [NSRange] = []
+    XCTAssertEqual(check(try route(off, "beta step", handOff: { offHanded.append($0) })), .mismatch)
+    XCTAssertEqual(offHanded, [])
+  }
+
+  func testACaretThatLandedInAnotherFieldAtTheEditorsEndIsNotConfirmed() throws {
+    // The final check of 4892f8aa..71eac3cc: in Chromium the end of the field above and the editor's start are zero units
+    // apart, as are the editor's end and the start of the field after it; a caret written at the editor's start that
+    // lands at the end of the field above, or one written at its end that lands at the start of the field after, ties
+    // with the editor's end by the order and was confirmed as the editor's. Outside the field, with nothing of the field
+    // itself (its AXFocused, its AXSelectedTextRange) showing it holds the selection, it is not.
+    let above = FakeMarkerText(.chromium, field: ["Top line here", "bottom words"], before: "hunter2 secret")
+    above.landing = { a, b in a == b ? (Place(block: 0, offset: 14), Place(block: 0, offset: 14)) : (a, b) }
+    var handed: [NSRange] = []
+    let start = try route(above, "Top", type: .cursorBefore, handOff: { handed.append($0) })
+    XCTAssertEqual(check(start), .mismatch, String(describing: record(start)))
+    XCTAssertEqual(record(start)?.mismatchAt, .start)
+    let below = FakeMarkerText(.chromium, field: ["Top line here", "bottom words"], after: "velvet harbor")
+    below.landing = { a, b in a == b ? (Place(block: 3, offset: 0), Place(block: 3, offset: 0)) : (a, b) }
+    let end = try route(below, "words", type: .cursorAfter, handOff: { handed.append($0) })
+    XCTAssertEqual(check(end), .mismatch, String(describing: record(end)))
+    XCTAssertEqual(record(end)?.mismatchAt, .start, "the caret's start is read first")
+    XCTAssertEqual(handed, [], "no range handed to type_text")
+    XCTAssertEqual(above.offset(Place(block: 0, offset: 14)), above.offset(Place(block: 1, offset: 0)), "a tie by the order")
+    XCTAssertEqual(below.offset(Place(block: 3, offset: 0)), below.offset(Place(block: 2, offset: 12)), "a tie by the order")
+  }
+
+  func testTheSearchTextIsTheSameOnlyInItsUnits() throws {
+    // Swift's `==` is canonical equivalence: a precomposed é equals e and U+0301, one unit against two, so text the focus
+    // rendered decomposed read as unchanged and the plan kept offsets a unit off (the final check of 4892f8aa..71eac3cc).
+    let then: SelectionSearchText = ("\u{E9}AA", nil, "\u{E9}AA"), now: SelectionSearchText = ("e\u{301}AA", nil, "e\u{301}AA")
+    XCTAssertEqual(then.plain, now.plain, "canonically equal")
+    XCTAssertFalse(sameSearchText(then, now))
+    XCTAssertFalse(sameSearchText((nil, ("\u{E9}", [0]), nil), (nil, ("e\u{301}", [0]), nil)), "the Markdown text too")
+    XCTAssertEqual(try refound("A", prefix: "A", suffix: "", then: then, now: now)?.range.location, 3)
+    XCTAssertTrue(sameUnits("\u{E9}", "\u{E9}"))
+    XCTAssertTrue(sameUnits(nil, nil))
+    XCTAssertFalse(sameUnits("a", nil))
+  }
+
   func testTheTypingGuardHoldsWhenNoRangeReadsBack() {
     // The confirmed read's own range, else none the field reads: a range read again later is not the confirmed one (a
     // late click's caret), so type_text then waits for a range no field reads, types nothing and answers typeUnconfirmed.
@@ -1324,7 +1407,7 @@ extension SelectTextReadbackTests {
     XCTAssertEqual(fake.offset(Place(block: 0, offset: 14)), fake.offset(Place(block: 1, offset: 0)), "the same place by the order")
     XCTAssertEqual(try field.side(passwordEnd), .before)
     XCTAssertNil(try field.lineRange(passwordEnd))
-    XCTAssertEqual(try field.text(from: passwordEnd, to: fieldEnd), fake.markerText, "read from the field's own start, the same place")
+    XCTAssertNil(try field.text(from: passwordEnd, to: fieldEnd), "a range from outside the field is never read")
     XCTAssertNil(try field.samePlace(passwordEnd, fieldEnd))
     XCTAssertEqual(fake.reachedBefore.filter { !["AXTextMarkerRangeForUnorderedTextMarkers", "AXUIElementForTextMarker"].contains($0) }, [],
                    "no line, text or length read at block 0")

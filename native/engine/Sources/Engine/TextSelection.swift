@@ -186,7 +186,19 @@ typealias SelectionSearchText = (plain: String?, markdown: (text: String, offset
 /// string, and the Markdown it maps to with its offsets (the high review of 3a745f14..ce28b170: bold moved from one of
 /// two like words to the other leaves the strings alike and the Markdown match on the other word).
 func sameSearchText(_ a: SelectionSearchText, _ b: SelectionSearchText) -> Bool {
-  a.plain == b.plain && a.attributedText == b.attributedText && a.markdown?.text == b.markdown?.text && a.markdown?.offsets == b.markdown?.offsets
+  sameUnits(a.plain, b.plain) && sameUnits(a.attributedText, b.attributedText) && sameUnits(a.markdown?.text, b.markdown?.text)
+    && a.markdown?.offsets == b.markdown?.offsets
+}
+
+/// #715: two texts are the same where their UTF-16 units are, the units every offset in select_text counts: Swift's `==`
+/// is canonical equivalence, under which a precomposed letter equals its decomposed form, so text the focus rendered
+/// in other units, with every offset after it moved, would read as unchanged (the final check of 4892f8aa..71eac3cc).
+func sameUnits(_ a: String?, _ b: String?) -> Bool {
+  switch (a, b) {
+  case (nil, nil): return true
+  case let (a?, b?): return a.utf16.elementsEqual(b.utf16)
+  default: return false
+  }
 }
 
 /// #715: the request against the field's text as read again after the focus (`now`), where it differs from the text it

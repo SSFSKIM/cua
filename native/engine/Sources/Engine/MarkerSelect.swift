@@ -257,13 +257,10 @@ final class MarkerField {
     _ = try side(marker)
     return tiedKnown.first { CFEqual($0.marker, marker) }?.end
   }
-  /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise. An end
-  /// at one of the field's ends' place that its element holds outside is read as that end, the field's own marker, which
-  /// is the same place (a selection read back at a Chromium editor's end that a field follows: run 50567729408).
+  /// A range's text (AXStringForTextMarkerRange), only for a range whose ends lie inside the field; nil otherwise.
   func text(_ range: CFTypeRef) throws -> String? {
-    guard let a = symbols.start(range), let b = symbols.end(range), let start = try held(a), let end = try held(b) else { return nil }
-    let read = CFEqual(start, a) && CFEqual(end, b) ? range : symbols.create(start, end)
-    return try read.flatMap { plainText(try self.read("AXStringForTextMarkerRange", $0)) }
+    guard let a = symbols.start(range), let b = symbols.end(range), try inside(a), try inside(b) else { return nil }
+    return plainText(try read("AXStringForTextMarkerRange", range))
   }
   /// The field's end `marker` is at or past by the order alone: at its place (`endPlace`), or strictly before the start
   /// or after the end. A line's start or end there bounds the line at that end of the field (run 50572997580: Chromium's
@@ -275,12 +272,6 @@ final class MarkerField {
     case .after: return .end
     case .inside, .unknown: return nil
     }
-  }
-  /// `marker` where it lies inside the field, the field's own end where it is at that end's place, else nil.
-  private func held(_ marker: CFTypeRef) throws -> CFTypeRef? {
-    if try inside(marker) { return marker }
-    guard let ends, let place = try endPlace(marker) else { return nil }
-    return place == .start ? ends.start : ends.end
   }
   /// The text from one marker to another, "" for the same marker.
   func text(from a: CFTypeRef, to b: CFTypeRef) throws -> String? {
@@ -311,18 +302,15 @@ final class MarkerField {
   /// has no length (AXLengthForTextMarkerRange); nil when that cannot be read, or either lies outside the field.
   func samePlace(_ a: CFTypeRef, _ b: CFTypeRef) throws -> Bool? {
     if CFEqual(a, b) { return true }
-    if let place = try endPlace(a), try endPlace(b) == place { return true }
     guard try inside(a), try inside(b), let between = range(try read("AXTextMarkerRangeForUnorderedTextMarkers", [a, b] as CFArray)),
           let length = try read("AXLengthForTextMarkerRange", between), CFGetTypeID(length) == CFNumberGetTypeID() else { return nil }
     return (length as! NSNumber).intValue == 0
   }
 
   /// Whether `marker` lies on the line `line` is (by position: the line ranges' starts and ends the same places, never
-  /// their text, so two lines that read alike are told apart). A marker at an end's place that its element holds
-  /// outside lies before the field's first unit or past its last, where the field's own end marker is: it is read on
-  /// that marker's line (its own line is never read: it may be another element's).
+  /// their text, so two lines that read alike are told apart). A marker outside the field is on none of its lines (its
+  /// own line is never read).
   func onLine(_ marker: CFTypeRef, _ line: CFTypeRef) throws -> Bool {
-    if let ends, let place = try endPlace(marker), try !inside(marker) { return try onLine(place == .start ? ends.start : ends.end, line) }
     guard let own = try lineRange(marker), let a = symbols.start(own), let b = symbols.end(own),
           let c = symbols.start(line), let d = symbols.end(line) else { return false }
     // Two line bounds are the same where they are the same place, or both at or past the same end of the field.
@@ -436,6 +424,9 @@ struct MarkerPlan: Equatable {
   var startAtSourceStart = false
   /// The match ends at the source's end: an end after its last unit at the marker text's end is the field's own end.
   var endAtSourceEnd = false
+  /// The source's length in units: with the marker text's, the lengths a selection the field reports reaching its end
+  /// can have (`judgeMarkerRead`).
+  var sourceLength = 0
 
   /// The marker text the selection holds.
   var wanted: String { String(utf16CodeUnits: Array(marker[start..<end]), count: end - start) }
@@ -506,7 +497,7 @@ func markerPlan(_ match: NSRange, source v: [UInt16], marker m: [UInt16], engine
                     endAtUncountedBreak: endAfter && gap(v, e) && !gap(m, end),
                     listMarker: startAfter ? 0 : (alignment.passed.first { $0.upperBound == start }?.count ?? 0),
                     beforeObject: endAfter && end < m.count && m[end] == 0xFFFC, marker: m,
-                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0, endAtSourceEnd: e == v.count)
+                    leadingBreaks: leadingBreaks, startAtSourceStart: s == 0, endAtSourceEnd: e == v.count, sourceLength: v.count)
 }
 
 // MARK: the build: the field's own markers at the plan's offsets
@@ -553,9 +544,6 @@ final class MarkerLocator {
   /// the field (`MarkerField.text` reads no range that leaves it).
   func fieldOffset(_ marker: CFTypeRef) throws -> Int? {
     if CFEqual(marker, fieldStart) { return 0 }
-    // At an end's place by the order (zero units from it), the marker text up to it is none or all of it: read with no
-    // text, so a marker there that another element holds is measured too (a line's end at the field's end).
-    if let place = try field.endPlace(marker) { return place == .start ? 0 : count }
     return try field.text(from: fieldStart, to: marker)?.utf16.count
   }
 
@@ -771,7 +759,7 @@ func buildMarkers(_ plan: MarkerPlan, locator: MarkerLocator, miss: inout Marker
   guard let range = field.symbols.create(startBuilt.marker, endBuilt.marker), let text = try field.text(range) else { miss = .range; return nil }
   // WebKit gives a range that starts at a list item's start the item's marker before its text, whether the start was
   // found at its offset or stepped back to (run 50523488017: a start at an item's first character never built).
-  guard text == plan.wanted || text == plan.listed else { miss = .text(built: text.utf16.count, wanted: plan.wanted.utf16.count); return nil }
+  guard sameUnits(text, plan.wanted) || sameUnits(text, plan.listed) else { miss = .text(built: text.utf16.count, wanted: plan.wanted.utf16.count); return nil }
   // The line each edge beside a break must read back on: its own unit's (the first unit's for a start before it, the
   // last unit's for an end after it), or, for an edge on a break's other side, the unit's beside it on that side: the
   // line of the first stand-in for that unit (`standIns`) whose line holds it, by the field's marker text up to the
@@ -810,6 +798,8 @@ struct MarkerSelectionRead {
   var start: CFTypeRef?
   var end: CFTypeRef?
   var absent = false
+  /// The field's own AXFocused in the same batch: true, false, or nil where unread.
+  var focused: Bool?
 }
 
 /// What one marker read showed, and the selected text read for it (shown in an unconfirmed answer).
@@ -855,8 +845,11 @@ enum MarkerConfirmation: String, Equatable {
 
 /// The field's selection, read in one classified batch.
 func markerSelectionRead(_ field: MarkerField) throws -> MarkerSelectionRead {
-  guard let read = try field.batch([kAXSelectedTextRangeAttribute, selectedTextMarkerRangeAttribute]) else { return MarkerSelectionRead() }
+  guard let read = try field.batch([kAXSelectedTextRangeAttribute, selectedTextMarkerRangeAttribute, kAXFocusedAttribute]) else {
+    return MarkerSelectionRead()
+  }
   var out = MarkerSelectionRead()
+  if let focused = read.values[kAXFocusedAttribute], CFGetTypeID(focused) == CFBooleanGetTypeID() { out.focused = CFBooleanGetValue((focused as! CFBoolean)) }
   out.range = rangeWire(read.values[kAXSelectedTextRangeAttribute]).flatMap { wire -> NSRange? in
     guard let location = wire["location"], let length = wire["length"], location >= 0, length >= 0,
           location <= readbackLengthLimit, length <= readbackLengthLimit - location else { return nil }
@@ -877,15 +870,29 @@ func markerSelectionRead(_ field: MarkerField) throws -> MarkerSelectionRead {
 /// beside a break on the line it must read on (`startLine`, `endLine`; with none read there, only the markers written
 /// confirm that edge). Anything else is a mismatch.
 func judgeMarkerRead(_ read: MarkerSelectionRead, start: CFTypeRef, end: CFTypeRef, expected: String?, startBeside: Bool, endBeside: Bool,
-                     startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField,
+                     startLine: CFTypeRef?, endLine: CFTypeRef?, field: MarkerField, lengths: Set<Int> = [],
                      offset: (CFTypeRef) throws -> Int? = { _ in nil }) throws -> MarkerJudgement {
-  guard let selection = read.selection, let s = read.start, let e = read.end else {
+  guard var selection = read.selection, let readStart = read.start, let readEnd = read.end else {
     return MarkerJudgement(check: read.absent ? .mismatch : .unread, at: read.absent ? .absent : nil)
   }
+  // An edge read outside the field, by the order (past an end, or at its place where its element is another's), is
+  // never the field's by its place alone (the final check of 4892f8aa..71eac3cc: a caret that landed at the end of the
+  // field above, or at the start of the one after, confirmed as the editor's): only where the field itself reports, in
+  // the same batch, that it is focused and holds a selection reaching that end (AXSelectedTextRange from 0, or to one of
+  // its `lengths`: its marker text's, its value's). Then the edge stands for the field's own end marker there.
+  func own(_ edge: CFTypeRef) throws -> CFTypeRef? {
+    if try field.inside(edge) { return edge }
+    guard let ends = field.ends, let place = try field.endPlace(edge), read.focused == true, let range = read.range else { return nil }
+    let reaches = place == .start ? range.location == 0 : lengths.contains(range.location + range.length)
+    return reaches ? (place == .start ? ends.start : ends.end) : nil
+  }
+  guard let s = try own(readStart) else { return MarkerJudgement(check: .mismatch, at: .start) }
+  guard let e = try own(readEnd) else { return MarkerJudgement(check: .mismatch, at: .end) }
+  if !CFEqual(s, readStart) || !CFEqual(e, readEnd), let held = field.symbols.create(s, e) { selection = held }
   var text: String?
   if let expected {
     text = try field.text(selection)
-    guard text == expected else { return MarkerJudgement(check: .mismatch, text: text, at: .text) }
+    guard sameUnits(text, expected) else { return MarkerJudgement(check: .mismatch, text: text, at: .text) }
   }
   if CFEqual(s, start), CFEqual(e, end) { return MarkerJudgement(check: .confirmed, by: .identity, text: text) }
   func elsewhere(_ at: MarkerMismatch) -> MarkerJudgement { MarkerJudgement(check: .mismatch, text: text, elsewhere: true, at: at) }
@@ -1003,17 +1010,21 @@ enum MarkerRouteOutcome {
   /// The write was refused: nothing selected.
   case writeRefused(MarkerSelectRecord)
   /// Written and read back. `caretStep`: the text read back confirmed and the caret written after it did not.
+  /// `changed`: the read back confirmed, but the field's text was then no longer the text planned in (a mismatch).
   case answered(check: SelectionCheck, record: MarkerSelectRecord, judgement: MarkerJudgement, last: MarkerSelectionRead, reads: Int, ms: Double,
-                caretStep: Bool)
+                caretStep: Bool, changed: Bool = false)
 }
 
 /// The marker route after the focus (`MarkerPlan` made before it): the field's own range and marker text read again (a
 /// field whose marker text changed is not built), its markers' order shown (`establishOrder`), the edges built (`buildMarkers`), the range
 /// written as AXSelectedTextMarkerRange (`write`, classified just before it), then read back; for a caret, the collapsed
-/// range at the start or the end written after the text confirmed and read back at its place. Throws `MarkerFieldClosed`
-/// the moment the field classifies closed, whatever the step, with no marker call after it.
+/// range at the start or the end written after the text confirmed and read back at its place. Once confirmed, the
+/// field's text is held to the text planned in (`stillPlanned`), and then the range the confirming read gave is handed
+/// to type_text (`handOff`, #359's `typingExpectation`), never one read after it: a range read later can be a late
+/// click's (the final check of 4892f8aa..71eac3cc). Throws `MarkerFieldClosed` the moment the field classifies closed,
+/// whatever the step, with no marker call after it.
 func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerField, write: (CFTypeRef) throws -> AXError, now: () -> Double,
-                    sleep: (Double) -> Void) throws -> MarkerRouteOutcome {
+                    sleep: (Double) -> Void, stillPlanned: () throws -> Bool = { true }, handOff: (NSRange) -> Void = { _ in }) throws -> MarkerRouteOutcome {
   let started = now()
   var record = MarkerSelectRecord(start: plan.start, end: plan.end, beside: (plan.startBeside, plan.endBeside))
   func finish() -> MarkerSelectRecord { record.calls = field.calls; record.ties = field.ties; return record }
@@ -1037,14 +1048,20 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   guard written == .success else { return .writeRefused(finish()) }
   var result = try awaitMarkerSelection(judge: {
     try judgeMarkerRead($0, start: built.start, end: built.end, expected: built.text, startBeside: plan.startBeside, endBeside: plan.endBeside,
-                        startLine: built.startLine, endLine: built.endLine, field: field, offset: { try locator.fieldOffset($0) })
+                        startLine: built.startLine, endLine: built.endLine, field: field, lengths: [plan.marker.count, plan.sourceLength],
+                        offset: { try locator.fieldOffset($0) })
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.confirmedBy = result.judgement.by
   record.mismatchAt = result.judgement.check == .confirmed ? nil : result.judgement.at
   record.lineSeen = result.judgement.check == .confirmed ? nil : result.judgement.lineSeen
+  func answered(_ judgement: MarkerJudgement, last: MarkerSelectionRead, reads: Int, ms: Double, caretStep: Bool) throws -> MarkerRouteOutcome {
+    var changed = false
+    if judgement.check == .confirmed { if try stillPlanned() { handOff(typingExpectation(last.range)) } else { changed = true } }
+    return .answered(check: judgement.check == .confirmed && !changed ? .confirmed : .mismatch, record: finish(), judgement: judgement, last: last,
+                     reads: reads, ms: ms, caretStep: caretStep, changed: changed)
+  }
   guard type != .text, result.judgement.check == .confirmed else {
-    return .answered(check: result.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement, last: result.last,
-                     reads: result.reads, ms: result.ms, caretStep: false)
+    return try answered(result.judgement, last: result.last, reads: result.reads, ms: result.ms, caretStep: false)
   }
   // The caret, at the text's start or end, after the text read back right.
   let caret = type == .cursorBefore ? built.start : built.end
@@ -1055,14 +1072,13 @@ func runMarkerRoute(_ plan: MarkerPlan, type: TextSelectionType, field: MarkerFi
   guard caretWritten == .success else { return .writeRefused(finish()) }
   let caretResult = try awaitMarkerSelection(judge: {
     try judgeMarkerRead($0, start: caret, end: caret, expected: nil, startBeside: beside, endBeside: beside, startLine: line, endLine: line, field: field,
-                        offset: { try locator.fieldOffset($0) })
+                        lengths: [plan.marker.count, plan.sourceLength], offset: { try locator.fieldOffset($0) })
   }, read: { try markerSelectionRead(field) }, now: now, sleep: sleep)
   record.caretBy = caretResult.judgement.by
   record.mismatchAt = caretResult.judgement.check == .confirmed ? nil : caretResult.judgement.at
   record.lineSeen = caretResult.judgement.check == .confirmed ? nil : caretResult.judgement.lineSeen
   result = (caretResult.judgement, caretResult.last, result.reads + caretResult.reads, result.ms + caretResult.ms)
-  return .answered(check: caretResult.judgement.check == .confirmed ? .confirmed : .mismatch, record: finish(), judgement: result.judgement,
-                   last: result.last, reads: result.reads, ms: result.ms, caretStep: caretResult.judgement.check != .confirmed)
+  return try answered(result.judgement, last: result.last, reads: result.reads, ms: result.ms, caretStep: caretResult.judgement.check != .confirmed)
 }
 
 // MARK: the route's place in select_text
@@ -1174,8 +1190,8 @@ extension Engine {
   /// text the plan was made in (`unchanged`); `selectUnconfirmed` when it did not (never ok with a note: a field that
   /// answered markers and then shows none is not confirmed), or its text changed, and when the field classified closed
   /// after the write; `selectTextSecure` when it did before. Nil when the route built nothing (the caller's range path
-  /// then runs, its record keeping the route's in `unbuilt`). The range type_text right after expects (#359) is the
-  /// field's own, as it reads once the selection is confirmed (`typingExpectation`).
+  /// then runs, its record keeping the route's in `unbuilt`). The range type_text right after expects (#359) is the one
+  /// the route hands off, from the read that confirmed (`typingExpectation`).
   func markerSelect(_ route: MarkerRoute, type: TextSelectionType, target: ElementTarget, app: ResolvedApp, appPid: pid_t,
                     guarding: InterventionGuard, context: ExecutionContext, reach: () -> FallbackReach, meta: inout InputMeta,
                     replanned: Bool = false, unchanged: () throws -> Bool = { true }, unbuilt: inout MarkerSelectRecord?) throws -> Any? {
@@ -1195,7 +1211,7 @@ extension Engine {
         }
         wrote = true
         return written
-      }, now: ax.now, sleep: ax.sleep)
+      }, now: ax.now, sleep: ax.sleep, stillPlanned: unchanged, handOff: { clickOrdering.selectionWritten(pid: appPid, range: $0) })
     } catch is MarkerFieldClosed {
       if wrote { throw selectClosedAfterWrite(app: app.displayName) }
       throw selectTextSecure
@@ -1205,20 +1221,18 @@ extension Engine {
     case .writeRefused(let record):
       meta.selectReadback = SelectReadbackRecord(written: nil, check: .unread, reads: 0, ms: 0, lastRange: nil, markers: record, replanned: replanned)
       throw EngineError(name: "actionFailed", "The element did not accept the text selection.")
-    case let .answered(check, record, judgement, last, reads, ms, caretStep):
+    case let .answered(check, record, judgement, last, reads, ms, caretStep, changed):
       meta.selectReadback = SelectReadbackRecord(written: nil, check: check, reads: reads, ms: ms, lastRange: last.range, markers: record, replanned: replanned)
-      guard check == .confirmed else {
-        throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: caretStep, reach: reach())
-      }
-      // The field's text read once more (the high review of 3a745f14..3eb958a7): its accessibility can show a render the
-      // focus caused only after select_text read it again, and a render that moved a Chromium block break shows the same
-      // marker text, so a selection its own reads confirm is held to the text it was planned in.
-      guard try unchanged() else {
-        meta.selectReadback?.check = .mismatch
+      // The field's text read once more (the high review of 3a745f14..3eb958a7, in `runMarkerRoute`): its accessibility
+      // can show a render the focus caused only after select_text read it again, and a render that moved a Chromium block
+      // break shows the same marker text, so a selection its own reads confirm is held to the text it was planned in.
+      if changed {
         meta.selectReadback?.changedAfter = true
         throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: false, changed: true, reach: reach())
       }
-      clickOrdering.selectionWritten(pid: appPid, range: typingExpectation(last.range))
+      guard check == .confirmed else {
+        throw selectMarkersUnconfirmed(app: app.displayName, type: type, judgement: judgement, caretStep: caretStep, reach: reach())
+      }
       return ["meta": meta.wire]
     }
   }

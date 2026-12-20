@@ -310,7 +310,7 @@ final class InterventionLedger: @unchecked Sendable {
 /// One input request's intervention checks, the one place every input method calls: `checkBeforePosting` before anything
 /// is posted (refusing while the debounce is live or the re-query flag is set), then `checkInFlight` between the events
 /// of a sequence (stopping at the first event attributed since the check). The reading is taken once, when the guard is
-/// made, so the input meta can carry it (`hidIdleMs`) on a refusal too. With detection off both pass and the meta says so.
+/// made, so the input meta can carry it (`hidIdleMs`) on a refusal too. Detection off skips only the person check, never the native stop.
 struct InterventionGuard {
   let detection: Bool
   /// What the rule answered when the guard was made.
@@ -327,7 +327,7 @@ struct InterventionGuard {
   /// A gap invalidates even a guard that saw no attributed event. The point is frozen for this request.
   var covered: () -> Bool = { true }
 
-  /// Detection off (no Input Monitoring grant): every check passes.
+  /// Detection off (no Input Monitoring grant): no person check.
   static func off(app: String) -> InterventionGuard {
     InterventionGuard(detection: false, verdict: .proceed, app: app, start: 0, latest: { nil }, lastAtCheck: nil)
   }
@@ -349,6 +349,7 @@ struct InterventionGuard {
   /// The pre-action check: throws the vendor's sentence when the verdict refuses, before any step of the action.
   func checkBeforePosting() throws {
     try checkCoverage(.beforeAction)
+    try NativeStop.check()
     switch verdict {
     case .stillInteracting: throw stillInteracting(app)
     case .userChanged: throw userChanged(app, phase: .beforeAction)
@@ -359,6 +360,7 @@ struct InterventionGuard {
   /// Between two events of a sequence: an event attributed to the app since the check stops the action, part-way.
   func checkInFlight() throws {
     try checkCoverage(.inFlight)
+    try NativeStop.check()
     guard detection, (latest()?.sequence ?? 0) != start else { return }
     throw userChanged(app, phase: .inFlight)
   }

@@ -803,6 +803,7 @@ extension Engine {
       case .read(let read): markersKnown = !read.absent.contains(selectedTextMarkerRangeAttribute)
       }
       var written = AXError.failure
+      try NativeStop.check()  // the marker classification above can block
       cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
         meta.posting { written = ax.write(target.element, kAXSelectedTextRangeAttribute, axRangeValue(CFRange(location: textRange.location, length: textRange.length))); return true }
         return written == .success

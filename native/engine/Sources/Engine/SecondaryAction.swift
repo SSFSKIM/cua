@@ -54,13 +54,15 @@ func performOffered(_ action: OfferedAction, on element: AXUIElement, ax: AXOps)
   case "SAIExpand", "SAICollapse":
     guard ax.isSettable(element, "AXDisclosing") else { return .success }
     let open = bool(ax.read(element, "AXDisclosing")) == true
+    guard NativeStop.current?.requested != true else { return .failure }
     return ax.write(element, "AXDisclosing", open ? kCFBooleanFalse : kCFBooleanTrue)
   default:
     if let page = pageButtons[action.name], let bar = ax.element(element, page.bar),
        let button = ax.children(bar).first(where: { ax.subrole($0) == page.subrole }),
-       ax.perform(button, kAXPressAction) == .success {
+       NativeStop.current?.requested != true, ax.perform(button, kAXPressAction) == .success {
       return .success
     }
+    guard NativeStop.current?.requested != true else { return .failure }
     return ax.perform(element, action.name)
   }
 }
@@ -142,6 +144,7 @@ extension Engine {
           return performed == .success
         }
         context.connection.markActed(app)
+        try NativeStop.check()
         guard performed == .success || (showsMenu && showMenuSent(performed)) else {
           throw EngineError(name: "actionFailed", "The element did not accept the \(chosen.description.prefix(256)) action.")
         }

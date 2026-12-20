@@ -33,6 +33,14 @@ private let keyboardOnlyMethods: Set<String> = ["press_key", "type_text", "paste
 
 private let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
 
+/// Only the prologue knows that an interrupted request never reached its method.
+/// Absence of a method's meta after dispatch isn't proof that input was withheld.
+private func checkBeforeDispatch(_ method: String, _ context: @autoclosure () -> ExecutionContext) throws {
+  guard NativeStop.current?.requested == true else { return }
+  if inputMethods.contains(method) { throw withMeta(nativeStopRequested, .beforeInput(context())) }
+  throw nativeStopRequested
+}
+
 /// The methods that only observe, which leave a menu press's after-action watch running (#683).
 let observingMethods: Set<String> = ["get_app_state", "list_apps", "resolve_app"]
 
@@ -132,7 +140,11 @@ final class Engine: @unchecked Sendable {
         let holders = server?.beginShutdown(connection) ?? []
         if !holders.isEmpty { throw EngineError(name: "busy", "busy", extra: ["connections": holders.count, "holders": holders]) }
         return Outcome(result: .success([String: Any]()), exitAfter: true)
-      case "execute": return Outcome(result: .success(try execute(request.params, connection, receivedAt)))
+      case "execute":
+        return Outcome(result: .success(try connection.nativeExecute(request) {
+          try execute(request.params, connection, receivedAt)
+        }))
+      case "stopNative": return Outcome(result: .success(try connection.stopNative(request)))
       case "cursor": return Outcome(result: .success(try cursorRequest(request.params, connection)))
       // end_task (#292): the session's task ended, so the enablement no other connection observes goes now, not after
       // the close's grace. The service sends it just before it closes the connection; an older engine answers
@@ -164,6 +176,7 @@ final class Engine: @unchecked Sendable {
       connection.desktop = mode
     }
     var identity: [String: Any] = ["serverApiVersion": serverApiVersion, "engineVersion": engineVersion, "build": engineBuild]
+    identity["nativeStop"] = 1
     if let engineVariant { identity["variant"] = engineVariant }
     return identity
   }
@@ -241,6 +254,9 @@ final class Engine: @unchecked Sendable {
     // Even an observation can end a held activation in the prologue. Admit before cancelling
     // watches, taking locks or resolving a target, not just around the final event posts.
     do {
+      try checkBeforeDispatch(ordinary ?? requested, ExecutionContext(connection: connection, receivedAt: receivedAt,
+                                                                     hidIdleMs: hidIdleMilliseconds(), deadline: receivedAt,
+                                                                     lineage: params["lineage"] as? String))
       return try inputAdmission.withRequest(exclusive: ordinary != nil) {
         var normalized = params
         if let ordinary { normalized["method"] = ordinary }
@@ -329,6 +345,8 @@ final class Engine: @unchecked Sendable {
     } catch let error as EngineError where inputMethods.contains(method) {
       throw withMeta(error, .beforeInput(context))
     }
+    if let target { NativeStop.current?.apps.insert(target.key) }
+    try checkBeforeDispatch(method, context)
     // The cursor's activity (the spec's Design, "Hooks"): every request counts, a keyboard-only one may bring a faded
     // cursor back at its last point in the app; the 5 s idle runs from the end of the last request.
     // An input to a process is activity for the release of its web enablement, and in a Chromium-family process takes
@@ -355,11 +373,13 @@ final class Engine: @unchecked Sendable {
     let step = menuSpanStep(method: method, app: target?.key, heldApp: connection.menuSpan.app,
                             inRecordedMenu: target.map { connection.inRecordedMenu(args, app: $0.key, lineage: context.lineage) } ?? false)
     do {
+      try NativeStop.check()
       try connection.enterMenuSpan(step)
     } catch let error as EngineError where inputMethods.contains(method) {
       throw withMeta(error, .beforeInput(context))
     }
     // The focus hold ends before anything aimed at another app.
+    try checkBeforeDispatch(method, context)
     if focusHoldEndsBefore(app: target?.key, heldApp: connection.focusHold.app) { connection.endFocusHold() }
     // #366: an element action into a Chromium-family app waits out the rest of 2.5 s after the engine's last enablement
     // write, before the method takes any hold, within the request's deadline (ChromiumReadiness.swift): a window the
@@ -394,6 +414,7 @@ final class Engine: @unchecked Sendable {
         }
       }
     }
+    try checkBeforeDispatch(method, context)
     let dispatched = monotonicMilliseconds()
     let answer: Any
     if let gesture {

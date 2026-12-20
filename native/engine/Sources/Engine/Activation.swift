@@ -484,10 +484,13 @@ final class ScreenUpdateReleases: @unchecked Sendable {
   func hold(_ raw: () -> () -> Void) -> () -> Void {
     let held = timingSignposts.isEnabled ? timingSignposts.beginInterval("route3.hold", id: timingSignposts.makeSignpostID()) : nil
     let release = raw()
+    let releases = NativeStop.current?.cleanup.screenReleases
+    releases?.enter()
     let queue = queue
     return {
       queue.async {
         signposted("route3.release") { release() }
+        releases?.leave()
         if let held { timingSignposts.endInterval("route3.hold", held) }
       }
     }
@@ -963,6 +966,7 @@ final class FakeActivation {
   /// open with its own left mouse down, are going out (`postAction`); an inert click waits until they are out.
   private let armLock = NSCondition()
   private var kind: ActivationClickKind?
+  private let cleanup = NativeStop.current?.cleanup
   private var armSet = false
   private var armClaimed = false
   private var keptInert: (point: CGPoint, place: InertClickPoint)?
@@ -1008,6 +1012,7 @@ final class FakeActivation {
     let planned = planClick()
     if refusesPointerWithoutActivationPointClick, planned.kind != .activationPoint { throw PointerRefused() }
     guard let user = system.frontmost(), user != pid else {
+      try NativeStop.check()
       postActivation(planned)
       return
     }
@@ -1022,6 +1027,7 @@ final class FakeActivation {
     let layerBefore = layerBefore
     let holdStarted = system.now()
     let stamp = ReenableStamp()
+    try NativeStop.check()
     let release = OnceRelease(system.holdScreenUpdates(stamp))
     var keepsHold = false
     defer { if !keepsHold { release() } }
@@ -1029,6 +1035,7 @@ final class FakeActivation {
     // #324: a hold kept until the order reads back is timed at its ceiling here; its cap after the events is set once
     // they go (`deliver`).
     system.scheduleHoldRelease(untilOrderReadsBack ? activationPointHoldCeilingMs : activationHoldCapMs) { release() }
+    try NativeStop.check()
     postActivation(planned)
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
@@ -1049,6 +1056,7 @@ final class FakeActivation {
             throw activationFailed("the app came to the front after the person's own input, and was left in front")
           }
           let restored = system.reactivate(user)
+          if !restored { NativeStop.current?.cleanup.uncertain() }
           if restored, let watches {
             let refusedAt = PersonInput(system)
             watches.begin(AfterActionWatch(system: system, user: guarded, pid: pid, appPid: appPid, window: windowID, layerBefore: layerBefore,
@@ -1302,6 +1310,7 @@ final class FakeActivation {
     outcome.guardMs = round(system.now() - posted)
     outcome.screenHoldMs = round(min(system.now() - hold.startedAt, capMs))
     outcome.raiseLeft = targetFront || targetAbove
+    if outcome.raiseLeft && !outcome.personInput && !outcome.otherAppFront { NativeStop.current?.cleanup.uncertain() }
     let ended = system.now()
     if let raiseSeen {
       let readBackInsideHold = orderReadBack.map { $0 - hold.startedAt < capMs } ?? false
@@ -1333,7 +1342,12 @@ final class FakeActivation {
   func deactivate() -> Bool {
     guard activated, system.frontmost() != pid else { return true }
     consumeArm(.release)
-    guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else { return false }
+    if armLock.withLock({ armSet }) { cleanup?.uncertain() }  // no safe point with which to disarm
+    guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else {
+      cleanup?.uncertain()
+      NativeStop.current?.cleanup.uncertain()
+      return false
+    }
     ActivationPosts.current.deactivations += 1
     activated = false
     return true
@@ -1390,9 +1404,9 @@ final class FakeActivation {
   private func postClick(at point: CGPoint) {
     let target = ClickTarget(point: point, windowFrame: windowFrame, windowID: windowID, pid: pid)
     let events = system.activationClickEvents(target)
+    guard events.count == 2 else { cleanup?.uncertain(); return }
     _ = postToProcess(events, pid: pid, post: system.post)
-    // #212: counted only when its events went; AppKit can make none.
-    if !events.isEmpty { ActivationPosts.current.clicks += 1 }
+    ActivationPosts.current.clicks += 1
     clickPostedAt = system.now()
   }
 
@@ -1424,20 +1438,21 @@ final class FakeActivation {
   /// first, under the arm's lock, and an inert click waits until the events are out (`consumeArm`); true when this one
   /// consumed it. A holder stopped before its events never claims, and the arm stays set for the release's inert click.
   @discardableResult
-  func postAction(_ events: [CGEvent], _ post: () -> Void) -> Bool {
+  func postAction(_ events: [CGEvent], _ post: () -> Bool) -> Bool {
     let claimed = events.contains(where: { $0.type == .leftMouseDown && $0.getIntegerValueField(eventField(91)) != 0 }) && armLock.withLock {
       while armClaimed { armLock.wait() }
       guard armSet else { return false }
       armClaimed = true
       return true
     }
-    post()
+    let posted = post()
     guard claimed else { return false }
     armLock.withLock {
-      (armSet, kind, keptInert, armClaimed) = (false, .action, nil, false)
+      if posted { (armSet, kind, keptInert) = (false, .action, nil) }
+      armClaimed = false
       armLock.broadcast()
     }
-    return true
+    return posted
   }
 
   @discardableResult
@@ -1508,6 +1523,7 @@ final class AfterActionWatch: @unchecked Sendable {
   /// the cursor as it began, so a click the person made while the press ran is theirs too (#683's review).
   private let person: PersonInput
   private weak var sink: AfterActionWatches?
+  private let cleanup = NativeStop.current?.cleanup
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
                    postedAt: Int64, repairWindow: RepairWindow?, afterMenuPress: Bool = false, person: PersonInput, sink: AfterActionWatches) {
@@ -1590,6 +1606,7 @@ final class AfterActionWatch: @unchecked Sendable {
       endReason = "refused"
       guard system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on
         refusals += 1
+        cleanup?.uncertain()
         return afterMenuPress
       }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
@@ -1683,6 +1700,7 @@ final class AfterActionWatches: @unchecked Sendable {
   }
 
   fileprivate func begin(_ watch: AfterActionWatch) {
+    NativeStop.current?.ownsWatch = true
     cancel()
     lock.withLock { live = watch }
     watch.start()

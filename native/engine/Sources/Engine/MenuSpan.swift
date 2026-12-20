@@ -37,7 +37,7 @@ private let menuLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category
 /// and the timer never releases while a request runs.
 final class ActivationSpan: @unchecked Sendable {
   private let lock = NSLock()
-  private var held: (app: String, release: () -> Bool)?
+  private var held: (app: String, release: () -> Bool, cleanup: NativeCleanup?)?
   private var busy = false
   /// The idle bound passed while a request ran that was not on the record; it releases as that request ends.
   private var lapseDue = false
@@ -72,6 +72,12 @@ final class ActivationSpan: @unchecked Sendable {
   /// The app (by lineage key) the activation is held for, if any.
   var app: String? { locked { held?.app } }
 
+  /// Mere observation (including resolve_app) does not adopt an earlier invocation's lease.
+  func belongs(to cleanup: NativeCleanup) -> Bool { locked { held?.cleanup === cleanup } }
+
+  /// A new process joined a running focus hold, or its stale activation was replaced.
+  func adopt() { locked { held?.cleanup = NativeStop.current?.cleanup } }
+
   /// How many spans have been held: unchanged across a request that started none.
   var serial: Int { locked { holds } }
 
@@ -85,7 +91,7 @@ final class ActivationSpan: @unchecked Sendable {
   func hold(app: String, release: @escaping () -> Bool) {
     locked {
       releaseHeld()
-      held = (app, release)
+      held = (app, release, NativeStop.current?.cleanup)
       holds += 1
       armed += 1
     }
@@ -144,6 +150,8 @@ final class ActivationSpan: @unchecked Sendable {
     held = nil
     releases += 1
     if !ending.release() {
+      ending.cleanup?.uncertain()
+      NativeStop.current?.cleanup.uncertain()
       releaseFailed("\(label) activation release failed for \(ending.app): the deactivation event could not be made")
     }
   }

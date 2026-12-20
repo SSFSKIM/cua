@@ -84,12 +84,14 @@ func holdFocus(app key: String, pid: pid_t, connection: ConnectionState, activat
   if joining && connection.focusHeld.contains(pid) {
     // Held already; re-established when a real activation cycle cleared it since, and its arm consumed if still set.
     try activations.refresh(pid: pid, watches: connection.afterAction, beforeActivating: beforeActivating, make: activation, meta: &meta)
+    if meta.activationJoin == .replacedSpent { connection.focusHold.adopt() }
     return
   }
   let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id), watches: connection.afterAction,
                                         beforeActivating: beforeActivating, make: activation, meta: &meta)
   if joining {
     connection.focusHeld.add(pid, release: release)
+    connection.focusHold.adopt()
     return
   }
   let processes = HeldProcesses()

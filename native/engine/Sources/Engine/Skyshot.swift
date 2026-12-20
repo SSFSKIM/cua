@@ -93,12 +93,15 @@ func prepareTarget<Running>(pid: pid_t?, deadline: Int64, now: () -> Int64, slee
   let timeout = EngineError(name: "timeoutReached", "timeoutReached")
   func openNow() throws -> (opened: Bool, running: Running?, pid: pid_t) {
     guard now() < deadline else { throw timeout }
-    let (running, openedPid) = try open(min(deadline, now() + launchWindowWaitMs))
+    let cutoff = min(deadline, now() + launchWindowWaitMs)
+    try NativeStop.check()
+    let (running, openedPid) = try open(cutoff)
     return (true, running, openedPid)
   }
   guard now() < deadline else { throw timeout }
   guard let pid else { return try openNow() }
   while true {
+    try NativeStop.check()
     let found = read(pid)
     guard now() < deadline else { throw timeout }  // a read that ends past the deadline is not accepted
     switch found {
@@ -156,9 +159,10 @@ final class PendingCapture<Value>: @unchecked Sendable {
   private var timings = Timings()
 
   init(_ body: @escaping @Sendable (inout Timings) throws -> Value) {
+    let stop = NativeStop.current
     let thread = Thread { [self] in
       var recorded = Timings()
-      let outcome = Result { try body(&recorded) }
+      let outcome = NativeStop.$current.withValue(stop) { Result { try body(&recorded) } }
       timings = recorded
       result = outcome
       done.signal()
@@ -210,6 +214,8 @@ extension Engine {
       timings.set(app.isRunning ? "reopened" : "launched", true)
       app = ResolvedApp(appPath: app.appPath, bundleIdentifier: running.bundleIdentifier ?? app.bundleIdentifier, displayName: running.localizedName ?? app.displayName, running: running)
     }
+    NativeStop.current?.apps.insert(app.key)
+    try NativeStop.check()
     let opened = target.opened
     let appPid = target.pid
     let observedStart = processStartMicros(pid: appPid)
@@ -262,6 +268,7 @@ extension Engine {
       if let quietAt = report.quietAtMs { timings.set(prefix + "QuietAtMs", (quietAt * 1000).rounded() / 1000) }
       if report.capped { settleMarker = "capped" }
     }
+    try NativeStop.check()
     connection.needsSettle.remove(app.key)
 
     var enabledNow = false
@@ -277,6 +284,7 @@ extension Engine {
         enabledNow = true
       }
     }
+    try NativeStop.check()
     let enablementsAfter = webAccessibility.enablements(pid: appPid, launched: generation)
     // Whether this observation enabled the process's accessibility (#312): its enablement step set the process's
     // `freshSince`, as the process's first observation or a write does. Firefox's accessibility comes on at that first
@@ -291,6 +299,7 @@ extension Engine {
         awaitObservationReadiness(app: app, pid: appPid, launched: generation, budgetMs: Double(context.deadline - unixMilliseconds()))
       }
     }
+    try NativeStop.check()
     if readiness.waitedMs > 0 { timings.set("chromiumReadyWaitMs", readiness.waitedMs) }
     if case .deadline = readiness { timings.set("chromiumReady", "deadline") }
     let readyAt = chromiumReadyAt(engine: webAccessibility.pageEngine(app.appPath),
@@ -327,6 +336,7 @@ extension Engine {
       waited = true
     }
 
+    try NativeStop.check()
     if args["disableDiff"] as? Bool == true { connection.lineages[app.key] = nil }
     for key in connection.lineages.keys where key.hasPrefix(app.appPath + "#") && key != app.key { connection.lineages[key] = nil }
     if let observedStart, connection.lineages[app.key]?.observedStart != observedStart { connection.lineages[app.key] = nil }
@@ -361,6 +371,7 @@ extension Engine {
       // the walk's own reads of the same window on this thread do.
       nonisolated(unsafe) let captureWindow = window
       let capturePid = pid(of: window)
+      try NativeStop.check()
       pendingCapture = PendingCapture { [self] timings in
         try capture(window: captureWindow, pid: capturePid, frame: windowFrame, into: outputDirectory!, name: displayName,
                     revision: captureRevision, timings: &timings)

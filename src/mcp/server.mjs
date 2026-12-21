@@ -81,10 +81,11 @@
 //   its workers and services to the same rule (src/repl-host/supervisor.mjs). Every js, js_reset and end_task result, a
 //   tool error included, reports in INDEX_SEED_META the number the next session's seed must reach: the seed or the
 //   highest floor kept, whichever is higher. A runtime result that reached the engine (`cua/nativeEngine` or floors in
-//   the runtime's own meta) without the service's attestation of this seed (INDEX_SEED_APPLIED_META, stripped here)
-//   breaks the session for good: nothing is reported from then on, and the client withholds its work. A client's own
-//   key is dropped. Otherwise (a stdio connection, a client that sent none, any other runtime) nothing of this
-//   happens, and nothing is acknowledged.
+//   the runtime's own meta) without the service's attestation of this seed (INDEX_SEED_APPLIED_META, stripped here), or
+//   with a floor map not sound as a whole, breaks the session for good, judged before the next queued call is sent:
+//   nothing is reported from then on, the client withholds its work, and no more work is sent (index_seed_broken,
+//   answered here). A client's own key is dropped. Otherwise (a stdio connection, a client that sent none, any other
+//   runtime) nothing of this happens, and nothing is acknowledged.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -110,8 +111,8 @@ import {jsonLine, lines} from '../repl-host/jsonl.mjs';
 import {CONTROLLER_CLOSED, NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_HONOURED, INDEX_SEED_META, INDEX_SEED_PROTOCOL, raiseFloors, seedOf, unhonoured}
-  from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_HONOURED, INDEX_SEED_META, INDEX_SEED_PROTOCOL, SEED_BROKEN, raiseFloors, seedOf,
+  unhonoured, validFloors} from '../services/engine/index-floors.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -202,12 +203,21 @@ export function createServer({
       && handshake?.capabilities?.experimental?.[INDEX_SEED_HONOURED]?.version !== INDEX_SEED_PROTOCOL
       ? {result: {content: [{type: 'text', text: unhonoured('the REPL host this device started')}], isError: true}} : null));
   }
-  // A runtime result's own meta, read before anything is merged into it.
-  const attest = runtimeMeta => {
-    if (seed === null || !runtimeMeta || typeof runtimeMeta !== 'object') return;
-    const reached = Object.hasOwn(runtimeMeta, 'cua/nativeEngine') || Object.hasOwn(runtimeMeta, INDEX_FLOORS_META)
-      || Object.hasOwn(runtimeMeta, INDEX_SEED_APPLIED_META);
-    if (reached && runtimeMeta[INDEX_SEED_APPLIED_META] !== seed) seedBroken = true;
+  // A runtime reply's own result meta, judged as it arrives, before the lifecycle settles the call (which dispatches the
+  // next queued one) and before anything normalizes it: a result that reached the engine without the service's
+  // attestation of this seed, or with a floor map not sound as a whole, breaks the session, and its floors are not
+  // kept. Otherwise the floors are kept (#708).
+  const evidence = reply => {
+    const runtimeMeta = reply?.result?._meta;
+    if (seed !== null && runtimeMeta && typeof runtimeMeta === 'object') {
+      const reached = Object.hasOwn(runtimeMeta, 'cua/nativeEngine') || Object.hasOwn(runtimeMeta, INDEX_FLOORS_META)
+        || Object.hasOwn(runtimeMeta, INDEX_SEED_APPLIED_META);
+      const unsound = Object.hasOwn(runtimeMeta, INDEX_FLOORS_META) && !validFloors(runtimeMeta[INDEX_FLOORS_META]);
+      if (unsound || (reached && runtimeMeta[INDEX_SEED_APPLIED_META] !== seed)) seedBroken = true;
+      if (seedBroken) return reply;
+    }
+    raiseFloors(indexFloors, runtimeMeta?.[INDEX_FLOORS_META]);
+    return reply;
   };
   // The report on `result`: what the next session's seed must reach, unless the session is broken.
   const reported = result => (seed === null || seedBroken ? result
@@ -359,6 +369,8 @@ export function createServer({
     const key = idKey(msg.id);
     let sent = {generation, withheld: null};     // the runtime the call went to and the documents it told the facade about
     const ticket = lifecycle.submit(({taskId, callId}) => {
+      // A broken device session (#712) sends no more work: its evidence no longer certifies what the runtime numbers.
+      if (seedBroken) return Promise.resolve({result: statusResult({status: 'error', code: 'index_seed_broken'}, {isError: true, message: SEED_BROKEN})});
       sent = {generation, withheld: deliveredBefore(generation)};
       const withheld = sent.withheld ? {[DELIVERED_DOCUMENTS_META]: sent.withheld} : {};
       const floors = {...(indexFloors.size ? {[INDEX_FLOORS_META]: Object.fromEntries(indexFloors)} : {}), ...(seed === null ? {} : {[INDEX_SEED_META]: seed})};
@@ -366,14 +378,13 @@ export function createServer({
       return upstreamRequest('tools/call', {
         ...msg.params,
         _meta: {...turnMeta(taskId, callId, msg.params._meta), ...withheld, ...floors},
-      }, {clientKey: key}).then(reply => { raiseFloors(indexFloors, reply?.result?._meta?.[INDEX_FLOORS_META]); return reply; });
+      }, {clientKey: key}).then(evidence);
     });
     queuedWork.set(key, ticket);
     counted(ticket.promise).then(({taskId, reply}) => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      attest(result._meta);
       const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_META]: _seed, [INDEX_SEED_APPLIED_META]: _applied, ...meta} = result._meta ?? {};
       if (result._meta) result._meta = meta;
       if (result.isError !== true && documents && typeof documents === 'object') {

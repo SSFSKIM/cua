@@ -16,7 +16,7 @@ import {addDevice} from '../src/remote/devices.mjs';
 import {clientSecretKey} from '../src/remote/device.mjs';
 import {deviceDirectory} from '../src/remote/directory.mjs';
 import {fileStore, storeDir} from '../src/secrets/store.mjs';
-import {SEED_LIMIT} from '../src/services/engine/index-floors.mjs';
+import {SEED_BROKEN, SEED_LIMIT} from '../src/services/engine/index-floors.mjs';
 import {statusResult} from '../src/mcp/surface.mjs';
 import {assertModelSeesText, harness, initialized, inProcessConnections, structured, textOf, tick, UPSTREAM_TOOLS} from './fixtures/mcp-harness.mjs';
 import {scratch} from './fixtures/runtime-fixture.mjs';
@@ -1175,51 +1175,77 @@ test('#712: only cua\'s macOS engine service through cua\'s own host takes the s
   assert.equal(seedSent(linux, 1), 0, 'reports it never acknowledged go unread');
 });
 
-test('#712: on an acknowledged link a result that reached the engine without the service\'s attestation of the seed is withheld and the session reports nothing more, whether an older cua service (the brand still cua) or the vendor\'s engine, first or after attested work', async t => {
+test('#712: on an acknowledged link a result that reached the engine without the service\'s attestation of the seed, or with a floor map not sound as a whole, is withheld, and the session sends and reports nothing more, whether an older cua service (the brand still cua), the vendor\'s engine or an unsound report, first or after attested work', async t => {
   const home = userHome(t);
   const h = await local(t, home);
   const VENDOR = {'cua/nativeEngine': {engine: 'vendor', version: '1', build: 'b'}};
-  // Each from a fresh link: [label, what the device's runtime answers in turn ('current', 'older' or 'vendor'), what of
-  // it is shown]. 'older' is cua's service from before #712: it brands its results cua and reports its floors, but
-  // numbers from 0 whatever the seed, and attests nothing; 'vendor' names the vendor's engine and attests nothing.
+  // Each from a fresh link: [label, what the device's runtime answers in turn]. 'older' is cua's service from before
+  // #712: it brands its results cua and reports its floors, but numbers from 0 whatever the seed, and attests nothing;
+  // 'vendor' names the vendor's engine and attests nothing; 'mixed' attests the seed correctly but reports a floor map
+  // with a valid entry and one that is no whole number, which a merge would drop. The last answer is withheld, and the
+  // call after it is answered on the device, never sent.
   const cases = [
-    ['an older service first', ['older', 'current'], [false, false]],
-    ['an older service after attested work', ['current', 'older', 'current'], [true, false, false]],
-    ['the vendor\'s engine after attested work', ['current', 'vendor', 'current'], [true, false, false]],
+    ['an older service first', ['older']],
+    ['an older service after attested work', ['current', 'older']],
+    ['the vendor\'s engine after attested work', ['current', 'vendor']],
+    ['an unsound floor map after attested work', ['current', 'mixed']],
   ];
-  for (const [n, [label, runs, shown]] of cases.entries()) {
+  for (const [n, [label, runs]] of cases.entries()) {
     const d = await floorAware(t);
     await register(home, `d${n}`, d);
     await use(h, `d${n}`);
     for (const [k, run] of runs.entries()) {
       const text = `${12 + k} button ${label}`;
-      const {response} = await runReporting(h, d, 0, run === 'vendor' ? null : {[CALC]: 12 + k},
-        {service: run === 'older' ? 'older' : 'current', runtimeMeta: run === 'vendor' ? VENDOR : {}, text});
-      if (shown[k]) assert.equal(response.result.content.at(-1).text, text, `${label}: ${run} is shown`);
-      else {
-        assert.equal(code(response), 'index_report_missing', `${label}: ${run} (#${k}) is withheld`);
-        assert.ok(textOf(response).includes(TOOK_EFFECT));
-        assert.doesNotMatch(JSON.stringify(h.client.frames), new RegExp(text));
+      const floors = run === 'vendor' ? null : run === 'mixed' ? {[CALC]: 14, [NOTES]: String(12 + k + 30)} : {[CALC]: 12 + k};
+      const {response} = await runReporting(h, d, 0, floors, {service: run === 'older' ? 'older' : 'current', runtimeMeta: run === 'vendor' ? VENDOR : {}, text});
+      if (k < runs.length - 1) {
+        assert.equal(response.result.content.at(-1).text, text, `${label}: ${run} is shown`);
+        continue;
       }
+      assert.equal(code(response), 'index_report_missing', `${label}: ${run} is withheld`);
+      assert.ok(textOf(response).includes(TOOK_EFFECT));
+      assert.doesNotMatch(JSON.stringify(h.client.frames), new RegExp(text));
     }
-    await endTaskOn(h, d, 0).catch(() => {});
+    const up = d.upstreamOf(0);
+    const sent = up.calls('js').length;
+    const after = await h.client.call('js', {code: 'after'}).response;
+    assert.deepEqual([code(after), textOf(after).split('\n')[0]], ['index_seed_broken', SEED_BROKEN], `${label}: the session sends nothing more`);
+    assert.equal(up.calls('js').length, sent, `${label}: nothing reached the runtime`);
+    await endTaskOn(h, d, 0);
+    if (runs.length > 1) {
+      await runReporting(h, d, 1, null);
+      assert.equal(seedSent(d, 1), 12, `${label}: the next session is seeded with what the shown results certified, never what the withheld one reported`);
+      await endTaskOn(h, d, 1);
+    }
     await use(h, 'local');
   }
 
-  // The device's own answers: an older service's floors never become a report, and a later attestation does not mend
-  // the session it broke.
+  // A queued call behind an unsound report is not sent: the session broke before the lifecycle dispatched it.
+  const queued = await floorAware(t);
+  await register(home, 'queued', queued);
+  await use(h, 'queued');
+  const first = h.client.call('js', {code: 'first'});
+  const up = queued.upstreamOf(0);
+  const js = await up.nextCall('js');
+  const second = h.client.call('js', {code: 'second'});
+  await until(() => queued.posts('tools/call').filter(entry => entry.message.params.name === 'js').length === 2, 'the second call at the device');
+  up.text(js, '41 button Seven', {_meta: {'cua/nativeEngine': CUA_ENGINE, 'cua/indexFloors': {[CALC]: 42, [NOTES]: '43'}, 'cua/indexSeedApplied': js.params._meta['cua/indexSeed']}});
+  assert.equal(code(await first.response), 'index_report_missing');
+  assert.equal(code(await second.response), 'index_seed_broken');
+  assert.deepEqual(up.calls('js').map(call => call.params.arguments.code), ['first'], 'the queued call never reached the runtime');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /41 button Seven/);
+
+  // The device's own answers: an older service's floors never become a report, and the session sends nothing more.
   const direct = await floorAware(t);
   const session = await openDeviceSession({endpoint: `${direct.relayUrl}/d/${direct.deviceId}/mcp`, credential: direct.credential, initializeParams: CLIENT_INIT, indexSeed: 23});
   t.after(() => session.close());
   assert.equal(session.initializeResult._meta['cua/indexSeed'], 23);
-  const up = direct.upstreamOf(0);
-  for (const service of ['older', 'current']) {
-    const after = up.sent.length;
-    const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
-    const js = await up.nextCall('js', {after});
-    up.text(js, 'tree', {_meta: serviceMeta({[CALC]: 4}, 23, service)});
-    assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false, `${service}: no report from a session an older service numbered`);
-  }
+  const directUp = direct.upstreamOf(0);
+  const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
+  directUp.text(await directUp.nextCall('js'), 'tree', {_meta: serviceMeta({[CALC]: 4}, 23, 'older')});
+  assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false, 'no report from a session an older service numbered');
+  const later = (await session.request('tools/call', {name: 'js', arguments: {code: '2'}})).result;
+  assert.deepEqual([later.structuredContent.code, Object.hasOwn(later._meta ?? {}, 'cua/indexSeed'), directUp.calls('js').length], ['index_seed_broken', false, 1]);
 });
 
 test('#712: a device whose runtime\'s host does not declare, in the handshake it answered, that it honours the seed runs none of the session\'s work: each call is answered there, run nowhere', async t => {

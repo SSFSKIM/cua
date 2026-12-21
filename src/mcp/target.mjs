@@ -54,7 +54,7 @@ import {DeviceError} from '../remote/client.mjs';
 import {DEVICE_NAME, LOCAL} from '../remote/devices.mjs';
 import {CONSOLE_LOCKED_MESSAGE, statusResult, withFeedbackNote, WORK_TOOLS} from './surface.mjs';
 import {LIFECYCLE_MESSAGES} from './task.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_META, SEED_LIMIT} from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_META, SEED_BROKEN, SEED_LIMIT} from '../services/engine/index-floors.mjs';
 
 const idKey = id => JSON.stringify(id);
 const shellQuote = text => `'${text.replaceAll("'", "'\\''")}'`;
@@ -78,13 +78,15 @@ const unreportedError = () => new DeviceError('index_report_missing', 'the devic
   + `answer is not shown. ${TOOK_EFFECT} An element ID its answer showed could later be given to another element`);
 const invalidReportError = why => new DeviceError('index_report_invalid', `the device answered with an element-index report this connection cannot go on from (${why}), `
   + `so its answer is not shown and no new session is opened on it. ${TOOK_EFFECT} devices_use still reaches other devices and local`);
-// The device's known refusals of a js or js_reset (its lifecycle's and its console check's), which carry no cell output.
+// The device's known refusals of a js or js_reset (its lifecycle's, its console check's, and a broken session's, #712),
+// which carry no cell output.
 // One that comes without a report is rebuilt from its code and these sentences, so nothing else it carried is shown.
 const REFUSALS = {
   task_ending: `cua: ${LIFECYCLE_MESSAGES.task_ending}`,
   connection_closing: `cua: ${LIFECYCLE_MESSAGES.connection_closing}`,
   connection_failed: `cua: ${LIFECYCLE_MESSAGES.connection_failed}`,
   console_locked: CONSOLE_LOCKED_MESSAGE,
+  index_seed_broken: SEED_BROKEN,
 };
 // Why a report cannot be gone on from, against the seed its link acknowledged, or null for one that can.
 const unusable = (value, seed) => (!Number.isSafeInteger(value) || value < 0 ? 'a report that is not a whole number'

@@ -27,7 +27,8 @@
 //                 alone: a client's key is dropped); INDEX_SEED_META: the device session's seed, every app's floor at
 //                 least (the server's alone, and only a device session's)
 //   result meta   INDEX_SEED_APPLIED_META: the seed this service numbered from, set by every request that carried one;
-//                 a result that reached the engine without it breaks the session (src/mcp/server.mjs)
+//                 a result that reached the engine without it, or with a floor map not sound as a whole (validFloors),
+//                 breaks the session, and nothing more is sent on it (src/repl-host/supervisor.mjs, src/mcp/server.mjs)
 //   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, the device server's
 //                 acknowledgement in its InitializeResult's meta (the same number), and its report in every work result's
 //                 meta from the first: the seed or the highest next index of the session's apps, whichever is higher
@@ -49,6 +50,11 @@ export const unhonoured = layer => `cua: index_seed_unhonoured: ${layer} does no
   + `from this device's earlier sessions, so nothing was sent to it and this took no effect (${UPDATE})`;
 export const UNHONOURED_FENCE = 'cua: index_seed_unhonoured: an earlier request of this cell met a part of cua that does not '
   + `declare that it numbers element IDs on from this device's earlier sessions, so no later request of the cell is sent and this took no effect (${UPDATE})`;
+// Why a cell's later work, or a session's, was not sent once a report of element-index floors was not sound.
+export const UNSOUND_FENCE = 'cua: index_report_invalid: an earlier request of this cell reported element-index floors that are '
+  + 'not whole numbers, so no later request of the cell is sent and this took no effect';
+export const SEED_BROKEN = 'cua: index_seed_broken: an earlier result of this device session came without a sound element-index '
+  + 'report, so the session runs no more work and this took no effect; call end_task, and the next call opens a new session';
 // The highest seed a device session takes or a client carries forward. A session numbers on from it, so it leaves 2^52
 // increments before an index stops being a safe integer.
 export const SEED_LIMIT = 2 ** 52;
@@ -58,6 +64,12 @@ const valid = value => Number.isSafeInteger(value) && value >= 0;
 export const validSeed = value => valid(value) && value <= SEED_LIMIT;
 // The seed `meta` (a request's metadata) carries, or null.
 export const seedOf = meta => (validSeed(meta?.[INDEX_SEED_META]) ? meta[INDEX_SEED_META] : null);
+
+// Whether `given` (a result's INDEX_FLOORS_META, as sent) is a sound floor map as a whole: a plain object whose every
+// entry is a whole number from 0. A device session's layers judge the raw map before any normalization (raiseFloors,
+// highestFloors) could drop the evidence; a map with any other entry breaks the session's attestation (#712).
+export const validFloors = given => Boolean(given) && typeof given === 'object' && !Array.isArray(given)
+  && Object.values(given).every(valid);
 
 // The floor `meta` (a request's metadata) gives `app`: its own, or the device session's seed when that is higher, or 0.
 export function floorOf(meta, app) {

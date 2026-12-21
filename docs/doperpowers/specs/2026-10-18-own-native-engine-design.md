@@ -11125,20 +11125,20 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     suite not yet run against the departure above.
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
-- Decision (#712, 2026-12-21; ticket #712, from #708's logged residuals; coordinator rulings 1774, 1775, 1778, 1779 and
-  1782, finding 1776, and the independent reviews of 2b6b3db3, f8074616 and 6f981b33 on its remote half; amends the #708
-  entry's rule (c)). **The invariant: on a device link whose server acknowledged the seed, no seeded work reaches a
-  component, and no ID-bearing result reaches the model, unless every layer down to the component that numbers has
-  declared, for its current instance, that it honours the seed; and every ID-bearing result from the first one onward
-  carries a confirmed report.** Prevention comes before dispatch: a report can never undo a click. Under it: an element
-  index the model may hold is not reissued to another element where the model's context survives a worker or a device's
-  session. (d) Within one cell, cua's REPL host merges the service's `cua/indexFloors` reports by each app's maximum and
-  sends every later service request and hook run of the cell the request's floors raised to them, so a worker started
-  partway through the cell numbers on from what the one before it issued. (e) Across a device's sessions, the
-  client-facing connection keeps one high-water number per device identity and per displayed name and seeds every new
-  device session with it as `cua/indexSeed`, under every app's floor there. It is a structural guard: the model is told
-  nothing of it, and a new session's note says to observe again before using an element ID. Plugin 0.33.40, REPL host
-  0.5.14; no engine change; the API documents unchanged. `src/services/engine/index-floors.mjs`,
+- Decision (#712, 2026-12-21; ticket #712, from #708's logged residuals; coordinator rulings 1774, 1775, 1778, 1779,
+  1782 and 1784, finding 1776, and the independent reviews of 2b6b3db3, f8074616, 6f981b33 and ea6ff85e on its remote
+  half; amends the #708 entry's rule (c)). **The invariant: on a device link whose server acknowledged the seed, no
+  seeded work reaches a component, and no ID-bearing result reaches the model, unless every layer down to the component
+  that numbers has declared, for its current instance, that it honours the seed; and every ID-bearing result from the
+  first one onward carries a confirmed report.** Prevention comes before dispatch: a report can never undo a click.
+  Under it: an element index the model may hold is not reissued to another element where the model's context survives a
+  worker or a device's session. (d) Within one cell, cua's REPL host merges the service's `cua/indexFloors` reports by
+  each app's maximum and sends every later service request and hook run of the cell the request's floors raised to them,
+  so a worker started partway through the cell numbers on from what the one before it issued. (e) Across a device's
+  sessions, the client-facing connection keeps one high-water number per device identity and per displayed name and
+  seeds every new device session with it as `cua/indexSeed`, under every app's floor there. It is a structural guard:
+  the model is told nothing of it, and a new session's note says to observe again before using an element ID. Plugin
+  0.33.40, REPL host 0.5.14; no engine change; the API documents unchanged. `src/services/engine/index-floors.mjs`,
   `src/services/engine/service.mjs`, `src/services/sky.mjs`, `src/repl-host/trusted-worker.mjs`,
   `src/repl-host/worker-runtime.mjs`, `src/repl-host/supervisor.mjs`, `src/repl-host/tools.mjs`,
   `src/mcp/lazy-runtime.mjs`, `src/mcp/server.mjs`, `src/mcp/http.mjs`, `src/mcp/connection.mjs`, `src/mcp/target.mjs`,
@@ -11177,10 +11177,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     fit a rolled-back checkout whose older service ignores the seed. Only the services that issue element indexes
     (`INDEXED_SERVICES`, the computer surface's) are asked; the browser service issues none the floors cover.
   - Reports. Every js, js_reset and end_task result of an acknowledged session, a tool error and a refusal included,
-    reports the number the next session's seed must reach: the seed or the highest floor kept, whichever is higher. As
-    defence in depth the engine service still echoes the seed it numbered from (`cua/indexSeedApplied`), the host keeps
-    that echo for a cell only while every engine report carries it, and a runtime result that reached the engine without
-    it ends the server's reports for good, so the client withholds the rest.
+    reports the number the next session's seed must reach: the seed or the highest floor kept, whichever is higher. The
+    evidence behind it is judged as sent, before any merge could drop part of it (ruling 1784): the engine service
+    echoes the seed it numbered from (`cua/indexSeedApplied`), and every floor map must be sound as a whole, each entry
+    a whole number. The host passes the echo on for a cell only while every engine report carries it and every map is
+    sound; otherwise it passes on null and, for an unsound map, fences the cell. The server judges each runtime reply in
+    the continuation that runs before the lifecycle settles it, so the next queued call cannot start on it: a reply that
+    reached the engine without the echo, or with an unsound map, breaks the session for good. A broken session reports
+    nothing more, so the client withholds what it returned, and sends nothing more: every later call is answered on the
+    device (`index_seed_broken`, a refusal the client rebuilds, which says to call end_task).
   - Identity and name (the review of 2b6b3db3; ruling 1779). The client keeps, per identity (the registry entry's
     deviceId an open resolved), the highest usable report and whether one was unusable, and per displayed name every
     identity it has denoted, whatever the registry says later. An open, by devices_use or a lazy reopen, sends the
@@ -11214,12 +11219,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     the real lazy runtime, a host per launch, its kernel and worker, the sky wrapper and the engine service: every layer
     current; an older host on the first launch, on a later one after an idle stop, and behind a recorded handshake that
     declares; an older worker from the start and as a replacement mid-cell; an older wrapper and an older engine service
-    loaded by a replacement mid-cell after the cell observed another app, the cell's later click fenced; each asserting
-    what reached the host and the engine. `test/mcp-devices.test.mjs`: two tasks on one device; the overlap in its real
-    order with the retired session's DELETE held; aliases, another device, a repointed name on devices_use and a lazy
-    reopen; the device's boundary, its acknowledgement and a report from the first result; a contrary acknowledgement;
-    Linux and the vendor's engine and host as non-acknowledging; a host that does not declare; results that reached the
-    engine without the service's attestation, each from a fresh link; unusable and missing reports, rebuilt refusals;
+    loaded by a replacement mid-cell after the cell observed another app, the cell's later click fenced; a floor map
+    with a valid and an invalid entry under a correct echo, the cell's later click fenced, the result uncertified and a
+    queued call never dispatched; each asserting what reached the host and the engine. `test/mcp-devices.test.mjs`: two
+    tasks on one device; the overlap in its real order with the retired session's DELETE held; aliases, another device,
+    a repointed name on devices_use and a lazy reopen; the device's boundary, its acknowledgement and a report from the
+    first result; a contrary acknowledgement; Linux and the vendor's engine and host as non-acknowledging; a host that
+    does not declare; results that reached the engine without the service's attestation or with an unsound floor map,
+    each from a fresh link, the next call and a queued one never sent; unusable and missing reports, rebuilt refusals;
     older devices, acknowledged-older-acknowledged, older clients. `test/services-engine-service.test.mjs`: a seed under
     every app's floor, an app's own higher floor winning, an earlier index refused, safe indexes at the limit, the echo.
   - Not covered: cua's Linux service keeps no floor across a runtime's idle stop or a replaced worker (each worker's

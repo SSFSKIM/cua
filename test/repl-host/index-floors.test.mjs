@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {CUA_BOOTSTRAP_BANNER} from '../../src/runtime/launch.mjs';
 import {sandboxState} from '../../src/runtime/sandbox.mjs';
 import {lazyRuntime} from '../../src/mcp/lazy-runtime.mjs';
-import {INDEX_FLOORS_META} from '../../src/services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, SEED_BROKEN, UNSOUND_FENCE} from '../../src/services/engine/index-floors.mjs';
 import {startKernelChild} from '../../src/repl-host/kernel-child.mjs';
 import {createSupervisor, TRUSTED_EXIT_SENTENCE, TRUSTED_WORKER} from '../../src/repl-host/supervisor.mjs';
 import {harness, textOf} from '../fixtures/mcp-harness.mjs';
@@ -149,11 +149,20 @@ test('#712: a cell keeps its service\'s seed attestation only while every report
   assert.equal(kept.isError, false, texts(kept).join('\n'));
   assert.equal(kept._meta['cua/indexSeedApplied'], 7);
   const replaced = await h.js(cell([{meta: {'cua/indexFloors': {A: 3}}, attest: true}, 'die', {meta: {'cua/indexFloors': {A: 5}}}, {meta: {}, attest: true}]), seeded);
-  assert.equal(Object.hasOwn(replaced._meta, 'cua/indexSeedApplied'), false, 'the replacement numbered without it: the cell\'s attestation is gone for good');
+  assert.equal(replaced._meta['cua/indexSeedApplied'], null, 'the replacement numbered without it: the cell\'s attestation is broken for good');
   const engine = await h.js(cell([{meta: {}, attest: true}, {meta: {'cua/nativeEngine': {engine: 'cua'}}}]), seeded);
-  assert.equal(Object.hasOwn(engine._meta, 'cua/indexSeedApplied'), false, 'a call that reached the engine without it');
+  assert.equal(engine._meta['cua/indexSeedApplied'], null, 'a call that reached the engine without it');
   const wrong = await h.js(cell([{meta: {'cua/indexFloors': {A: 1}, 'cua/indexSeedApplied': 3}}]), seeded);
-  assert.equal(wrong._meta['cua/indexSeedApplied'], undefined, 'an attestation of another seed is none');
+  assert.equal(wrong._meta['cua/indexSeedApplied'], null, 'an attestation of another seed is none');
+  // A floor map with a valid entry and one that is no whole number, under a correct attestation: judged whole, as sent.
+  const mixed = await h.js(`
+    await nodeRepl.rpc('attester', {meta: {'cua/indexFloors': {A: 3, B: '43'}}, attest: true});
+    let next;
+    try { await nodeRepl.rpc('attester', {meta: {}, attest: true}); next = 'sent'; } catch (error) { next = error.message; }
+    nodeRepl.write(next);`, seeded);
+  assert.equal(mixed._meta['cua/indexSeedApplied'], null, 'the attestation is broken');
+  assert.equal(Object.hasOwn(mixed._meta, 'cua/indexFloors'), false, 'no part of the map is merged');
+  assert.equal(texts(mixed).at(-1), UNSOUND_FENCE, 'and the cell sends nothing more');
 });
 
 // ---- #712: the device's path, every layer from the device server's initialize down to the engine ----
@@ -172,7 +181,11 @@ const pathSky = flag => `
   // each numbering as before and declaring nothing.
   const rolled = existsSync(${JSON.stringify(flag)}) ? readFileSync(${JSON.stringify(flag)}, 'utf8') : '';
   const client = createEngineClient({nodeRepl, appPath: '/fixture.app', socketPath: nodeRepl.cwd + '/engine.sock', expected: ${JSON.stringify(identity)}});
-  const service = createService({nodeRepl, client});
+  // A service whose floor report carries, beside its valid entries, one that is no whole number (\`tamper\` on disk).
+  const tamper = ${JSON.stringify(flag + '.tamper')};
+  const repl = Object.create(nodeRepl, {setResponseMeta: {value: meta => nodeRepl.setResponseMeta(existsSync(tamper) && meta?.['cua/indexFloors']
+    ? {...meta, 'cua/indexFloors': {...meta['cua/indexFloors'], '/Applications/Fake.app': '43'}} : meta)}});
+  const service = createService({nodeRepl: repl, client});
   const sky = createSkyService({platform: 'darwin', cuaEngine: true, loadVendor: async () => rolled === 'delegate' ? {handleRpc: service.handleRpc} : service});
   export const {handleRpc} = sky;
   export const indexSeedHonoured = rolled === 'wrapper' ? undefined : sky.indexSeedHonoured;
@@ -189,11 +202,13 @@ const pathDie = flag => `
 
 // -> {client, engine, js(code), stop(), launches, sentToHost(): the tools/call names every launch was sent}.
 // `olderHost(n)`: the nth launch's host answers its handshake without the declaration; `olderWorker(n)`: the nth
-// worker's runtime_ready carries none; `record`: a recorded handshake that answers initialize without a launch.
-async function devicePath(t, {olderHost = () => false, olderWorker = () => false, record = null} = {}) {
+// worker's runtime_ready carries none; `record`: a recorded handshake that answers initialize without a launch;
+// `tamper`: the engine service's floor reports carry an entry that is no whole number.
+async function devicePath(t, {olderHost = () => false, olderWorker = () => false, record = null, tamper = false} = {}) {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'cua-712-path-')));
   t.after(() => rmSync(cwd, {recursive: true, force: true}));
   const flag = join(cwd, 'rolled-back');
+  if (tamper) writeFileSync(`${flag}.tamper`, '');
   writeFileSync(join(cwd, 'sky.mjs'), pathSky(flag));
   writeFileSync(join(cwd, 'die.mjs'), pathDie(flag));
   const engine = await startFakeEngine(t, join(cwd, 'engine.sock'), {identity, handlers: {
@@ -355,4 +370,24 @@ test('#712: a service module that does not declare that it honours the seed gets
     assert.deepEqual(calculator, [], `${rolled}: nothing of Calculator reached the engine`);
     assert.equal(result.result._meta['cua/indexSeed'], 43, `${rolled}: the report covers what the first worker numbered`);
   }
+});
+
+test('#712: an unsound floor map under a correct attestation breaks the evidence before anything else is sent: the cell\'s later click is fenced, the result is not certified, and a queued call is never dispatched', own, async t => {
+  const p = await devicePath(t, {tamper: true});
+  // The observation as the cell begins shows its tree (41 is Seven) and reports the unsound map.
+  const cell = p.client.call('js', {code: `const seen = [];
+    const calc = await cua.getApp('Calculator');
+    ${attempt(`await calc.click(41); return 'clicked';`)}
+    ${outcomes}`});
+  const queued = p.client.call('js', {code: `await cua.getApp('Notes', {emit: false}); nodeRepl.write('ran');`});
+  const result = await p.client.response(cell.id, {timeoutMs: 20_000});
+  const [click] = JSON.parse(textOf(result).split('\n').at(-1));
+  assert.match(textOf(result), /\n\t41 button Seven\n/, 'the observation showed 41');
+  assert.equal(click, UNSOUND_FENCE, 'the cell sent nothing after the unsound report');
+  assert.deepEqual(p.engine.executes().filter(each => each.method === 'click'), [], 'no click reached the engine');
+  assert.equal(Object.hasOwn(result.result._meta, 'cua/indexSeed'), false, 'the result is not certified: the client withholds it');
+  const later = await p.client.response(queued.id, {timeoutMs: 20_000});
+  assert.deepEqual([later.result.structuredContent?.code, textOf(later).split('\n')[0]], ['index_seed_broken', SEED_BROKEN]);
+  assert.deepEqual(p.sentToHost(), ['1:js'], 'the queued call never reached the host');
+  assert.deepEqual(p.engine.executes().filter(each => each.args?.app === NOTES.appPath || each.args?.app === 'Notes'), [], 'nor the engine');
 });

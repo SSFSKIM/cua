@@ -42,10 +42,10 @@
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
 //   execution's service requests and hooks (a later value for a key wins, except the index floors, kept at each app's
-//   maximum, and a device session's seed attestation, dropped for good once a report that reached the engine lacks it,
-//   #712). An error holds back cua's API documents for its kernel and its next
-//   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
-//   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
+//   maximum, and a device session's seed attestation, null for good once a report that reached the engine lacks it or a
+//   floor map is unsound, which also fences the cell, #712). An error holds back cua's API documents for its kernel and
+//   its next successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A
+//   successful result names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
 // - cancellation: fence this invocation's native work (./native-stop.mjs); the JS result still settles.
 // - running + timeout: the kernel's generation ends first (its later messages are dropped), then it is killed; the
 //   timeout sentence answers the call once and the next execution starts a fresh kernel, bindings gone.
@@ -108,8 +108,8 @@ import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
 import {ELICITATION_CANCELLED_SENTENCE, elicitationOutcome, elicitationParams, formElicitationSupported} from './elicitation.mjs';
 import {launchServicesAction} from './launch-services.mjs';
 import {SANDBOX_META_KEY, SandboxStateError} from '../runtime/sandbox.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_PROTOCOL, UNHONOURED_FENCE, highestFloors, seedOf, unhonoured}
-  from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_PROTOCOL, UNHONOURED_FENCE, UNSOUND_FENCE, highestFloors, seedOf, unhonoured,
+  validFloors} from '../services/engine/index-floors.mjs';
 import {parseDenyRead, policyTable, tableKey as launchKey, writeRootsOf} from '../sandbox/policy.mjs';
 import {sandboxedLaunch} from '../sandbox/index.mjs';
 import {jsonLine, lines} from './jsonl.mjs';
@@ -365,8 +365,9 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     const hooks = message.type === 'trusted_service_hooks';
     if (!settings.services) return answer(hooks ? {ok: true, value: null} : {ok: false, error: NO_TRUSTED_SERVICES});
     if (!current) return answer({ok: false, error: EXEC_CONTEXT_NOT_FOUND});
-    // A cell one of whose seeded requests met a layer that does not honour the seed sends nothing more (#712).
-    if (current.seedFenced) return answer({ok: false, error: UNHONOURED_FENCE});
+    // A cell one of whose seeded requests met a layer that does not honour the seed, or reported unsound floors, sends
+    // nothing more (#712).
+    if (current.seedFence) return answer({ok: false, error: current.seedFence});
     if (hooks && !worker) return answer({ok: true, value: null});
     let self;
     try { self = worker ?? launchWorker(current.policy); } catch (error) {
@@ -381,7 +382,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       self.pending.delete(message.id);
       answered(self, message.id);
       hooksAnswered(message.id);
-      current.seedFenced = true;
+      current.seedFence ??= UNHONOURED_FENCE;
       if (kernel === kernelSelf) answer({ok: false, error: unhonoured('the trusted worker on this device')});
     };
     const sent = self.post(sortedJson({
@@ -562,7 +563,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         hooksAnswered(message.id);
         // The worker refused a seeded request for a service that has not declared that it honours the seed (#712):
         // the cell sends nothing more.
-        if (message.index_seed_unhonoured === true && current) current.seedFenced = true;
+        if (message.index_seed_unhonoured === true && current) current.seedFence ??= UNHONOURED_FENCE;
         // Only to the kernel that asked, and only while it lives: a later generation never sees an earlier one's reply.
         if (kernel === kernelSelf) kernelSelf.child.send(sortedJson(message));
         return;
@@ -596,18 +597,26 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         // are kept at each app's maximum (#712): a replacement worker's report never lowers or drops the first one's.
         const given = message.response_meta;
         if (!execution || message.id !== execution.id || !given || typeof given !== 'object' || Array.isArray(given)) return;
+        // A device session's seed attestation (#712) holds for the execution only while every report of a call that
+        // numbered or reached the engine carries it, and every floor map reported is sound as a whole (judged as sent,
+        // before any merge): a worker started partway through the cell from a service that ignores the seed must not
+        // shelter behind the first worker's, and an unsound map, whose entries a merge would drop, ends the attestation
+        // and fences the cell, so no earlier high-water mark is certified past an index it showed. A broken attestation is
+        // passed on as null.
+        const seed = seedOf(execution.requestMeta);
+        const unsound = seed !== null && Object.hasOwn(given, INDEX_FLOORS_META) && !validFloors(given[INDEX_FLOORS_META]);
+        if (unsound) {
+          execution.seedUnattested = true;
+          execution.seedFence ??= UNSOUND_FENCE;
+        }
         const merged = {...execution.responseMeta, ...given};
         if (Object.hasOwn(given, INDEX_FLOORS_META)) {
-          const floors = highestFloors(execution.responseMeta?.[INDEX_FLOORS_META], given[INDEX_FLOORS_META]);
+          const floors = highestFloors(execution.responseMeta?.[INDEX_FLOORS_META], unsound ? null : given[INDEX_FLOORS_META]);
           if (floors) merged[INDEX_FLOORS_META] = floors; else delete merged[INDEX_FLOORS_META];
         }
-        // A device session's seed attestation (#712) holds for the execution only while every report of a call that
-        // numbered or reached the engine carries it: a worker started partway through the cell from a service that
-        // ignores the seed must not shelter behind the first worker's.
-        const seed = seedOf(execution.requestMeta);
         const engineReport = Object.hasOwn(given, INDEX_FLOORS_META) || Object.hasOwn(given, 'cua/nativeEngine');
         if (seed !== null && engineReport && given[INDEX_SEED_APPLIED_META] !== seed) execution.seedUnattested = true;
-        if (execution.seedUnattested) delete merged[INDEX_SEED_APPLIED_META];
+        if (execution.seedUnattested) merged[INDEX_SEED_APPLIED_META] = null;
         execution.responseMeta = sortedJson(merged);
         return;
       }

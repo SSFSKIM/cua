@@ -11586,6 +11586,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     list items, the read-back's rules, the one-unit block, the stand-ins, the editor's end a field follows, the privacy
     tests above), the judges in
     `test/native-matrix/`.
+  - Amended 2026-12-21 (#719's image round): the route's test fake had WebKit's AX range count its list markers and its
+    inline images as its marker text does, and its value show U+FFFC; live Safari's AX range and value count neither (the
+    #719 entry's image round: 24 after "alpha" with a bulleted item before it, 338 at the gate document's image with
+    four list items before it). Corrected in `SelectTextReadbackTests`' `FakeMarkerText`; no select_text expectation
+    changed: the route reads the AX range only to tell a field's ends and to hand type_text the range the field reported,
+    never to place text, and no WebKit case of its tests holds an image.
   Date/Author: 2026-12-19, cursor235's builder for #715.
 
 - Decision (#716, 2026-12-19; ticket #716 and the coordinator's brief): **`type_text`'s read-back places the field's
@@ -11869,15 +11875,17 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     every ⌘V and Return.
   - Stated limits (tech-debt-tracker): a secret past Safari's first paragraph keeps `concealedMismatch` (condition 5);
     rule 5's shapes answer `typeUnconfirmed` when right (gate rows `beforeImage`, `afterImage` and `returnSel` in
-    Safari; an image selected alone, unplaced; the counts below); the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length
-    by images, and a list item holding an image, keep #716's answer (the medium review's items 4 and 5); where the
+    Safari; an image selected alone, unplaced; the counts below); the units a typed Return shows are inferred from the field's own paragraphs; a list item holding an image keeps
+    #716's answer (the medium review's item 5; its item 4, a range past the value's length by images, assumed the AX range
+    counts an image and is superseded: it counts none, live, so no image puts it past the value); where the
     markers place nothing, main's read-back and its wrong confirmations stay (a `<br>` for a Return where paragraphs
     show one break: 16 in the search, and live the 6 `divBrPlain` rows of run 50728348979, #744); the same shape as #742 in Safari's first paragraph, where no marker is asked,
     keeps main's answer.
   - Proof, synthetic (the Safari fake and the search harness). The fake keeps Safari's three unit spaces apart, each as
     the live gates read it: the value, the marker text, and the public AX range, which counts an inline image as
     nothing (the image round; the fake had counted it one, and what the search found on that model is no proof, as live
-    Safari contradicts it: superseded below). `TypeReadbackSafariMarkerTests` (25 tests: the placement's units, runs
+    Safari contradicts it: superseded below). `TypeReadbackSafariMarkerTests` (26 tests: the fake's readings held absolutely to the live ones, 338 then 340 at the
+    gate document's image, 24 then 26 in #742's shape, 12 then 14 in the evened one; the placement's units, runs
     and images; right rows past the first block confirmed and wrong ones not; the moved selection; the caret rule, on
     two hard breaks for a Return; rule 5, each refusal of a result main confirms pinned with its witness, the matched
     pair of the one-break Return placed and not; #742; an image taken right before the caret, the text put in before
@@ -11967,8 +11975,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     On run 50728348979, Safari past the first block in front and behind: snapshotMs p50 4.0 ms (p95 14.6) against
     main's 1.7 (11.1), wall time p50 63 ms against 1038.
   - Reviews: medium (44a4352c..ee8b71a1: a selection moved between the snapshot and the markers adopted; every place in
-    a run of breaks; an image selected alone; the gate's ok unconfirmed; fixed; a range past the value by images and a
-    list item with an image, logged), its re-review (d8964730: a move seen on a partial batch read as unread; the range
+    a run of breaks; an image selected alone; the gate's ok unconfirmed; fixed; a range past the value by images,
+    superseded by the image round, and a list item with an image, logged), its re-review (d8964730: a move seen on a partial batch read as unread; the range
     kept after a move; mixed runs; image edges; fixed), a third (5ee97543: an image counted as a break; the identity
     placement's placeholder line; a Return's caret counted as none; the ProseMirror truth; fixed) and a fourth (bc7efeb6:
     text typed on an image's other side confirmed; fixed by the caret rule, which only makes a marked confirmation
@@ -11978,7 +11986,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     rules 4 and 5, the collision search, the bridge test and one pinned answer. Items 2 and 5 met: no permitted read
     tells a right `returnSel` from the padded hard break, so the gate pins Safari's right `returnSel` to
     `selectionUnplaced`, not ok. Its re-check (7080acf1f..0f7884b05) closed items 1, 2, 4 and 5 and found main's
-    placeholder-line keep lost where an image evens out a doubled break before a Return at the field's end; that keep
+    placeholder-line keep lost where an image evened out a doubled break before a Return at the field's end (on the fake
+    of that day; live, no image evens one out, the image round), and a one-break field keeps the same shape; that keep
     confirms an edit a padded hard break reads as, so the coordinator ruled that no fallback re-confirms it and that a
     lost confirmation stands only with a checked witness (rule 5, the search's witness check); ship-with: `cellTruth`
     scores 4 of the search's 776 wrong edits right in the plain editor and 2 in ProseMirror (a Return at a list's start,
@@ -11997,7 +12006,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   those landings its witnesses. Evidence, synthetic:
   `testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed` (each of the eight confirmed on main's comparison and
   refused after the fix, its counterpart and witness, the caret read after the typing) and the collision search, on the
-  Safari fake. The eight lie in the paragraph "Logo <img> after image.", the document's eleventh, past the first: each
+  Safari fake. The eight lie in the paragraph "Logo <img> after image.", past the first (the fourteenth block of the gate
+  document as Safari's value shows it, the callout's icon one of them; the fake of that day had it eleventh): each
   takes the marker path, and each is refused. Live: `type-rich`'s rows `divImage` and `divImageLate`, #742's own shape
   (the page's `DIVS_IMAGE_HTML`: one `<div>` per line with a list, an image right after the caret), typed right and
   with a `late` wrong mode, in Safari. Run 50736702258 (4a8f136c4, main 3f838e358 the control), in front and behind:
@@ -12005,10 +12015,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   is a live wrong ok on main, and the branch answered `typeUnconfirmed` (`selectionUnplaced`, `ambiguous`) on all 6 late
   rows and all 6 right ones. Safari's reading: before the typing the value "Top line\npoint one\nalpha words\nlast
   line" and the range at 24; after it "…alphaXQ words…" at 26 for both landings. So Safari's range counts the image as
-  nothing and its caret does not tell the late text from the right one, where the fake has the late caret one past: the
+  nothing and its caret does not tell the late text from the right one, where the fake then had the late caret one past
+  (superseded: the fake counts the image as nothing since the image round, and asserts 24 and 26 absolutely): the
   refusal rests on the image at the selection's edge (rule 5 of the #719 entry), not on the caret. The rows `evenedImage`
   and `evenedLate` (the page's `EVENED_HTML`: two paragraphs, an image opening the second, the caret right before the
-  next image, where the fake has the image evening out the doubled break) do not show #742: Safari's range counts both
+  next image, where the fake then had the image evening out the doubled break, superseded likewise) do not show #742:
+  Safari's range counts both
   images as nothing there too (12 before the typing where the value counts 13; 14 after it on both landings), so main's
   range is a unit early and it answers `selectionUnplaced` (`later`) on both landings, in front and behind (runs
   50728348979, 50735931300 and 50736702258). Main's answer on each of these rows is pinned to what it was seen to answer,

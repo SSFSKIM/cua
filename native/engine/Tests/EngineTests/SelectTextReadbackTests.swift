@@ -567,8 +567,8 @@ final class FakeMarkerText {
   /// AXParagraphTextMarkerRangeForTextMarker and AXNextLineEndTextMarkerForTextMarker answer.
   var paragraphs = true
   var lineEnds = true
-  /// WebKit's list markers by block ("2. "): in the marker text before the block's text, never in its value or index
-  /// space; no place lies inside one, so a step from the item's start passes it with the first character, and a range
+  /// WebKit's list markers by block ("2. "): in the marker text before the block's text, never in its value, its AX
+  /// range or its index space; no place lies inside one, so a step from the item's start passes it with the first character, and a range
   /// from the item's start shows it (the spike's run 50514445235).
   var listMarkers: [Int: [UInt16]] = [:]
   /// WebKit: AXTextMarkerForIndex gives an item's first character past its list marker, its text from the field's start
@@ -631,19 +631,24 @@ final class FakeMarkerText {
   var reopenAfter: Int?
   var closed: Bool { closeAfter.map { classified > $0 && reopenAfter.map { r in classified <= r } ?? true } ?? false }
   /// The field's AXValue: blocks broken by one line break (Chromium) or two (WebKit); Chromium's shows an image (U+FFFC in
-  /// the marker text) as two line breaks.
+  /// the marker text) as two line breaks, WebKit's as nothing (`type-rich`, runs 50736702258 and 50747092073: "Logo  after
+  /// image.").
   var value: String {
     blocks[1...lastField].map { block -> String in
-      let units = kind == .chromium ? block.flatMap { $0 == 0xFFFC ? [UInt16(0x0A), 0x0A] : [$0] } : block
+      let units = kind == .chromium ? block.flatMap { $0 == 0xFFFC ? [UInt16(0x0A), 0x0A] : [$0] } : block.filter { $0 != 0xFFFC }
       return String(utf16CodeUnits: units, count: units.count)
     }.joined(separator: kind == .chromium ? "\n" : "\n\n")
   }
   /// The field's range space: the units its AXSelectedTextRange counts and its AXStringForRange reads. Chromium's is its
-  /// marker text without the images; WebKit's selection counts as its markers do while AXStringForRange reads its value.
+  /// marker text without the images; WebKit's selection counts its blocks as its markers do but no list marker and no
+  /// inline image (the public AX range, not the marker text: `type-rich`, runs 50736702258 and 50747092073, 24 after
+  /// "alpha" with a bulleted item before it, 338 right after the gate document's image with four list items before it,
+  /// and the caret read alike either side of an image), while AXStringForRange reads its value.
   private var rangedUnits: [UInt16] { kind == .chromium ? fieldUnits.filter { $0 != 0xFFFC } : Array(value.utf16) }
   private func rangeOffset(_ p: Place) -> Int {
     let k = offset(p) - offset(Place(block: 1, offset: 0))
-    return kind == .chromium ? k - fieldUnits[0..<max(0, min(k, fieldUnits.count))].filter { $0 == 0xFFFC }.count : k
+    let markers = kind == .webkit ? (1..<max(1, min(p.block + 1, lastField + 1))).reduce(0) { $0 + ($1 < p.block || p.offset > 0 || p.deep ? listMarker($1).count : 0) } : 0
+    return k - fieldUnits[0..<max(0, min(k, fieldUnits.count))].filter { $0 == 0xFFFC }.count - markers
   }
   /// The field's own marker text.
   var markerText: String { String(utf16CodeUnits: fieldUnits, count: fieldUnits.count) }

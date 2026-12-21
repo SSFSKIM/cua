@@ -179,13 +179,16 @@ final class SafariField {
 }
 
 final class TypeReadbackSafariMarkerTests: XCTestCase {
-  /// #214's measured document as Safari shows it: the bullets and the numbered items real list items, whose markers its
-  /// marker text shows and its value does not; the image and the hard break as the page has them.
+  /// The gate's document (the page's DOC_HTML) as Safari shows it, block for block as its live value reads (`type-rich`,
+  /// run 50747092073: the callout's icon a block of its own, then the code and the cat paragraphs): the bullets and the
+  /// numbered items real list items, whose markers its marker text shows and its value and AX range do not; the image
+  /// and the hard break as the page has them. Its caret right after the image reads 338 in the AX range, as live.
   private let blocks = ["Quarterly plan", "We keep the core team and ship on time.", "First item with italic text", "Second item \u{1F600} emoji",
-                        "Note: keep the budget flat.", "Then we ship no new marketing. Old plans retire.", "alpha step", "beta step",
+                        "\u{1F4A1}", "Note: keep the budget flat.", "Then we ship no new marketing. Old plans retire.", "alpha step", "beta step",
+                        "Run npm test before the \u{1F680} launch.", "the cat sat; the cat ran; the dog sat.",
                         "price\u{A0}100 USD and emoji \u{1F44D}\u{1F3FD} thumbs", "line one\u{2028}line two", "Logo \u{FFFC} after image.",
                         "A bold mixed run ends here."]
-  private let lists = [2: "\u{2022} ", 3: "\u{2022} ", 6: "1. ", 7: "2. "]
+  private let lists = [2: "\u{2022} ", 3: "\u{2022} ", 7: "1. ", 8: "2. "]
   private func doc() -> SafariField { SafariField(blocks: blocks, lists: lists) }
 
   private func meta() -> InputMeta {
@@ -461,6 +464,57 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
         }
         if c.blockBreaks == 1 { try assertWitnessedRefusal(c, witness: wrongName, file: file, line: line) }
       }
+    }
+  }
+
+  func testTheFakeReadsAsLiveSafariDid() throws {
+    // Absolute readings, not only alike ones: the AX range and the value before and after the typing as `type-rich` read
+    // them live. The gate's document, the caret right after the image (run 50747092073, `afterImageTaken` and
+    // `afterImageEarly`): 338, then 340 for the right text, the image taken and the text put in before it. #742's own shape
+    // (runs 50736702258 and 50747092073, `divImage` and `divImageLate`): 24, then 26 for the right text and the late one.
+    // The two paragraphs with an image opening the second (`evenedImage` and `evenedLate`): 12 where the value counts 13,
+    // then 14 for either landing.
+    func readings(_ c: SearchCase, _ names: [String]) throws -> (before: NSRange, value: String, after: [String: (NSRange, String)]) {
+      let f = SafariField(blocks: c.blocks, lists: c.lists)
+      f.blockBreaks = c.blockBreaks
+      let at = (c.from(f), c.to(f))
+      f.selection = at
+      let (right, wrong) = edits(f.tokens, at, c.text)
+      var after: [String: (NSRange, String)] = [:]
+      for name in names {
+        let landing = name == "right" ? right : try XCTUnwrap(wrong.first { $0.0 == name }?.1, name)
+        let g = SafariField(blocks: c.blocks, lists: c.lists)
+        g.blockBreaks = c.blockBreaks
+        g.tokens = landing.tokens
+        g.selection = (landing.caret, landing.caret)
+        after[name] = (g.reportedRange, g.value)
+      }
+      return (f.reportedRange, f.value, after)
+    }
+    let gate = try readings(SearchCase(name: "afterImage", blocks: blocks, lists: lists, from: { $0.place(" after image") }, to: { $0.place(" after image") },
+                                       text: "XQ"), ["right", "image before taken", "a position early"])
+    XCTAssertEqual(gate.before, NSRange(location: 338, length: 0))
+    XCTAssertTrue(gate.value.contains("Logo  after image."), gate.value)
+    for (name, (range, value)) in gate.after {
+      XCTAssertEqual(range, NSRange(location: 340, length: 0), name)
+      XCTAssertTrue(value.contains("Logo XQ after image."), "\(name): \(value)")
+    }
+    let divs = try readings(SearchCase(name: "divImage", blocks: ["Top line", "point one", "alpha\u{FFFC} words", "last line"], lists: [1: "\u{2022} "],
+                                       blockBreaks: 1, from: { $0.place("alpha", end: true) }, to: { $0.place("alpha", end: true) }, text: "XQ"),
+                            ["right", "a position late"])
+    XCTAssertEqual(divs.before, NSRange(location: 24, length: 0))
+    XCTAssertEqual(divs.value, "Top line\npoint one\nalpha words\nlast line")
+    for (name, (range, value)) in divs.after {
+      XCTAssertEqual(range, NSRange(location: 26, length: 0), name)
+      XCTAssertEqual(value, "Top line\npoint one\nalphaXQ words\nlast line", name)
+    }
+    let evened = try readings(SearchCase(name: "evened", blocks: ["Top line", "\u{FFFC}mid\u{FFFC}tail end"], from: { $0.place("mid", end: true) },
+                                         to: { $0.place("mid", end: true) }, text: "XQ"), ["right", "a position late"])
+    XCTAssertEqual(evened.before, NSRange(location: 12, length: 0))
+    XCTAssertEqual(evened.value, "Top line\n\nmidtail end", "the caret at 13 in the value")
+    for (name, (range, value)) in evened.after {
+      XCTAssertEqual(range, NSRange(location: 14, length: 0), name)
+      XCTAssertEqual(value, "Top line\n\nmidXQtail end", name)
     }
   }
 

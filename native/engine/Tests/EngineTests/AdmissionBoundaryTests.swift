@@ -9,6 +9,8 @@ final class AdmissionBoundaryTests: XCTestCase {
   private let field = AXUIElementCreateApplication(70_101)
   private let app = ResolvedApp(appPath: "/Synthetic.app", bundleIdentifier: nil, displayName: "Synthetic",
                                 running: nil, process: AppProcess(pid: 10, start: 100))
+  private let safari = ResolvedApp(appPath: "/Safari.app", bundleIdentifier: "com.apple.Safari", displayName: "Safari",
+                             running: nil, process: AppProcess(pid: 10, start: 100))
   private var focused: AXUIElement?
   private var focusError: AXError?
   private var actual: pid_t? = 10
@@ -16,13 +18,15 @@ final class AdmissionBoundaryTests: XCTestCase {
   private let a = ConnectionState(id: 1, fd: -1)
   private let b = ConnectionState(id: 2, fd: -1)
 
-  private func engine(spi: Bool = true) -> Engine {
+  private func engine(spi: Bool = true, configure: (inout KeyTargetReads) -> Void = { _ in }) -> Engine {
     var reads = KeyTargetReads(focused: { [unowned self] _ in
       if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
       return focused
     }, parent: { _, _ in nil }, publicPid: { _ in 10 }, actualPid: { [unowned self] _ in actual },
-       kind: { [unowned self] in $0 == 10 ? .application : kind }, refuseForbidden: { _ in })
+       kind: { [unowned self] in $0 == 10 ? .application : kind },
+       isSafari: { $0 == 10 }, setMessagingTimeout: { _, _ in .success }, refuseForbidden: { _ in })
     if !spi { reads.actualPid = nil }
+    configure(&reads)
     return Engine(paths: ServerPaths(socket: "/unused", directory: "/unused", lock: "/unused", usage: "/unused"),
                   intervention: InterventionMonitor(listenGranted: { false }), screenLocked: { false },
                   cursorEnabled: false, keyTargetReads: reads,
@@ -33,10 +37,10 @@ final class AdmissionBoundaryTests: XCTestCase {
     AppRequest(engine: engine, connection: who, params: ["method": "press_key"], paired: false)
   }
 
-  private func withApp(_ engine: Engine, _ body: (ExecutionContext) throws -> Void) throws {
+  private func withApp(_ engine: Engine, target: ResolvedApp? = nil, _ body: (ExecutionContext) throws -> Void) throws {
     let active = request(engine, a)
     defer { _ = active.finish() }
-    try active.admit(app)
+    try active.admit(target ?? app)
     try AppRequest.$current.withValue(active) {
       try body(ExecutionContext(connection: a, receivedAt: 1, hidIdleMs: 0, deadline: unixMilliseconds() + 60_000, lineage: nil))
     }
@@ -72,6 +76,193 @@ final class AdmissionBoundaryTests: XCTestCase {
         actual = nil
         refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
       }
+    }
+  }
+
+  // Safari's focused field and web area report Safari publicly but are served by a
+  // WebContent process that NSRunningApplication does not classify. The enclosing
+  // native group is served by Safari itself. The app and renderer must both be held.
+  func testSafariWebContentUsesTheAppWhileReservingBothProcesses() throws {
+    let webArea = AXUIElementCreateApplication(70_102)
+    focused = field
+    kind = .unknown
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 }
+      reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : 20 }
+      reads.parent = { [self] item, _ in CFEqual(item, field) ? webArea : application }
+    }
+    try withApp(engine, target: safari) { context in
+      XCTAssertEqual(try engine.earlyKeyTarget(application, pid: 10, app: safari, context: context), 10)
+      let peer = request(engine, b)
+      defer { _ = peer.finish() }
+      refused("inputBusy", try peer.include(10))
+      refused("inputBusy", try peer.include(20))
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 10)
+    }
+  }
+
+  func testAnAppParentAloneCannotVouchForAnUnknownService() throws {
+    focused = field
+    actual = 20
+    kind = .unknown
+    let other = AXUIElementCreateApplication(70_103)
+    var verified = false
+    var signedHost = true
+    var parent: AXUIElement? = application
+    var otherOwner: pid_t? = 30
+    var clock = 0.0
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 && verified }
+      reads.isSafari = { $0 == 10 && signedHost }
+      reads.parent = { [self] item, _ in
+        clock += 1
+        return CFEqual(item, field) ? parent : application
+      }
+      reads.actualPid = { [self] item in
+        if CFEqual(item, application) { return 10 }
+        return CFEqual(item, other) ? otherOwner : actual
+      }
+      reads.now = { clock }
+    }
+    try withApp(engine, target: safari) { context in
+      func rejected() {
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
+      }
+      rejected() // unverified service even though parent belongs to Safari
+      verified = true
+      signedHost = false
+      rejected() // a matching bundle id cannot stand in for Apple's signature
+      signedHost = true
+      parent = nil
+      rejected()
+      parent = other
+      rejected() // a third, unreserved process in the chain
+      otherOwner = nil
+      rejected()
+      parent = field
+      rejected() // cyclic or unresponsive chain
+      XCTAssertLessThanOrEqual(clock, keyTargetWalkBudgetMs + 5)
+      kind = .prohibited
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 20)
+    }
+    kind = .unknown
+    parent = application
+    try withApp(engine) { context in
+      refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+    }
+  }
+
+  private func webReads() -> KeyTargetReads {
+    var reads = engine().keyTargetReads
+    reads.isWebContent = { $0 == 20 }
+    reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : 20 }
+    return reads
+  }
+
+  func testSafariFocusRecheckUsesOnlyTheWalkTimeLeftAndRestoresTheTimeout() throws {
+    var reads = webReads()
+    var clock = 0.0
+    var timeout = elementMessagingTimeout
+    var observed: [Float] = []
+    var elapsed = 175.0
+    var focusMs = 0.0
+    reads.now = { clock }
+    reads.parent = { [self] _, _ in clock += elapsed; return application }
+    reads.setMessagingTimeout = { [self] item, seconds in
+      XCTAssertTrue(CFEqual(item, application))
+      timeout = seconds
+      return .success
+    }
+    reads.focused = { [self] _ in
+      observed.append(timeout)
+      clock += focusMs
+      if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
+      return field
+    }
+    func check() throws -> Bool {
+      try reads.webContentBelongsToApp(field, application: application, renderer: 20, app: 10, deadline: unixMilliseconds() + 60_000)
+    }
+    XCTAssertTrue(try check())
+    XCTAssertEqual(observed, [0.075])
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 245
+    focusError = .cannotComplete
+    refused("appChangedByPeer", try check())
+    XCTAssertEqual(observed, [0.075, 0.05])
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 250
+    XCTAssertFalse(try check())
+    XCTAssertEqual(observed.count, 2)
+    focusError = nil
+    elapsed = 245
+    focusMs = 6
+    XCTAssertFalse(try check(), "an answer within AX's 50 ms floor can still miss the walk cutoff")
+    XCTAssertEqual(observed.count, 3)
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 10
+    reads.setMessagingTimeout = { _, _ in .cannotComplete }
+    XCTAssertFalse(try check())
+    XCTAssertEqual(observed.count, 3)
+  }
+
+  func testSafariFocusRecheckHonorsAStopDuringEitherRead() throws {
+    for stopInParent in [true, false] {
+      let stop = NativeStop(call: "fixture", after: 1, fd: -1)
+      var reads = webReads()
+      reads.parent = { [self] _, _ in
+        if stopInParent { stop.stop(on: a) }
+        return application
+      }
+      reads.focused = { [self] _ in
+        XCTAssertFalse(stopInParent, "a stop during ancestry must prevent the focus read")
+        stop.stop(on: a)
+        return field
+      }
+      try NativeStop.$current.withValue(stop) {
+        refused("nativeStopRequested", try reads.webContentBelongsToApp(field, application: application, renderer: 20,
+                                                                        app: 10, deadline: unixMilliseconds() + 60_000))
+      }
+    }
+  }
+
+  func testSafariFocusAndServingIdentityMustSurviveTheWalk() throws {
+    kind = .unknown
+    let other = AXUIElementCreateApplication(70_104)
+    var change: () -> Void = {}
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 }
+      reads.parent = { [self] _, _ in change(); return application }
+      reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : actual }
+    }
+    try withApp(engine, target: safari) { context in
+      for move: () -> Void in [{ self.focused = other }, { self.actual = 30 }, { self.focused = nil }] {
+        focused = field
+        actual = 20
+        change = move
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
+      }
+      XCTAssertEqual(AppRequest.current?.submissions, 0)
+    }
+  }
+
+  func testSafariCannotBypassAForbiddenOrReservedRenderer() throws {
+    focused = field
+    kind = .unknown
+    var forbidden = true
+    let engine = engine { reads in
+      reads.isWebContent = { _ in XCTFail("must refuse before classifying"); return true }
+      reads.refuseForbidden = { pid in
+        if pid == 20 && forbidden { throw EngineError(name: "appForbidden", "forbidden") }
+      }
+    }
+    try withApp(engine, target: safari) { context in
+      actual = 20
+      refused("appForbidden", try engine.earlyKeyTarget(application, pid: 10, app: safari, context: context))
+      forbidden = false
+      let peer = request(engine, b)
+      defer { _ = peer.finish() }
+      try peer.include(20)
+      refused("inputBusy", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
     }
   }
 

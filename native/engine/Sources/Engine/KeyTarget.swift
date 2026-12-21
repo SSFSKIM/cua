@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import Security
 
 // Where keyboard events go (#582, ruling 1202). A remote-view panel (TextEdit's Open or Save panel, drawn by
 // com.apple.appkit.xpc.openAndSavePanelService) answers the app's pid to the public AXUIElementGetPid at every element,
@@ -51,6 +52,18 @@ enum OwningProcessKind: Equatable {
 func owningProcessKind(_ pid: pid_t) -> OwningProcessKind {
   guard pid > 0, let running = NSRunningApplication(processIdentifier: pid), running.isFinishedLaunching else { return .unknown }
   return running.activationPolicy == .prohibited ? .prohibited : .application
+}
+
+/// Check the running code at each end of Safari's WebContent route. Neither
+/// the host's reported bundle id nor the renderer's name establishes identity.
+private func appleSignedProcess(_ pid: pid_t, identifier: StaticString) -> Bool {
+  let attributes = [kSecGuestAttributePid as String: pid] as CFDictionary
+  let rule = #"anchor apple and identifier "\#(identifier)""# as CFString
+  var guest: SecCode?
+  var requirement: SecRequirement?
+  guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &guest) == errSecSuccess, let guest,
+        SecRequirementCreateWithString(rule, [], &requirement) == errSecSuccess, let requirement else { return false }
+  return SecCodeCheckValidity(guest, [], requirement) == errSecSuccess
 }
 
 /// How long the walk may spend reading parents (ruling 1206): past it no further parent is read and the keys stay where
@@ -121,6 +134,9 @@ struct KeyTargetReads {
   /// `_AXUIElementGetActualPid`, nil when it did not resolve.
   var actualPid: ((AXUIElement) -> pid_t?)?
   var kind: (pid_t) -> OwningProcessKind
+  var isWebContent: (pid_t) -> Bool = { appleSignedProcess($0, identifier: "com.apple.WebKit.WebContent") }
+  var isSafari: (pid_t) -> Bool = { appleSignedProcess($0, identifier: "com.apple.Safari") }
+  var setMessagingTimeout: (AXUIElement, Float) -> AXError = AXUIElementSetMessagingTimeout
   /// The walk's clock (ms).
   var now: () -> Double = monotonicMilliseconds
   /// The forbidden list on the keys' process (OwnerPolicy.swift): throws Policy's refusal.
@@ -142,6 +158,43 @@ struct KeyTargetReads {
       defer { AXUIElementSetMessagingTimeout(element, elementMessagingTimeout) }
       return elementAttribute(element, kAXParentAttribute)
     }, publicPid: pid(of:), actualPid: function.map(ActualPid.read), kind: owningProcessKind)
+  }
+
+  /// The focused subtree must cross directly from the reserved renderer into
+  /// the reserved app. A sheet's own service between them is not an app route.
+  func webContentBelongsToApp(_ field: AXUIElement, application: AXUIElement, renderer: pid_t,
+                              app: pid_t, deadline: Int64) throws -> Bool {
+    let cutoff = now() + min(keyTargetWalkBudgetMs, Double(deadline - unixMilliseconds()))
+    guard let actualPid, isSafari(app), isWebContent(renderer) else { return false }
+    var current = field
+    for _ in 0..<300 {
+      try NativeStop.check()
+      let left = cutoff - now()
+      guard left > 0, let next = parent(current, left), publicPid(next) == app,
+            let serving = actualPid(next) else { return false }
+      if serving == app {
+        return try sameWebFocus(field, application: application, renderer: renderer, app: app, cutoff: cutoff)
+      }
+      guard serving == renderer else { return false }
+      current = next
+    }
+    return false
+  }
+
+  /// Admission or the ancestry walk may have blocked while focus changed.
+  /// The recheck shares the caller's monotonic cutoff, including when AX's
+  /// minimum timeout runs longer than the time left.
+  func sameWebFocus(_ field: AXUIElement, application: AXUIElement, renderer: pid_t,
+                    app: pid_t, cutoff: Double) throws -> Bool {
+    try NativeStop.check()
+    guard let actualPid, let timeout = boundedMessagingTimeout(leftMs: cutoff - now()),
+          setMessagingTimeout(application, timeout) == .success else { return false }
+    defer { _ = setMessagingTimeout(application, elementMessagingTimeout) }
+    let again = try focused(application)
+    try NativeStop.check()
+    guard now() < cutoff, let again, CFEqual(again, field),
+          publicPid(again) == app, actualPid(again) == renderer else { return false }
+    return now() < cutoff
   }
 
   /// The process keyboard events for `application` (the app `appPid`'s application element) go to, the walk given
@@ -255,8 +308,9 @@ extension Engine {
   /// Use the exact owner readings that were admitted. A panel's *window*
   /// can belong to the app, so falling back to a parent cannot prove who
   /// serves an unreadable or unclassified focused view.
-  private func reservedKeyTarget(_ application: AXUIElement, pid: pid_t, context: ExecutionContext) throws -> KeyTarget {
+  private func reservedKeyTarget(_ application: AXUIElement, pid: pid_t, context: ExecutionContext, final: Bool) throws -> KeyTarget {
     guard let request = AppRequest.current else { return keyTarget(application, fallback: pid, deadline: context.deadline) }
+    if final { request.checkWebFocusBeforeFirstKey = nil }
     guard let focused = try keyTargetReads.focused(application) else {
       // A no-value answer after activation doesn't prove a known panel closed.
       guard request.processes.keys.allSatisfy({ $0 == pid }) else { throw unknownKeyTarget }
@@ -274,7 +328,21 @@ extension Engine {
     switch keyTargetReads.kind(actual) {
     case .prohibited: return KeyTarget(pid: actual == pid ? owner : actual)
     case .application: return KeyTarget(pid: owner)
-    case .unknown: throw unknownKeyTarget
+    case .unknown:
+      guard owner == pid, request.target?.pid == pid, request.target?.bundleIdentifier == "com.apple.Safari",
+            try keyTargetReads.webContentBelongsToApp(focused, application: application, renderer: actual,
+                                                      app: pid, deadline: context.deadline) else { throw unknownKeyTarget }
+      try request.validate()
+      try NativeStop.check()
+      if final {
+        request.checkWebFocusBeforeFirstKey = { [reads = keyTargetReads, deadline = context.deadline] in
+          let cutoff = reads.now() + min(keyTargetWalkBudgetMs, Double(deadline - unixMilliseconds()))
+          guard try reads.sameWebFocus(focused, application: application, renderer: actual, app: pid, cutoff: cutoff)
+          else { throw unknownKeyTarget }
+          try refuseLateKeys(deadline: deadline)
+        }
+      }
+      return KeyTarget(pid: pid)
     }
   }
 
@@ -283,7 +351,7 @@ extension Engine {
   /// the action waits for its lock or activation stops the action. The keys themselves go to `finalKeyTarget`'s answer.
   @discardableResult
   func earlyKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> pid_t {
-    let target = try reservedKeyTarget(application, pid: pid, context: context).pid
+    let target = try reservedKeyTarget(application, pid: pid, context: context, final: false).pid
     try keyTargetReads.refuseForbidden(target)
     try actionTargets(target, app: app, connection: context.connection)
     return target
@@ -294,7 +362,7 @@ extension Engine {
   /// process): refused when a forbidden process serves it, then driven for the app as well. Only this read's process gets
   /// the keys. The activation itself stays the app's.
   func finalKeyTarget(_ application: AXUIElement, pid: pid_t, app: ResolvedApp, context: ExecutionContext) throws -> KeyTarget {
-    let target = try reservedKeyTarget(application, pid: pid, context: context)
+    let target = try reservedKeyTarget(application, pid: pid, context: context, final: true)
     try keyTargetReads.refuseForbidden(target.pid)
     try actionTargets(target.pid, app: app, connection: context.connection)
     return target

@@ -235,6 +235,9 @@ final class AppRequest: @unchecked Sendable {
   // One interval can contain several leaves. A veto of the second does not
   // undo the first, even if both targeted an already-recorded pid.
   private(set) var submissions = 0
+  // Set by the last keyboard routing decision. Snapshotting a field or materializing
+  // a clipboard item can block between that decision and the first post.
+  var checkWebFocusBeforeFirstKey: (() throws -> Void)?
   private var launch: LaunchClaim?
 
   init(engine: Engine, connection: ConnectionState, params: [String: Any], paired: Bool) {

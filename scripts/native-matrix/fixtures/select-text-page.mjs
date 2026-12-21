@@ -142,8 +142,10 @@ secure.addEventListener('focus', () => { if (secure.type !== 'password') { secur
 // \`extra\` doubles every X, \`elsewhere\` puts the first text typed (and so what follows it) at the start of
 // "the cat sat", and \`otherSide\` puts it across the block break the caret is at (the end of a block for the next one's
 // start, or back): a place the field reports at the same range offset. #742's \`late\` puts it past an image right
-// after the caret, where the value reads the same. #719's \`hardBreak\` makes a Return a \`<br>\` (the page's own
-// insertLineBreak) where the editor would split its block.
+// after the caret, where the value reads the same. #719's \`early\` puts it before an image right before the caret, and
+// its \`imageTaken\` deletes that image and puts the text where it was: Safari's value shows nothing of an image and its
+// AX range counts it as nothing, so both read as the right text does. #719's \`hardBreak\` makes a Return a \`<br>\` (the
+// page's own insertLineBreak) where the editor would split its block.
 const ELSEWHERE = 'the cat sat;';
 let wrong = null, wrongMoved = false;
 const wrongInput = text => {
@@ -151,7 +153,7 @@ const wrongInput = text => {
   if (wrong === 'drop' && text === 'Q') return {text: ''};
   if (wrong === 'swap' && text === 'Q') return {text: 'O'};
   if (wrong === 'extra' && text === 'X') return {text: 'XX'};
-  if ((wrong === 'elsewhere' || wrong === 'otherSide' || wrong === 'late') && !wrongMoved) { wrongMoved = true; return {text, to: wrong}; }
+  if (['elsewhere', 'otherSide', 'late', 'early', 'imageTaken'].includes(wrong) && !wrongMoved) { wrongMoved = true; return {text, to: wrong}; }
   return null;
 };
 let pm = null, pmError = null;
@@ -267,6 +269,18 @@ for (const el of [ce, mini]) el.addEventListener('beforeinput', e => {
       const c = r.startContainer, o = r.startOffset;
       const next = c.nodeType === 3 ? (o === c.nodeValue.length ? c.nextSibling : null) : c.childNodes[o];
       if (next && next.nodeName === 'IMG') s.collapse(next.parentNode, Array.prototype.indexOf.call(next.parentNode.childNodes, next) + 1);
+    }
+  } else if (plan.to === 'early' || plan.to === 'imageTaken') {
+    // The image right before the caret: a caret at a text node's start past it, or at an element offset right after it.
+    const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
+    if (r) {
+      const c = r.startContainer, o = r.startOffset;
+      const prev = c.nodeType === 3 ? (o === 0 ? c.previousSibling : null) : c.childNodes[o - 1];
+      if (prev && prev.nodeName === 'IMG') {
+        const parent = prev.parentNode, at = Array.prototype.indexOf.call(parent.childNodes, prev);
+        if (plan.to === 'imageTaken') { prev.remove(); if (c.nodeType === 3) s.collapse(c, 0); else s.collapse(parent, at); }
+        else s.collapse(parent, at);
+      }
     }
   }
   if (plan.text) document.execCommand('insertText', false, plan.text);

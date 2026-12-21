@@ -404,17 +404,20 @@ func readbackMarkerPlacement(value: [UInt16], marker: [UInt16], start: Int, end:
   return ranges.isEmpty ? nil : ranges
 }
 
-/// #719: what lies at the edges of a selection placed by its markers that the field's value cannot show, so that a wrong
-/// result there reads as the right one does (#719's high review, items 1 and 2, and the collision search of
-/// `TypeReadbackSafariMarkerTests`): an image in the selection or right after it (AXValue shows nothing of an image, and
-/// the caret, read in the range space, counts only what lies before it, so whether it was kept or taken is not seen),
-/// and a break or the field's end right after the selection (where a Return typed last can be a hard break the browser
-/// pads with a placeholder `<br>`, which reads as a new paragraph's two breaks).
+/// #719: what lies at the edges of a selection placed by its markers that the field's reads after the typing cannot show,
+/// so that a wrong result there reads as the right one does (#719's high review, items 1 and 2, and the collision search
+/// of `TypeReadbackSafariMarkerTests`), found in the marker text (the pre-edit unit the markers delimit, where an image
+/// is U+FFFC): an image in the selection or right after it, or right before it (AXValue shows nothing of an image, and
+/// Safari's public AX range, where the caret is read, counts an inline image as nothing either: `type-rich` runs
+/// 50735931300 and 50736702258, the caret read alike for text typed before an image and for text put past it; so
+/// whether an image at the selection's edge was kept or taken, or the text went in on its far side, is not seen), and
+/// a break or the field's end right after the selection (where a Return typed last can be a hard break the browser pads
+/// with a placeholder `<br>`, which reads as a new paragraph's two breaks).
 struct ReadbackMarkerBoundary: Equatable {
   var imageAtEdit = false
   var breakAfter = false
-  /// An image right before the selection: the caret, which counts it, tells whether it was taken (#719's high re-check),
-  /// so main's comparison, which reads no caret once the value changed, is not the one to run.
+  /// An image right before the selection: taken with the typing, or the text put in before it, the value and the AX
+  /// range's caret read as for the right text (the coordinator's image round on #719, after the live readings above).
   var imageBefore = false
 }
 
@@ -428,24 +431,27 @@ func readbackMarkerBoundary(marker: [UInt16], start: Int, end: Int) -> ReadbackM
 }
 
 /// #719: whether text typed over a marked placement can read as the right result while it went in wrong, so that no read
-/// may confirm it: an image at the selection's edge (`imageAtEdit`); a Return where a new paragraph shows one break,
-/// as a hard break does (the coordinator's ruling on that class: a one-break width does not show what the Return made);
-/// a Return typed last before a break or the field's end, which a hard break and its placeholder `<br>` read as.
-/// `returns`: whether the text holds a Return; `endsInReturn`: whether its last key is one. Where the markers place
-/// nothing (a field whose marker text is its value), main's read-back runs unchanged and none of this applies.
+/// may confirm it: an image at the selection's edge, in it or right after it (`imageAtEdit`) or right before it
+/// (`imageBefore`: the image taken, or the text typed before it, reads as the right text, value and caret, as Safari's AX
+/// range counts no image); a Return where a new paragraph shows one break, as a hard break does (the coordinator's
+/// ruling on that class: a one-break width does not show what the Return made); a Return typed last before a break or
+/// the field's end, which a hard break and its placeholder `<br>` read as. Each is refused only with a wrong landing
+/// that reads as its right one (the collision search's witnesses). `returns`: whether the text holds a Return;
+/// `endsInReturn`: whether its last key is one. Where the markers place nothing (a field whose marker text is its
+/// value), main's read-back runs unchanged and none of this applies.
 func readbackMarkerUnobservable(_ boundary: ReadbackMarkerBoundary, returnWidth: Int, returns: Bool, endsInReturn: Bool) -> Bool {
-  boundary.imageAtEdit || (returns && returnWidth < 2) || (endsInReturn && boundary.breakAfter)
+  boundary.imageAtEdit || boundary.imageBefore || (returns && returnWidth < 2) || (endsInReturn && boundary.breakAfter)
 }
 
 /// #719: the placement a confirmation of `typed` runs on. A marked one whose right result a wrong one can read as
 /// (`readbackMarkerUnobservable`) stays marked, so that nothing confirms it, main's comparison and its placeholder line
 /// included: no fallback re-confirms an edit the reads cannot tell (the coordinator's ruling on #719's high re-check).
 /// Otherwise one whose expected value is the one main's read-back expects of the range as read (the text put in at that
-/// range, a Return one break), with no image right before it (`imageBefore`), is main's own reading: the read-back stays
-/// main's (`same`), its rules and its answers, so no keep of main's is lost (#719's high review, item 3). Any other
-/// placement as it is, its confirmation held to the caret.
+/// range, a Return one break) is main's own reading: the read-back stays main's (`same`), its rules and its answers, so
+/// no keep of main's is lost (#719's high review, item 3). Any other placement as it is, its confirmation held to the
+/// caret.
 func readbackMarkedOrMains(_ placement: ReadbackPlacement, before: String, range: NSRange, typed: [TypedUnit]) -> ReadbackPlacement {
-  guard case .marked(let ranges, let width, let boundary) = placement, ranges.count == 1, !boundary.imageBefore,
+  guard case .marked(let ranges, let width, let boundary) = placement, ranges.count == 1,
         !readbackMarkerUnobservable(boundary, returnWidth: width, returns: typed.contains { $0.text == [0x0D] },
                                     endsInReturn: typed.last?.text == [0x0D]),
         let ours = readbackExpected(before: before, range: ranges[0], typed: readbackInsertion(typed, returnUnits: placement.returnUnits)),
@@ -464,7 +470,11 @@ func readbackMarkerPlaced(_ offsets: MarkerSelectionOffsets, value: [UInt16]) ->
   case .moved: return .missed(.moved)
   case let .offsets(marker, start, end):
     guard let ranges = readbackMarkerPlacement(value: value, marker: marker, start: start, end: end),
-          let alignment = markerAlignment(source: value, marker: marker, engine: .other) else { return .missed(.unaligned) }
+          let alignment = markerAlignment(source: value, marker: marker, engine: .other) else {
+      let inField = start >= 0 && start <= end && end <= marker.count
+      let edge = inField ? readbackMarkerBoundary(marker: marker, start: start, end: end) : ReadbackMarkerBoundary()
+      return .missed(edge.imageAtEdit || edge.imageBefore ? .image : .unaligned)
+    }
     return .placed(ranges, returnWidth: readbackMarkerReturnWidth(alignment, value: value, marker: marker, end: end),
                    boundary: readbackMarkerBoundary(marker: marker, start: start, end: end))
   }

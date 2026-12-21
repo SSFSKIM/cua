@@ -298,6 +298,10 @@ enum ReadbackMarkerMiss: String, Equatable {
   case unread
   /// The value did not align with the marker text, an edge had no place, or the places outnumbered the bound.
   case unaligned
+  /// As `unaligned`, with an image in the selection or right at one of its edges in the marker text (an image selected
+  /// alone has no place in a value that shows nothing of it): its range unplaced, nothing confirms, for #716's range
+  /// would not tell the image kept or taken from the right text either (Safari's AX range counts it as nothing, live).
+  case image
   /// The range read with the markers was not the snapshot's: the selection moved between the two reads. Under
   /// select_text's range the snapshot is refused (`selectionChanged`), nothing typed; otherwise its range is unplaced, so
   /// nothing confirms (the re-review of 44a4352c..d8964730, item 2: the range as read could match the moved caret).
@@ -460,9 +464,10 @@ struct ReadbackReads<Element> {
   /// range (`readbackPlacement`), each read classified first by the read-back; answering nil when it gives none. None
   /// at all (a fake that does not say): the range is the value's, as before, and nothing is read.
   var rangedString: ((Element, NSRange) -> String?)? = nil
-  /// #716: the field's range may count as its text markers do, where its value shows more units (Safari's rich text:
-  /// one break per block where AXValue and AXStringForRange show two), which nothing the read-back may read tells
-  /// (ruling 1ea561bc:824): a mismatch then may be the units' alone (`readbackTypedLater`). Safari's only.
+  /// #716: the field's public AX range may count a block break as its text markers do, where its value shows more units
+  /// (Safari's rich text: one break per block where AXValue and AXStringForRange show two), which nothing the read-back
+  /// may read tells (ruling 1ea561bc:824): a mismatch then may be the units' alone (`readbackTypedLater`). Safari's only.
+  /// Its breaks only: an inline image is U+FFFC in the marker text and nothing in that range (#719's live readings).
   var rangeCountsLikeMarkers = false
   /// #719: the field's selection placed in its value's units by its own text markers (Safari's rich text:
   /// `markerSelectionOffsets` then `readbackMarkerPlacement`), every marker call made only once `open` has classified the
@@ -921,6 +926,7 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
         if case .selection? = baseline { return .refused(.selectionChanged) }
         placement = .unplaced
       }
+      if case .missed(.image) = placed { placement = .unplaced }
     } catch {
       return .refused(closed ?? .fieldUnreadable)
     }
@@ -1642,8 +1648,8 @@ final class TypeReadback<Element> {
       } else {
         carets = [range.location + (readbackInsertion(typedUnits) as NSString).length]
       }
-      // #719: a marked placement whose right result a wrong one reads as (`readbackMarkerUnobservable`: an image at its edge,
-      // a Return a hard break can stand for) confirms nothing: every candidate collides, and an equal read answers
+      // #719: a marked placement whose right result a wrong one reads as (`readbackMarkerUnobservable`: an image at one of
+      // its edges, a Return a hard break can stand for) confirms nothing: every candidate collides, and an equal read answers
       // `selectionUnplaced` (`ambiguous`).
       var unobservable = false
       if case .marked(_, let width, let boundary) = placement {
@@ -1658,8 +1664,9 @@ final class TypeReadback<Element> {
       let emptyLine = !own ? nil : readbackEmptyLineExpected(role: identity.role, before: Array(before.utf16), range: range, typed: Array(typed.utf16))
       let value = reads.value
       // #719: a marked placement (Safari's, by its markers) confirms only with the caret right after the text, read in the
-      // range space, whose image and break units tell what the value cannot (the fourth review of #719: text typed on the
-      // other side of an image, or two hard breaks for a paragraph, read as the value expects).
+      // public AX range, whose break units tell what the value cannot (two hard breaks for a paragraph read as the value
+      // expects). That range counts an inline image as nothing (live), so an image at the selection's edges is refused
+      // instead (`readbackMarkerUnobservable`), never left to the caret.
       var marked = false
       if case .marked = placement { marked = true }
       // The placeholder line (`readbackPlaceholderLine`): the read must be the expected value and one "\n", the caret at

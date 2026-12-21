@@ -11607,7 +11607,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     block main replaced as many units early as there were breaks before (6 at "no new|", 16 at the document's end),
     and the end of one block and the start of the next read as the same offset ("plan|" and "|We keep" both 14). Its
     AXStringForRange counts as its range does (the hard break in both). Safari's range counts one break per block where
-    its AXValue and AXStringForRange show two ("|We keep" 15 against 16), and its value has no list markers. Typed text
+    its AXValue and AXStringForRange show two ("|We keep" 15 against 16), and its value has no list markers. (Its
+    breaks only are counted as its marker text counts them: an inline image, U+FFFC in the marker text, is nothing in
+    Safari's AX range, as in its value; #719's image round, 2026-12-21.) Typed text
     lands where the DOM's caret is in all three; ProseMirror without a keymap drops a Return; Safari's value shows a
     typed Return's new block as two breaks.
   - The rules. (1) Placement, at the snapshot after the settle and #359's checks: where the value holds a gap unit
@@ -11834,25 +11836,30 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     nothing). (4) The expected value: the placed range, and a typed Return as the field shows its paragraphs
     (`readbackMarkerReturnWidth`): two breaks where a run of breaks before the selection's end shows more in the value
     than in the marker text, else one, as #716 took it. Every placement is marked, its boundary with it
-    (`readbackMarkerBoundary`). A confirmation stays on main's comparison (`readbackMarkedOrMains`) only where its
-    expected value is the one main expects of the range as read, no image lies right before the selection (the caret,
-    which counts it, is what tells it was kept: main reads no caret once the value changed) and rule 5 finds nothing;
-    its answers are then main's, its placeholder line and caret rules included, so no keep of main's is lost there (the
-    high review, item 3). A marked one confirms only once the caret has read right after the text in the range space (a
-    Return one unit, an image one), then a value read after it: the value shows nothing of an image and the same two
-    breaks for a paragraph as for two hard breaks, so text typed on an image's other side, or two hard breaks for a
-    Return, read as expected; never seen, the answer is `selectionUnplaced` (`unplaced:
-    "caret"`). (5) What the value and the caret cannot tell confirms nothing (`readbackMarkerUnobservable`, every
-    candidate colliding, `selectionUnplaced` with `unplaced: "ambiguous"`; to the model `typeUnconfirmed`, whose text
-    says the text may have gone in and not to type it again), by the selection's boundary in the marker text: an image
-    inside the selection or right after it (an editor that took it, or typed on its far side, reads the same: the high
-    review, item 1); a Return typed last right before a break or the field's end (a hard break with the placeholder
+    (`readbackMarkerBoundary`, found in the marker text). Two units are kept apart throughout: the marker text, the
+    pre-edit unit the markers delimit (one break per block, a list item's marker, U+FFFC for an image), and Safari's
+    public AX range, AXSelectedTextRange (one unit per block break and per hard break, nothing for a list marker,
+    nothing for an inline image: the image round, below). A confirmation stays on main's comparison
+    (`readbackMarkedOrMains`) only where its expected value is the one main expects of the range as read and rule 5
+    finds nothing; its answers are then main's, its placeholder line and caret rules included, so no keep of main's is
+    lost there (the high review, item 3). A marked one confirms only once the caret has read right after the text in
+    the public AX range (a Return one unit), then a value read after it: the value shows the same two breaks for a
+    paragraph as for two hard breaks, which that range counts as one and as two; never seen, the answer is
+    `selectionUnplaced` (`unplaced: "caret"`). (5) What the value and the caret cannot tell confirms nothing
+    (`readbackMarkerUnobservable`, every candidate colliding, `selectionUnplaced` with `unplaced: "ambiguous"`; to the
+    model `typeUnconfirmed`, whose text says the text may have gone in and not to type it again), by the selection's
+    boundary in the marker text: an image inside the selection or right after it (an editor that took it, or typed on
+    its far side, reads the same: the high review, item 1), or right before it (the image taken with the typing, or the
+    text typed before it, reads the same, value and caret, as the AX range counts no image: the image round); a Return
+    typed last right before a break or the field's end (a hard break with the placeholder
     `<br>` a browser pads it with reads as the new paragraph: item 2); any Return where the field's paragraphs show one
     break (a `<br>` reads the same, and a one-break width does not show what the Return made: the coordinator's ruling
     on that class). No fallback re-confirms what rule 5 refuses, main's placeholder line included (the coordinator's
     ruling on the high review's re-check), and a lost confirmation stands only with a checked witness (the collision
     search). (6) Anything the markers place nothing for (`plain`, `unread`, `unaligned`, `symbols`) keeps #716's range
-    and answers; a `moved` selection is refused under select_text's range (`selectionChanged`, nothing typed) and
+    and answers, but a selection the markers delimit with an image inside it or at either edge that they cannot place
+    (`image`: an image selected alone, which the value shows nothing of) is unplaced, confirming nothing, as #716's
+    range, which counts the image as nothing, would read the image kept or taken as the right text; a `moved` selection is refused under select_text's range (`selectionChanged`, nothing typed) and
     otherwise unplaced, confirming nothing. So the same Return in a field whose paragraphs show one break is refused
     where the markers place the selection (the field holds a list or an image) and confirmed by main's read-back,
     unchanged, where they place nothing (its marker text is its value): rule 5 does not reach main's path.
@@ -11861,44 +11868,54 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     DesktopGate-gated post run right before each key, and the paste route's R3 gate and in-flight check right before
     every ⌘V and Return.
   - Stated limits (tech-debt-tracker): a secret past Safari's first paragraph keeps `concealedMismatch` (condition 5);
-    rule 5's shapes answer `typeUnconfirmed` when right (gate rows `beforeImage` and `returnSel` in Safari; the counts
-    below); the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length
+    rule 5's shapes answer `typeUnconfirmed` when right (gate rows `beforeImage`, `afterImage` and `returnSel` in
+    Safari; an image selected alone, unplaced; the counts below); the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length
     by images, and a list item holding an image, keep #716's answer (the medium review's items 4 and 5); where the
     markers place nothing, main's read-back and its wrong confirmations stay (a `<br>` for a Return where paragraphs
     show one break: 16 in the search, and live the 6 `divBrPlain` rows of run 50728348979, #744); the same shape as #742 in Safari's first paragraph, where no marker is asked,
     keeps main's answer.
-  - Proof, synthetic (the Safari fake and the search harness; no live reproduction of rule 5's shapes or #742):
-    `TypeReadbackSafariMarkerTests` (22 tests: the placement's units, runs and images; right rows past the first block
-    confirmed and wrong ones not, on a fake that keeps Safari's three unit spaces; the moved selection; the caret rule;
-    rule 5, each refusal of a result main confirms pinned with its witness, the matched pair of the one-break Return
-    placed and not; #742; the five conditions, conditions 1 and 4 also through the live closure's own bridge,
-    `readbackMarkerRead`), each guard failing a test when taken out (a mutation run: a concealed request let in, R1
-    taken out of the classification, no narrowing to the touched character, a Return as one break, the path never run;
-    and the bridge's `open()` bypassed). The collision search (`testTheCollisionSearch…`): 228 cases (17 places in
-    #214's document, 7 at empty blocks, images and hard breaks, 8 in two small fields, one whose image evens out a
-    doubled break, one with a selected break before an empty block; each in WebKit's paragraphs and in a field whose
-    paragraphs show one break; each with "XQ", "X\nQ", "XQ\n" and "\n"), each with its right result, the right text with
-    its caret moved back, and every plausible wrong one at its edges (an image or break kept or taken, a Return as a
-    hard break, padded at a block's end, doubled or dropped, the text one position early or late), under both readings
-    of a placeholder `<br>`: 7001 read-backs as run. Counted per landing (one result, its caret, under one reading of
-    the placeholder): right with the caret right after the text, 456, main confirms 160 and #719 204 (54 both, 106 main
-    only, 150 #719 only); right with the caret the page left elsewhere, 912, main 284 and #719 92 (192 main only, none
-    #719 only); wrong, 2168, main 229 and #719 16, those 16 where the markers place nothing (main's read-back,
-    unchanged: a `<br>` for a Return in a field whose paragraphs show one break), so #719 refuses 213 wrong results main
-    confirms (122 a hard break, 21 a padded one, 20 an image kept or taken, 50 the text a position early or late) and
-    confirms none main refuses. Its 298 lost confirmations (106 + 192, of main's 444) each have a checked witness (a
-    wrong landing from the same start, read alike, value and range, that main confirms too), none without one (a test
-    fails the search for a refusal without one): 226 hard break (78 with the caret right after the text), 56 image (16;
-    24 of them #742's counterparts, 8 and 16), 16 placeholder (12). Earlier rounds' counts, 5072 and 4926 read-backs,
-    counted main runs the harness skipped or ran no main on wrong results. The search's main is main's shipped
+  - Proof, synthetic (the Safari fake and the search harness). The fake keeps Safari's three unit spaces apart, each as
+    the live gates read it: the value, the marker text, and the public AX range, which counts an inline image as
+    nothing (the image round; the fake had counted it one, and what the search found on that model is no proof, as live
+    Safari contradicts it: superseded below). `TypeReadbackSafariMarkerTests` (25 tests: the placement's units, runs
+    and images; right rows past the first block confirmed and wrong ones not; the moved selection; the caret rule, on
+    two hard breaks for a Return; rule 5, each refusal of a result main confirms pinned with its witness, the matched
+    pair of the one-break Return placed and not; #742; an image taken right before the caret, the text put in before
+    it, and an image selected alone, each refused and witnessed, each failing on the engine before the image round;
+    the five conditions, conditions 1 and 4 also through the live closure's own bridge, `readbackMarkerRead`), each
+    guard failing a test when taken out (a mutation run: a concealed request let in, R1 taken out of the
+    classification, no narrowing to the touched character, a Return as one break, the path never run; and the bridge's
+    `open()` bypassed). The collision search (`testTheCollisionSearch…`): 228 cases (17 places in #214's document, 7 at
+    empty blocks, images and hard breaks, 8 in two small fields, one with an image in its second block, one with a
+    selected break before an empty block; each in WebKit's paragraphs and in a field whose paragraphs show one break;
+    each with "XQ", "X\nQ", "XQ\n" and "\n"), each with its right result, the right text with its caret moved back,
+    and every plausible wrong one at its edges (an image or break kept or taken, a Return as a hard break, padded at a
+    block's end, doubled or dropped, the text one position early or late), under both readings of a placeholder `<br>`:
+    7049 read-backs as run. A witness's caret may sit at its own text's start, as the right text's may (the text put in
+    before an image it took starts a token earlier). Counted per landing (one result, its caret, under one reading of
+    the placeholder): right with the caret right after the text, 456, main confirms 208 and #719 172 (52 both, 156 main
+    only, 120 #719 only); right with the caret the page left elsewhere, 912, main 396 and #719 96 (300 main only, none
+    #719 only); wrong, 2168, main 301 and #719 16, those 16 where the markers place nothing (main's read-back,
+    unchanged: a `<br>` for a Return in a field whose paragraphs show one break), so #719 refuses 285 wrong results main
+    confirms (144 a hard break, 25 a padded one, 72 an image kept or taken, 44 the text a position early or late) and
+    confirms none main refuses: none where the markers place the selection, the image round's 70 included (38 an image
+    taken right before the caret, 32 the text put in before it). Its 456 lost confirmations (156 + 300, of main's 604)
+    each have a checked witness (a wrong landing from the same start, read alike, value and range, that main confirms
+    too), none without one (a test fails the search for a refusal without one), and every right result it refuses at an
+    image right before the selection has a wrong one that reads as it does: 280 hard break (96 with the caret right after
+    the text), 168 image (56; #742's eight cells among them), 8 placeholder (4). The search's main is main's shipped
     read-back, markers off, run whole on the fake: in #214's document (the gate's, paragraphs of two breaks) it confirms
-    nothing past the first paragraph, as the live gate showed, and #719 loses none there and gains 92 of 136; every loss
-    lies in small two-break fields (24: an image evening out a break, empty blocks) and in fields whose paragraphs show
-    one break (274: the fake's model, not measured live). Against shipped main, Safari's first paragraph and Chromium
-    are unchanged (no marker asked). The search is constructed: its counts and ratios say nothing of how often such
-    edits happen in users' editors; each wrong result is tested with the caret right after its own text, the caret
-    variants serving as witnesses only; and it judges a wrong edit by token inequality, which `cellTruth` scores
-    otherwise in 6 of its 776 wrong edits (tracker), so its wrong-edit totals are synthetic. Live, added for the
+    nothing past the first paragraph, as the live gate showed, and #719 loses none there and gains 84 of 136; every loss
+    lies in small two-break fields (8: a selected break before an empty block) and in fields whose paragraphs show one
+    break (448, where the AX range is the value's place and main confirms nearly every right result: 588 of 600), which
+    the div-line and #742 rows measure live. On the model the fake had before (an image one unit in the AX range), the
+    same search had counted 298 lost (226, 56, 16), 213 wrong refused and 92 of 136 gained; superseded. Earlier rounds'
+    counts, 5072 and 4926 read-backs, counted main runs the harness skipped or ran no main on wrong results. Against
+    shipped main, Safari's first paragraph and Chromium are unchanged (no marker asked). The search is constructed: its
+    counts and ratios say nothing of how often such edits happen in users' editors; each wrong result is tested with
+    the caret right after its own text, the caret variants serving as witnesses only; and it judges a wrong edit by
+    token inequality, which `cellTruth` scores otherwise in 6 of its 776 wrong edits (tracker), so its wrong-edit
+    totals are synthetic. Live, added for the
     one-break fields: `type-rich`'s div-line rows, in Safari only, the plain editor holding one `<div>` per line with a
     list before the caret and without one, the same Return, plain text there, and a Return the page makes a `<br>`; each
     row's landing by the page's DOM and each engine's answer recorded apart with Safari's reading of the field, each row
@@ -11928,6 +11945,22 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     and #737 and before the reviews' fixes) ran it in front and behind: 198 right rows ok, every wrong one unconfirmed
     but the plain editor's `returnSel`, which the page read as wrong for the `<br>` an empty block holds and reads right
     since (`emptyBlocks`). `select-text-chrome`, `-electron` and `-safari` passed on 10db93ce (the same run).
+  - The image round (the coordinator, 2026-12-21, under the standing rule: never ok on an image deletion). The live
+    readings of #742's rows (runs 50735931300 and 50736702258) showed Safari's public AX range counting an inline image
+    as nothing, where the fake had counted it one unit and #719's caret rule leaned on that unit for an image right
+    before the selection: on the corrected fake the search found 70 wrong results the marker path confirmed (38 the
+    image right before the caret taken, 32 the text put in before it), as main confirms them, and 6 refusals with no
+    witness, the witness search having held a witness's caret to the right text's start. Fixed: an image right before
+    the selection joins rule 5 (`imageBefore` in `readbackMarkerUnobservable`), each such refusal witnessed by the image
+    taken or the text put in before it (the search fails a refusal there with no wrong result that reads alike); an
+    image selected alone, which the markers delimit but cannot place, is unplaced (the `image` miss, rule 6), not left to
+    #716's range; and a witness's caret may sit at its own text's start. Tests per class, each failing on the engine
+    before the fix: `testAnImageTakenRightBeforeTheCaretIsNeverConfirmed`,
+    `testTextPutInBeforeTheImageRightBeforeTheCaretIsNeverConfirmed`, `testAnImageSelectedAloneIsNeverLeftToMainsRange`.
+    Live, on the gate's own document at `afterImage`'s place in Safari's plain editor: `afterImageTaken` (the page takes
+    the image) and `afterImageEarly` (the page types before it), each counted only where the page's DOM shows that
+    landing, #719 refusing both and main pinned to what it answers; `afterImage`'s right rows answer
+    `selectionUnplaced` there now. {{IMAGE_ROUND_LIVE}}
   - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
     the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
     On run 50728348979, Safari past the first block in front and behind: snapshotMs p50 4.0 ms (p95 14.6) against
@@ -11938,7 +11971,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     kept after a move; mixed runs; image edges; fixed), a third (5ee97543: an image counted as a break; the identity
     placement's placeholder line; a Return's caret counted as none; the ProseMirror truth; fixed) and a fourth (bc7efeb6:
     text typed on an image's other side confirmed; fixed by the caret rule, which only makes a marked confirmation
-    harder). A high review (cb62a6906..7080acf1f) found one class in three shapes, a wrong edit that projects to the
+    harder, and which live Safari's AX range, counting no image, does not bear out there: the image round refuses it). A high review (cb62a6906..7080acf1f) found one class in three shapes, a wrong edit that projects to the
     right value and caret at an image, a hard break with its placeholder, or a width applied with no Return (items 1 to
     3), a flip test that bypassed the production bridge (4) and the gate's `either` on Safari's `returnSel` (5); fixed by
     rules 4 and 5, the collision search, the bridge test and one pinned answer. Items 2 and 5 met: no permitted read
@@ -11953,14 +11986,14 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
 
 - Decision (#742, 2026-12-21; folded into #719 by the coordinator's ruling): **text typed past an image right after the
   caret is no longer confirmed where Safari's markers place the selection at main's range.** Main's comparison reads no
-  caret once the value changed, so with a caret right before an image in a field whose paragraphs show one break (or
-  where an image evens out a doubled break), it confirmed text the page put after the image: `divs beforeImage` with
+  caret once the value changed, so with a caret right before an image in a field whose paragraphs show one break, where
+  the AX range is the value's place, it confirmed text the page put after the image: `divs beforeImage` with
   "XQ", "X\nQ", "XQ\n" and "\n" under both readings of a placeholder `<br>`, eight landings, reproduced by the review on
   origin/main's own comparison. The fix: every marker placement is marked, its boundary with it, so an image at the
-  selection's edge confirms nothing there either (rule 5 of the #719 entry) and an image right before it holds the
-  confirmation to the caret. The late text's caret reads one place past the right text's; the right text reads, value
-  and caret alike, as the page taking the image, which main confirms too, so it is refused as well, that landing its
-  witness (24 of the search's 56 image losses). Evidence, synthetic:
+  selection's edge confirms nothing there either (rule 5 of the #719 entry). The right text reads, value and caret alike,
+  as the late text does and as the page taking the image does (Safari's public AX range counts the image as nothing:
+  live, below; the fake had once put the late caret one place on), and main confirms both, so it is refused as well,
+  those landings its witnesses. Evidence, synthetic:
   `testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed` (each of the eight confirmed on main's comparison and
   refused after the fix, its counterpart and witness, the caret read after the typing) and the collision search, on the
   Safari fake. The eight lie in the paragraph "Logo <img> after image.", the document's eleventh, past the first: each

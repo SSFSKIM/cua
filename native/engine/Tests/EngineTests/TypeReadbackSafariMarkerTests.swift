@@ -4,9 +4,15 @@ import XCTest
 // #719: type_text's read-back in Safari's rich text past its first block, its selection placed in its value's units by
 // the field's own text markers (MarkerSelect.swift `markerSelectionOffsets`, TypeReadbackPlacement.swift
 // `readbackMarkerPlacement`, TypeReadback.swift's snapshot), under ruling 1708's four conditions and the coordinator's
-// fifth: no concealed request takes the marker path. The placement runs on WebKit's units as #716's probe read them
-// (run 50520748852: its value two breaks per block, its range and marker text one, its marker text a list item's
-// marker and U+FFFC for an image that its value shows nothing for); the read-back runs whole over a fake Safari field.
+// fifth: no concealed request takes the marker path. The fake keeps Safari's three unit spaces apart, as the live gates
+// read them. (a) The marker text, the pre-edit unit the text markers delimit: one break per block, a list item's
+// marker, U+FFFC for an image (#716's probe, run 50520748852). (b) The public AX range (AXSelectedTextRange): one unit
+// per block and per hard break, nothing for a list marker and nothing for an inline image (`type-rich`, runs 50735931300
+// and 50736702258: "alpha words" read at 24 with the caret before an image, and "alphaXQ words" at 26 both for the text
+// typed there and for the text the page put past the image; in two paragraphs with an image opening the second, the
+// range 12 where the value counts 13, then 14 for either landing). (c) The value (AXValue): two breaks per block in
+// WebKit's paragraphs, one in a `<div>` editor (the div-line rows), nothing for an image or a list marker. The read-back
+// runs whole over a fake Safari field.
 
 /// A fake Safari rich text: a document of tokens, each with what its value, its marker text and its range show of it,
 /// the DOM selection between tokens, and what typing does to it (a Return a new block). Every marker call the
@@ -80,9 +86,10 @@ final class SafariField {
   static func markerUnits(_ t: Token) -> [UInt16] {
     switch t { case .char(let u): return [u]; case .block, .hardBreak, .placeholder: return [0x0A]; case .image: return [0xFFFC]; case .list(let m): return m }
   }
-  /// Safari's range: one unit per block, a hard break and an image one each, no list marker.
+  /// Safari's public AX range (AXSelectedTextRange): one unit per block and per hard break, nothing for a list marker or an
+  /// inline image (live, runs 50735931300 and 50736702258, above). Not the marker text's unit, which counts an image.
   static func rangeCount(_ t: Token) -> Int {
-    switch t { case .char, .block, .hardBreak, .image: return 1; case .list, .placeholder: return 0 }
+    switch t { case .char, .block, .hardBreak: return 1; case .image, .list, .placeholder: return 0 }
   }
   private func count(_ upTo: Int, _ measure: (Token) -> Int) -> Int { tokens[0..<upTo].reduce(0) { $0 + measure($1) } }
 
@@ -268,8 +275,9 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 2, end: 4), ReadbackMarkerBoundary(imageAtEdit: true, breakAfter: false))
     XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 3, end: 3), ReadbackMarkerBoundary(imageAtEdit: true, breakAfter: false))
     XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 4, end: 4), ReadbackMarkerBoundary(imageAtEdit: false, breakAfter: false, imageBefore: true),
-                   "an image before the caret the caret counts")
-    for (name, from, to) in [("the image alone", 0, 1), ("text and the image", -1, 1), ("a caret before it", 0, 0)] {
+                   "an image right before the caret, which Safari's AX range counts as nothing")
+    for (name, from, to) in [("the image alone", 0, 1), ("text and the image", -1, 1), ("a caret before it", 0, 0), ("a caret after it", 1, 1),
+                             ("text after it", 1, 2)] {
       let f = SafariField(blocks: ["Quarterly plan", "We keep it", "Logo \u{FFFC}bc"])
       let at = f.place("Logo ", end: true)
       f.selection = (at + from, at + to)
@@ -280,10 +288,13 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   }
 
   func testAWidthWithNoReturnTypedKeepsMainsComparison() {
-    // #719's high review, item 3: a caret whose range is its value's place, past a doubled paragraph, with no Return typed:
-    // main's own comparison, which needs no caret, so a caret that cannot be read after the typing loses nothing.
-    let f = SafariField(blocks: ["a", "b\u{FFFC}cd"])
-    let at = f.place("cd") + 1
+    // #719's high review, item 3: a caret whose AX range is its value's place, past a block, with no Return typed: main's
+    // own comparison, which needs no caret, so a caret that cannot be read after the typing loses nothing. A field whose
+    // blocks show one break each, a list item's marker making the markers place the selection (an image no longer evens
+    // out a doubled break: Safari's AX range counts it as nothing, live).
+    let f = SafariField(blocks: ["a", "item", "bcd"], lists: [1: "\u{2022} "])
+    f.blockBreaks = 1
+    let at = f.place("bcd") + 1
     f.selection = (at, at)
     XCTAssertEqual(f.reportedRange.location, f.valueSelection.location, "the range is its value's place")
     f.rangeUnreadableAfterTyping = true
@@ -303,7 +314,8 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   /// A right result main confirms that #719 refuses, with its witness: the wrong landing `witness` (from `edits`) reads
   /// as it does, value and caret alike, under a placeholder `<br>` that shows, and main confirms it too. The answer after
   /// the keys went in says the text may have gone in and not to type it again.
-  private func assertWitnessedRefusal(_ c: SearchCase, witness witnessName: String, file: StaticString = #filePath, line: UInt = #line) throws {
+  private func assertWitnessedRefusal(_ c: SearchCase, witness witnessName: String, unplaced: String = "ambiguous", file: StaticString = #filePath,
+                                      line: UInt = #line) throws {
     let probe = SafariField(blocks: c.blocks, lists: c.lists)
     let (right, wrong) = edits(probe.tokens, (c.from(probe), c.to(probe)), c.text)
     let witness = try XCTUnwrap(wrong.first { $0.0 == witnessName }?.1, file: file, line: line)
@@ -315,7 +327,7 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       let (ours, record, _) = landed(c, right, markers: true, placeholderShows: shows)
       XCTAssertEqual(ours?.errorName, "typeUnconfirmed", "placeholder \(shows)", file: file, line: line)
       XCTAssertEqual(record["reason"] as? String, "selectionUnplaced", file: file, line: line)
-      XCTAssertEqual(record["unplaced"] as? String, "ambiguous", file: file, line: line)
+      XCTAssertEqual(record["unplaced"] as? String, unplaced, file: file, line: line)
       let message = ours?.message ?? ""
       XCTAssertTrue(message.hasPrefix("The text was typed, but ") && message.contains("some or all of it may have gone in")
                     && message.contains("do not type the text again"), message, file: file, line: line)
@@ -351,24 +363,27 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     }
   }
 
-  func testAReturnAtTheFieldsEndPastAnImageThatEvensOutABreakConfirmsNothing() throws {
-    // The re-check of #719's high review: an image evens out the doubled break before it, so the range is the value's
-    // place, and a Return typed at the field's end reads as main's expected value with its placeholder line, which main
-    // confirms. A hard break padded with a placeholder `<br>` reads the same, value and caret, and main confirms it too:
-    // nothing confirms, main's placeholder line included.
-    let end = { (f: SafariField) in f.place("cd", end: true) }
-    try assertWitnessedRefusal(SearchCase(name: "evened", blocks: ["a", "b\u{FFFC}cd"], from: end, to: end, text: "\n"),
-                               witness: "Returns as hard breaks, padded")
-    try assertWitnessedRefusal(SearchCase(name: "evened", blocks: ["a", "b\u{FFFC}cd"], from: end, to: end, text: "XQ\n"),
-                               witness: "Returns as hard breaks, padded")
+  func testAReturnAtTheFieldsEndConfirmsNothingWhereAHardBreakReadsAlike() throws {
+    // The re-check of #719's high review found main's placeholder-line keep lost where an image evened out a doubled break
+    // before a Return at the field's end, a padded hard break its witness. Safari's AX range counts an image as nothing
+    // (live, runs 50735931300 and 50736702258), so no image evens out a break and that field does not exist. The shape
+    // stands where the AX range is the value's place: a field whose blocks show one break each, a list item's marker
+    // making the markers place the selection. There the new block reads as one break, as a hard break does, value and
+    // caret, and main confirms both: nothing confirms.
+    let end = { (f: SafariField) in f.place("bcd", end: true) }
+    for text in ["\n", "XQ\n"] {
+      try assertWitnessedRefusal(SearchCase(name: "divs end", blocks: ["a", "item", "bcd"], lists: [1: "\u{2022} "], blockBreaks: 1, from: end, to: end,
+                                            text: text), witness: "Returns as hard breaks")
+    }
   }
 
   func testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed() throws {
     // #742: in a field whose paragraphs show one break, the markers place a caret right before an image where main's range
     // is, and main's comparison, which reads no caret once the value changed, confirmed text the page put after the image.
-    // The caret read after the typing tells that late text from the right text, one place on; but the right text reads,
-    // value and caret alike, as the page taking the image (the converse in #719's high review, item 1), which main
-    // confirms too. So neither confirms: the right one's refusal witnessed by the image taken.
+    // Neither the value nor the caret read after the typing tells that late text from the right text: Safari's AX range
+    // counts the image as nothing (live, run 50736702258: "alphaXQ words" at 26 for both), and the right text reads, value
+    // and caret alike, as the page taking the image too (the converse in #719's high review, item 1), which main confirms
+    // as well. So neither confirms: the image at the selection's edge, the right one's refusal witnessed by the image taken.
     let at = { (f: SafariField) in f.place("Logo ", end: true) }
     for text in ["XQ", "X\nQ", "XQ\n", "\n"] {
       let c = SearchCase(name: "divs beforeImage", blocks: blocks, lists: lists, blockBreaks: 1, from: at, to: at, text: text)
@@ -390,40 +405,97 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
         XCTAssertEqual(rightRecord["unplaced"] as? String, "ambiguous", name)
         let (mainTaken, _, takenRead) = landed(c, taken, markers: false, placeholderShows: shows)
         XCTAssertNil(mainTaken, "\(name): main confirms the image taken")
-        // The reads after the typing: one value for all three; the late text's caret one past the right text's, which the
-        // image taken's equals.
+        // The reads after the typing: one value and one caret for all three.
         XCTAssertEqual(lateRead.value, rightRead.value, name)
         XCTAssertEqual(takenRead.value, rightRead.value, name)
-        XCTAssertEqual(lateRead.reportedRange.location, rightRead.reportedRange.location + 1, name)
+        XCTAssertEqual(lateRead.reportedRange, rightRead.reportedRange, name)
         XCTAssertEqual(takenRead.reportedRange, rightRead.reportedRange, name)
       }
     }
   }
 
   func testAMarkedPlacementConfirmsOnlyWithItsCaretRightAfterTheText() {
-    // An image right before the caret, which the value shows nothing of: the page taking it with the typing reads as the
-    // value expects, but Safari's range counts the image, so the caret tells (the fourth review of #719).
-    for (name, takesImage) in [("right", false), ("the image taken", true)] {
-      let f = SafariField(blocks: ["Quarterly plan", "We keep it", "Logo \u{FFFC}bc"])
-      let caret = f.place("bc")
-      f.selection = (caret, caret)
-      var taken = false  // the first key takes the image with it; the rest go in after it
-      if takesImage { f.mangle = { t, at in defer { taken = true }; return taken ? (t, at) : (t, (at.0 - 1, at.1)) } }
-      let (error, record) = type("XQ", into: f)
-      XCTAssertEqual(record["markers"] as? String, "placed", name)
-      if !takesImage {
-        XCTAssertNil(error, "\(name): \(error?.message ?? "") \(record)")
-      } else {
-        XCTAssertEqual(error?.errorName, "typeUnconfirmed", "\(name): \(record)")
-        XCTAssertEqual(record["unplaced"] as? String, "caret", name)
-      }
-    }
-    // Two hard breaks where the paragraph's two breaks were expected: the caret one unit further on.
+    // A Return as a new paragraph, whose two breaks the value shows: right, the caret right after the text. Two hard
+    // breaks read the same value, and Safari's AX range, counting one unit for each, puts the caret one unit further on
+    // (the fourth review of #719). An image is no such case: that range counts it as nothing (below).
+    let right = field(caret: "no new", end: true)
+    let (rightError, rightRecord) = type("X\nQ", into: right)
+    XCTAssertNil(rightError, "\(rightError?.message ?? "") \(rightRecord)")
+    XCTAssertEqual(rightRecord["markers"] as? String, "placed")
     let hard = field(caret: "no new", end: true)
     hard.mangle = { t, at in (t.flatMap { $0 == .block ? [SafariField.Token.hardBreak, .hardBreak] : [$0] }, at) }
     let (hardError, hardRecord) = type("X\nQ", into: hard)
     XCTAssertEqual(hardError?.errorName, "typeUnconfirmed", "\(hardRecord)")
     XCTAssertEqual(hardRecord["unplaced"] as? String, "caret")
+  }
+
+  /// The image right before the caret in #214's document ("Logo <img> after image."), and in a field whose blocks show
+  /// one break each, where main's range is the value's place and main confirms.
+  private func imageBeforeCases(_ text: String) -> [SearchCase] {
+    let at = { (f: SafariField) in f.place(" after image") }
+    return [SearchCase(name: "afterImage", blocks: blocks, lists: lists, from: at, to: at, text: text),
+            SearchCase(name: "divs afterImage", blocks: blocks, lists: lists, blockBreaks: 1, from: at, to: at, text: text)]
+  }
+
+  /// A wrong landing at an image right before the caret, which Safari's AX range counts as nothing (live, runs 50735931300
+  /// and 50736702258): #719 confirms neither it nor the right text, which reads alike, value and caret; main confirms
+  /// both where its range is the value's place.
+  private func assertImageBeforeRefused(_ wrongName: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    for text in ["XQ", "X\nQ"] {
+      for c in imageBeforeCases(text) {
+        let probe = SafariField(blocks: c.blocks, lists: c.lists)
+        let (right, wrong) = edits(probe.tokens, (c.from(probe), c.to(probe)), c.text)
+        let landing = try XCTUnwrap(wrong.first { $0.0 == wrongName }?.1, file: file, line: line)
+        for shows in [true, false] {
+          let name = "\(c.name) \(text.debugDescription) placeholder \(shows)"
+          let (ours, record, read) = landed(c, landing, markers: true, placeholderShows: shows)
+          XCTAssertEqual(ours?.errorName, "typeUnconfirmed", "\(name): \(wrongName) \(record)", file: file, line: line)
+          XCTAssertEqual(record["unplaced"] as? String, "ambiguous", name, file: file, line: line)
+          let (rightOurs, _, rightRead) = landed(c, right, markers: true, placeholderShows: shows)
+          XCTAssertEqual(rightOurs?.errorName, "typeUnconfirmed", "\(name): the right text", file: file, line: line)
+          XCTAssertEqual(read.value, rightRead.value, "\(name): the value", file: file, line: line)
+          XCTAssertEqual(read.reportedRange, rightRead.reportedRange, "\(name): the caret", file: file, line: line)
+          if c.blockBreaks == 1 {
+            XCTAssertNil(landed(c, landing, markers: false, placeholderShows: shows).0, "\(name): main confirms it", file: file, line: line)
+          }
+        }
+        if c.blockBreaks == 1 { try assertWitnessedRefusal(c, witness: wrongName, file: file, line: line) }
+      }
+    }
+  }
+
+  func testAnImageTakenRightBeforeTheCaretIsNeverConfirmed() throws {
+    // The coordinator's image round on #719 (the standing rule: never ok on an image deletion): the page takes the image
+    // right before the caret with the typing. Confirmed by the marker path before this fix, as main confirms it.
+    try assertImageBeforeRefused("image before taken")
+  }
+
+  func testTextPutInBeforeTheImageRightBeforeTheCaretIsNeverConfirmed() throws {
+    // The same round: the page puts the text in before the image right before the caret, a position early.
+    try assertImageBeforeRefused("a position early")
+  }
+
+  func testAnImageSelectedAloneIsNeverLeftToMainsRange() throws {
+    // An image selected alone has no place in a value that shows nothing of it, so the markers place nothing; Safari's AX
+    // range counts it as nothing too, so #716's range is a caret there, and where it is the value's place (a field whose
+    // blocks show one break) main confirms the image kept as well as the right text, which read alike. Refused, never
+    // left to main's range, the right text witnessed by the image kept.
+    for text in ["XQ", "X\nQ"] {
+      let image = SearchCase(name: "divs theImage", blocks: blocks, lists: lists, blockBreaks: 1, from: { $0.place("Logo ", end: true) },
+                             to: { $0.place("Logo ", end: true) + 1 }, text: text)
+      let probe = SafariField(blocks: image.blocks, lists: image.lists)
+      let (_, wrong) = edits(probe.tokens, (image.from(probe), image.to(probe)), text)
+      for kept in ["image 0 kept after", "image 0 kept before"] {
+        let landing = try XCTUnwrap(wrong.first { $0.0 == kept }?.1)
+        for shows in [true, false] {
+          XCTAssertNil(landed(image, landing, markers: false, placeholderShows: shows).0, "\(text.debugDescription) \(kept): main confirms it")
+          let (ours, record, _) = landed(image, landing, markers: true, placeholderShows: shows)
+          XCTAssertEqual(ours?.errorName, "typeUnconfirmed", "\(text.debugDescription) \(kept): \(record)")
+          XCTAssertEqual(record["markers"] as? String, "image", kept)
+        }
+      }
+      try assertWitnessedRefusal(image, witness: "image 0 kept after", unplaced: "range")
+    }
   }
 
   func testASelectionThatMovesBeforeTheMarkersAreReadIsNeverAdopted() {
@@ -496,7 +568,6 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       ("blockStart", field(caret: "Then"), "XQ"),
       ("listEnd", field(caret: "alpha step", end: true), "XQ"),
       ("listStart", field(caret: "beta step"), "XQ"),
-      ("afterImage", field(caret: " after image"), "XQ"),
       ("afterBr", field(caret: "line two"), "XQ"),
       ("docEnd", field(caret: "ends here.", end: true), "XQ"),
       ("selMid", field(from: "italic", false, to: "italic", true), "XQ"),
@@ -646,8 +717,9 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   /// in the value, or nothing).
   private struct SearchCase { var name: String; var blocks: [String]; var lists: [Int: String] = [:]; var blockBreaks = 2
     var from: (SafariField) -> Int; var to: (SafariField) -> Int; var text: String }
-  /// What the page holds once the last key has gone in, and its caret.
-  private struct Landing: Equatable { var tokens: [SafariField.Token]; var caret: Int }
+  /// What the page holds once the last key has gone in, its caret, and where the text it put in starts (a witness's caret
+  /// may sit there, as a right landing's may sit at its own start).
+  private struct Landing: Equatable { var tokens: [SafariField.Token]; var caret: Int; var start: Int }
   /// Whether a read-back confirmed a landing (`markers` #719's, else main's); whether its markers placed the selection
   /// (where they place nothing, #719's read-back is main's, unchanged); and whether it compared by the placement
   /// (`placements` recorded), not by main's comparison.
@@ -689,25 +761,25 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     let (s, e) = selection
     let right = Array(tokens[0..<s]) + typed + Array(tokens[e...])
     let c = s + typed.count
-    var wrong: [(String, [SafariField.Token], Int)] = []
+    var wrong: [(String, [SafariField.Token], Int, Int)] = []  // a name, the tokens, the caret, where the text starts
     func with(_ t: [SafariField.Token]) -> [SafariField.Token] { Array(tokens[0..<s]) + t + Array(tokens[e...]) }
     let edge = { (t: SafariField.Token) in t == .image || t == .block || t == .hardBreak }
     for (i, token) in tokens[s..<e].enumerated() where edge(token) {
-      var after = right; after.insert(token, at: c); wrong.append(("\(token) \(i) kept after", after, c))
-      var before = right; before.insert(token, at: s); wrong.append(("\(token) \(i) kept before", before, c + 1))
+      var after = right; after.insert(token, at: c); wrong.append(("\(token) \(i) kept after", after, c, s))
+      var before = right; before.insert(token, at: s); wrong.append(("\(token) \(i) kept before", before, c + 1, s + 1))
     }
-    if c < right.count, edge(right[c]) { var t = right; t.remove(at: c); wrong.append(("\(right[c]) after taken", t, c)) }
-    if s > 0, edge(right[s - 1]) { var t = right; t.remove(at: s - 1); wrong.append(("\(right[s - 1]) before taken", t, c - 1)) }
+    if c < right.count, edge(right[c]) { var t = right; t.remove(at: c); wrong.append(("\(right[c]) after taken", t, c, s)) }
+    if s > 0, edge(right[s - 1]) { var t = right; t.remove(at: s - 1); wrong.append(("\(right[s - 1]) before taken", t, c - 1, s - 1)) }
     if typed.contains(.block) {
       let hard = typed.map { $0 == .block ? SafariField.Token.hardBreak : $0 }
-      wrong.append(("Returns as hard breaks", with(hard), c))
+      wrong.append(("Returns as hard breaks", with(hard), c, s))
       if typed.last == .block, e == tokens.count || tokens[e] == .block {
-        wrong.append(("Returns as hard breaks, padded", with(hard + [.placeholder]), c))
+        wrong.append(("Returns as hard breaks, padded", with(hard + [.placeholder]), c, s))
       }
       let doubled = typed.flatMap { $0 == .block ? [SafariField.Token.block, .block] : [$0] }
-      wrong.append(("Returns doubled", with(doubled), s + doubled.count))
+      wrong.append(("Returns doubled", with(doubled), s + doubled.count, s))
       let dropped = typed.filter { $0 != .block }
-      wrong.append(("Returns dropped", with(dropped), s + dropped.count))
+      wrong.append(("Returns dropped", with(dropped), s + dropped.count, s))
     }
     if s == e {
       // One position on or back from the caret, past any list marker crossed on the way.
@@ -722,10 +794,10 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       }
       for (name, d) in [("late", 1), ("early", -1)] {
         guard let p = moved(d) else { continue }
-        wrong.append(("a position \(name)", Array(tokens[0..<p]) + typed + Array(tokens[p...]), p + typed.count))
+        wrong.append(("a position \(name)", Array(tokens[0..<p]) + typed + Array(tokens[p...]), p + typed.count, p))
       }
     }
-    return (Landing(tokens: right, caret: c), wrong.filter { $0.1 != right }.map { ($0.0, Landing(tokens: $0.1, caret: $0.2)) })
+    return (Landing(tokens: right, caret: c, start: s), wrong.filter { $0.1 != right }.map { ($0.0, Landing(tokens: $0.1, caret: $0.2, start: $0.3)) })
   }
 
   /// What a search found. A right landing main confirms and #719 does not is a lost confirmation, explained only by its
@@ -736,10 +808,13 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   /// leaves to main's comparison although its markers placed the selection is a delegated one; one where they placed
   /// nothing is main's read-back, unchanged (`mainsWrongOk`).
   private struct SearchFindings {
-    var runs = 0, rights = 0, wrongs = 0, rightConfirmed = 0, rightMainOk = 0
+    var runs = 0, rights = 0, wrongs = 0, rightConfirmed = 0, rightMainOk = 0, rightOursOnly = 0
     var wrongOk: [String] = [], delegatedWrongOk: [String] = [], mainsWrongOk: [String] = []
     var ambiguousKeeps: [(keep: String, witness: String)] = []
     var lostKeeps: [String] = []
+    /// A right landing #719 refuses where an image lies right before the selection with no wrong landing that reads as it
+    /// does, main's answer aside: a refusal by shape alone (the coordinator's image round).
+    var imageBeforeUnwitnessed: [String] = []
     /// Landings by kind (a right one by where its caret is, a wrong one by its edit), each under one reading of a
     /// placeholder `<br>`: how many, how many main confirms, how many #719 does, and how many one confirms and the other
     /// refuses.
@@ -757,10 +832,11 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       let probe = SafariField(blocks: c.blocks, lists: c.lists)
       let start = c.from(probe)
       let (right, wrong) = edits(probe.tokens, (start, c.to(probe)), c.text)
-      // The caret right after the text, at the text's start, or one token back: the right text's, and a witness's alike.
+      // The caret right after the text, at the text's own start, or one token back: the right text's, and a witness's
+      // alike (a witness's own start: text the page put in before an image it took starts a token earlier).
       func moved(_ l: Landing) -> [(String, Landing)] {
-        [("right", l.caret), ("caret at the start", start), ("caret a token back", max(0, l.caret - 1))]
-          .map { ($0.0, Landing(tokens: l.tokens, caret: $0.1)) }
+        [("right", l.caret), ("caret at the start", l.start), ("caret a token back", max(0, l.caret - 1))]
+          .map { ($0.0, Landing(tokens: l.tokens, caret: $0.1, start: l.start)) }
       }
       let variants = moved(right).enumerated().filter { i, v in i == 0 || v.1.caret != right.caret }.map(\.element)
       // The field: #214's document (the gate's), a small one of WebKit's paragraphs, or one whose paragraphs show one break.
@@ -779,11 +855,15 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           found.runs += 1
           let ours = run(c, landing, true, shows).ok
           let main = mainConfirms(landing, shows)
-          if name == "right" { found.rights += 1; if ours { found.rightConfirmed += 1 }; if main { found.rightMainOk += 1 } }
+          if name == "right" { found.rights += 1; if ours { found.rightConfirmed += 1 }; if main { found.rightMainOk += 1 }; if ours && !main { found.rightOursOnly += 1 } }
           found.count("\(field): " + (name == "right" ? "right, caret right after the text" : "right, caret elsewhere"), main: main, ours: ours)
-          guard main, !ours else { continue }
           let label = "\(c.name) \(name) placeholder \(shows)"
           let seen = observed(c, landing, placeholderShows: shows)
+          if !ours, start > 0, probe.tokens[start - 1] == .image,
+             !wrong.contains(where: { w in moved(w.1).contains { m in [true, false].contains { observed(c, m.1, placeholderShows: $0) == seen } } }) {
+            found.imageBeforeUnwitnessed.append(label)
+          }
+          guard main, !ours else { continue }
           var witness: String?
           search: for (wrongName, w) in wrong {
             for (caretName, candidate) in moved(w) {
@@ -815,9 +895,10 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     return found
   }
 
-  /// Every place of the search, in #214's document, at its edges (empty blocks, images and hard breaks), at an image that
-  /// evens out a doubled break before the field's end, and at a selected break before an empty block; each in WebKit's
-  /// paragraphs and in a field whose blocks show one break each, with "XQ", "X\nQ", "XQ\n" and "\n".
+  /// Every place of the search, in #214's document, at its edges (empty blocks, images and hard breaks), around an image
+  /// in a small field's second block (`evened`: the re-check had it evening out the doubled break before it, which
+  /// Safari's AX range, counting it as nothing, does not), and at a selected break before an empty block; each in
+  /// WebKit's paragraphs and in a field whose blocks show one break each, with "XQ", "X\nQ", "XQ\n" and "\n".
   private func searchCases() -> [SearchCase] {
     let places: [(String, (SafariField) -> Int, (SafariField) -> Int)] = [
       ("laterMid", { $0.place("no new", end: true) }, { $0.place("no new", end: true) }),
@@ -861,8 +942,8 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
         cases.append(SearchCase(name: "divs \(name) \(text.debugDescription)", blocks: blocks, lists: lists, blockBreaks: 1, from: from, to: to, text: text))
       }
     }
-    // An image that evens out a doubled break, so the range is the value's place (the re-check of #719's high review), and
-    // a selected break with an empty block after it.
+    // An image in a small field's second block (the re-check of #719's high review, which had it evening out the doubled
+    // break; it does not, live), and a selected break with an empty block after it.
     let evened = ["a", "b\u{FFFC}cd"], separated = ["Quarterly plan", "", "We keep it"]
     let small: [(String, [String], (SafariField) -> Int, (SafariField) -> Int)] = [
       ("evened docEnd", evened, { $0.place("cd", end: true) }, { $0.place("cd", end: true) }),
@@ -890,7 +971,8 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertEqual(found.wrongOk, [], "a wrong result #719 confirms")
     XCTAssertEqual(found.delegatedWrongOk, [], "a wrong result #719 leaves to main's comparison, which confirms it (#742)")
     XCTAssertEqual(found.lostKeeps, [], "a result main confirms that #719 refuses with no witness")
-    XCTAssertGreaterThan(found.rightConfirmed, found.rightMainOk, "#719 confirms right results main could not")
+    XCTAssertEqual(found.imageBeforeUnwitnessed, [], "a right result #719 refuses at an image right before it, no wrong one reading alike")
+    XCTAssertGreaterThan(found.rightOursOnly, 0, "#719 confirms right results main could not")
     // The witnessed lost confirmations by their witness's kind, with how many have the caret right after the text (the
     // rest the page left elsewhere) and the cells (a place and a text) they lie in.
     var kinds: [String: (count: Int, caretRight: Int, cells: Set<String>)] = [:]

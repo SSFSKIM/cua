@@ -309,3 +309,38 @@ func discardsPendingFocusMove(_ method: String) -> Bool { ["click", "set_value",
 func keyGuardsAfterSettle(_ record: FocusSettleRecord?, _ guards: () throws -> Void) rethrows {
   if record != nil { try guards() }
 }
+
+// #745: immediately after a click Safari can still name its AXWebArea as focused,
+// then switch to the clicked editor during the next key's ownership check. Wait
+// on the click side, after the button is up. This grants no authority to a later
+// request: neither a changed key target nor a refused key is retried.
+func waitForSafariEditor(_ editor: AXUIElement, focus: () -> AXUIElement?, isPage: (AXUIElement) -> Bool,
+                         left: () -> Double, sleep: (Double) -> Void) {
+  guard left() > 0, let first = focus(), !CFEqual(first, editor), left() > 0, isPage(first) else { return }
+  while true {
+    let remaining = left()
+    guard remaining >= 1 else { return }
+    sleep(min(4, remaining))
+    guard left() >= 1, let next = focus(), CFEqual(first, next) else { return }
+  }
+}
+
+func settleSafariEditorClick(hit: AXUIElement, pid: pid_t, deadline: Int64) {
+  let cutoff = monotonicMilliseconds() + min(50, Double(deadline - unixMilliseconds()))
+  func left() -> Double { NativeStop.current?.requested == true ? 0 : cutoff - monotonicMilliseconds() }
+  // This wait is optional. If AX cannot take the short timeout, skip the
+  // read rather than risking a normal one-second wait on a completed click.
+  func read<T>(_ element: AXUIElement, _ body: (AXUIElement) -> T?) -> T? {
+    let ms = left()
+    guard ms >= 1, AXUIElementSetMessagingTimeout(element, Float(ms / 1000)) == .success else { return nil }
+    defer { AXUIElementSetMessagingTimeout(element, elementMessagingTimeout) }
+    return body(element)
+  }
+  guard let editor = read(hit, { elementAttribute($0, "AXEditableAncestor") }) else { return }
+  let application = AXUIElementCreateApplication(pid)
+  waitForSafariEditor(editor, focus: {
+    read(application) { elementAttribute($0, kAXFocusedUIElementAttribute) }
+  }, isPage: { item in
+    read(item) { stringAttribute($0, kAXRoleAttribute) } == "AXWebArea"
+  }, left: left, sleep: { usleep(UInt32($0 * 1000)) })
+}

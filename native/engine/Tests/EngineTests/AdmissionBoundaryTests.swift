@@ -152,6 +152,64 @@ final class AdmissionBoundaryTests: XCTestCase {
     }
   }
 
+  // #745: the press starts immediately after a coordinate click. The field
+  // gains focus while WebContent's ownership is being checked. The same
+  // change during the key proof itself must still withhold the keys.
+  func testSafariClickFinishesItsFocusMoveBeforeKeyAdmission() throws {
+    let page = AXUIElementCreateApplication(70_125)
+    let other = AXUIElementCreateApplication(70_126)
+    var clock = 0.0
+    var changed = false
+    func focus() -> AXUIElement { changed ? other : clock < 6 ? page : field }
+    kind = .unknown
+    let engine = engine { reads in
+      reads.focused = { _ in focus() }
+      reads.now = { clock }
+      reads.isWebContent = { _ in clock += 8; return true }
+      reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : 20 }
+      reads.parent = { [self] _, _ in application }
+    }
+    waitForSafariEditor(field, focus: focus, isPage: { CFEqual($0, page) }, left: { 50 - clock }, sleep: { clock += $0 })
+    XCTAssertGreaterThanOrEqual(clock, 6)
+    XCTAssertLessThan(clock, 12)
+    try withApp(engine, target: safari) { context in
+      XCTAssertEqual(try engine.earlyKeyTarget(application, pid: 10, app: safari, context: context), 10)
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 10)
+      changed = true
+      refused("appChangedByPeer", try AppRequest.current?.checkWebFocusBeforeFirstKey?())
+    }
+  }
+
+  func testSafariClickDoesNotWaitOnAnEditorOrFollowAnotherFocus() {
+    let page = AXUIElementCreateApplication(70_125)
+    let other = AXUIElementCreateApplication(70_126)
+    for initial in [field, other, nil] {
+      var remaining = 50.0
+      waitForSafariEditor(field, focus: { initial }, isPage: { CFEqual($0, page) }, left: { remaining },
+                          sleep: { _ in remaining = 0; XCTFail("no delayed page focus") })
+    }
+    var reads = 0
+    var clock = 0.0
+    waitForSafariEditor(field, focus: { reads += 1; return reads == 1 ? page : other }, isPage: { _ in true },
+                        left: { 50 - clock }, sleep: { clock += $0 })
+    XCTAssertEqual(reads, 2, "a different element ends the wait, including another page")
+  }
+
+  func testSafariClickWaitBoundsReadsAndStopsWhenItsBudgetCloses() {
+    let page = AXUIElementCreateApplication(70_125)
+    var clock = 0.0
+    var reads = 0
+    waitForSafariEditor(field, focus: { reads += 1; return page }, isPage: { _ in true }, left: { 11 - clock },
+                        sleep: { clock += $0 })
+    XCTAssertEqual(clock, 11)
+    XCTAssertEqual(reads, 3)
+    var left = 50.0
+    waitForSafariEditor(field, focus: { left = 0; return page }, isPage: { _ in XCTFail("stopped"); return false },
+                        left: { left }, sleep: { _ in XCTFail("stopped") })
+    waitForSafariEditor(field, focus: { XCTFail("deadline expired"); return page }, isPage: { _ in false },
+                        left: { 0 }, sleep: { _ in XCTFail("deadline expired") })
+  }
+
   private func webReads() -> KeyTargetReads {
     var reads = engine().keyTargetReads
     reads.isWebContent = { $0 == 20 }

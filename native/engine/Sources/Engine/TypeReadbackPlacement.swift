@@ -28,17 +28,32 @@ enum ReadbackPlacement: Equatable {
   /// with no place, more places than `typeReadbackPlacements`): no read confirms, since the range in the value's units
   /// is not known, and the answer says so (`selectionUnplaced`).
   case unplaced
+  /// #719: placed in the value's units by the field's own text markers (Safari's rich text, a plain request's only:
+  /// `readbackMarkerPlacement`), the value range its selection is, as `placed`, with the value units a typed Return
+  /// shows (`returnUnits`: its new block's breaks, as the field shows its own: `readbackMarkerReturnWidth`) and what lies
+  /// at the selection's edges that the value cannot show (`ReadbackMarkerBoundary`, `readbackMarkerUnobservable`).
+  case marked([NSRange], returnWidth: Int, boundary: ReadbackMarkerBoundary)
 
   /// The value ranges the expected values are built from: `range` itself unless placed (an unplaced range's then
   /// confirms nothing).
   func ranges(_ range: NSRange) -> [NSRange] {
-    if case .placed(let ranges) = self { return ranges }
-    return [range]
+    switch self {
+    case .placed(let ranges), .marked(let ranges, _, _): return ranges
+    case .same, .unplaced: return [range]
+    }
   }
 
   var mapped: Bool {
-    if case .placed = self { return true }
-    return false
+    switch self {
+    case .placed, .marked: return true
+    case .same, .unplaced: return false
+    }
+  }
+
+  /// The value units a typed Return shows: one break, or #719's marked placement's width for it.
+  var returnUnits: [UInt16] {
+    if case .marked(_, let width, _) = self { return [UInt16](repeating: 0x0A, count: width) }
+    return [0x0A]
   }
 }
 
@@ -272,4 +287,195 @@ func readbackPlacedCarets(range: NSRange, typed: [UInt16]) -> [Int] {
 /// A field closed while the placement read it: the reason the snapshot answers.
 struct ReadbackPlacementClosed: Error {
   let reason: TypeReadbackReason
+}
+
+// MARK: #719: Safari's rich text, placed by its text markers
+
+/// #719: the marker units the value has nothing for at all, by #715's `markerAlignment` of the two: the list markers it
+/// passed over and U+FFFC (an image the value shows nothing for).
+func readbackMarkerDropped(_ alignment: MarkerAlignment, marker: [UInt16]) -> [Bool] {
+  var dropped = [Bool](repeating: false, count: marker.count)
+  for run in alignment.passed { for j in run where j < marker.count { dropped[j] = true } }
+  for (j, unit) in marker.enumerated() where unit == 0xFFFC { dropped[j] = true }
+  return dropped
+}
+
+/// #719: the value units a Return typed into the field shows, its new block's breaks as the field shows its own: two
+/// where a run of breaks starting before marker offset `end` (the selection's end) shows more units in the value than in
+/// the marker text (WebKit's paragraphs, two breaks each), else one, as #716's read-back took it. So wherever no such run
+/// lies before the selection's end, which is where the value and the range count alike up to there and #716's read-back
+/// could confirm, a Return is taken as it took it (no keep lost to a field whose blocks show one break each: a `<div>`
+/// editor with a list), and past a doubled run as the field showed its own paragraphs (gate `type-rich`'s `returnTyped`
+/// and `returnSel`, run 50686195573: confirmed with two). The units the value has nothing for (`readbackMarkerDropped`:
+/// U+FFFC, a list marker) are no break (the third review of #719, item 1: an image at a block's edge counted as one).
+func readbackMarkerReturnWidth(_ alignment: MarkerAlignment, value: [UInt16], marker: [UInt16], end: Int) -> Int {
+  let dropped = readbackMarkerDropped(alignment, marker: marker)
+  var valueOf = [Int?](repeating: nil, count: marker.count)  // each paired marker unit's value unit
+  for (i, j) in alignment.map.enumerated() { if let j, j < marker.count { valueOf[j] = i } }
+  var lastPaired = (marker: -1, value: -1)
+  var j = 0
+  while j < marker.count {
+    if let i = valueOf[j] { lastPaired = (j, i); j += 1; continue }
+    guard isGapUnit(marker[j]), !dropped[j] else { j += 1; continue }
+    let runStart = j
+    var breaks = 0
+    while j < marker.count, valueOf[j] == nil, isGapUnit(marker[j]) || dropped[j] {
+      if !dropped[j] { breaks += 1 }
+      j += 1
+    }
+    guard runStart < end else { break }
+    let valueEnd = j < marker.count ? valueOf[j] ?? value.count : value.count
+    let shown = value[(lastPaired.value + 1)..<max(lastPaired.value + 1, valueEnd)].filter(isGapUnit).count
+    if shown > breaks { return 2 }
+  }
+  return 1
+}
+
+/// #719: the places in `value` that offset `k` in the field's marker text can be, the value aligned with that text by
+/// #715's `markerAlignment` (WebKit's: one break per block where the value shows two, U+FFFC for an image the value shows
+/// nothing for, a list item's marker the value does not show). The marker units the value has nothing for at all
+/// (`readbackMarkerDropped`) are taken out, and #716's `readbackOffsets` places `k` in what is left. An offset that
+/// touches a character, with nothing but such units between, is that character's own place, one end of those places: a
+/// selection's marker stands at a character, so one at the end of a block lies before its break and one at the next
+/// block's start after it, where the value's two breaks would otherwise leave either side. One inside a run of breaks,
+/// no character beside it, is bounded by the breaks' widths (`readbackBreakWidths`). Nil where it has no place.
+func readbackMarkerOffsets(_ k: Int, alignment: MarkerAlignment, value: [UInt16], marker: [UInt16]) -> ClosedRange<Int>? {
+  guard k >= 0, k <= marker.count, alignment.map.count == value.count else { return nil }
+  let dropped = readbackMarkerDropped(alignment, marker: marker)
+  var before = [Int](repeating: 0, count: marker.count + 1)  // the dropped units before each offset
+  for j in marker.indices { before[j + 1] = before[j] + (dropped[j] ? 1 : 0) }
+  var paired = [Bool](repeating: false, count: marker.count)
+  for case let j? in alignment.map where j < marker.count { paired[j] = true }
+  let kept = RangeSpaceAlignment(map: alignment.map.map { $0.map { $0 - before[$0] } }, ambiguous: [], owners: [:])
+  let reduced = marker.indices.filter { !dropped[$0] }.map { marker[$0] }
+  guard let places = readbackOffsets(k - before[k], alignment: kept, value: value, rangedCount: reduced.count, rangedEnded: true) else { return nil }
+  var next = k
+  while next < marker.count, dropped[next] { next += 1 }
+  if next < marker.count, paired[next] { return places.upperBound...places.upperBound }
+  var last = k
+  while last > 0, dropped[last - 1] { last -= 1 }
+  if last > 0, paired[last - 1] { return places.lowerBound...places.lowerBound }
+  return readbackBreakWidths(k - before[k], kept: kept, value: value, reduced: reduced, places: places)
+}
+
+/// #719: an offset inside a run of breaks with no character beside it (`readbackMarkerOffsets`), `k` in the marker text
+/// with the dropped units out (`reduced`), bounded by what each break can stand for: WebKit's marker text shows one break
+/// per block where its value shows two, and a hard break one in each, so each of the run's marker breaks is one or two
+/// value units, and the `j` before `k` of the run's `m` are between `j` and `2j` of its `v`, the rest between `m - j` and
+/// `2(m - j)` (the review of 44a4352c..ee8b71a1, item 2: every place in the run let text typed into another empty block
+/// confirm, and a selected block break collide with its own Return). One place only: a run all of one width (every
+/// break doubled, or none) has one, and a mixed run, whose blocks and hard breaks are not told apart, has none, as a run
+/// whose units are not all breaks or whose widths fall outside that (the re-review, item 4: a second empty block among
+/// hard breaks lay within the bounds).
+func readbackBreakWidths(_ k: Int, kept: RangeSpaceAlignment, value: [UInt16], reduced: [UInt16], places: ClosedRange<Int>) -> ClosedRange<Int>? {
+  var low = -1, lowMapped = -1, upper = value.count, highMapped = reduced.count
+  for (i, paired) in kept.map.enumerated() {
+    guard let paired else { continue }
+    if paired < k { low = i; lowMapped = paired } else { upper = i; highMapped = paired; break }
+  }
+  let m = highMapped - lowMapped - 1, v = upper - low - 1, j = k - lowMapped - 1
+  guard m > 0, j >= 0, j <= m, m <= v, v <= 2 * m, reduced[(lowMapped + 1)..<highMapped].allSatisfy(isGapUnit),
+        value[(low + 1)..<upper].allSatisfy(isGapUnit) else { return nil }
+  let first = max(places.lowerBound, low + 1 + max(j, v - 2 * (m - j))), last = min(places.upperBound, low + 1 + min(2 * j, v - (m - j)))
+  return first == last ? first...last : nil
+}
+
+/// #719: the field's selection, `start` to `end` in its marker text (`markerSelectionOffsets`), placed in `value`'s
+/// units (`readbackMarkerOffsets`): each place of its start before each of its end, a caret's every place, at most
+/// `typeReadbackPlacements`. Nil where the value does not align with the marker text, an edge has no place (a selection
+/// of units the value shows nothing of, an image alone, has none: #719's high review, item 1), or the places outnumber the
+/// bound: the read-back then keeps its range as before.
+func readbackMarkerPlacement(value: [UInt16], marker: [UInt16], start: Int, end: Int) -> [NSRange]? {
+  guard start >= 0, start <= end, end <= marker.count, let alignment = markerAlignment(source: value, marker: marker, engine: .other),
+        let starts = readbackMarkerOffsets(start, alignment: alignment, value: value, marker: marker),
+        let ends = start == end ? starts : readbackMarkerOffsets(end, alignment: alignment, value: value, marker: marker),
+        starts.count <= typeReadbackPlacements, ends.count <= typeReadbackPlacements else { return nil }
+  var ranges: [NSRange] = []
+  if start == end {
+    ranges = starts.map { NSRange(location: $0, length: 0) }
+  } else {
+    for a in starts {
+      for b in ends where a < b {
+        ranges.append(NSRange(location: a, length: b - a))
+        if ranges.count > typeReadbackPlacements { return nil }
+      }
+    }
+  }
+  return ranges.isEmpty ? nil : ranges
+}
+
+/// #719: what lies at the edges of a selection placed by its markers that the field's reads after the typing cannot show,
+/// so that a wrong result there reads as the right one does (#719's high review, items 1 and 2, and the collision search
+/// of `TypeReadbackSafariMarkerTests`), found in the marker text (the pre-edit unit the markers delimit, where an image
+/// is U+FFFC): an image in the selection or right after it, or right before it (AXValue shows nothing of an image, and
+/// Safari's public AX range, where the caret is read, counts an inline image as nothing either: `type-rich` runs
+/// 50735931300 and 50736702258, the caret read alike for text typed before an image and for text put past it; so
+/// whether an image at the selection's edge was kept or taken, or the text went in on its far side, is not seen), and
+/// a break or the field's end right after the selection (where a Return typed last can be a hard break the browser pads
+/// with a placeholder `<br>`, which reads as a new paragraph's two breaks).
+struct ReadbackMarkerBoundary: Equatable {
+  var imageAtEdit = false
+  var breakAfter = false
+  /// An image right before the selection: taken with the typing, or the text put in before it, the value and the AX
+  /// range's caret read as for the right text (the coordinator's image round on #719, after the live readings above).
+  var imageBefore = false
+}
+
+/// #719: the boundary of the selection `start` to `end` in the field's marker text (`ReadbackMarkerBoundary`).
+func readbackMarkerBoundary(marker: [UInt16], start: Int, end: Int) -> ReadbackMarkerBoundary {
+  guard start >= 0, start <= end, end <= marker.count else { return ReadbackMarkerBoundary(imageAtEdit: true, breakAfter: true, imageBefore: true) }
+  let after = end < marker.count ? marker[end] : nil
+  return ReadbackMarkerBoundary(imageAtEdit: marker[start..<end].contains(0xFFFC) || after == 0xFFFC,
+                                breakAfter: after.map { isGapUnit($0) && $0 != 0xFFFC } ?? true,
+                                imageBefore: start > 0 && marker[start - 1] == 0xFFFC)
+}
+
+/// #719: whether text typed over a marked placement can read as the right result while it went in wrong, so that no read
+/// may confirm it: an image at the selection's edge, in it or right after it (`imageAtEdit`) or right before it
+/// (`imageBefore`: the image taken, or the text typed before it, reads as the right text, value and caret, as Safari's AX
+/// range counts no image); a Return where a new paragraph shows one break, as a hard break does (the coordinator's
+/// ruling on that class: a one-break width does not show what the Return made); a Return typed last before a break or
+/// the field's end, which a hard break and its placeholder `<br>` read as. Each is refused only with a wrong landing
+/// that reads as its right one (the collision search's witnesses). `returns`: whether the text holds a Return;
+/// `endsInReturn`: whether its last key is one. Where the markers place nothing (a field whose marker text is its
+/// value), main's read-back runs unchanged and none of this applies.
+func readbackMarkerUnobservable(_ boundary: ReadbackMarkerBoundary, returnWidth: Int, returns: Bool, endsInReturn: Bool) -> Bool {
+  boundary.imageAtEdit || boundary.imageBefore || (returns && returnWidth < 2) || (endsInReturn && boundary.breakAfter)
+}
+
+/// #719: the placement a confirmation of `typed` runs on. A marked one whose right result a wrong one can read as
+/// (`readbackMarkerUnobservable`) stays marked, so that nothing confirms it, main's comparison and its placeholder line
+/// included: no fallback re-confirms an edit the reads cannot tell (the coordinator's ruling on #719's high re-check).
+/// Otherwise one whose expected value is the one main's read-back expects of the range as read (the text put in at that
+/// range, a Return one break) is main's own reading: the read-back stays main's (`same`), its rules and its answers, so
+/// no keep of main's is lost (#719's high review, item 3). Any other placement as it is, its confirmation held to the
+/// caret.
+func readbackMarkedOrMains(_ placement: ReadbackPlacement, before: String, range: NSRange, typed: [TypedUnit]) -> ReadbackPlacement {
+  guard case .marked(let ranges, let width, let boundary) = placement, ranges.count == 1,
+        !readbackMarkerUnobservable(boundary, returnWidth: width, returns: typed.contains { $0.text == [0x0D] },
+                                    endsInReturn: typed.last?.text == [0x0D]),
+        let ours = readbackExpected(before: before, range: ranges[0], typed: readbackInsertion(typed, returnUnits: placement.returnUnits)),
+        let mains = readbackExpected(before: before, range: range, typed: readbackInsertion(typed)),
+        ours.utf16.elementsEqual(mains.utf16) else { return placement }
+  return .same
+}
+
+/// #719: what the snapshot keeps of the marker read (`markerSelectionOffsets`): the selection placed in `value`'s units
+/// (`readbackMarkerPlacement`) with the units a typed Return shows (`readbackMarkerReturnWidth`) and its boundary
+/// (`readbackMarkerBoundary`), or why not.
+func readbackMarkerPlaced(_ offsets: MarkerSelectionOffsets, value: [UInt16]) -> ReadbackMarkerPlaced {
+  switch offsets {
+  case .plain: return .missed(.plain)
+  case .unread: return .missed(.unread)
+  case .moved: return .missed(.moved)
+  case let .offsets(marker, start, end):
+    guard let ranges = readbackMarkerPlacement(value: value, marker: marker, start: start, end: end),
+          let alignment = markerAlignment(source: value, marker: marker, engine: .other) else {
+      let inField = start >= 0 && start <= end && end <= marker.count
+      let edge = inField ? readbackMarkerBoundary(marker: marker, start: start, end: end) : ReadbackMarkerBoundary()
+      return .missed(edge.imageAtEdit || edge.imageBefore ? .image : .unaligned)
+    }
+    return .placed(ranges, returnWidth: readbackMarkerReturnWidth(alignment, value: value, marker: marker, end: end),
+                   boundary: readbackMarkerBoundary(marker: marker, start: start, end: end))
+  }
 }

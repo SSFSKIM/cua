@@ -50,6 +50,22 @@ final class SafariKeyDispatchTests: XCTestCase {
     }
   }
 
+  func testFocusChangeDuringSourceLookupWithholdsDownAndRestoresOnlyOwedFlags() throws {
+    for afterFlags in [false, true] {
+      focus = field
+      try prepared("type_text") { meta in
+        var events = [KeyEvent.Kind]()
+        XCTAssertThrowsError(try keyText(typedUnits("X", press: { _ in nil }), concealed: true, checkSource: { _, _ in
+          if !afterFlags || !events.isEmpty { self.focus = self.other }
+        }, checkIntervention: {}, post: { events.append($0.kind); return true }, pause: {}, meta: &meta)) {
+          XCTAssertEqual(($0 as? EngineError)?.errorName, "appChangedByPeer")
+        }
+        XCTAssertEqual(events, afterFlags ? [.flags, .restore] : [])
+        XCTAssertNil(meta.entered)
+      }
+    }
+  }
+
   func testMovedFocusInTheSameRendererWithholdsTheFirstPress() throws {
     try prepared("press_key") { meta in
       focus = other

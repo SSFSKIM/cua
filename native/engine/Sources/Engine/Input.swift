@@ -692,11 +692,16 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
   do {
     for (index, unit) in units.enumerated() {
       try beforeUnit(index)
-      if !keyed { try AppRequest.current?.checkWebFocusBeforeFirstKey?() }
       try checkIntervention()
       let single = unit.presses == 1
       try postKeyUnit(unit.events, before: { position in
         if single || position == 0 { try checkSource(entered, total) }
+        // The source lookup can wait for the main queue, even between flags
+        // and down. Once down commits, never block the rest of this unit.
+        if index == 0, !downPosted, let check = AppRequest.current?.checkWebFocusBeforeFirstKey {
+          try check()
+          try checkIntervention()
+        }
       }, post: { spec in
         guard meta.posting({ post(spec) }) else { return false }
         keyed = true

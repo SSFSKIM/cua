@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {CELLS, CONTROLS, DIV_LINE_PREDICTED, PLACEMENTS, RICH_TARGETS, branchWants, cellRuns, cellTargets, cellTruth, cellsCost, cellsTally, cellsVerdict, divCase,
-  divLanding, divLineVerdict, landedLate, pastFirstBlock, residualIn, textOf}
+  divLanding, divLineVerdict, landedLate, lateReadings, pastFirstBlock, residualIn, safariWrongOks, textOf, unproven}
   from '../../scripts/native-matrix/type-rich-hosted.mjs';
 
 const B = ' ';
@@ -51,14 +51,20 @@ test('the branch: ok over right text, Safari past its first block included; type
   assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', unobservable)), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('safari', 'beforeImage', 'right', {unobservable: true})), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
   assert.deepEqual(branchWants(r('electron', 'beforeImage', 'right', {unobservable: true})), {ok: true}, 'Chromium as main');
-  assert.deepEqual(CELLS.filter(c => c.unobservable).map(c => c.id), ['beforeImage', 'returnSel', 'evenedImage', 'evenedLate']);
-  // #742's rows: the plain editor only, its own document; the late row Safari's to judge, Chromium's reported only.
+  assert.deepEqual(CELLS.filter(c => c.unobservable).map(c => c.id), ['beforeImage', 'returnSel', 'evenedImage', 'evenedLate', 'divImage', 'divImageLate']);
+  // #742's rows: the plain editor only, each its own document; the late rows Safari's to judge, Chromium's evened one
+  // reported only; #742's own shape in Safari only. Main's answer pinned in each, Safari's reading taken.
   assert.deepEqual(CELLS.filter(c => c.doc === 'evened').map(c => [c.id, cellTargets(c)]), [['evenedImage', ['ce']], ['evenedLate', ['ce']]]);
+  assert.deepEqual(CELLS.filter(c => c.doc === 'divsImage').map(c => [c.id, cellTargets(c), c.wrong ?? null]), [['divImage', ['ce'], null], ['divImageLate', ['ce'], 'late']]);
+  assert.equal(cellRuns(CELLS.find(c => c.id === 'divImageLate'), 'ce', 'safari'), true);
+  assert.equal(cellRuns(CELLS.find(c => c.id === 'divImageLate'), 'ce', 'electron'), false);
+  assert.deepEqual(CELLS.filter(c => c.axReads).map(c => [c.id, c.mainWants]), [['evenedImage', 'typeUnconfirmed/selectionUnplaced'],
+    ['evenedLate', 'typeUnconfirmed/selectionUnplaced'], ['divImage', 'ok'], ['divImageLate', 'ok']]);
   assert.deepEqual(cellTargets(CELLS.find(c => c.id === 'blockEnd')), RICH_TARGETS);
-  assert.deepEqual(branchWants(r('safari', 'evenedImage', 'right', {unobservable: true, mainConfirms: true})),
+  assert.deepEqual(branchWants(r('safari', 'evenedImage', 'right', {unobservable: true, mainWants: 'typeUnconfirmed/selectionUnplaced'})),
     {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'}, 'the right text reads as the image taken');
-  assert.deepEqual(branchWants(r('safari', 'evenedLate', 'wrong', {mainConfirms: true})), {ok: false, errorName: 'typeUnconfirmed'});
-  assert.deepEqual(branchWants(r('safari', 'evenedLate', 'right', {unobservable: true, mainConfirms: true})),
+  assert.deepEqual(branchWants(r('safari', 'evenedLate', 'wrong', {mainWants: 'typeUnconfirmed/selectionUnplaced'})), {ok: false, errorName: 'typeUnconfirmed'});
+  assert.deepEqual(branchWants(r('safari', 'evenedLate', 'right', {unobservable: true, mainWants: 'typeUnconfirmed/selectionUnplaced'})),
     {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'}, 'a repetition the page typed right is judged as the right row it is');
   // The div-line rows: Safari's plain editor only, judged apart.
   assert.deepEqual(CELLS.filter(c => c.divLine).map(c => c.id), ['divReturnList', 'divTextList', 'divBrList', 'divReturnPlain', 'divTextPlain', 'divBrPlain']);
@@ -95,9 +101,13 @@ test('the branch: ok over right text, Safari past its first block included; type
 const OK = {ok: true, meta: {typeReadback: {confirmed: true}}};
 const UNPLACED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'selectionUnplaced'}}};
 const CONCEALED = {ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'concealedMismatch', concealed: true}}};
-// #742's late landing, as the page's DOM shows it.
+// #742's late landing, as the page's DOM shows it, in each of its documents; Safari's reading of the field, before and after.
 const EVENED = 'Top line\u2029\ufffcmid\ufffctail end';
 const LATE = {text: 'XQ', rest: {serial: {text: EVENED, start: 13, end: 13, inside: true}}, typed: {serial: {text: 'Top line\u2029\ufffcmid\ufffcXQtail end'}}};
+const DIV_IMAGE = 'Top line\u2029\u2029point one\u2029alpha\ufffc words\u2029last line';
+const DIV_LATE = {text: 'XQ', rest: {serial: {text: DIV_IMAGE, start: 25, end: 25, inside: true}},
+  typed: {serial: {text: 'Top line\u2029\u2029point one\u2029alpha\ufffcXQ words\u2029last line'}}};
+const READ = {before: {value: 'v', selectedRange: {location: 23, length: 0}}, after: {value: 'w', selectedRange: {location: 25, length: 0}}};
 // The div-line rows in each Safari placement, each landed as asked and answered as the fake predicts, with Safari's
 // reading after the typing (a `<br>` read as the new line).
 const DIVS = {List: 'Top line\u2029\u2029point one\u2029alpha words\u2029last line', Plain: 'Top line\u2029point one\u2029alpha words\u2029last line'};
@@ -110,7 +120,7 @@ function divRow(engine, placement, cell, {landing, answer, after} = {}) {
   return {lane: 'safari', placement, target: 'ce', cell, divLine: true, rep: 0, text, truth: lands === 'br' ? 'wrong' : 'right',
     rest: {serial: {text: rest, start: at, end: at, inside: true}}, typed: {serial: {text: typed}},
     type: {...type, meta: {typeReadback: {...type.meta?.typeReadback, markers: kind === 'List' ? 'placed' : 'plain'}}},
-    ax: {before: {value: 'Top line\npoint one\nalpha words\nlast line'}, after: after ?? {value: 'v', selectedRange: {location: 20, length: 0}}}};
+    ax: {before: {value: 'Top line\npoint one\nalpha words\nlast line', selectedRange: {location: 25, length: 0}}, after: after ?? {value: 'v', selectedRange: {location: 20, length: 0}}}};
 }
 const divRows = engine => PLACEMENTS.filter(([lane]) => lane === 'safari').flatMap(([, placement]) => Object.keys(DIV_LINE_PREDICTED).map(cell => divRow(engine, placement, cell)));
 // A pair of reports where every placement types right and wrong rows in both editors, as the gate needs: main (with
@@ -124,8 +134,12 @@ function reports({branchAnswer = () => (OK), mainAnswer = lane => (lane === 'saf
     {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: lane !== 'safari', rep: 0,
       type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : OK},
     {lane, placement, target, cell: 'secretLater', truth: 'right', concealed: true, rep: 0, type: lane === 'safari' ? CONCEALED : OK},
-  ])).concat(PLACEMENTS.map(([lane, placement]) => ({lane, placement, target: 'ce', cell: 'evenedLate', truth: 'wrong', residual: lane !== 'safari',
-    unobservable: true, mainConfirms: true, rep: 0, ...LATE, type: engine === 'main' || lane !== 'safari' ? OK : {ok: false, errorName: 'typeUnconfirmed'}})))
+  ])).concat(PLACEMENTS.map(([lane, placement]) => ({lane, placement, target: 'ce', cell: 'evenedLate', wrong: 'late', truth: 'wrong', residual: lane !== 'safari',
+    unobservable: true, axReads: true, mainWants: 'typeUnconfirmed/selectionUnplaced', rep: 0, ...LATE, ...(lane === 'safari' ? {ax: structuredClone(READ)} : {}),
+    type: lane !== 'safari' ? OK : engine === 'main' ? UNPLACED : {ok: false, errorName: 'typeUnconfirmed'}})))
+    .concat(PLACEMENTS.filter(([lane]) => lane === 'safari').map(([lane, placement]) => ({lane, placement, target: 'ce', cell: 'divImageLate', wrong: 'late',
+      truth: 'wrong', unobservable: true, axReads: true, mainWants: 'ok', rep: 0, ...DIV_LATE, ax: structuredClone(READ),
+      type: engine === 'main' ? OK : {ok: false, errorName: 'typeUnconfirmed'}})))
     .concat(divRows(engine));
   const lanes = Object.fromEntries(PLACEMENTS.map(([lane]) => [lane, {done: true}]));
   return {main: {label: 'main', reps: 1, lanes, rows: rows('main')}, branch: {label: 'branch', reps: 3, lanes, rows: rows('branch')}};
@@ -151,16 +165,28 @@ test('the div-line check: each row as the page landed it, both engines read, the
   assert.ok(v.findings.some(f => /landed neither right nor as a <br>/.test(f)));
   // A wrong landing #719 confirms by its markers; plain text it refuses where main confirms.
   v = failuresIn(pair => { pair.branch.rows.find(r => r.cell === 'divBrList').type = {...OK, meta: {typeReadback: {confirmed: true, markers: 'placed'}}}; });
-  assert.ok(v.failures.some(f => /branch safari front ce divBrList rep 0: wrong by the page, confirmed by the markers/.test(f)), v.failures.join('\n'));
+  assert.ok(v.failures.some(f => /branch safari front ce divBrList rep 0: wrong by the page \(divBrList\), confirmed by the markers/.test(f)), v.failures.join('\n'));
   v = failuresIn(pair => { pair.branch.rows.find(r => r.cell === 'divTextList').type = UNPLACED; });
   assert.ok(v.failures.some(f => /divTextList rep 0: plain text typeUnconfirmed\/selectionUnplaced where main confirmed it/.test(f)), v.failures.join('\n'));
+  // No reading, no proof: two missing readings never read alike.
+  v = failuresIn(pair => { for (const r of pair.main.rows.filter(x => x.placement === 'front' && /^div(Return|Br)List$/.test(x.cell))) r.ax.after = null; });
+  assert.ok(v.failures.some(f => /main safari front ce divReturnList rep 0: div-line row unread \(no reading of the field after the typing\)/.test(f)), v.failures.join('\n'));
+  assert.ok(v.failures.some(f => /main safari front: no divBrList landing read/.test(f)), v.failures.join('\n'));
+  assert.equal(unproven(divRow('main', 'front', 'divBrList')), null);
+  // A wrong landing no case names, confirmed: counted, and a failure by the markers.
+  v = failuresIn(pair => {
+    const r = pair.branch.rows.find(x => x.cell === 'divBrList' && x.placement === 'front');
+    r.typed = {serial: {text: r.rest.serial.text.replace('alpha', 'alphaQ')}};
+    r.type = {...OK, meta: {typeReadback: {confirmed: true, markers: 'placed'}}};
+  });
+  assert.ok(v.failures.some(f => /branch safari front ce divBrList rep 0: wrong by the page \(other\), confirmed by the markers/.test(f)), v.failures.join('\n'));
   // On main's unchanged path a <br> main confirms is #719's too: no failure, as predicted.
   assert.ok(!quiet.failures.some(f => /divBrPlain/.test(f)));
   // Where Safari differs from the fake: reported, not failed.
   v = failuresIn(pair => {
     pair.branch.rows.find(r => r.cell === 'divReturnList').type = {...OK, meta: {typeReadback: {confirmed: true, markers: 'placed'}}};
     pair.main.rows.find(r => r.cell === 'divBrList').ax.after = {value: 'w', selectedRange: {location: 21, length: 0}};
-    pair.branch.rows.find(r => r.cell === 'divTextPlain' && r.placement === 'front').ax.before = {value: 'Top line\n\npoint one'};
+    pair.branch.rows.find(r => r.cell === 'divTextPlain' && r.placement === 'front').ax.before = {value: 'Top line\n\npoint one', selectedRange: {location: 25, length: 0}};
   });
   assert.deepEqual(v.failures, []);
   assert.ok(v.findings.some(f => /branch front divReturnList \(divReturnList rep 0\): answered ok, the fake predicts typeUnconfirmed\/selectionUnplaced/.test(f)), v.findings.join('\n'));
@@ -202,27 +228,50 @@ test('the verdict: main shows Safari\'s fault past the first block, the branch a
     if (failure) assert.match(failuresOf(pinned), failure);
     else assert.deepEqual(cellsVerdict(pinned).failures, []);
   }
-  // #742's control: main confirms the text Safari's page put past the image, in every Safari placement.
-  const fixed = reports();
-  fixed.main.rows.find(r => r.lane === 'safari' && r.cell === 'evenedLate').type = {ok: false, errorName: 'typeUnconfirmed'};
-  assert.match(failuresOf(fixed), /main safari front ce evenedLate rep 0: typeUnconfirmed, so the control does not show #742's fault/);
+  // #742's rows: main's answer pinned to what it was seen to answer, a late row's only where the page typed late.
+  const unpinned = reports();
+  unpinned.main.rows.find(r => r.lane === 'safari' && r.cell === 'evenedLate').type = OK;
+  assert.match(failuresOf(unpinned), /main safari front ce evenedLate rep 0: ok on the late landing, where main was seen to answer typeUnconfirmed\/selectionUnplaced/);
+  const lateRefused = reports();
+  lateRefused.main.rows.find(r => r.lane === 'safari' && r.placement === 'covered' && r.cell === 'divImageLate').type = UNPLACED;
+  assert.match(failuresOf(lateRefused), /main safari covered ce divImageLate rep 0: typeUnconfirmed\/selectionUnplaced on the late landing, where main was seen to answer ok/);
   const unshown = reports();
   unshown.main.rows = unshown.main.rows.filter(r => !(r.lane === 'safari' && r.placement === 'covered' && r.cell === 'evenedLate'));
-  assert.match(failuresOf(unshown), /main safari covered: no evenedLate repetition the page typed late/);
-  // A branch repetition counts only where the page typed late: one that went wrong otherwise is no proof of #742.
+  assert.match(failuresOf(unshown), /main safari covered: no evenedLate repetition the page typed late and Safari's reading read/);
+  // A repetition counts only where the page typed late: one that went wrong otherwise is no proof of #742, on either engine.
   const elsewhere = reports();
-  const other = elsewhere.branch.rows.find(r => r.lane === 'safari' && r.placement === 'front' && r.cell === 'evenedLate');
-  other.typed = {serial: {text: 'Top line\u2029\ufffcmidX\ufffctail end'}};
+  const other = elsewhere.branch.rows.find(r => r.lane === 'safari' && r.placement === 'front' && r.cell === 'divImageLate');
+  other.typed = {serial: {text: 'Top line\u2029\u2029point one\u2029alphaX\ufffc words\u2029last line'}};
   assert.equal(landedLate(other), false);
-  assert.match(failuresOf(elsewhere), /branch safari front: no evenedLate repetition the page typed late/);
+  assert.match(failuresOf(elsewhere), /branch safari front: no divImageLate repetition the page typed late/);
   assert.equal(landedLate({...LATE}), true);
+  assert.equal(landedLate({...DIV_LATE}), true);
+  const mainElsewhere = reports();
+  mainElsewhere.main.rows.find(r => r.lane === 'safari' && r.placement === 'front' && r.cell === 'divImageLate').typed = other.typed;
+  assert.match(failuresOf(mainElsewhere), /main safari front: no divImageLate repetition the page typed late/);
+  // Read in full or no proof: Safari's reading before and after, an answer after delivery.
+  for (const [mutate, why] of [[r => { r.ax.before = null; }, /no reading of the field before the typing/],
+    [r => { r.ax.after = {value: null, selectedRange: null}; }, /no reading of the field after the typing/],
+    [r => { r.ax.before = {...r.ax.before, selectedRangeError: -25212}; }, /no reading of the field before the typing/],
+    [r => { r.type = {ok: false, errorName: 'appChangedByPeer'}; }, /answered appChangedByPeer, not after delivery/]]) {
+    const pair = reports();
+    mutate(pair.main.rows.find(r => r.lane === 'safari' && r.placement === 'front' && r.cell === 'divImageLate'));
+    assert.match(failuresOf(pair), new RegExp(`main safari front ce divImageLate rep 0: unread \\(${why.source}\\), so no proof`));
+    assert.match(failuresOf(pair), /main safari front: no divImageLate repetition the page typed late and Safari's reading read/);
+  }
   const imageRight = reports();
-  imageRight.main.rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'evenedImage', truth: 'right', unobservable: true, mainConfirms: true, rep: 0, type: OK});
-  imageRight.branch.rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'evenedImage', truth: 'right', unobservable: true, mainConfirms: true, rep: 0, type: UNPLACED});
-  assert.deepEqual(cellsVerdict(imageRight).failures, [], 'main confirms the right text there: no fault of #719\'s to show');
+  for (const [engine, type] of [['main', OK], ['branch', UNPLACED]]) {
+    imageRight[engine].rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'divImage', truth: 'right', unobservable: true, axReads: true,
+      mainWants: 'ok', rep: 0, ax: structuredClone(READ), type});
+  }
+  assert.deepEqual(cellsVerdict(imageRight).failures, [], 'main confirms the right text there, as seen: no fault of #719\'s to show');
+  imageRight.main.rows.at(-1).type = UNPLACED;
+  assert.match(failuresOf(imageRight), /main safari front ce divImage rep 0: typeUnconfirmed\/selectionUnplaced, where main was seen to answer ok/);
   const lateOk = reports();
   lateOk.branch.rows.find(r => r.lane === 'safari' && r.cell === 'evenedLate').type = OK;
   assert.match(failuresOf(lateOk), /branch safari front ce evenedLate rep 0: wrong, answered ok, wanted typeUnconfirmed/);
+  assert.match(failuresOf(lateOk), /branch safari front ce evenedLate rep 0: ok on a late landing the page's DOM shows/);
+  assert.match(lateReadings(reports()).join('\n'), /main front divImageLate rep 0: wrong, landed late, ok; before \{"value":"v","selectedRange":\{"location":23,"length":0\}\}/);
   const noWrong = reports();
   noWrong.branch.rows = noWrong.branch.rows.filter(r => !(r.lane === 'electron' && r.placement === 'covered' && r.cell === 'dropLater'));
   assert.match(failuresOf(noWrong), /branch electron covered pm: no wrong row/);
@@ -257,8 +306,13 @@ test('the tally and the cost read the answers and the read-back\'s own times', (
   assert.equal(tally.right.chrome.ok, 8);
   assert.equal(tally.right.safari.ok, 18, 'the div-line rows\' plain text and plain-field Return included');
   assert.equal(tally.right.safari['typeUnconfirmed/concealedMismatch'], 4);
-  assert.equal(tally.wrong.safari.typeUnconfirmed, 10);
+  assert.equal(tally.wrong.safari.typeUnconfirmed, 12);
   assert.equal(tally.residual.chrome.ok, 3);
+  // Every Safari wrong ok, by engine and #719's path: the plain field's <br> on main's path, none by the markers.
+  const oks = safariWrongOks(reports());
+  assert.deepEqual(oks.filter(w => w.engine === 'branch').map(w => `${w.placement} ${w.cell} ${w.landing} ${w.path}`),
+    ['front divBrPlain divBrPlain main\'s path', 'covered divBrPlain divBrPlain main\'s path']);
+  assert.equal(oks.filter(w => w.engine === 'main').length, 6, 'main: both <br>s, and #742\'s late text in its own shape, in each placement');
   const timed = {rows: [{lane: 'chrome', truth: 'right', wallMs: 30, type: {meta: {typeReadback: {snapshotMs: 4, pollMs: 20}}}},
     {lane: 'chrome', truth: 'right', wallMs: 50, type: {meta: {typeReadback: {snapshotMs: 6, pollMs: 40}}}}]};
   const cost = cellsCost(timed, () => true);

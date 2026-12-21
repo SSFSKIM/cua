@@ -97,14 +97,22 @@ export const CELLS = Object.freeze([
   // A Return typed in the first block, where no marker is asked: main's read-back, unchanged (run 50686195573: confirmed
   // in the plain editor, dropped and unconfirmed in ProseMirror, on both engines).
   {id: 'returnFirst', place: 'firstMid', text: 'X\nQ'},
-  // #742, in the plain editor only, holding a document of its own (`doc`: the page's EVENED_HTML, where an image before
-  // the caret evens out the paragraph break, so Safari's range at a caret right before the next image is its value's
-  // place): main's comparison, which reads no caret once the value changed, confirmed the text the page put past that
-  // image (`late`), and the right text reads as the image taken. Main is the control, its late rows ok in Safari
-  // (`mainConfirms`, `cellsVerdict`); the branch answers typeUnconfirmed on both. Chromium reports one offset either
-  // side of an image, so its late rows are reported only, as `otherSide`'s are.
-  {id: 'evenedImage', from: end('mid'), doc: 'evened', targets: ['ce'], unobservable: true, mainConfirms: true},
-  {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, unobservable: true, mainConfirms: true},
+  // #742's live rows, in the plain editor, each holding a document of its own (`doc`), typed right and with the page's
+  // `late` mode putting the text past the image right after the caret, where Safari's value reads the same.
+  // `divImage*` is #742's own shape (the page's DIVS_IMAGE_HTML; the Safari fake's `divs beforeImage`: one break per
+  // line, a list, so the markers place the selection), in Safari only. `evened*` is another (the page's EVENED_HTML: two
+  // paragraphs, an image before the caret the fake has evening out the doubled break), which run 50728348979 showed does
+  // not even out live: main answered selectionUnplaced (`later`) on both landings, in front and behind. Main's answer in
+  // Safari is pinned to what it was seen to answer (`mainWants`; `divImage*`'s the fake's, until a run shows Safari's),
+  // a late row's only where the page's DOM shows the late landing (`cellsVerdict`); the branch answers typeUnconfirmed on
+  // each and never confirms a late landing. Each records Safari's reading of the field before and after the typing
+  // (`axReads`), which must be read. Chromium reports one offset either side of an image, so its evened late rows are
+  // reported only, as `otherSide`'s are.
+  {id: 'evenedImage', from: end('mid'), doc: 'evened', targets: ['ce'], unobservable: true, axReads: true, mainWants: 'typeUnconfirmed/selectionUnplaced'},
+  {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, unobservable: true, axReads: true,
+    mainWants: 'typeUnconfirmed/selectionUnplaced'},
+  ...[{id: 'divImage'}, {id: 'divImageLate', wrong: 'late'}].map(cell => ({...cell, from: end('alpha'), doc: 'divsImage', targets: ['ce'], lanes: ['safari'],
+    unobservable: true, axReads: true, mainWants: 'ok'})),
   // #719's div-line check (the search's one-break fields, measured live): Safari only, the plain editor holding one
   // `<div>` per line (`doc`), with a list before the caret and without one, the caret after "alpha" in both: the same
   // Return (`divReturn*`), plain text there (`divText*`, the control), and a Return the page makes a `<br>`
@@ -206,6 +214,17 @@ const answerName = a => (a?.ok ? (confirmedOk(a) ? 'ok' : 'ok/unconfirmed')
   : `${a?.errorName ?? 'error'}${a?.meta?.typeReadback?.reason ? `/${a.meta.typeReadback.reason}` : ''}`);
 
 const key = r => `${r.lane} ${r.placement} ${r.target} ${r.cell}`;
+// A proof row's reading (#742's rows and the div-line rows): Safari's value and selected range, read with no error, before
+// the typing and after it, and an answer given after the text was delivered (ok as the read-back confirmed it, or
+// typeUnconfirmed). Null where all of that holds, else why not: two missing readings never compare equal.
+export const realRead = x => !!x && typeof x.value === 'string' && x.selectedRange !== null && typeof x.selectedRange === 'object'
+  && !x.valueError && !x.selectedRangeError;
+export function unproven(r) {
+  if (!realRead(r.ax?.before)) return 'no reading of the field before the typing';
+  if (!(confirmedOk(r.type) || (r.type?.ok === false && r.type.errorName === 'typeUnconfirmed'))) return `answered ${answerName(r.type)}, not after delivery`;
+  if (!realRead(r.ax?.after)) return 'no reading of the field after the typing';
+  return null;
+}
 // The gate's verdict. Main is the control (main with #716): every right Safari row past a rich editor's first block
 // answers typeUnconfirmed there, and every control row and first-block row ok. The branch: `branchWants` on every row
 // and rep; every concealed row answered as main's row of its key was, by answer and reason, and every Chromium row
@@ -223,22 +242,38 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   if ((branch.reps ?? 0) < minReps) failures.push(`branch: ${branch.reps ?? 0} reps, ${minReps} required`);
   for (const r of main.rows ?? []) {
     if (r.truth !== 'right' || r.residual || r.concealed) continue;
-    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && !r.mainConfirms && !r.divLine && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
+    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && !r.mainWants && !r.divLine && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
     if (!pastFirstBlock(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
   }
-  // #742, counted only where the page's DOM shows the text landed late (`landedLate`): main, the control, confirms every
-  // such repetition, and the branch answers typeUnconfirmed on each (`branchWants`); each Safari placement holds at least
-  // one on both engines. A repetition that landed right is judged as the right row it is (`unobservable`), and one the
-  // page did not read is no proof (above).
-  for (const r of main.rows ?? []) {
-    if (r.lane === 'safari' && r.cell === 'evenedLate' && landedLate(r) && !confirmedOk(r.type)) {
-      failures.push(`main ${key(r)} rep ${r.rep}: ${answerName(r.type)}, so the control does not show #742's fault`);
+  // #742's rows (`mainWants`): each Safari row read in full, Safari's reading before and after the typing and an answer
+  // after delivery (`provenRead`), or it is no proof. Main's answer pinned to what it was seen to answer, a late row's
+  // only where the page's DOM shows the text landed late (`landedLate`), a right row's where the page shows it right. The
+  // branch never confirms a late landing (and answers typeUnconfirmed on each, `branchWants`). Each Safari placement
+  // holds at least one late landing of each late row on both engines; a repetition that landed right is judged as the
+  // right row it is (`unobservable`).
+  for (const [name, report] of [['main', main], ['branch', branch]]) {
+    for (const r of report.rows ?? []) {
+      if (r.lane !== 'safari' || !r.axReads || !r.truth) continue;
+      const why = unproven(r);
+      if (why) failures.push(`${name} ${key(r)} rep ${r.rep}: unread (${why}), so no proof`);
     }
   }
+  for (const r of main.rows ?? []) {
+    if (r.lane !== 'safari' || !r.mainWants || unproven(r)) continue;
+    const late = r.wrong === 'late';
+    if (late ? !landedLate(r) : r.truth !== 'right') continue;
+    if (answerName(r.type) !== r.mainWants) failures.push(`main ${key(r)} rep ${r.rep}: ${answerName(r.type)}${late ? ' on the late landing' : ''}, where main was seen to answer ${r.mainWants}`);
+  }
+  for (const r of branch.rows ?? []) {
+    if (r.lane === 'safari' && landedLate(r) && confirmedOk(r.type)) failures.push(`branch ${key(r)} rep ${r.rep}: ok on a late landing the page's DOM shows`);
+  }
+  const lateCells = CELLS.filter(c => c.mainWants && c.wrong === 'late').map(c => c.id);
   for (const [name, report] of [['main', main], ['branch', branch]]) {
     for (const [lane, placement] of PLACEMENTS.filter(([l]) => l === 'safari')) {
-      if (!(report.rows ?? []).some(r => r.lane === lane && r.placement === placement && r.cell === 'evenedLate' && landedLate(r))) {
-        failures.push(`${name} ${lane} ${placement}: no evenedLate repetition the page typed late, so #742 is not shown`);
+      for (const id of lateCells) {
+        if (!(report.rows ?? []).some(r => r.lane === lane && r.placement === placement && r.cell === id && landedLate(r) && !unproven(r))) {
+          failures.push(`${name} ${lane} ${placement}: no ${id} repetition the page typed late and Safari's reading read, so #742 is not shown`);
+        }
       }
     }
   }
@@ -293,11 +328,12 @@ export function divLineVerdict({main, branch}) {
     for (const r of rows(report)) {
       if (!r.truth) failures.push(`${name} ${key(r)} rep ${r.rep}: div-line row unread (no truth: ${r.problem ?? 'no selection shown'})`);
       else if (!r.type || (r.type.ok && !confirmedOk(r.type))) failures.push(`${name} ${key(r)} rep ${r.rep}: div-line row with no answer read back`);
-      else if (divLanding(r) === 'other') findings.push(`${name} ${key(r)} rep ${r.rep}: landed neither right nor as a <br> (${q(r.typed)}), so it proves nothing`);
+      else if (unproven(r)) failures.push(`${name} ${key(r)} rep ${r.rep}: div-line row unread (${unproven(r)})`);
+      if (r.truth && divLanding(r) === 'other') findings.push(`${name} ${key(r)} rep ${r.rep}: landed neither right nor as a <br> (${q(r.typed)}), so it proves nothing`);
     }
     for (const [lane, placement] of safari) {
       for (const id of Object.keys(DIV_LINE_PREDICTED)) {
-        if (!rows(report).some(r => r.placement === placement && divCase(r) === id && r.type)) failures.push(`${name} ${lane} ${placement}: no ${id} landing read, so no proof of it`);
+        if (!rows(report).some(r => r.placement === placement && divCase(r) === id && r.type && !unproven(r))) failures.push(`${name} ${lane} ${placement}: no ${id} landing read, so no proof of it`);
       }
     }
   }
@@ -307,14 +343,20 @@ export function divLineVerdict({main, branch}) {
       const mains = of(main, placement, id);
       for (const r of of(branch, placement, id)) {
         if (!r.type) continue;
-        const placed = r.type.meta?.typeReadback?.markers === 'placed';
-        if (r.truth === 'wrong' && confirmedOk(r.type) && (placed || !mains.every(m => confirmedOk(m.type)))) {
-          failures.push(`branch ${key(r)} rep ${r.rep}: wrong by the page, confirmed${placed ? ' by the markers' : ' where main refused'}`);
-        }
         if (id.startsWith('divText') && !confirmedOk(r.type) && mains.some(m => confirmedOk(m.type))) {
           failures.push(`branch ${key(r)} rep ${r.rep}: plain text ${answerName(r.type)} where main confirmed it`);
         }
       }
+    }
+  }
+  // Every wrong landing #719 confirmed, whatever case its landing makes it (one `divCase` names none of included): a
+  // failure by the markers, or where main refused that case (or that row, for a landing no case names).
+  for (const r of rows(branch)) {
+    if (r.truth !== 'wrong' || !confirmedOk(r.type)) continue;
+    const id = divCase(r), placed = r.type.meta?.typeReadback?.markers === 'placed';
+    const mains = id ? of(main, r.placement, id) : rows(main).filter(m => m.placement === r.placement && m.cell === r.cell);
+    if (placed || !mains.every(m => confirmedOk(m.type))) {
+      failures.push(`branch ${key(r)} rep ${r.rep}: wrong by the page (${id ?? 'other'}), confirmed${placed ? ' by the markers' : ' where main refused'}`);
     }
   }
   const tally = list => Object.entries(list.reduce((o, x) => ({...o, [x]: (o[x] ?? 0) + 1}), {})).map(([k, n]) => `${k} ×${n}`).join(', ') || '-';
@@ -340,11 +382,12 @@ export function divLineVerdict({main, branch}) {
     if (!widths || widths.some(w => w !== 1)) findings.push(`${line}; the fake predicts one each`);
     table.push({placement: r.placement, row: r.cell, reading: line});
   }
-  const read = r => q({value: r.ax?.after?.value ?? null, selectedRange: r.ax?.after?.selectedRange ?? null});
+  const read = r => q({value: r.ax.after.value, selectedRange: r.ax.after.selectedRange});
+  const readOf = (report, placement, id) => of(report, placement, id).filter(r => !unproven(r)).map(read);
   for (const report of [main, branch]) {
     for (const [, placement] of safari) {
       for (const kind of ['List', 'Plain']) {
-        const lines = new Set(of(report, placement, `divReturn${kind}`).map(read)), brs = new Set(of(report, placement, `divBr${kind}`).map(read));
+        const lines = new Set(readOf(report, placement, `divReturn${kind}`)), brs = new Set(readOf(report, placement, `divBr${kind}`));
         if (lines.size && brs.size && [...brs].some(b => !lines.has(b))) {
           findings.push(`${report.label ?? '?'} ${placement} ${kind}: a <br> reads unlike the new line: ${[...brs].join(' ')} against ${[...lines].join(' ')}`);
         }
@@ -354,14 +397,24 @@ export function divLineVerdict({main, branch}) {
   return {failures, findings, table};
 }
 
-// #742's evened rows in Safari as Safari reads them, before and after the typing, with where the page put the text and
-// each engine's answer: report only (`cellsVerdict` judges them).
-export function evenedReadings({main, branch}) {
-  const ax = x => q({value: x?.value ?? null, selectedRange: x?.selectedRange ?? null});
-  return [['main', main], ['branch', branch]].flatMap(([name, report]) => (report?.rows ?? [])
-    .filter(r => r.lane === 'safari' && (r.cell === 'evenedImage' || r.cell === 'evenedLate'))
+// #742's rows in Safari as Safari reads them, before and after the typing, with where the page put the text and each
+// engine's answer: report only (`cellsVerdict` judges them).
+export function lateReadings({main, branch}) {
+  const ax = x => q(x ? {value: x.value ?? null, selectedRange: x.selectedRange ?? null, ...(x.valueError || x.selectedRangeError
+    ? {valueError: x.valueError ?? null, selectedRangeError: x.selectedRangeError ?? null} : {})} : null);
+  return [['main', main], ['branch', branch]].flatMap(([name, report]) => (report?.rows ?? []).filter(r => r.lane === 'safari' && r.axReads)
     .map(r => `${name} ${r.placement} ${r.cell} rep ${r.rep}: ${r.truth ?? 'unread'}${landedLate(r) ? ', landed late' : ''}, ${answerName(r.type)}`
       + `${r.type?.meta?.typeReadback?.unplaced ? `/${r.type.meta.typeReadback.unplaced}` : ''}; before ${ax(r.ax?.before)}; after ${ax(r.ax?.after)}`));
+}
+
+// Every Safari row whose text came out wrong by the page and that an engine confirmed, none left out: by engine, and for
+// #719's by the path that confirmed it (the markers' placement, or main's unchanged read-back where they placed nothing
+// or were not asked), with the case a div-line row's landing makes it (`other` where it names none).
+export function safariWrongOks({main, branch}) {
+  const list = (name, report) => (report?.rows ?? []).filter(r => r.lane === 'safari' && r.truth === 'wrong' && confirmedOk(r.type)).map(r => ({
+    engine: name, placement: r.placement, target: r.target, cell: r.cell, rep: r.rep, landing: r.divLine ? (divCase(r) ?? 'other') : r.cell,
+    path: name === 'main' ? 'main' : r.type.meta?.typeReadback?.markers === 'placed' ? 'markers' : 'main\'s path'}));
+  return [...list('main', main), ...list('branch', branch)];
 }
 
 // The tally of a report's rows: per engine, the right and wrong rows and how each was answered.
@@ -463,9 +516,9 @@ async function cellRow(s, lane, person, row) {
     await sleep(200);
     const rest = await control('state');
     row.rest = rest?.serial ? {serial: rest.serial} : {value: rest?.value, start: rest?.start, end: rest?.end, inside: rest?.inside};
-    // A div-line row's own reading of the field, before and after the typing (`divLineVerdict`), and a Safari evened
-    // row's (`evenedReadings`, #742): reads only.
-    const reads = row.divLine || (row.doc === 'evened' && row.lane === 'safari');
+    // A div-line row's own reading of the field, before and after the typing (`divLineVerdict`), and a #742 row's in
+    // Safari (`lateReadings`): reads only.
+    const reads = row.divLine || (row.axReads && row.lane === 'safari');
     const axRead = () => {
       const r = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
       return r ? {value: r.value ?? null, selectedRange: r.selectedRange ?? null, numberOfCharacters: r.numberOfCharacters ?? null,
@@ -509,7 +562,7 @@ async function cells(s, scratch, person, report, reps) {
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
               wrong: cell.wrong, doc: cell.doc ?? null, residual: residualIn(cell, label), unsure: cell.unsure === true,
-              unobservable: cell.unobservable === true, mainConfirms: cell.mainConfirms === true, divLine: cell.divLine === true,
+              unobservable: cell.unobservable === true, mainWants: cell.mainWants ?? null, axReads: cell.axReads === true, divLine: cell.divLine === true,
               concealed: cell.concealed === true});
             report.rows.push(row);
             logCell(row);
@@ -558,7 +611,7 @@ function judge(out) {
   const main = read('cells-main'), branch = read('cells-branch');
   const judged = cellsVerdict({main, branch});
   const divLine = divLineVerdict({main, branch});
-  const evened = evenedReadings({main, branch});
+  const late = lateReadings({main, branch}), wrongOks = safariWrongOks({main, branch});
   // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times; Safari's
   // rich rows past the first block apart (#719's marker reads).
   const control = r => r.truth === 'right' && !pastFirstBlock(r) && !r.concealed, rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari' && !r.concealed;
@@ -569,7 +622,7 @@ function judge(out) {
     cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)},
       safari: {main: cellsCost(main, safari), branch: cellsCost(branch, safari)}},
     residual: (branch?.rows ?? []).filter(r => r.residual).map(r => ({key: key(r), rep: r.rep, truth: r.truth, answer: brief(r.type)})),
-    divLine: {table: divLine.table, findings: divLine.findings}, evened, failures: judged.failures};
+    divLine: {table: divLine.table, findings: divLine.findings}, late, wrongOks, failures: judged.failures};
   report.result = judged.pass ? 'PASS' : 'FAIL';
   fs.mkdirSync(out, {recursive: true});
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -582,7 +635,10 @@ function judge(out) {
     ...divLine.table.filter(t => !t.reading).map(t => `| ${t.placement} | ${t.row} | ${t.rows.main || '-'} / ${t.rows.branch || '-'} | ${t.main} | ${t.branch} | ${t.markers} | ${t.predicted.truth}: main ${t.predicted.main}, #719 ${t.predicted.branch} |`),
     '', ...divLine.table.filter(t => t.reading).map(t => `- ${t.reading}`),
     '', `### Where Safari differs from the fake (${divLine.findings.length})`, ...divLine.findings.slice(0, 80).map(f => `- ${f}`), '',
-    `## #742's evened rows, as Safari reads them (${evened.length})`, ...evened.map(l => `- ${l}`), ''];
+    `## #742's rows, as Safari reads them (${late.length})`, ...late.map(l => `- ${l}`), '',
+    `## Safari's wrong oks (${wrongOks.length}): #719 ${wrongOks.filter(w => w.path === 'markers').length} by the markers, `
+      + `${wrongOks.filter(w => w.path === "main's path").length} on main's path; main ${wrongOks.filter(w => w.engine === 'main').length}`,
+    ...wrongOks.map(w => `- ${w.engine} ${w.placement} ${w.target} ${w.cell} rep ${w.rep}: landed as ${w.landing}, ${w.path === 'main' ? 'main' : `#719 ${w.path}`}`), ''];
   fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
   process.stdout.write(lines.join('\n'));
   return judged.pass ? 0 : 1;

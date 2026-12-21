@@ -67,7 +67,11 @@ export const EVENED_HTML = `<p>Top line</p><p>${LOGO}mid${LOGO}tail end</p>`;
 // place nothing and main's read-back runs), the caret at the same spot in both.
 export const DIVS_LIST_HTML = '<div>Top line</div><ul><li>point one</li></ul><div>alpha words</div><div>last line</div>';
 export const DIVS_PLAIN_HTML = '<div>Top line</div><div>point one</div><div>alpha words</div><div>last line</div>';
-const CONTENTS = {evened: EVENED_HTML, divsList: DIVS_LIST_HTML, divsPlain: DIVS_PLAIN_HTML};
+// #742's own shape, live (../type-rich-hosted.mjs, `divImage*`): the div-line document with its list, an inline image
+// right after "alpha", where the caret goes; the Safari fake's `divs beforeImage` (one break per line, the markers placing
+// the selection, the image right after the caret).
+export const DIVS_IMAGE_HTML = `<div>Top line</div><ul><li>point one</li></ul><div>alpha${LOGO} words</div><div>last line</div>`;
+const CONTENTS = {evened: EVENED_HTML, divsList: DIVS_LIST_HTML, divsPlain: DIVS_PLAIN_HTML, divsImage: DIVS_IMAGE_HTML};
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);

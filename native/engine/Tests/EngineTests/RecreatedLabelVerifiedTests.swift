@@ -145,7 +145,8 @@ private enum Scene: String, CaseIterable {
   /// #305: a deeper group survives over the point (the deepest node), the hit the replacement; the press gate on it.
   case over
   /// The press gate alone: the hit the surviving group itself (kept), the route pressing the replacement. #433's check of
-  /// the control beneath runs too and is main's (#709).
+  /// the control beneath runs too: since #709 its re-created match is vetoed as well, so the verdict refuses before the
+  /// press gate judges anything.
   case press
   /// An AXStaticText in its link, re-created: the value path.
   case text
@@ -519,16 +520,24 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
         XCTAssertEqual(m[1], "K", what)
         if pressChanged { XCTAssertEqual(m[9], "K", "main's press kept: \(what)") }
         XCTAssertTrue(m[2] == "recreated" || m[0] == "recordedHit" || m[8] == "recordedHit", what)
-        // head: refused, main's node, nothing found or pressed in the re-created one's place, #433's beneath main's.
+        // head: refused, main's node, nothing found or pressed in the re-created one's place, #433's beneath main's (#709:
+        // where main kept through a re-created control beneath, that control is refused, nothing named as found for it).
         XCTAssertEqual(h[9], "R", what)
         XCTAssertEqual(h[3], m[3], "the same node: \(what)")
-        XCTAssertEqual(Array(h[6...7]), Array(m[6...7]), "the control beneath is main's: \(what)")
+        XCTAssertEqual(h[6], m[6], "the control beneath is main's: \(what)")
+        let beneath709 = verdictChanged && m[2] != "recreated" && m[7] == "recreated"
+        XCTAssertEqual(h[7], beneath709 ? "-" : m[7], what)
         if !verdictChanged {
           // The verdict is main's: the press gate refused it, or after a wait the gate's label check on main's keep.
           XCTAssertTrue(h[8] == "pressedOther" || (gateScenes.contains(scene) && ["nodeGone", "interactiveHit"].contains(h[8])), what)
         } else if m[2] == "recreated" {
           XCTAssertEqual(Array(h[0...2]), ["nodeGone", "R", "-"], what)
           XCTAssertEqual(h[4], "-", what)
+        } else if beneath709 {
+          // #709: refused for the control beneath, the node and its finding main's; the press gate passes the refusal on.
+          XCTAssertEqual(Array(h[0...1]), ["nodeGone", "R"], what)
+          XCTAssertEqual(Array(h[2...5]), Array(m[2...5]), what)
+          XCTAssertEqual(Array(h[8...10]), ["nodeGone", "R", "-"], what)
         } else {
           XCTAssertEqual(m[0], "recordedHit", what)
           XCTAssertEqual(Array(h[0...2]), ["interactiveHit", "R", m[2]], what)
@@ -602,13 +611,16 @@ final class RecreatedLabelVerifiedTests: XCTestCase {
     XCTAssertEqual(titleReads, 1)
   }
 
-  /// #709 (out of #521's scope): #433's control beneath an inert layer is still matched by main's lenient rule, so a
-  /// re-created control beneath with an unverified label keeps the point as on main.
-  func testTheControlBeneathAnInertLayerIsStillMains() {
+  /// #709 (UnderlyingLabelVerifiedTests): #433's control beneath an inert layer is vetoed as well, its re-created match
+  /// refused where its label never verified it, as #433 refuses a control beneath gone; the press gate passes it on.
+  func testTheControlBeneathAnInertLayerIsVetoedToo() {
     let r = replay(.press, then: [.title: .nonText], now: [:])
-    XCTAssertFalse(r.verdict.refused)
-    XCTAssertEqual(r.verdict.underlyingIdentity, .recreated)
-    XCTAssertEqual(r.press.verdict, .refused, "the press gate on the replacement refuses (#305's branch)")
+    XCTAssertEqual(r.verdict.reason, .nodeGone)
+    XCTAssertTrue(r.verdict.underlyingRefused)
+    XCTAssertNil(r.verdict.underlyingIdentity)
+    XCTAssertEqual(StalePointRecord(r.verdict, ms: 0).wire["labelUnverified"] as? Bool, true)
+    XCTAssertEqual(r.press.verdict, .refused)
+    XCTAssertEqual(r.press.reason, .nodeGone)
   }
 }
 

@@ -696,6 +696,12 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
       let single = unit.presses == 1
       try postKeyUnit(unit.events, before: { position in
         if single || position == 0 { try checkSource(entered, total) }
+        // The source lookup can wait for the main queue, even between flags
+        // and down. Once down commits, never block the rest of this unit.
+        if index == 0, !downPosted, let check = AppRequest.current?.checkWebFocusBeforeFirstKey {
+          try check()
+          try checkIntervention()
+        }
       }, post: { spec in
         guard meta.posting({ post(spec) }) else { return false }
         keyed = true
@@ -746,6 +752,7 @@ func inputSourceChanged(_ count: EnteredCount, total: Int, concealed: Bool) -> E
 /// the keys' effect is unconfirmed.
 func keyPresses(_ presses: [KeyPress], checkIntervention: () throws -> Void, post: (KeyEvent) -> Bool, meta: inout InputMeta) throws {
   defer { if meta.startedAt != nil { meta.keyEffectUnconfirmed = true } }
+  if !presses.isEmpty { try AppRequest.current?.checkWebFocusBeforeFirstKey?() }
   for press in presses {
     try checkIntervention()
     try postKeyUnit(keyPressEvents(press), post: { spec in meta.posting { post(spec) } })

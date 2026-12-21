@@ -16,13 +16,14 @@ final class AdmissionBoundaryTests: XCTestCase {
   private let a = ConnectionState(id: 1, fd: -1)
   private let b = ConnectionState(id: 2, fd: -1)
 
-  private func engine(spi: Bool = true) -> Engine {
+  private func engine(spi: Bool = true, configure: (inout KeyTargetReads) -> Void = { _ in }) -> Engine {
     var reads = KeyTargetReads(focused: { [unowned self] _ in
       if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
       return focused
     }, parent: { _, _ in nil }, publicPid: { _ in 10 }, actualPid: { [unowned self] _ in actual },
        kind: { [unowned self] in $0 == 10 ? .application : kind }, refuseForbidden: { _ in })
     if !spi { reads.actualPid = nil }
+    configure(&reads)
     return Engine(paths: ServerPaths(socket: "/unused", directory: "/unused", lock: "/unused", usage: "/unused"),
                   intervention: InterventionMonitor(listenGranted: { false }), screenLocked: { false },
                   cursorEnabled: false, keyTargetReads: reads,
@@ -33,10 +34,10 @@ final class AdmissionBoundaryTests: XCTestCase {
     AppRequest(engine: engine, connection: who, params: ["method": "press_key"], paired: false)
   }
 
-  private func withApp(_ engine: Engine, _ body: (ExecutionContext) throws -> Void) throws {
+  private func withApp(_ engine: Engine, target: ResolvedApp? = nil, _ body: (ExecutionContext) throws -> Void) throws {
     let active = request(engine, a)
     defer { _ = active.finish() }
-    try active.admit(app)
+    try active.admit(target ?? app)
     try AppRequest.$current.withValue(active) {
       try body(ExecutionContext(connection: a, receivedAt: 1, hidIdleMs: 0, deadline: unixMilliseconds() + 60_000, lineage: nil))
     }
@@ -72,6 +73,30 @@ final class AdmissionBoundaryTests: XCTestCase {
         actual = nil
         refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
       }
+    }
+  }
+
+  // Safari's focused field and web area report Safari publicly but are served by a
+  // WebContent process that NSRunningApplication does not classify. The enclosing
+  // native group is served by Safari itself. The app and renderer must both be held.
+  func testSafariWebContentUsesTheAppWhileReservingBothProcesses() throws {
+    let safari = ResolvedApp(appPath: "/Safari.app", bundleIdentifier: "com.apple.Safari", displayName: "Safari",
+                             running: nil, process: AppProcess(pid: 10, start: 100))
+    let webArea = AXUIElementCreateApplication(70_102)
+    focused = field
+    kind = .unknown
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 }
+      reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : 20 }
+      reads.parent = { [self] item, _ in CFEqual(item, field) ? webArea : application }
+    }
+    try withApp(engine, target: safari) { context in
+      XCTAssertEqual(try engine.earlyKeyTarget(application, pid: 10, app: safari, context: context), 10)
+      let peer = request(engine, b)
+      defer { _ = peer.finish() }
+      refused("inputBusy", try peer.include(10))
+      refused("inputBusy", try peer.include(20))
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 10)
     }
   }
 

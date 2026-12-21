@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import Security
 
 // Where keyboard events go (#582, ruling 1202). A remote-view panel (TextEdit's Open or Save panel, drawn by
 // com.apple.appkit.xpc.openAndSavePanelService) answers the app's pid to the public AXUIElementGetPid at every element,
@@ -51,6 +52,18 @@ enum OwningProcessKind: Equatable {
 func owningProcessKind(_ pid: pid_t) -> OwningProcessKind {
   guard pid > 0, let running = NSRunningApplication(processIdentifier: pid), running.isFinishedLaunching else { return .unknown }
   return running.activationPolicy == .prohibited ? .prohibited : .application
+}
+
+/// A WebContent process can serve Safari's focused field without registering as a
+/// running application. Verify the actual process, not a name supplied by the app.
+private func appleWebContent(_ pid: pid_t) -> Bool {
+  let attributes = [kSecGuestAttributePid as String: pid] as CFDictionary
+  var guest: SecCode?
+  var requirement: SecRequirement?
+  guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &guest) == errSecSuccess, let guest,
+        SecRequirementCreateWithString(#"anchor apple and identifier "com.apple.WebKit.WebContent""# as CFString,
+                                       [], &requirement) == errSecSuccess, let requirement else { return false }
+  return SecCodeCheckValidity(guest, [], requirement) == errSecSuccess
 }
 
 /// How long the walk may spend reading parents (ruling 1206): past it no further parent is read and the keys stay where
@@ -121,6 +134,7 @@ struct KeyTargetReads {
   /// `_AXUIElementGetActualPid`, nil when it did not resolve.
   var actualPid: ((AXUIElement) -> pid_t?)?
   var kind: (pid_t) -> OwningProcessKind
+  var isWebContent: (pid_t) -> Bool = appleWebContent
   /// The walk's clock (ms).
   var now: () -> Double = monotonicMilliseconds
   /// The forbidden list on the keys' process (OwnerPolicy.swift): throws Policy's refusal.
@@ -142,6 +156,30 @@ struct KeyTargetReads {
       defer { AXUIElementSetMessagingTimeout(element, elementMessagingTimeout) }
       return elementAttribute(element, kAXParentAttribute)
     }, publicPid: pid(of:), actualPid: function.map(ActualPid.read), kind: owningProcessKind)
+  }
+
+  /// The focused subtree must cross directly from the reserved renderer into
+  /// the reserved app. A sheet's own service between them is not an app route.
+  func webContentBelongsToApp(_ field: AXUIElement, application: AXUIElement, renderer: pid_t,
+                              app: pid_t, deadline: Int64) throws -> Bool {
+    let cutoff = now() + min(keyTargetWalkBudgetMs, Double(deadline - unixMilliseconds()))
+    guard let actualPid, isWebContent(renderer) else { return false }
+    var current = field
+    for _ in 0..<300 {
+      try NativeStop.check()
+      let left = cutoff - now()
+      guard left > 0, let next = parent(current, left), publicPid(next) == app,
+            let serving = actualPid(next) else { return false }
+      if serving == app {
+        // Admission and these reads may have blocked while focus changed.
+        guard now() < cutoff, let again = try focused(application), CFEqual(again, field),
+              publicPid(again) == app, actualPid(again) == renderer else { return false }
+        return now() < cutoff
+      }
+      guard serving == renderer else { return false }
+      current = next
+    }
+    return false
   }
 
   /// The process keyboard events for `application` (the app `appPid`'s application element) go to, the walk given
@@ -274,7 +312,13 @@ extension Engine {
     switch keyTargetReads.kind(actual) {
     case .prohibited: return KeyTarget(pid: actual == pid ? owner : actual)
     case .application: return KeyTarget(pid: owner)
-    case .unknown: throw unknownKeyTarget
+    case .unknown:
+      guard owner == pid, request.target?.pid == pid, request.target?.bundleIdentifier == "com.apple.Safari",
+            try keyTargetReads.webContentBelongsToApp(focused, application: application, renderer: actual,
+                                                      app: pid, deadline: context.deadline) else { throw unknownKeyTarget }
+      try request.validate()
+      try NativeStop.check()
+      return KeyTarget(pid: pid)
     }
   }
 

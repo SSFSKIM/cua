@@ -425,19 +425,23 @@ func readbackMarkerBoundary(marker: [UInt16], start: Int, end: Int) -> ReadbackM
 
 /// #719: whether text typed over a marked placement can read as the right result while it went in wrong, so that no read
 /// may confirm it: an image at the selection's edge (`imageAtEdit`); a Return where a new paragraph shows one break,
-/// as a hard break does; a Return typed last before a break or the field's end, which a hard break and its placeholder
-/// `<br>` read as. `returns`: whether the text holds a Return; `endsInReturn`: whether its last key is one.
+/// as a hard break does;
+/// a Return typed last before a break or the field's end, which a hard break and its placeholder `<br>` read as.
+/// `returns`: whether the text holds a Return; `endsInReturn`: whether its last key is one.
 func readbackMarkerUnobservable(_ boundary: ReadbackMarkerBoundary, returnWidth: Int, returns: Bool, endsInReturn: Bool) -> Bool {
   boundary.imageAtEdit || (returns && returnWidth < 2) || (endsInReturn && boundary.breakAfter)
 }
 
-/// #719: the placement a confirmation of `typed` runs on. A marked one whose expected value is the one main's read-back
-/// expects of the range as read (the text put in at that range, a Return one break) is main's own reading: the
-/// read-back stays main's (`same`), its rules and its answers, whatever lies at the selection's edges, so it confirms
-/// what main confirms there and nothing else, and no keep of main's is lost (#719's high review, item 3, and the
-/// collision search of `TypeReadbackSafariMarkerTests`). Any other placement as it is.
+/// #719: the placement a confirmation of `typed` runs on. A marked one whose right result a wrong one can read as
+/// (`readbackMarkerUnobservable`) stays marked, so that nothing confirms it, main's comparison and its placeholder line
+/// included: no fallback re-confirms an edit the reads cannot tell (the coordinator's ruling on #719's high re-check).
+/// Otherwise one whose expected value is the one main's read-back expects of the range as read (the text put in at that
+/// range, a Return one break), is main's own reading: the read-back stays main's (`same`), its rules and its answers, so
+/// no keep of main's is lost (#719's high review, item 3). Any other placement as it is.
 func readbackMarkedOrMains(_ placement: ReadbackPlacement, before: String, range: NSRange, typed: [TypedUnit]) -> ReadbackPlacement {
-  guard case .marked(let ranges, _, _) = placement, ranges.count == 1,
+  guard case .marked(let ranges, let width, let boundary) = placement, ranges.count == 1,
+        !readbackMarkerUnobservable(boundary, returnWidth: width, returns: typed.contains { $0.text == [0x0D] },
+                                    endsInReturn: typed.last?.text == [0x0D]),
         let ours = readbackExpected(before: before, range: ranges[0], typed: readbackInsertion(typed, returnUnits: placement.returnUnits)),
         let mains = readbackExpected(before: before, range: range, typed: readbackInsertion(typed)),
         ours.utf16.elementsEqual(mains.utf16) else { return placement }

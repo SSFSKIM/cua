@@ -914,7 +914,8 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
       marked = placed
       // A placement that is the range itself with a Return of one break is #716's own reading of it: the read-back stays
       // main's (its placeholder line and caret rules included: the third review of #719, item 2). Any other is marked, and
-      // each confirmation whose expected value is main's own stays main's too (`readbackMarkedOrMains`).
+      // each confirmation whose expected value is main's own, its right result no wrong one reads as, stays main's too
+      // (`readbackMarkedOrMains`).
       if case .placed(let ranges, let width, let boundary) = placed, ranges != [range] || width != 1 {
         placement = .marked(ranges, returnWidth: width, boundary: boundary)
       }

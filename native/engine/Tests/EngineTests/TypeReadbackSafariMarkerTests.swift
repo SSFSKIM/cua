@@ -292,18 +292,49 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     XCTAssertNil(record["placements"], "main's comparison")
   }
 
-  func testATypedReturnOverASelectedBlockBreakAndAnotherEmptyBlockAreTold() {
-    // The first block break selected, a Return typed: the field reads as before, its caret one on, as main confirms.
-    let separator = SafariField(blocks: ["Quarterly plan", "", "We keep it"])
-    let at = separator.place("Quarterly plan", end: true)
-    separator.selection = (at, at + 1)
-    let (error, record) = type("\n", into: separator)
-    XCTAssertNil(error, "\(error?.message ?? "") \(record)")
-    XCTAssertEqual(record["markers"] as? String, "placed")
-    // The same, the page ignoring the Return and leaving the caret where the selection started: the field reads as before
-    // but its caret did not move past a Return, which Safari's range counts as one (the third review of #719, item 3).
-    let ignored = SafariField(blocks: ["Quarterly plan", "", "We keep it"])
-    ignored.selection = (at, at + 1)
+  /// A landing typed over `c`'s selection (`searchField`): the answer, the record, and the field after it.
+  private func landed(_ c: SearchCase, _ landing: Landing, markers: Bool, placeholderShows: Bool) -> (EngineError?, [String: Any], SafariField) {
+    let f = searchField(c, landing: landing, placeholderShows: placeholderShows)
+    f.markersEnabled = markers
+    let (error, record) = type(c.text, into: f)
+    return (error, record, f)
+  }
+
+  /// A right result main confirms that #719 refuses, with its witness: the wrong landing `witness` (from `edits`) reads
+  /// as it does, value and caret alike, under a placeholder `<br>` that shows, and main confirms it too. The answer after
+  /// the keys went in says the text may have gone in and not to type it again.
+  private func assertWitnessedRefusal(_ c: SearchCase, witness witnessName: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    let probe = SafariField(blocks: c.blocks, lists: c.lists)
+    let (right, wrong) = edits(probe.tokens, (c.from(probe), c.to(probe)), c.text)
+    let witness = try XCTUnwrap(wrong.first { $0.0 == witnessName }?.1, file: file, line: line)
+    let (_, _, seen) = landed(c, witness, markers: false, placeholderShows: true)
+    XCTAssertNil(landed(c, witness, markers: false, placeholderShows: true).0, "main confirms the witness", file: file, line: line)
+    for shows in [true, false] {
+      let (mains, _, read) = landed(c, right, markers: false, placeholderShows: shows)
+      XCTAssertNil(mains, "placeholder \(shows): main confirms the right result", file: file, line: line)
+      let (ours, record, _) = landed(c, right, markers: true, placeholderShows: shows)
+      XCTAssertEqual(ours?.errorName, "typeUnconfirmed", "placeholder \(shows)", file: file, line: line)
+      XCTAssertEqual(record["reason"] as? String, "selectionUnplaced", file: file, line: line)
+      XCTAssertEqual(record["unplaced"] as? String, "ambiguous", file: file, line: line)
+      let message = ours?.message ?? ""
+      XCTAssertTrue(message.hasPrefix("The text was typed, but ") && message.contains("some or all of it may have gone in")
+                    && message.contains("do not type the text again"), message, file: file, line: line)
+      XCTAssertEqual(read.value, seen.value, "the witness reads as the right result", file: file, line: line)
+      XCTAssertEqual(read.reportedRange, seen.reportedRange, "its caret as well", file: file, line: line)
+    }
+  }
+
+  func testAReturnOverASelectedBreakBeforeAnEmptyBlockConfirmsNothing() throws {
+    // The first block break selected, a Return typed: the field reads as before, its caret one on, as main confirms; a
+    // hard break with the placeholder `<br>` a browser pads it with reads the same and main confirms it as well, so no
+    // read tells them apart and nothing confirms (the ruling on #719's high re-check: no fallback re-confirms it).
+    let separated = ["Quarterly plan", "", "We keep it"]
+    let at = { (f: SafariField) in f.place("Quarterly plan", end: true) }
+    try assertWitnessedRefusal(SearchCase(name: "separated", blocks: separated, from: at, to: { at($0) + 1 }, text: "\n"),
+                               witness: "Returns as hard breaks, padded")
+    // The page ignoring the Return and leaving the caret where the selection started: unconfirmed as well.
+    let ignored = SafariField(blocks: separated)
+    ignored.selection = (at(ignored), at(ignored) + 1)
     ignored.mangle = { _, at in ([.block], at) }
     ignored.caretShift = -1
     let (ignoredError, ignoredRecord) = type("\n", into: ignored)
@@ -318,6 +349,18 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       XCTAssertEqual(error == nil, shift == 0, "\(name): \(error?.message ?? "") \(record)")
       XCTAssertEqual(record["markers"] as? String, "placed", name)
     }
+  }
+
+  func testAReturnAtTheFieldsEndPastAnImageThatEvensOutABreakConfirmsNothing() throws {
+    // The re-check of #719's high review: an image evens out the doubled break before it, so the range is the value's
+    // place, and a Return typed at the field's end reads as main's expected value with its placeholder line, which main
+    // confirms. A hard break padded with a placeholder `<br>` reads the same, value and caret, and main confirms it too:
+    // nothing confirms, main's placeholder line included.
+    let end = { (f: SafariField) in f.place("cd", end: true) }
+    try assertWitnessedRefusal(SearchCase(name: "evened", blocks: ["a", "b\u{FFFC}cd"], from: end, to: end, text: "\n"),
+                               witness: "Returns as hard breaks, padded")
+    try assertWitnessedRefusal(SearchCase(name: "evened", blocks: ["a", "b\u{FFFC}cd"], from: end, to: end, text: "XQ\n"),
+                               witness: "Returns as hard breaks, padded")
   }
 
   func testAMarkedPlacementConfirmsOnlyWithItsCaretRightAfterTheText() {
@@ -555,32 +598,39 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
 
   // MARK: the collision search (#719's high review: a wrong result that reads as the right one)
 
-  /// One typed text at one place, and every plausible wrong result the page could make there (`edits`), each run through
-  /// the whole read-back twice, with the markers (#719) and without (main's #716). Each run under both readings of a
-  /// placeholder `<br>` (a break in the value, or nothing).
+  // MARK: the collision search (#719's high review and its re-check)
+
+  /// One typed text at one place, run through the whole read-back over every plausible result the page could make there
+  /// (`edits`), with the markers (#719) and without (main's #716), under both readings of a placeholder `<br>` (a break
+  /// in the value, or nothing).
   private struct SearchCase { var name: String; var blocks: [String]; var lists: [Int: String] = [:]; var blockBreaks = 2
     var from: (SafariField) -> Int; var to: (SafariField) -> Int; var text: String }
+  /// What the page holds once the last key has gone in, and its caret.
+  private struct Landing: Equatable { var tokens: [SafariField.Token]; var caret: Int }
+  /// Whether a read-back confirmed a landing (`markers` #719's, else main's); whether its markers placed the selection
+  /// (where they place nothing, #719's read-back is main's, unchanged); and whether it compared by the placement
+  /// (`placements` recorded), not by main's comparison.
+  private typealias SearchRun = (_ c: SearchCase, _ landing: Landing, _ markers: Bool, _ placeholderShows: Bool) -> (ok: Bool, placed: Bool, marked: Bool)
 
-  private func searchField(_ c: SearchCase, landing: (tokens: [SafariField.Token], caret: Int), placeholderShows: Bool) -> SafariField {
+  private func searchField(_ c: SearchCase, landing: Landing, placeholderShows: Bool) -> SafariField {
     let f = SafariField(blocks: c.blocks, lists: c.lists)
     f.blockBreaks = c.blockBreaks
     f.placeholderShows = placeholderShows
     f.selection = (c.from(f), c.to(f))
-    f.landing = landing
+    f.landing = (landing.tokens, landing.caret)
     f.deliveries = c.text.utf16.count
     f.timeScale = 25  // the page holds still after the last key: a few reads tell what a hundred would
     return f
   }
-  /// Whether the read-back confirmed the landing, and whether by a marked placement's comparison (`placements` recorded:
-  /// #719's own, not main's).
-  private func run(_ c: SearchCase, landing: (tokens: [SafariField.Token], caret: Int), markers: Bool, placeholderShows: Bool) -> (ok: Bool, marked: Bool) {
+  private func searchRun(_ c: SearchCase, _ landing: Landing, _ markers: Bool, _ placeholderShows: Bool) -> (ok: Bool, placed: Bool, marked: Bool) {
     let f = searchField(c, landing: landing, placeholderShows: placeholderShows)
     f.markersEnabled = markers
     let (error, record) = type(c.text, into: f)
-    return (error == nil, record["placements"] != nil)
+    return (error == nil, record["markers"] as? String == "placed", record["placements"] != nil)
   }
-  /// What a read after the typing can see of a landing: the value and the range.
-  private func observed(_ c: SearchCase, _ landing: (tokens: [SafariField.Token], caret: Int), placeholderShows: Bool) -> String {
+  /// What the read-back can see of a landing once the keys have gone in: the value and the range (its role, subrole and
+  /// focus read alike for every landing).
+  private func observed(_ c: SearchCase, _ landing: Landing, placeholderShows: Bool) -> String {
     let f = searchField(c, landing: landing, placeholderShows: placeholderShows)
     f.tokens = landing.tokens
     f.selection = (landing.caret, landing.caret)
@@ -591,9 +641,9 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   /// the selection kept (before the text or after it), the image or break right before or after it taken, each Return a
   /// hard break (padded with a placeholder `<br>` where the text ends a block, as a browser pads a trailing one), doubled
   /// or dropped, and the text one position early or late (a list item's marker is no position of the page's: text goes
-  /// in on the same side of it either way); with the right text's caret left at its start or one token back.
+  /// in on the same side of it either way). Each with its caret right after the text as the page put it.
   private func edits(_ tokens: [SafariField.Token], _ selection: (Int, Int), _ text: String)
-    -> (right: [SafariField.Token], caret: Int, wrong: [(String, [SafariField.Token], Int)], caretOnly: [(String, Int)]) {
+    -> (right: Landing, wrong: [(String, Landing)]) {
     let typed = text.utf16.map { $0 == 0x0A ? SafariField.Token.block : .char($0) }
     let (s, e) = selection
     let right = Array(tokens[0..<s]) + typed + Array(tokens[e...])
@@ -634,10 +684,83 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
         wrong.append(("a position \(name)", Array(tokens[0..<p]) + typed + Array(tokens[p...]), p + typed.count))
       }
     }
-    return (right, c, wrong.filter { $0.1 != right }, [("caret at the start", s), ("caret a token back", max(0, c - 1))].filter { $0.1 != c })
+    return (Landing(tokens: right, caret: c), wrong.filter { $0.1 != right }.map { ($0.0, Landing(tokens: $0.1, caret: $0.2)) })
   }
 
-  func testTheCollisionSearchFindsNoWrongResultConfirmedBeyondMainsAndNoKeepLost() {
+  /// What a search found. A right landing main confirms and #719 does not is a lost confirmation, explained only by its
+  /// witness: a wrong landing from the same starting state (its caret right after its text, at the text's start, or one
+  /// token back, as a right one's may be) that reads as it does, value and range alike, and that main confirms as well.
+  /// A witness under either reading of a placeholder `<br>` counts, as nothing read before the typing tells which reading
+  /// the browser has. With none, it is a lost keep. A wrong landing #719 confirms by its placement is a wrong ok; one it
+  /// leaves to main's comparison although its markers placed the selection is a delegated one; one where they placed
+  /// nothing is main's read-back, unchanged (`mainsWrongOk`).
+  private struct SearchFindings {
+    var runs = 0, rights = 0, wrongs = 0, rightConfirmed = 0, rightMainOk = 0
+    var wrongOk: [String] = [], delegatedWrongOk: [String] = [], mainsWrongOk: [String] = []
+    var ambiguousKeeps: [(keep: String, witness: String)] = []
+    var lostKeeps: [String] = []
+  }
+
+  private func collisionSearch(_ cases: [SearchCase], run: SearchRun) -> SearchFindings {
+    var found = SearchFindings()
+    for c in cases {
+      let probe = SafariField(blocks: c.blocks, lists: c.lists)
+      let start = c.from(probe)
+      let (right, wrong) = edits(probe.tokens, (start, c.to(probe)), c.text)
+      // The caret right after the text, at the text's start, or one token back: the right text's, and a witness's alike.
+      func moved(_ l: Landing) -> [(String, Landing)] {
+        [("right", l.caret), ("caret at the start", start), ("caret a token back", max(0, l.caret - 1))]
+          .map { ($0.0, Landing(tokens: l.tokens, caret: $0.1)) }
+      }
+      let variants = moved(right).enumerated().filter { i, v in i == 0 || v.1.caret != right.caret }.map(\.element)
+      var mains: [String: Bool] = [:]
+      func mainConfirms(_ l: Landing, _ shows: Bool) -> Bool {
+        let key = "\(l.tokens) \(l.caret) \(shows)"
+        if let known = mains[key] { return known }
+        found.runs += 1
+        let ok = run(c, l, false, shows).ok
+        mains[key] = ok
+        return ok
+      }
+      for shows in [true, false] {
+        for (name, landing) in variants {
+          found.runs += 1
+          let ours = run(c, landing, true, shows).ok
+          let main = mainConfirms(landing, shows)
+          if name == "right" { found.rights += 1; if ours { found.rightConfirmed += 1 }; if main { found.rightMainOk += 1 } }
+          guard main, !ours else { continue }
+          let label = "\(c.name) \(name) placeholder \(shows)"
+          let seen = observed(c, landing, placeholderShows: shows)
+          var witness: String?
+          search: for (wrongName, w) in wrong {
+            for (caretName, candidate) in moved(w) {
+              for wShows in [true, false] where observed(c, candidate, placeholderShows: wShows) == seen && mainConfirms(candidate, wShows) {
+                witness = "\(wrongName), \(caretName == "right" ? "its caret right after it" : caretName), placeholder \(wShows)"
+                break search
+              }
+            }
+          }
+          if let witness { found.ambiguousKeeps.append((label, witness)) } else { found.lostKeeps.append(label) }
+        }
+        for (name, landing) in wrong {
+          found.runs += 1
+          found.wrongs += 1
+          let ours = run(c, landing, true, shows)
+          guard ours.ok else { continue }
+          let label = "\(c.name) \(name) placeholder \(shows)"
+          if !ours.placed { found.mainsWrongOk.append(label) }
+          else if !ours.marked { found.delegatedWrongOk.append(label) }
+          else { found.wrongOk.append(label) }
+        }
+      }
+    }
+    return found
+  }
+
+  /// Every place of the search, in #214's document, at its edges (empty blocks, images and hard breaks), at an image that
+  /// evens out a doubled break before the field's end, and at a selected break before an empty block; each in WebKit's
+  /// paragraphs and in a field whose blocks show one break each, with "XQ", "X\nQ", "XQ\n" and "\n".
+  private func searchCases() -> [SearchCase] {
     let places: [(String, (SafariField) -> Int, (SafariField) -> Int)] = [
       ("laterMid", { $0.place("no new", end: true) }, { $0.place("no new", end: true) }),
       ("blockEnd", { $0.place("flat.", end: true) }, { $0.place("flat.", end: true) }),
@@ -680,48 +803,68 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
         cases.append(SearchCase(name: "divs \(name) \(text.debugDescription)", blocks: blocks, lists: lists, blockBreaks: 1, from: from, to: to, text: text))
       }
     }
-    // Asserted: #719's own comparison (a marked placement's) confirms no wrong result; every wrong result #719 confirms is
-    // one main confirms as well, on main's comparison; and every right result main confirms #719 confirms. Reported: the
-    // wrong results main confirms that #719 leaves to main, each either read as a right result main keeps (value and range
-    // alike, so no read could refuse it and keep that one) or main's own (main reads no caret where the value changed).
-    var runs = 0, wrongs = 0, rights = 0, rightConfirmed = 0, rightMainOk = 0
-    var markedWrongOk: [String] = [], newWrongOk: [String] = [], forcedWrongOk: [String] = [], mainsWrongOk: [String] = []
-    var lostKeeps: [String] = []
-    for c in cases {
-      let probe = SafariField(blocks: c.blocks, lists: c.lists)
-      let selection = (c.from(probe), c.to(probe))
-      let (right, caret, wrong, caretOnly) = edits(probe.tokens, selection, c.text)
-      for shows in [true, false] {
-        // The right text, its caret right after it or elsewhere: kept wherever main keeps it.
-        var keptReads: Set<String> = []
-        for (name, at) in [("right", caret)] + caretOnly {
-          runs += 2
-          let ours = run(c, landing: (right, at), markers: true, placeholderShows: shows).ok
-          let mains = run(c, landing: (right, at), markers: false, placeholderShows: shows).ok
-          if name == "right" { rights += 1; if ours { rightConfirmed += 1 }; if mains { rightMainOk += 1 } }
-          if mains { keptReads.insert(observed(c, (right, at), placeholderShows: shows)) }
-          if mains && !ours { lostKeeps.append("\(c.name) \(name) placeholder \(shows)") }
-        }
-        for (name, tokens, at) in wrong {
-          runs += 2
-          wrongs += 1
-          let ours = run(c, landing: (tokens, at), markers: true, placeholderShows: shows)
-          guard ours.ok else { continue }
-          let label = "\(c.name) \(name) placeholder \(shows)"
-          if ours.marked { markedWrongOk.append(label) }
-          if !run(c, landing: (tokens, at), markers: false, placeholderShows: shows).ok { newWrongOk.append(label) }
-          else if keptReads.contains(observed(c, (tokens, at), placeholderShows: shows)) { forcedWrongOk.append(label) }
-          else { mainsWrongOk.append(label) }
+    // An image that evens out a doubled break, so the range is the value's place (the re-check of #719's high review), and
+    // a selected break with an empty block after it.
+    let evened = ["a", "b\u{FFFC}cd"], separated = ["Quarterly plan", "", "We keep it"]
+    let small: [(String, [String], (SafariField) -> Int, (SafariField) -> Int)] = [
+      ("evened docEnd", evened, { $0.place("cd", end: true) }, { $0.place("cd", end: true) }),
+      ("evened beforeImage", evened, { $0.place("b", end: true) }, { $0.place("b", end: true) }),
+      ("evened afterImage", evened, { $0.place("cd") }, { $0.place("cd") }),
+      ("evened mid", evened, { $0.place("c", end: true) }, { $0.place("c", end: true) }),
+      ("evened selEnd", evened, { $0.place("cd") }, { $0.place("cd", end: true) }),
+      ("evened aBreak", evened, { $0.place("a", end: true) }, { $0.place("a", end: true) + 1 }),
+      ("separated aBreak", separated, { $0.place("Quarterly plan", end: true) }, { $0.place("Quarterly plan", end: true) + 1 }),
+      ("separated empty", separated, { $0.place("Quarterly plan", end: true) + 1 }, { $0.place("Quarterly plan", end: true) + 1 }),
+    ]
+    for breaks in [2, 1] {
+      for (name, doc, from, to) in small {
+        for text in ["XQ", "X\nQ", "XQ\n", "\n"] {
+          cases.append(SearchCase(name: "\(breaks == 1 ? "divs " : "")\(name) \(text.debugDescription)", blocks: doc, blockBreaks: breaks,
+                                  from: from, to: to, text: text))
         }
       }
     }
-    XCTAssertEqual(markedWrongOk, [], "a wrong result #719's own comparison confirms")
-    XCTAssertEqual(newWrongOk, [], "a wrong result #719 confirms and main does not")
-    XCTAssertEqual(lostKeeps, [], "a result main confirms and #719 does not")
-    XCTAssertGreaterThan(rightConfirmed, rightMainOk, "#719 confirms right results main could not")
-    print("collision search: \(cases.count) cases, \(runs) read-backs, \(wrongs) wrong results; #719 confirms \(rightConfirmed) of \(rights) "
-          + "right results (main \(rightMainOk)) and \(forcedWrongOk.count + mainsWrongOk.count) wrong ones, all on main's comparison and "
-          + "all main's: \(forcedWrongOk.count) reading as a right result main keeps \(forcedWrongOk), \(mainsWrongOk.count) main's own \(mainsWrongOk)")
+    return cases
+  }
+
+  func testTheCollisionSearchFindsNoWrongResultConfirmedAndNoUnwitnessedKeepLost() {
+    let found = collisionSearch(searchCases(), run: searchRun)
+    XCTAssertEqual(found.wrongOk, [], "a wrong result #719 confirms")
+    XCTAssertEqual(found.lostKeeps, [], "a result main confirms that #719 refuses with no witness")
+    XCTAssertGreaterThan(found.rightConfirmed, found.rightMainOk, "#719 confirms right results main could not")
+    // The witnessed lost confirmations by their witness's kind, with how many have the caret right after the text (the
+    // rest the page left elsewhere) and the cells (a place and a text) they lie in.
+    var kinds: [String: (count: Int, caretRight: Int, cells: Set<String>)] = [:]
+    for (keep, witness) in found.ambiguousKeeps {
+      let kind = witness.contains("padded") ? "placeholder" : witness.contains("image") ? "image" : witness.contains("hard breaks") ? "hard break" : witness
+      let cell = keep.components(separatedBy: " right placeholder").first!.components(separatedBy: " caret ").first!
+      kinds[kind, default: (0, 0, [])].count += 1
+      if keep.contains(" right placeholder") { kinds[kind]!.caretRight += 1 }
+      kinds[kind]!.cells.insert(cell)
+    }
+    print("collision search: \(searchCases().count) cases, \(found.runs) read-backs, \(found.wrongs) wrong results; none confirmed where the "
+          + "markers placed the selection; main's read-back, where they placed nothing, confirms \(found.mainsWrongOk.count) \(found.mainsWrongOk); "
+          + "\(found.rightConfirmed) of \(found.rights) right results confirmed (main \(found.rightMainOk)); "
+          + "\(found.ambiguousKeeps.count) witnessed lost confirmations")
+    for (kind, value) in kinds.sorted(by: { $0.key < $1.key }) {
+      print("  \(kind): \(value.count), \(value.caretRight) with the caret right after the text, in \(value.cells.count) cells \(value.cells.sorted())")
+    }
+  }
+
+  func testALostConfirmationWithNoWitnessFailsTheSearch() {
+    // A read-back that confirms nothing, against a main that confirms everything: every right landing is a lost
+    // confirmation. Text typed mid-line has no wrong result that reads as it does, so each is a lost keep; text typed
+    // right before an image reads as the image taken, which main confirms too, so each is witnessed.
+    let refuses: SearchRun = { _, _, markers, _ in (!markers, true, true) }
+    let mid = SearchCase(name: "laterMid", blocks: blocks, lists: lists, from: { $0.place("no new", end: true) }, to: { $0.place("no new", end: true) }, text: "XQ")
+    let lost = collisionSearch([mid], run: refuses)
+    XCTAssertEqual(lost.lostKeeps.count, 6, "\(lost.lostKeeps)")
+    XCTAssertTrue(lost.ambiguousKeeps.isEmpty, "\(lost.ambiguousKeeps)")
+    let image = SearchCase(name: "beforeImage", blocks: blocks, lists: lists, from: { $0.place("Logo ", end: true) }, to: { $0.place("Logo ", end: true) }, text: "XQ")
+    let witnessed = collisionSearch([image], run: refuses)
+    XCTAssertEqual(witnessed.lostKeeps, [])
+    XCTAssertEqual(witnessed.ambiguousKeeps.count, 6)
+    XCTAssertTrue(witnessed.ambiguousKeeps.allSatisfy { $0.witness.hasPrefix("image after taken,") }, "\(witnessed.ambiguousKeeps)")
   }
 
   // MARK: the production bridge (#719's high review, item 4)

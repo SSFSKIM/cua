@@ -104,10 +104,32 @@ export const CELLS = Object.freeze([
   // (`mainConfirms`, `cellsVerdict`); the branch answers typeUnconfirmed on both. Chromium reports one offset either
   // side of an image, so its late rows are reported only, as `otherSide`'s are.
   {id: 'evenedImage', from: end('mid'), doc: 'evened', targets: ['ce'], unobservable: true, mainConfirms: true},
-  {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, mainConfirms: true},
+  {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, unobservable: true, mainConfirms: true},
+  // #719's div-line check (the search's one-break fields, measured live): Safari only, the plain editor holding one
+  // `<div>` per line (`doc`), with a list before the caret and without one, the caret after "alpha" in both: the same
+  // Return (`divReturn*`), plain text there (`divText*`, the control), and a Return the page makes a `<br>`
+  // (`divBr*`, wrong by the page's own reading). Judged apart (`divLineVerdict`): what Safari answers and reads is
+  // reported against the fake's prediction (`DIV_LINE_PREDICTED`), and only an unread row, a wrong one #719 confirms by
+  // its markers, or plain text #719 refuses where main confirms it fails the gate.
+  ...['List', 'Plain'].flatMap(kind => [
+    {id: `divReturn${kind}`, from: end('alpha'), doc: `divs${kind}`, text: 'X\nQ'},
+    {id: `divText${kind}`, from: end('alpha'), doc: `divs${kind}`},
+    {id: `divBr${kind}`, from: end('alpha'), doc: `divs${kind}`, text: 'X\nQ', wrong: 'hardBreak'},
+  ].map(cell => ({...cell, targets: ['ce'], lanes: ['safari'], divLine: true}))),
 ]);
-// The rich editors a cell runs in: both, unless it names its own.
+// What the Safari fake predicts of each div-line row (`TypeReadbackSafariMarkerTests`: a line one break, a `<br>` read as
+// the new line, value and caret): the page's truth, and main's and #719's answers.
+export const DIV_LINE_PREDICTED = Object.freeze({
+  divReturnList: {truth: 'right', main: 'ok', branch: 'typeUnconfirmed/selectionUnplaced'},
+  divReturnPlain: {truth: 'right', main: 'ok', branch: 'ok'},
+  divTextList: {truth: 'right', main: 'ok', branch: 'ok'},
+  divTextPlain: {truth: 'right', main: 'ok', branch: 'ok'},
+  divBrList: {truth: 'wrong', main: 'ok', branch: 'typeUnconfirmed/selectionUnplaced'},
+  divBrPlain: {truth: 'wrong', main: 'ok', branch: 'ok'},
+});
+// The rich editors a cell runs in: both, unless it names its own; the lanes likewise.
 export const cellTargets = cell => cell.targets ?? RICH_TARGETS;
+export const cellRuns = (cell, target, lane) => cellTargets(cell).includes(target) && (!cell.lanes || cell.lanes.includes(lane));
 // The plain controls, whose range space is their value: no change.
 export const CONTROLS = Object.freeze([
   {id: 'inputMid', target: 'input', from: end('alpha beta')},
@@ -123,6 +145,23 @@ export const pastFirstBlock = row => RICH_TARGETS.includes(row.target) && !FIRST
 // A row the gate reports only: Chromium reports one offset either side of a break, so text put on its other side reads
 // right there (#716's stated limit); Safari's markers tell the sides apart, so its rows are judged.
 export const residualIn = (cell, lane) => cell.residual === true && lane !== 'safari';
+
+// Whether the page put a row's text right past the image after its caret, and nothing else (#742's late landing), by its
+// own DOM: the serial before and after the typing.
+export function landedLate(row) {
+  const s = row.rest?.serial, typed = row.typed?.serial?.text, text = row.text;
+  if (!s?.inside || !Number.isInteger(s.start) || s.start !== s.end || typeof typed !== 'string' || typeof text !== 'string') return false;
+  return s.text[s.start] === '\ufffc' && typed === s.text.slice(0, s.start + 1) + text.replace(/\n/g, '\u2029') + s.text.slice(s.start + 1);
+}
+// Where a div-line row's text landed, by the page's own DOM: right, a `<br>` for each Return and nothing else (`br`),
+// anything else (`other`), or null where the page did not read it.
+export function divLanding(row) {
+  if (!row.truth) return null;
+  if (row.truth === 'right') return 'right';
+  const s = row.rest?.serial, typed = row.typed?.serial?.text, text = row.text;
+  const br = s && typeof typed === 'string' && typeof text === 'string' && text.includes('\n') && typed === s.text.slice(0, s.start) + text + s.text.slice(s.end);
+  return br ? 'br' : 'other';
+}
 
 // A row's truth, by the page's own reading alone: 'right' when the field's text after the typing is its text before it
 // with the DOM selection replaced by the typed text (a Return a new block: the serial's U+2029), else 'wrong'; null when
@@ -152,7 +191,7 @@ export function cellTruth(row) {
 // pinned). A concealed row past Safari's first block keeps main's concealed mismatch; elsewhere it is judged against
 // main's answer alone (`cellsVerdict`). Null for a residual row and that concealed row, reported only.
 export function branchWants(row) {
-  if (row.residual) return null;
+  if (row.residual || row.divLine) return null;
   if (row.truth === 'wrong') return {ok: false, errorName: 'typeUnconfirmed'};
   if (row.concealed) return row.lane === 'safari' && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'concealedMismatch'} : null;
   if (row.lane === 'safari') return row.unobservable && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'} : {ok: true};
@@ -184,18 +223,23 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   if ((branch.reps ?? 0) < minReps) failures.push(`branch: ${branch.reps ?? 0} reps, ${minReps} required`);
   for (const r of main.rows ?? []) {
     if (r.truth !== 'right' || r.residual || r.concealed) continue;
-    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && !r.mainConfirms && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
+    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && !r.mainConfirms && !r.divLine && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
     if (!pastFirstBlock(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
   }
-  // #742's control: main confirms the text Safari's page put past the image (`evenedLate`), wherever it typed it.
+  // #742, counted only where the page's DOM shows the text landed late (`landedLate`): main, the control, confirms every
+  // such repetition, and the branch answers typeUnconfirmed on each (`branchWants`); each Safari placement holds at least
+  // one on both engines. A repetition that landed right is judged as the right row it is (`unobservable`), and one the
+  // page did not read is no proof (above).
   for (const r of main.rows ?? []) {
-    if (r.lane === 'safari' && r.cell === 'evenedLate' && r.truth === 'wrong' && !confirmedOk(r.type)) {
+    if (r.lane === 'safari' && r.cell === 'evenedLate' && landedLate(r) && !confirmedOk(r.type)) {
       failures.push(`main ${key(r)} rep ${r.rep}: ${answerName(r.type)}, so the control does not show #742's fault`);
     }
   }
-  for (const [lane, placement] of PLACEMENTS.filter(([l]) => l === 'safari')) {
-    if (!(main.rows ?? []).some(r => r.lane === lane && r.placement === placement && r.cell === 'evenedLate' && r.truth === 'wrong')) {
-      failures.push(`main ${lane} ${placement}: no evenedLate row the page typed late, so #742's fault is not shown`);
+  for (const [name, report] of [['main', main], ['branch', branch]]) {
+    for (const [lane, placement] of PLACEMENTS.filter(([l]) => l === 'safari')) {
+      if (!(report.rows ?? []).some(r => r.lane === lane && r.placement === placement && r.cell === 'evenedLate' && landedLate(r))) {
+        failures.push(`${name} ${lane} ${placement}: no evenedLate repetition the page typed late, so #742 is not shown`);
+      }
     }
   }
   const mainAnswer = new Map((main.rows ?? []).filter(r => r.truth).map(r => [key(r), r.type]));
@@ -224,7 +268,90 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
       }
     }
   }
+  failures.push(...divLineVerdict({main, branch}).failures);
   return {pass: failures.length === 0, failures};
+}
+
+// #719's div-line check: each row's landing by the page's own DOM (`divLanding`) and each engine's answer, recorded
+// apart; a row counts as the case its landing makes it (`divCase`: a Return the page split its line for, plain text, or a
+// Return it made a `<br>`), whatever the row asked for. Failures: a row either engine left unread (no truth, no answer, or
+// an ok that confirmed nothing), a Safari placement without every case read on both engines, a wrong landing #719
+// confirmed by its markers (or where main refused that case), and plain text #719 refused where main confirmed it.
+// Findings, reported and not failed: a landing the case does not explain (`other`), every answer the fake did not
+// predict (`DIV_LINE_PREDICTED`), the breaks Safari's value shows between lines, and a `<br>` that read unlike the new line.
+export const divCase = row => {
+  const landing = divLanding(row), kind = row.cell.endsWith('List') ? 'List' : 'Plain';
+  if (landing === 'br') return `divBr${kind}`;
+  if (landing !== 'right') return null;
+  return `${String(row.text).includes('\n') ? 'divReturn' : 'divText'}${kind}`;
+};
+export function divLineVerdict({main, branch}) {
+  const failures = [], findings = [], table = [];
+  const rows = report => (report?.rows ?? []).filter(r => r.divLine);
+  const safari = PLACEMENTS.filter(([l]) => l === 'safari');
+  for (const [name, report] of [['main', main], ['branch', branch]]) {
+    for (const r of rows(report)) {
+      if (!r.truth) failures.push(`${name} ${key(r)} rep ${r.rep}: div-line row unread (no truth: ${r.problem ?? 'no selection shown'})`);
+      else if (!r.type || (r.type.ok && !confirmedOk(r.type))) failures.push(`${name} ${key(r)} rep ${r.rep}: div-line row with no answer read back`);
+      else if (divLanding(r) === 'other') findings.push(`${name} ${key(r)} rep ${r.rep}: landed neither right nor as a <br> (${q(r.typed)}), so it proves nothing`);
+    }
+    for (const [lane, placement] of safari) {
+      for (const id of Object.keys(DIV_LINE_PREDICTED)) {
+        if (!rows(report).some(r => r.placement === placement && divCase(r) === id && r.type)) failures.push(`${name} ${lane} ${placement}: no ${id} landing read, so no proof of it`);
+      }
+    }
+  }
+  const of = (report, placement, id) => rows(report).filter(r => r.placement === placement && divCase(r) === id);
+  for (const [, placement] of safari) {
+    for (const id of Object.keys(DIV_LINE_PREDICTED)) {
+      const mains = of(main, placement, id);
+      for (const r of of(branch, placement, id)) {
+        if (!r.type) continue;
+        const placed = r.type.meta?.typeReadback?.markers === 'placed';
+        if (r.truth === 'wrong' && confirmedOk(r.type) && (placed || !mains.every(m => confirmedOk(m.type)))) {
+          failures.push(`branch ${key(r)} rep ${r.rep}: wrong by the page, confirmed${placed ? ' by the markers' : ' where main refused'}`);
+        }
+        if (id.startsWith('divText') && !confirmedOk(r.type) && mains.some(m => confirmedOk(m.type))) {
+          failures.push(`branch ${key(r)} rep ${r.rep}: plain text ${answerName(r.type)} where main confirmed it`);
+        }
+      }
+    }
+  }
+  const tally = list => Object.entries(list.reduce((o, x) => ({...o, [x]: (o[x] ?? 0) + 1}), {})).map(([k, n]) => `${k} ×${n}`).join(', ') || '-';
+  for (const [, placement] of safari) {
+    for (const [id, want] of Object.entries(DIV_LINE_PREDICTED)) {
+      table.push({placement, row: id, rows: {main: of(main, placement, id).map(r => `${r.cell}#${r.rep}`).join(' '), branch: of(branch, placement, id).map(r => `${r.cell}#${r.rep}`).join(' ')},
+        main: tally(of(main, placement, id).map(r => answerName(r.type))), branch: tally(of(branch, placement, id).map(r => answerName(r.type))),
+        markers: tally(of(branch, placement, id).map(r => r.type?.meta?.typeReadback?.markers ?? '-')), predicted: want});
+      for (const [who, report] of [['main', main], ['branch', branch]]) {
+        for (const r of of(report, placement, id)) {
+          if (r.cell !== id) findings.push(`${who} ${placement} ${r.cell} rep ${r.rep}: landed as ${id} (${q(r.typed)})`);
+          const got = answerName(r.type);
+          if (got !== want[who]) findings.push(`${who} ${placement} ${id} (${r.cell} rep ${r.rep}): answered ${got}, the fake predicts ${want[who]} (read: ${q(r.ax?.after)})`);
+        }
+      }
+    }
+  }
+  // The breaks between lines, and a <br> against the new line, by Safari's own reading.
+  for (const r of rows(branch).filter(x => x.cell.startsWith('divText') && x.rep === 0)) {
+    const value = r.ax?.before?.value;
+    const widths = typeof value === 'string' ? (value.match(/\n+/g) ?? []).map(run => run.length) : null;
+    const line = `${r.placement} ${r.cell}: Safari's value ${q(value)}, breaks between lines ${q(widths)}`;
+    if (!widths || widths.some(w => w !== 1)) findings.push(`${line}; the fake predicts one each`);
+    table.push({placement: r.placement, row: r.cell, reading: line});
+  }
+  const read = r => q({value: r.ax?.after?.value ?? null, selectedRange: r.ax?.after?.selectedRange ?? null});
+  for (const report of [main, branch]) {
+    for (const [, placement] of safari) {
+      for (const kind of ['List', 'Plain']) {
+        const lines = new Set(of(report, placement, `divReturn${kind}`).map(read)), brs = new Set(of(report, placement, `divBr${kind}`).map(read));
+        if (lines.size && brs.size && [...brs].some(b => !lines.has(b))) {
+          findings.push(`${report.label ?? '?'} ${placement} ${kind}: a <br> reads unlike the new line: ${[...brs].join(' ')} against ${[...lines].join(' ')}`);
+        }
+      }
+    }
+  }
+  return {failures, findings, table};
 }
 
 // The tally of a report's rows: per engine, the right and wrong rows and how each was answered.
@@ -326,10 +453,18 @@ async function cellRow(s, lane, person, row) {
     await sleep(200);
     const rest = await control('state');
     row.rest = rest?.serial ? {serial: rest.serial} : {value: rest?.value, start: rest?.start, end: rest?.end, inside: rest?.inside};
+    // A div-line row's own reading of the field, before and after the typing (`divLineVerdict`), reads only.
+    const axRead = () => {
+      const r = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
+      return r ? {value: r.value ?? null, selectedRange: r.selectedRange ?? null, numberOfCharacters: r.numberOfCharacters ?? null,
+        valueError: r.valueError ?? null, selectedRangeError: r.selectedRangeError ?? null} : null;
+    };
+    if (row.divLine) row.ax = {before: axRead()};
     const t0 = Date.now();
     row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.text, ...(row.concealed ? {concealed: true} : {})}));
     row.wallMs = Date.now() - t0;
     await sleep(300);
+    if (row.divLine) row.ax.after = axRead();
     const typed = await control('state');
     row.typed = typed?.serial ? {serial: {text: typed.serial.text}} : {value: typed?.value};
   } catch (error) {
@@ -357,12 +492,13 @@ async function cells(s, scratch, person, report, reps) {
       Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
       for (let rep = 0; rep < reps; rep++) {
         for (const [, placement] of PLACEMENTS.filter(([l]) => l === label)) {
-          const rows = [...RICH_TARGETS.flatMap(target => CELLS.filter(cell => cellTargets(cell).includes(target)).map(cell => ({target, cell}))),
+          const rows = [...RICH_TARGETS.flatMap(target => CELLS.filter(cell => cellRuns(cell, target, label)).map(cell => ({target, cell}))),
             ...CONTROLS.map(cell => ({target: cell.target, cell}))];
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
               wrong: cell.wrong, doc: cell.doc ?? null, residual: residualIn(cell, label), unsure: cell.unsure === true,
-              unobservable: cell.unobservable === true, mainConfirms: cell.mainConfirms === true, concealed: cell.concealed === true});
+              unobservable: cell.unobservable === true, mainConfirms: cell.mainConfirms === true, divLine: cell.divLine === true,
+              concealed: cell.concealed === true});
             report.rows.push(row);
             logCell(row);
           }
@@ -409,6 +545,7 @@ function judge(out) {
   const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
   const main = read('cells-main'), branch = read('cells-branch');
   const judged = cellsVerdict({main, branch});
+  const divLine = divLineVerdict({main, branch});
   // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times; Safari's
   // rich rows past the first block apart (#719's marker reads).
   const control = r => r.truth === 'right' && !pastFirstBlock(r) && !r.concealed, rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari' && !r.concealed;
@@ -419,7 +556,7 @@ function judge(out) {
     cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)},
       safari: {main: cellsCost(main, safari), branch: cellsCost(branch, safari)}},
     residual: (branch?.rows ?? []).filter(r => r.residual).map(r => ({key: key(r), rep: r.rep, truth: r.truth, answer: brief(r.type)})),
-    failures: judged.failures};
+    divLine: {table: divLine.table, findings: divLine.findings}, failures: judged.failures};
   report.result = judged.pass ? 'PASS' : 'FAIL';
   fs.mkdirSync(out, {recursive: true});
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -427,7 +564,11 @@ function judge(out) {
     `- main: ${q(report.tally.main)}`, `- branch: ${q(report.tally.branch)}`, `- cost, control rows: ${q(report.cost.control)}`, `- cost, rich rows past the first block (Chromium): ${q(report.cost.rich)}`,
     `- cost, Safari's rich rows past the first block: ${q(report.cost.safari)}`,
     '', `## The residual rows (${report.residual.length})`, ...report.residual.map(r => `- ${r.key} rep ${r.rep}: ${r.truth}, ${r.answer}`),
-    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), ''];
+    '', `## Failures (${judged.failures.length})`, ...judged.failures.slice(0, 120).map(f => `- ${f}`), '',
+    '## The div-line check (#719)', '', '| placement | case, by the page | rows (main / #719) | main | #719 | #719 markers | the fake predicts |', '|---|---|---|---|---|---|---|',
+    ...divLine.table.filter(t => !t.reading).map(t => `| ${t.placement} | ${t.row} | ${t.rows.main || '-'} / ${t.rows.branch || '-'} | ${t.main} | ${t.branch} | ${t.markers} | ${t.predicted.truth}: main ${t.predicted.main}, #719 ${t.predicted.branch} |`),
+    '', ...divLine.table.filter(t => t.reading).map(t => `- ${t.reading}`),
+    '', `### Where Safari differs from the fake (${divLine.findings.length})`, ...divLine.findings.slice(0, 80).map(f => `- ${f}`), ''];
   fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
   process.stdout.write(lines.join('\n'));
   return judged.pass ? 0 : 1;

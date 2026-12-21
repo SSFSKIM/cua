@@ -62,6 +62,12 @@ export const BARE_HTML = '<ul><li>first bare</li><li>bare item end</li></ul><p>a
 // where an image before the caret evens out the paragraph break, so Safari's range at a caret right before the second
 // image is its value's place (one unit each for the break and the image; two breaks in the value, none for the image).
 export const EVENED_HTML = `<p>Top line</p><p>${LOGO}mid${LOGO}tail end</p>`;
+// #719's div-line rows: one `<div>` per line, with a list before the caret (the marker text shows its bullet, so the
+// markers place the selection) and without one (the marker text is the value where each line shows one break, so they
+// place nothing and main's read-back runs), the caret at the same spot in both.
+export const DIVS_LIST_HTML = '<div>Top line</div><ul><li>point one</li></ul><div>alpha words</div><div>last line</div>';
+export const DIVS_PLAIN_HTML = '<div>Top line</div><div>point one</div><div>alpha words</div><div>last line</div>';
+const CONTENTS = {evened: EVENED_HTML, divsList: DIVS_LIST_HTML, divsPlain: DIVS_PLAIN_HTML};
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);
@@ -110,7 +116,7 @@ const TIE_HTML = ${JSON.stringify(TIE_HTML)};
 const BOLD_HTML = ${JSON.stringify(BOLD_HTML)};
 const BOLD_MOVED_HTML = ${JSON.stringify(BOLD_MOVED_HTML)};
 const BARE_HTML = ${JSON.stringify(BARE_HTML)};
-const EVENED_HTML = ${JSON.stringify(EVENED_HTML)};
+const CONTENTS = ${JSON.stringify(CONTENTS)};
 const lane = new URLSearchParams(location.search).get('lane') || '?';
 const doc = crypto.randomUUID();
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({lane, doc, ...body}));
@@ -132,7 +138,8 @@ secure.addEventListener('focus', () => { if (secure.type !== 'password') { secur
 // \`extra\` doubles every X, \`elsewhere\` puts the first text typed (and so what follows it) at the start of
 // "the cat sat", and \`otherSide\` puts it across the block break the caret is at (the end of a block for the next one's
 // start, or back): a place the field reports at the same range offset. #742's \`late\` puts it past an image right
-// after the caret, where the value reads the same.
+// after the caret, where the value reads the same. #719's \`hardBreak\` makes a Return a \`<br>\` (the page's own
+// insertLineBreak) where the editor would split its block.
 const ELSEWHERE = 'the cat sat;';
 let wrong = null, wrongMoved = false;
 const wrongInput = text => {
@@ -206,7 +213,7 @@ const reset = (mode, content) => {
   wrong = mode || null;
   wrongMoved = false;
   if (pm) pm.reset();
-  ce.innerHTML = content === 'evened' ? EVENED_HTML : DOC_HTML;
+  ce.innerHTML = Object.hasOwn(CONTENTS, content ?? '') ? CONTENTS[content] : DOC_HTML;
   input.value = INPUT_VALUE;
   area.value = AREA_VALUE;
   mini.innerHTML = MINI_HTML;
@@ -233,6 +240,7 @@ const reset = (mode, content) => {
 const within = (el, node) => !!node && (el === node || el.contains(node));
 // The CE editors' wrong modes: the browser's own insertion of typed text, taken over before it lands.
 for (const el of [ce, mini]) el.addEventListener('beforeinput', e => {
+  if (wrong === 'hardBreak' && e.inputType === 'insertParagraph') { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
   if (e.inputType !== 'insertText' || typeof e.data !== 'string') return;
   const plan = wrongInput(e.data);
   if (!plan) return;

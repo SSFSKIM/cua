@@ -11895,18 +11895,27 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     nothing past the first paragraph, as the live gate showed, and #719 loses none there and gains 92 of 136; every loss
     lies in small two-break fields (24: an image evening out a break, empty blocks) and in fields whose paragraphs show
     one break (274: the fake's model, not measured live). Against shipped main, Safari's first paragraph and Chromium
-    are unchanged (no marker asked). Live: The dispatch gate `type-rich` on 10db93ce (run 50697275495; main c20867ba5
-    the control; before the high review, so `beforeImage` and `returnSel` then answered ok): Safari behind the cover,
-    past the first block, the branch answered ok on 84 of 84 right rows (main 0 of 28: 26 `selectionUnplaced`, 2
-    `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no false confirmation; its 12
-    concealed rows `concealedMismatch`, main's answer, no record naming a marker; its first-block and control rows as
-    main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3 `selectionUnplaced` on right
-    rows, Electron 198 and 6). Safari in front: every row of both engines answered `appChangedByPeer` ("The keyboard
-    destination could not be established", #724's key-target check, 19cc1a641 and 2b6dc8209 on main), so that lane is
-    not judged on this main; run 50686195573 (749beae7, before #736 and #737 and before the reviews' fixes) ran it in
-    front and behind: 198 right rows ok, every wrong one unconfirmed but the plain editor's `returnSel`, which the page
-    read as wrong for the `<br>` an empty block holds and reads right since (`emptyBlocks`). `select-text-chrome`,
-    `-electron` and `-safari` passed on 10db93ce (the same run).
+    are unchanged (no marker asked). The search is constructed: its counts and ratios say nothing of how often such
+    edits happen in users' editors; each wrong result is tested with the caret right after its own text, the caret
+    variants serving as witnesses only; and it judges a wrong edit by token inequality, which `cellTruth` scores
+    otherwise in 6 of its 776 wrong edits (tracker), so its wrong-edit totals are synthetic. Live, added for the
+    one-break fields: `type-rich`'s div-line rows, in Safari only, the plain editor holding one `<div>` per line with a
+    list before the caret and without one, the same Return, plain text there, and a Return the page makes a `<br>`; each
+    row's landing by the page's DOM and each engine's answer recorded apart with Safari's reading of the field, each row
+    judged as the case its landing makes it; an unread row, a missing case, a wrong landing #719 confirms by its
+    markers, or plain text it refuses where main confirms fails the gate, and where Safari answers or reads otherwise
+    than the fake predicts it is reported, not failed. They run on the head that merges #741. Live: The dispatch gate
+    `type-rich` on 10db93ce (run 50697275495; main c20867ba5 the control; before the high review, so `beforeImage` and
+    `returnSel` then answered ok): Safari behind the cover, past the first block, the branch answered ok on 84 of 84
+    right rows (main 0 of 28: 26 `selectionUnplaced`, 2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48
+    of 48 wrong rows, no false confirmation; its 12 concealed rows `concealedMismatch`, main's answer, no record naming
+    a marker; its first-block and control rows as main's. Chromium: every row answered as main's, three times over
+    (Chrome 99 ok and 3 `selectionUnplaced` on right rows, Electron 198 and 6). Safari in front: every row of both
+    engines answered `appChangedByPeer` ("The keyboard destination could not be established", #724's key-target check,
+    19cc1a641 and 2b6dc8209 on main), so that lane is not judged on this main; run 50686195573 (749beae7, before #736
+    and #737 and before the reviews' fixes) ran it in front and behind: 198 right rows ok, every wrong one unconfirmed
+    but the plain editor's `returnSel`, which the page read as wrong for the `<br>` an empty block holds and reads right
+    since (`emptyBlocks`). `select-text-chrome`, `-electron` and `-safari` passed on 10db93ce (the same run).
   - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
     the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
   - Reviews: medium (44a4352c..ee8b71a1: a selection moved between the snapshot and the markers adopted; every place in
@@ -11945,10 +11954,11 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   plain editor holding a document of their own (the page's `EVENED_HTML`, where an image before the caret evens out the
   paragraph break, so Safari's range at the caret right before the next image is its value's place) with a `late` wrong
   mode; main is the control and must confirm the late text in Safari, in front and behind, and the branch must answer
-  `typeUnconfirmed` on both (`selectionUnplaced` on the right one); nothing else in the gate changes. They run with the
-  gates once #741 lands; until then the evidence is synthetic. The same shape in Safari's first paragraph, where no
-  marker is asked, still confirms on main's unchanged path (a probe on the fake), which #719 leaves as it is: a variant
-  of its own, not one of the eight, filed as #743.
+  `typeUnconfirmed` on both (`selectionUnplaced` on the right one); each repetition counts only where the page's DOM
+  shows the late landing (one that landed right is judged as the right row it is, one unread is no proof); nothing else
+  in the gate changes. They run with the gates once #741 lands; until then the evidence is synthetic. The same shape in
+  Safari's first paragraph, where no marker is asked, still confirms on main's unchanged path (a probe on the fake),
+  which #719 leaves as it is: a variant of its own, not one of the eight, filed as #743.
   Date/Author: 2026-12-21, cursor235's builder for #719.
 
 ## Outcomes & Retrospective

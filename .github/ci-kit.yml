@@ -934,3 +934,27 @@ gates:
     timeout: 100
     run: sh scripts/probe-431/keep-gate.sh electron
     artifacts: ["qual-431-keep-electron-out/**"]
+  # #709's keep check on #433's kit (scripts/probe-433/, from probe/442-measure; ./keep-gate.sh and its README section):
+  # main's engine at #709's base and this checkout's, built from source, run #433's overlay cells and #442's shapes under
+  # the inert layer (19 cells, 36 units, cold hits) interleaved, 6 per unit and head, in one browser lane each;
+  # ./keep-report.mjs passes when every row of this head answers as its paired main row, verdict and guard reason, the
+  # report-only cost cells included, and no head click reaches a control main's did not; exit 3 on a run too invalid to
+  # judge. Dispatch only: `ci-gate <sha> --gates qual-433-keep-cft,qual-433-keep-safari,qual-433-keep-electron`.
+  - name: qual-433-keep-cft
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-433/keep-gate.sh cft
+    artifacts: ["qual-433-keep-cft-out/**"]
+  - name: qual-433-keep-safari
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-433/keep-gate.sh safari
+    artifacts: ["qual-433-keep-safari-out/**"]
+  - name: qual-433-keep-electron
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/probe-433/keep-gate.sh electron
+    artifacts: ["qual-433-keep-electron-out/**"]

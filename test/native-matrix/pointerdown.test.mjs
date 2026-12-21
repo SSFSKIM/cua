@@ -188,8 +188,9 @@ test('only the matrix\'s run brings the scenes up with the variants; every other
   // bring their scenes up without them.
   // Scripts and shell files under scripts/, and the workflows; the variant named by constant, switch, or quoted name
   // either way, or a `--page pointerdown` in a command line.
-  // #431's keep kit (scripts/probe-431/, #521) brings no scene up: its page and its tests name the DOM event.
-  const skipped = new Set(['node_modules', 'probe-431']);
+  // #431's keep kit (scripts/probe-431/, #521) and #433's (scripts/probe-433/, #709) bring no scene up: their pages and
+  // tests name the DOM event.
+  const skipped = new Set(['node_modules', 'probe-431', 'probe-433']);
   const files = dir => fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => (e.isDirectory() ? (skipped.has(e.name) ? [] : files(join(dir, e.name))) : /\.(mjs|cjs|js|sh|ya?ml)$/.test(e.name) ? [join(dir, e.name)] : []));
   const VARIANT = /MATRIX_SCENE_ARGS|POINTERDOWN|cua-fixture-page|['"`]pointerdown['"`]|['"]--page['"],?\s*['"]pointerdown|--page[ =]pointerdown/;
   // The scenes CLI's usage comment documents the variant; a comment line is not an `up`.

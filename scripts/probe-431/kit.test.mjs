@@ -10,8 +10,9 @@ import {toPixels} from './run.mjs';
 const engine = f => readFileSync(new URL(`../../native/engine/Sources/Engine/${f}`, import.meta.url), 'utf8');
 test('the guard\'s record is where the harness reads it on this checkout', () => {
   assert.ok(engine('Input.swift').includes('if let stalePoint { wire["stalePoint"] = stalePoint.wire }'));
-  // An error's meta (`withMeta`): since #212 built from meta.wire with the permission marker and #665's targetGone kept.
-  assert.ok(/var wire = meta\.wire[\s\S]{0,300}error\.extra\["meta"\] = wire/.test(engine('Input.swift')));
+  // An error's meta (`withMeta`): since #212 built from meta.wire with the permission marker, #665's targetGone and #721's
+  // heldCleanupUnconfirmed kept.
+  assert.ok(/var wire = meta\.wire[\s\S]{0,600}error\.extra\["meta"\] = wire/.test(engine('Input.swift')));
   const sp = engine('StalePoint.swift');
   assert.ok(sp.includes('["verdict": verdict.rawValue, "reason": reason.rawValue'));
   assert.ok(sp.includes('if let recordedRole { wire["recordedRole"] = recordedRole }'));

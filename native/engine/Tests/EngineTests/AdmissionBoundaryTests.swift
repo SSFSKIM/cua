@@ -9,6 +9,8 @@ final class AdmissionBoundaryTests: XCTestCase {
   private let field = AXUIElementCreateApplication(70_101)
   private let app = ResolvedApp(appPath: "/Synthetic.app", bundleIdentifier: nil, displayName: "Synthetic",
                                 running: nil, process: AppProcess(pid: 10, start: 100))
+  private let safari = ResolvedApp(appPath: "/Safari.app", bundleIdentifier: "com.apple.Safari", displayName: "Safari",
+                             running: nil, process: AppProcess(pid: 10, start: 100))
   private var focused: AXUIElement?
   private var focusError: AXError?
   private var actual: pid_t? = 10
@@ -80,8 +82,6 @@ final class AdmissionBoundaryTests: XCTestCase {
   // WebContent process that NSRunningApplication does not classify. The enclosing
   // native group is served by Safari itself. The app and renderer must both be held.
   func testSafariWebContentUsesTheAppWhileReservingBothProcesses() throws {
-    let safari = ResolvedApp(appPath: "/Safari.app", bundleIdentifier: "com.apple.Safari", displayName: "Safari",
-                             running: nil, process: AppProcess(pid: 10, start: 100))
     let webArea = AXUIElementCreateApplication(70_102)
     focused = field
     kind = .unknown
@@ -97,6 +97,93 @@ final class AdmissionBoundaryTests: XCTestCase {
       refused("inputBusy", try peer.include(10))
       refused("inputBusy", try peer.include(20))
       XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 10)
+    }
+  }
+
+  func testAnAppParentAloneCannotVouchForAnUnknownService() throws {
+    focused = field
+    actual = 20
+    kind = .unknown
+    let other = AXUIElementCreateApplication(70_103)
+    var verified = false
+    var parent: AXUIElement? = application
+    var otherOwner: pid_t? = 30
+    var clock = 0.0
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 && verified }
+      reads.parent = { [self] item, _ in
+        clock += 1
+        return CFEqual(item, field) ? parent : application
+      }
+      reads.actualPid = { [self] item in
+        if CFEqual(item, application) { return 10 }
+        return CFEqual(item, other) ? otherOwner : actual
+      }
+      reads.now = { clock }
+    }
+    try withApp(engine, target: safari) { context in
+      func rejected() {
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
+      }
+      rejected() // unverified service even though parent belongs to Safari
+      verified = true
+      parent = nil
+      rejected()
+      parent = other
+      rejected() // a third, unreserved process in the chain
+      otherOwner = nil
+      rejected()
+      parent = field
+      rejected() // cyclic or unresponsive chain
+      XCTAssertLessThanOrEqual(clock, keyTargetWalkBudgetMs + 5)
+      kind = .prohibited
+      XCTAssertEqual(try engine.finalKeyTarget(application, pid: 10, app: safari, context: context).pid, 20)
+    }
+    kind = .unknown
+    parent = application
+    try withApp(engine) { context in
+      refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+    }
+  }
+
+  func testSafariFocusAndServingIdentityMustSurviveTheWalk() throws {
+    kind = .unknown
+    let other = AXUIElementCreateApplication(70_104)
+    var change: () -> Void = {}
+    let engine = engine { reads in
+      reads.isWebContent = { $0 == 20 }
+      reads.parent = { [self] _, _ in change(); return application }
+      reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : actual }
+    }
+    try withApp(engine, target: safari) { context in
+      for move: () -> Void in [{ self.focused = other }, { self.actual = 30 }, { self.focused = nil }] {
+        focused = field
+        actual = 20
+        change = move
+        refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
+      }
+      XCTAssertEqual(AppRequest.current?.submissions, 0)
+    }
+  }
+
+  func testSafariCannotBypassAForbiddenOrReservedRenderer() throws {
+    focused = field
+    kind = .unknown
+    var forbidden = true
+    let engine = engine { reads in
+      reads.isWebContent = { _ in XCTFail("must refuse before classifying"); return true }
+      reads.refuseForbidden = { pid in
+        if pid == 20 && forbidden { throw EngineError(name: "appForbidden", "forbidden") }
+      }
+    }
+    try withApp(engine, target: safari) { context in
+      actual = 20
+      refused("appForbidden", try engine.earlyKeyTarget(application, pid: 10, app: safari, context: context))
+      forbidden = false
+      let peer = request(engine, b)
+      defer { _ = peer.finish() }
+      try peer.include(20)
+      refused("inputBusy", try engine.finalKeyTarget(application, pid: 10, app: safari, context: context))
     }
   }
 

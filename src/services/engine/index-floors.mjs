@@ -7,19 +7,34 @@
 // service request of the cell the request's floors raised to them, so a worker replaced partway through the cell
 // numbers on from what the one before it issued.
 //
+//
+// A device session (#712, the same spec's #712 entry) cannot carry per-app floors across sessions: the client keeps one
+// high-water number per device instead, the seed, which the next session's server puts under every app's floor.
+//
 //   result meta   INDEX_FLOORS_META: {<app path>: next}, every app the service has numbered (./service.mjs, after each
 //                 observation shown)
 //   request meta  INDEX_FLOORS_META: {<app path>: next}, the highest each app reached on the connection (the server's
-//                 alone: a client's key is dropped)
+//                 alone: a client's key is dropped); INDEX_SEED_META: the device session's seed, every app's floor at
+//                 least (the server's alone, and only a device session's)
+//   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, the device's acknowledgement
+//                 in its InitializeResult's meta, and its report in every work result's meta: the seed or the highest
+//                 next index of the session's apps, whichever is higher (src/mcp/http.mjs, server.mjs, target.mjs)
 export const INDEX_FLOORS_META = 'cua/indexFloors';
+export const INDEX_SEED_META = 'cua/indexSeed';
+// The highest seed a device session takes or a client carries forward. A session numbers on from it, so it leaves 2^52
+// increments before an index stops being a safe integer.
+export const SEED_LIMIT = 2 ** 52;
 
 const valid = value => Number.isSafeInteger(value) && value >= 0;
+// Whether `value` is a seed a session may number on from.
+export const validSeed = value => valid(value) && value <= SEED_LIMIT;
 
-// The floor `meta` (a request's metadata) gives `app`, or 0.
+// The floor `meta` (a request's metadata) gives `app`: its own, or the device session's seed when that is higher, or 0.
 export function floorOf(meta, app) {
   const floors = meta?.[INDEX_FLOORS_META];
   const value = floors && typeof floors === 'object' && Object.hasOwn(floors, app) ? floors[app] : undefined;
-  return valid(value) ? value : 0;
+  const seed = meta?.[INDEX_SEED_META];
+  return Math.max(valid(value) ? value : 0, validSeed(seed) ? seed : 0);
 }
 
 // Raises `floors` (a Map of app path to floor) to every valid entry of `given` (a result's INDEX_FLOORS_META); a floor

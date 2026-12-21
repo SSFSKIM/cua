@@ -253,6 +253,24 @@ test('#708: the floors: every observation reports each app\'s next index; a serv
   assert.ok(engine.executes().length > 0 && nodeRepl.requestMeta['cua/indexFloors'] === undefined);
 });
 
+// #712: a device session's seed (the highest next index the device reported to the client in earlier sessions) is every
+// app's floor in that session, above the app's own when higher, so an element ID from an earlier task there is refused.
+test('#712: a device session\'s seed: every app numbers on from it, an app\'s own higher floor still wins, and at the limit the indexes stay safe integers', async t => {
+  const {getApp, call, meta, nodeRepl, engine} = await session(t);
+  nodeRepl.requestMeta = {...nodeRepl.requestMeta, 'cua/indexSeed': 40, 'cua/indexFloors': {[APPS.Finder.appPath]: 50}};
+  const {state, app} = await getApp('TextEdit');
+  assert.equal(state.text, 'Window: "Untitled", App: TextEdit.\n40 standard window Untitled, Secondary Actions: Raise\n\t41 button OK\n\t42 button Cancel\n');
+  assert.match((await getApp('Finder')).state.text, /\n50 standard window Untitled/, 'an app\'s own floor above the seed');
+  assert.deepEqual(meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 43, [APPS.Finder.appPath]: 53});
+  await assert.rejects(call(() => app.click(7)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`}, 'an index of an earlier session is refused');
+  assert.equal(engine.executes().filter(p => p.method === 'click').length, 0, 'nothing sent');
+
+  const edge = await session(t);
+  edge.nodeRepl.requestMeta = {...edge.nodeRepl.requestMeta, 'cua/indexSeed': 2 ** 52};
+  assert.match((await edge.getApp('TextEdit')).state.text, /\n4503599627370496 standard window Untitled, Secondary Actions: Raise\n\t4503599627370497 button OK\n/);
+  assert.equal(edge.meta['cua/indexFloors'][APPS.TextEdit.appPath], 2 ** 52 + 3);
+});
+
 test('an element index becomes the lineage\'s token, every execute carrying its lineage; input results carry the engine\'s meta and return nothing', async t => {
   const {getApp, call, engine, meta, record} = await session(t);
   const {app} = await getApp('TextEdit');

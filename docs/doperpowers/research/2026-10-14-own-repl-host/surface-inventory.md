@@ -1406,3 +1406,15 @@ Return before a line break, any Return where paragraphs show one break and the f
 answers `typeUnconfirmed` (#719's high review and its re-check, #742). #716's sentence now reads:
 
 > `typeText` then reads its text back in rich text as anywhere else, in a Chromium-based app and in Safari, except, past the first paragraph of Safari's rich text, a `{{secret:…}}`, and text where a wrong result would read just as the right one: text typed right before or right after an inline image, or over a selection that holds one; text that ends in a Return typed right before a line break or the field's end; and, in an editor whose paragraphs read with no empty line between them and that holds a list or an inline image, any text with a Return. There it fails with `typeUnconfirmed` although the text may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.
+
+### Table 3 amendment (2026-12-21, #712)
+
+#712 (the own native engine spec's Decision Log, the #712 entry, under coordinator ruling 1774) carries the index floors
+across a device's sessions: the client seeds each new device session with the highest next index the device reported to
+it, and a device that acknowledges the seed has every app number on from it. The note that opens such a session says
+so. #708's last sentence in `macos/accessibility-tree` now reads:
+
+> On a device reached through `devices_use` this holds within one task, and across its tasks when the note that opens a new session there says element IDs from earlier tasks still name the same element; otherwise, after `end_task` there, observe again before using an earlier ID.
+
+The note is the client's, not the device's (src/mcp/target.mjs): only a client that seeded the session and a device
+that acknowledged the seed give it, so a device or a client older than #712 never implies that earlier IDs carry.

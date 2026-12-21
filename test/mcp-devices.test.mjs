@@ -16,6 +16,7 @@ import {addDevice} from '../src/remote/devices.mjs';
 import {clientSecretKey} from '../src/remote/device.mjs';
 import {deviceDirectory} from '../src/remote/directory.mjs';
 import {fileStore, storeDir} from '../src/secrets/store.mjs';
+import {SEED_LIMIT} from '../src/services/engine/index-floors.mjs';
 import {assertModelSeesText, harness, initialized, inProcessConnections, structured, textOf, tick, UPSTREAM_TOOLS} from './fixtures/mcp-harness.mjs';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 
@@ -919,34 +920,252 @@ test('a device session\'s initialize carries the client\'s cursor context as cua
   assert.equal(Object.hasOwn(none.posts('initialize')[0].message.params, 'cua/cursor'), false);
 });
 
-// #712: the index floors (#708) across tasks on a device. end_task closes the device session, so the next task's
-// device-side server and runtime start with none; the floors the device's runtime reported in the first task must reach
-// the runtime of the session the second task opens, so the engine service there numbers each app on from them and an
-// index the model kept from the first task is refused, never re-aimed (the service's half: services-engine-service
-// .test.mjs, '#708: the floors'). The client's own key never decides them, and the model sees none.
-test('#712: two tasks on one device: the floors the first task\'s runtime reported reach the second task\'s new session; a client\'s key does not lower them', {todo: '#712 remote half: the channel awaits the coordinator\'s ruling'}, async t => {
+
+// ---- #712: element index floors across a device's sessions ----
+// end_task closes the device session, so the next task's device-side server and runtime start with no floors. The
+// connection carries one number per device (the highest next index its sessions reported) and seeds every new session
+// with it, so the engine service there numbers each app on from it and an element ID the model kept from an earlier task
+// is refused, never re-aimed (the service's half: services-engine-service.test.mjs, '#712: a device session's seed').
+const CALC = '/System/Applications/Calculator.app';
+const NOTES = '/System/Applications/Notes.app';
+const CARRIES = device => `Element IDs from earlier tasks on ${device} still name the same element or are refused.`;
+const LAPSED = device => `Element IDs from earlier tasks on ${device} do not carry into this session: observe again before using one.`;
+// The seed the nth initialize sent to `d` carried.
+const seedSent = (d, n) => d.posts('initialize')[n].message.params['cua/indexSeed'];
+const meta = response => response.result?._meta ?? {};
+const noSeedKeys = (response, label) => {
+  assert.equal(Object.hasOwn(meta(response), 'cua/indexSeed'), false, `${label}: the model never sees the reports`);
+  assert.equal(Object.hasOwn(meta(response), 'cua/indexFloors'), false, `${label}: nor any floors`);
+};
+
+// One js on `d`'s nth session, whose runtime reports `floors` (the device's engine service, as it does after an
+// observation) → {js: what that runtime was sent, response: the local client's answer}.
+async function runReporting(h, d, n, floors, {code = 'await cua.getApp("Calculator")', clientMeta} = {}) {
+  const call = h.client.call('js', {code}, clientMeta ? {meta: clientMeta} : undefined);
+  await until(() => d.open.opened.length > n, `the device's session ${n}`);
+  const up = d.upstreamOf(n);
+  const js = await up.nextCall('js');
+  up.text(js, 'tree', floors ? {_meta: {'cua/indexFloors': floors}} : {});
+  return {js, response: await call.response};
+}
+
+async function endTaskOn(h, d, n) {
+  const ended = h.client.call('end_task');
+  const up = d.upstreamOf(n);
+  up.reply(await up.nextCall('turn_ended'), {content: [], isError: false});
+  return (await ended.response).result;
+}
+
+// Hands `entry` to the device's handler as `message` (default: the one the client sent), with what the device answers
+// held back until the returned release() when `hold` (then written to a client that may have gone).
+function forward(d, entry, {message = entry.message, hold = false} = {}) {
+  const res = entry.res;
+  const held = [];
+  let released = !hold;
+  const flush = () => { for (const [op, args] of held.splice(0)) if (!res.destroyed && !res.writableEnded) res[op](...args); };
+  const step = op => (...args) => { held.push([op, args]); if (released) flush(); };
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  d.http.handle({method: entry.method, url: '/mcp', headers: entry.headers, body: [Buffer.from(JSON.stringify(message))], signal: controller.signal},
+    {writeHead: step('writeHead'), write: step('write'), end: step('end')});
+  return () => { released = true; flush(); };
+}
+
+test('#712: two tasks on one device: the second session is seeded with the highest index the first reported; a client\'s own keys decide nothing and the model sees none', async t => {
+  const home = userHome(t);
+  const mini = await device(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  const switched = await use(h, 'mini');
+  assert.equal(seedSent(mini, 0), 0, 'the first session is offered 0');
+  assert.ok(structured(switched).note.endsWith(CARRIES('mini')), 'the device acknowledged it: devices_use says earlier IDs carry');
+  assert.equal(Object.hasOwn((await mini.upstreamOf(0).nextRequest('initialize')).params, 'cua/indexSeed'), false, 'the device\'s runtime never sees the key');
+
+  const first = await runReporting(h, mini, 0, {[CALC]: 23, [NOTES]: 4});
+  assert.equal(first.js.params._meta['cua/indexSeed'], 0);
+  noSeedKeys(first.response, 'the first task');
+  noSeedKeys({result: await endTaskOn(h, mini, 0)}, 'end_task');
+  assert.equal(mini.deletes().length, 1, 'end_task ended the first session');
+
+  const second = await runReporting(h, mini, 1, {[CALC]: 30}, {clientMeta: {'cua/indexSeed': 0, 'cua/indexFloors': {[CALC]: 0}}});
+  assert.equal(seedSent(mini, 1), 23, 'the next open is seeded with the highest next index any app of the first session reached');
+  assert.equal(second.js.params._meta['cua/indexSeed'], 23, 'its runtime numbers every app on from it, whatever the client sent');
+  assert.equal(Object.hasOwn(second.js.params._meta, 'cua/indexFloors'), false, 'and is given no floors the client wrote');
+  assert.equal(second.response.result.content[0].text, `cua: this is a new session on mini: its REPL state is fresh (rebind apps and tabs). ${CARRIES('mini')}`);
+  noSeedKeys(second.response, 'the second task');
+  await endTaskOn(h, mini, 1);
+  await runReporting(h, mini, 2, null);
+  assert.equal(seedSent(mini, 2), 30, 'and the third with what the second reached');
+});
+
+test('#712: a js that end_task overtook is never shown, and the next session\'s seed covers what it ran, though its answer arrives after that session\'s initialize', async t => {
   const home = userHome(t);
   const mini = await device(t);
   await register(home, 'mini', mini);
   const h = await local(t, home);
   await use(h, 'mini');
-  const CALC = '/System/Applications/Calculator.app';
-  const NOTES = '/System/Applications/Notes.app';
+  const up = mini.upstreamOf(0);
+  let release = null;
+  mini.front = entry => {
+    if (entry.method !== 'POST' || entry.message?.params?.arguments?.code !== 'A') return false;
+    release = forward(mini, entry, {hold: true});
+    return true;
+  };
+  const a = h.client.call('js', {code: 'A'});
+  up.text(await up.nextCall('js'), 'A-RESULT', {_meta: {'cua/indexFloors': {[CALC]: 23}}});
+  await until(() => release !== null, 'the device to have A');
+  // The device has answered A on a stream the client has not read; end_task, which the device answers only after A,
+  // reaches the client first.
+  const ended = await endTaskOn(h, mini, 0);
+  assert.equal(ended.structuredContent.status, 'ended');
 
-  const first = h.client.call('js', {code: 'const calc = await cua.getApp("Calculator")'});
-  const firstJs = await mini.upstreamOf(0).nextCall('js');
-  mini.upstreamOf(0).text(firstJs, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 23, [NOTES]: 4}}});
-  assert.equal(Object.hasOwn((await first.response).result._meta, 'cua/indexFloors'), false, 'the model never sees the floors');
-  const ended = h.client.call('end_task');
-  mini.upstreamOf(0).reply(await mini.upstreamOf(0).nextCall('turn_ended'), {content: [], isError: false});
-  await ended.response;
-  assert.equal(mini.deletes().length, 1, 'end_task ended the first session');
+  const b = h.client.call('js', {code: 'B'});
+  await until(() => mini.posts('initialize').length === 2, 'the next session\'s initialize');
+  release();   // A's answer arrives now, after that initialize is out
+  const next = mini.upstreamOf(1);
+  next.text(await next.nextCall('js'), 'B-RESULT');
+  assert.equal((await b.response).result.content.at(-1).text, 'B-RESULT');
+  assert.equal(seedSent(mini, 1), 23, 'end_task\'s answer carried what A ran');
+  const aAnswer = (await a.response).result;
+  assert.equal(aAnswer.structuredContent?.code, 'device_session_ended', `the closed session settled A, never its late answer: ${JSON.stringify(aAnswer.content)}`);
+  await tick(20);
+  assert.equal(h.client.responsesFor(a.id).length, 1, 'A was answered once');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /A-RESULT/, 'and its result never reached the model');
+});
 
-  const second = h.client.call('js', {code: 'await calc.click(7)'}, {meta: {'cua/indexFloors': {[CALC]: 0}}});
-  await until(() => mini.open.opened.length === 2, 'the second task\'s device session');
-  const secondJs = await mini.upstreamOf(1).nextCall('js');
-  assert.deepEqual(secondJs.params._meta['cua/indexFloors'], {[CALC]: 23, [NOTES]: 4},
-    'the new session\'s runtime numbers on from the first task\'s floors, whatever the client sent');
-  mini.upstreamOf(1).text(secondJs, 'refused', {_meta: {'cua/indexFloors': {[CALC]: 30, [NOTES]: 4}}});
-  assert.equal(Object.hasOwn((await second.response).result._meta, 'cua/indexFloors'), false);
+test('#712: the seed follows the device an open resolved, not its name: an alias shares it, another device keeps its own, a name pointed elsewhere takes that device\'s', async t => {
+  const home = userHome(t);
+  const a = await device(t);
+  const b = await device(t);
+  await register(home, 'mini', a);
+  await register(home, 'twin', a);
+  await register(home, 'other', b);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  await runReporting(h, a, 0, {[CALC]: 23});
+  await endTaskOn(h, a, 0);
+  await use(h, 'other');
+  assert.equal(seedSent(b, 0), 0, 'another device starts from its own');
+  await runReporting(h, b, 0, {[NOTES]: 5});
+  await endTaskOn(h, b, 0);
+  await use(h, 'local');
+  await use(h, 'twin');
+  assert.equal(seedSent(a, 1), 23, 'an alias of the same device, after a switch away, carries its number');
+  addDevice({env: home.env, name: 'mini', relayUrl: b.relayUrl, deviceId: b.deviceId, replace: true});
+  await use(h, 'mini');
+  assert.equal(seedSent(b, 1), 5, 'a name pointed at another device takes that device\'s number');
+});
+
+test('#712: a device refuses a seed that is no integer from 0 to the limit before a session opens; at the limit it takes it, and its runtime and reports see it', async t => {
+  const mini = await device(t);
+  const endpoint = `${mini.relayUrl}/d/${mini.deviceId}/mcp`;
+  for (const seed of ['23', -1, 1.5, SEED_LIMIT + 1, Number.MAX_SAFE_INTEGER, null, {}]) {
+    const response = await fetch(endpoint, {method: 'POST', headers: {authorization: `Bearer ${mini.credential}`, accept: 'application/json, text/event-stream', 'content-type': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'initialize', params: {...CLIENT_INIT, 'cua/indexSeed': seed}})});
+    assert.equal(response.status, 400, JSON.stringify(seed));
+    assert.match((await response.json()).error.message, /^cua: index_seed_invalid: /);
+  }
+  assert.equal(mini.open.opened.length, 0, 'no session opened');
+
+  const session = await openDeviceSession({endpoint, credential: mini.credential, initializeParams: {...CLIENT_INIT, 'cua/indexSeed': 3}, indexSeed: SEED_LIMIT});
+  t.after(() => session.close());
+  assert.equal(session.initializeResult._meta['cua/indexSeed'], SEED_LIMIT, 'acknowledged');
+  assert.equal(mini.posts('initialize').at(-1).message.params['cua/indexSeed'], SEED_LIMIT, 'the client\'s own key is never what is sent');
+  const up = mini.upstreamOf(0);
+  const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}, _meta: {'cua/indexSeed': 0}});
+  const js = await up.nextCall('js');
+  assert.equal(js.params._meta['cua/indexSeed'], SEED_LIMIT, 'a client\'s per-call key is dropped');
+  up.text(js, 'tree', {_meta: {'cua/indexFloors': {[CALC]: SEED_LIMIT + 3}}});
+  assert.equal((await ran).result._meta['cua/indexSeed'], SEED_LIMIT + 3, 'the report: the highest floor kept, past the seed');
+});
+
+test('#712: a report past the limit or not an integer leaves no safe seed: no further session of that device opens on this connection, and the refusal says why', async t => {
+  const home = userHome(t);
+  const mini = await device(t);
+  const other = await device(t);
+  const edge = await device(t);
+  await register(home, 'mini', mini);
+  await register(home, 'other', other);
+  await register(home, 'edge', edge);
+  const h = await local(t, home);
+
+  await use(h, 'mini');
+  await runReporting(h, mini, 0, {[CALC]: SEED_LIMIT + 1});
+  await endTaskOn(h, mini, 0);
+  const refused = await h.client.call('js', {code: '1'}).response;
+  assert.equal(code(refused), 'index_seed_unsafe');
+  assert.match(textOf(refused), /mini: the device reported an element numbering this connection cannot go on from \(4503599627370497 is past 4503599627370496\)/);
+  assert.equal(mini.posts('initialize').length, 1, 'nothing was sent to open another');
+  await use(h, 'local');
+  assert.equal(code(await use(h, 'mini')), 'index_seed_unsafe', 'devices_use is refused the same way');
+  assert.equal(mini.posts('initialize').length, 1);
+
+  await use(h, 'other');
+  other.front = entry => {
+    if (entry.method !== 'POST' || entry.message?.params?.name !== 'js') return false;
+    entry.res.writeHead(200, {'Content-Type': 'application/json'});
+    entry.res.end(JSON.stringify({jsonrpc: '2.0', id: entry.message.id, result: {content: [{type: 'text', text: 'tree'}], isError: false, _meta: {'cua/indexSeed': '7'}}}));
+    return true;
+  };
+  const shown = await h.client.call('js', {code: '1'}).response;
+  assert.equal(shown.result.content.at(-1).text, 'tree', 'the result itself is shown');
+  noSeedKeys(shown, 'a malformed report');
+  other.front = null;
+  await endTaskOn(h, other, 0).catch(() => {});
+  assert.equal(code(await h.client.call('js', {code: '2'}).response), 'index_seed_unsafe', 'a report that is no integer leaves no safe seed either');
+
+  await use(h, 'edge');
+  await runReporting(h, edge, 0, {[CALC]: SEED_LIMIT});
+  await endTaskOn(h, edge, 0);
+  await runReporting(h, edge, 1, null);
+  assert.equal(seedSent(edge, 1), SEED_LIMIT, 'a report at the limit is carried');
+});
+
+test('#712: a device that does not acknowledge the seed (older than #712) is never announced as carrying earlier IDs; once one was, a session that does not is said not to', async t => {
+  const home = userHome(t);
+  const old = await device(t);
+  const later = await device(t);
+  await register(home, 'old', old);
+  await register(home, 'later', later);
+  // An older device: its handler never sees the key, as one that ignores it, so it neither acknowledges nor reports.
+  const older = d => entry => {
+    if (entry.method !== 'POST' || entry.message?.method !== 'initialize') return false;
+    const {'cua/indexSeed': _, ...params} = entry.message.params;
+    forward(d, entry, {message: {...entry.message, params}});
+    return true;
+  };
+  old.front = older(old);
+  const h = await local(t, home);
+  const switched = await use(h, 'old');
+  assert.equal(seedSent(old, 0), 0, 'the client offers it');
+  assert.ok(!structured(switched).note.includes('Element IDs'), 'nothing is said of earlier IDs');
+  const first = await runReporting(h, old, 0, {[CALC]: 23});
+  assert.equal(Object.hasOwn(first.js.params._meta, 'cua/indexSeed'), false);
+  await endTaskOn(h, old, 0);
+  const second = await runReporting(h, old, 1, null);
+  assert.equal(second.response.result.content[0].text, 'cua: this is a new session on old: its REPL state is fresh (rebind apps and tabs).');
+  await endTaskOn(h, old, 1);
+  old.front = null;   // the device is updated while the connection lives: its earlier sessions' IDs were never carried
+  const third = await runReporting(h, old, 2, null);
+  assert.equal(third.response.result.content[0].text, 'cua: this is a new session on old: its REPL state is fresh (rebind apps and tabs).');
+  await endTaskOn(h, old, 2);
+
+  const promised = await use(h, 'later');
+  assert.ok(structured(promised).note.endsWith(CARRIES('later')));
+  await runReporting(h, later, 0, {[CALC]: 9});
+  await endTaskOn(h, later, 0);
+  later.front = older(later);   // and one is replaced by an older cua
+  const lapsed = await runReporting(h, later, 1, null);
+  assert.equal(lapsed.response.result.content[0].text, `cua: this is a new session on later: its REPL state is fresh (rebind apps and tabs). ${LAPSED('later')}`);
+
+  // A client older than #712 sends no seed: the device neither acknowledges nor reports, and its runtime numbers as before.
+  const plain = await device(t);
+  const session = await openDeviceSession({endpoint: `${plain.relayUrl}/d/${plain.deviceId}/mcp`, credential: plain.credential, initializeParams: CLIENT_INIT});
+  t.after(() => session.close());
+  assert.equal(Object.hasOwn(session.initializeResult._meta ?? {}, 'cua/indexSeed'), false);
+  const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
+  const js = await plain.upstreamOf(0).nextCall('js');
+  assert.equal(Object.hasOwn(js.params._meta, 'cua/indexSeed'), false);
+  plain.upstreamOf(0).text(js, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 4}}});
+  assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false);
 });

@@ -157,7 +157,7 @@ const UPSTREAM_INIT = {protocolVersion: '2025-06-18', capabilities: {tools: {}},
 
 export function inProcessConnections(options = {}) {
   const opened = [];
-  const open = async ({sessionId, input, output, onWithdrawn}) => {
+  const open = async ({sessionId, input, output, onWithdrawn, indexSeed = null}) => {
     if (open.failWith) throw Object.assign(new Error('open failed in /Users/someone/runtime'), {code: open.failWith, ...(open.failNotice ? {engineNotice: open.failNotice} : {})});
     const upstream = fakeUpstream();
     const send = upstream.send;
@@ -166,7 +166,7 @@ export function inProcessConnections(options = {}) {
       if (msg.method === 'initialize') queueMicrotask(() => upstream.reply(msg, {...UPSTREAM_INIT, ...(open.negotiate ? {protocolVersion: open.negotiate} : {})}));
       if (msg.method === 'tools/list') queueMicrotask(() => upstream.reply(msg, {tools: UPSTREAM_TOOLS}));
     };
-    const server = createServer({...options, input, output, upstream, sessionId, onWithdrawn, diagnostics: () => {}, completionDeadlineMs: 100, teardownBudgetMs: 100});
+    const server = createServer({...options, input, output, upstream, sessionId, onWithdrawn, indexSeed, diagnostics: () => {}, completionDeadlineMs: 100, teardownBudgetMs: 100});
     const closed = server.closed.then(result => ({...result, listingLeftover: false}));
     const connection = {sessionId, closed, upstream, close: reason => { server.close(reason); return closed; }, get state() { return server.state; }};
     opened.push(connection);

@@ -61,11 +61,20 @@
 // runtime sees. A client too old to send it gets the device's own resolution; the device's `"cursor": false` in
 // engine.json wins either way.
 //
+// Element index floors across a device's sessions (#712, src/services/engine/index-floors.mjs INDEX_SEED_META): a client
+// that carries them sends the initialize parameter `cua/indexSeed`, the highest next index the device reported to it.
+// It must be a safe integer from 0 to SEED_LIMIT; anything else refuses the open (400) before a runtime starts, since
+// numbering below a floor the client knew would reissue its indexes. The key is taken out of the initialize the runtime
+// sees, and the number goes to that session's open alone (createServer's `indexSeed`), which acknowledges it in the
+// InitializeResult and reports against it in every work result. Without the key the session numbers as before #712
+// and neither acknowledges nor reports.
+//
 // `open` is the connection opener, a seam for tests.
 import {randomUUID} from 'node:crypto';
 import {PassThrough} from 'node:stream';
 import {openConnection} from './connection.mjs';
 import {remoteCursor} from '../runtime/cursor-identity.mjs';
+import {INDEX_SEED_META, SEED_LIMIT, validSeed} from '../services/engine/index-floors.mjs';
 import {credentialMatches} from '../remote/device.mjs';
 import {WORK_TOOLS, statusResult} from './surface.mjs';
 import {jsonLine, lines, stringify} from '../repl-host/jsonl.mjs';
@@ -382,17 +391,20 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
     let session;
     const input = new PassThrough();
     const output = new PassThrough();
-    const {'cua/cursor': givenCursor, ...params} = message.params ?? {};
+    const {'cua/cursor': givenCursor, [INDEX_SEED_META]: givenSeed, ...params} = message.params ?? {};
+    if (givenSeed !== undefined && !validSeed(givenSeed))
+      return rpcError(res, 400, -32602, `cua: index_seed_invalid: ${INDEX_SEED_META} must be an integer from 0 to ${SEED_LIMIT}`, message.id);
     const cursor = remoteCursor(givenCursor);
     if (cursor.refused.length) diagnostics(`session ${sessionId}: cua/cursor: ${cursor.refused.join(', ')} refused (the device's own in their place)`);
-    if (givenCursor !== undefined) message = {...message, params};
+    if (givenCursor !== undefined || givenSeed !== undefined) message = {...message, params};
     const opened = (async () => {
       if (evict) {
         diagnostics(`session ${evict.id}: evicted, being Idle, for a new session at the cap of ${maxSessions}`);
         await endSession(evict, 'eof');
       }
       return open({home, env, sessionId, input, output, onProfilesList, diagnostics: line => diagnostics(`session ${sessionId}: ${line}`),
-        onWithdrawn: requestId => { if (session) withdraw(session, requestId); }, cursor: cursor.cursor});
+        onWithdrawn: requestId => { if (session) withdraw(session, requestId); }, cursor: cursor.cursor,
+        ...(givenSeed === undefined ? {} : {indexSeed: givenSeed})});
     })();
     opening.add(opened);
     let connection;

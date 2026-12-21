@@ -11125,6 +11125,66 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     suite not yet run against the departure above.
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
+- Decision (#712, 2026-12-21; ticket #712, from #708's logged residuals, and coordinator ruling 1774 on its remote
+  half, with coordinator ruling 1775's two additions; amends the #708 entry's rule (c)): **the never-another-element
+  guarantee holds where the model's context survives a device's session or a worker. (d) Within one cell, cua's REPL
+  host merges the service's `cua/indexFloors` reports by each app's maximum and sends every later service request and
+  hook run of the cell the request's floors raised to them, so a worker started partway through the cell numbers on
+  from what the one before it issued. (e) Across a device's sessions, the client-facing connection keeps one high-water
+  number per device identity (the registry entry an open resolved, its deviceId, never the name), the highest next index
+  the device reported, and seeds every new session with it as `cua/indexSeed`; a device that acknowledges the seed puts
+  it under every app's floor for that session, and the per-app floors work inside the session as before.** Plugin
+  0.33.39, REPL host 0.5.14; no engine change. `src/repl-host/supervisor.mjs` (`response_meta`, `serviceRequestMeta`),
+  `src/services/engine/index-floors.mjs` (`INDEX_SEED_META`, `SEED_LIMIT`, `floorOf`), `src/mcp/server.mjs`
+  (`indexSeed`), `src/mcp/http.mjs`, `src/mcp/connection.mjs`, `src/remote/client.mjs`, `src/remote/directory.mjs`,
+  `src/mcp/target.mjs`.
+  - The failures, both reproduced on main before the fix. A worker replaced mid-cell got the cell's starting request
+    meta and renumbered the changed view from 0, so Seven's kept index 1 pressed the text above it and answered ok;
+    the supervisor's last-write-wins merge let the replacement's report drop the first worker's raise. On a device a
+    routed call bypasses `runWork` and `end_task` closes the device session, so the next task's session reached its
+    runtime with no floors.
+  - Why one number per device (ruling 1774), not the per-app map the proposal carried. It sends no app paths and needs
+    no cap on how many apps, and nothing can drop one app's entry and silently reset it. Gaps in the numbering are
+    harmless: a seed above an app's own next only makes its indexes larger.
+  - The channel and its trust. The seed rides the initialize parameters, beside `cua/cursor`. The device's HTTP layer
+    takes it out of what the runtime sees and refuses an open whose seed is not an integer from 0 to `SEED_LIMIT` (2^52,
+    leaving 2^52 safe-integer increments) before any runtime starts (400, `index_seed_invalid`). The number lives in
+    that session's connection only: nothing persists on the device, and another client's sessions keep their own. The
+    device acknowledges the seed in its InitializeResult (`_meta['cua/indexSeed']`) and reports in every js, js_reset
+    and end_task result, tool errors included, the seed or its highest kept floor, whichever is higher. A client's own
+    key is dropped in every place: from the initialize it forwards, from per-call meta on both sides, and on the
+    stdio connection's own runtime calls. The client strips every report before the model sees a result. Only a holder
+    of the device credential can open a session, and that holder can already run any JavaScript there. A seed can only
+    raise numbering, and it lands before any index is issued.
+  - No silent loss. A device reporting an integer past `SEED_LIMIT`, or anything that is not an integer, leaves no safe
+    number to go on from: that device opens no further session on the connection (`index_seed_unsafe`, said with the
+    reason; devices_use still reaches other devices and local). A known number is never dropped or capped down. A
+    result without a report keeps the number carried so far.
+  - Old peers (ruling 1774: negotiated and acknowledged). The continuity is stated to the model only where it holds: the
+    note that opens a session (devices_use's answer, or a lazily opened session's first answer) adds "Element IDs from
+    earlier tasks on <device> still name the same element or are refused" when the client sent the seed and the device
+    acknowledged it, and every earlier session of that device on the connection did too. A device older than #712
+    neither acknowledges nor reports, and its sessions get no such sentence. A client older than #712 sends no seed, and
+    a new device then neither acknowledges nor reports, so that session numbers as before. Once a note has said IDs
+    carry, a later session of that device that does not acknowledge the seed says they do not carry into it.
+    `macos/accessibility-tree`'s device sentence now defers to that note (surface inventory, Table 3 amendment
+    2026-12-21, #712).
+  - The overlap (ruling 1775, addition 2). A result from an earlier session that arrives after the next session's
+    initialize is out would be too late to raise its seed. The design rules it out structurally, with no added wait: a
+    link leaves its target only by being closed, and a closed device session settles every request still pending on it
+    at once (`src/remote/client.mjs` `finish`), so nothing an earlier session ran can be shown once the next open
+    starts. devices_use already waits for the calls in flight before it opens anything. end_task's answer, which the
+    device gives only after the task's work has answered, carries the report of work whose own answer was overtaken.
+    That answer was already lost before #712, answered `device_session_ended`, and the model never holds its indexes.
+  - Tests: `test/repl-host/index-floors.test.mjs` (the real host, facade, service and a fake engine: a worker replaced
+    mid-cell, and the kept index is refused with nothing sent; the per-app maximum, and later requests, a replacement's
+    included, carry the floors), `test/mcp-devices.test.mjs` (two tasks on one device; the overlap driven in its real
+    order, which fails both without end_task's report and with an old link left open; aliases, other devices and a
+    re-pointed name; the device's boundary on a seed, at the limit too; reports past the limit or malformed; old devices
+    and old clients), `test/services-engine-service.test.mjs` (a seed under every app's floor, an app's own higher floor
+    winning, and safe indexes at the limit).
+  Date/Author: 2026-12-21, cursor235's builder for #712.
+
 - Decision (#214, 2026-12-16; ticket #214 and the coordinator's brief): **`select_text` answers ok only when the field
   reads back the requested text selected, or its caret where it was written; otherwise it answers `selectUnconfirmed`,
   saying what the field reports selected, or `selectionNotSettable` before writing anything where no range the field

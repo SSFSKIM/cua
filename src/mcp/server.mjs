@@ -71,6 +71,12 @@
 //   highest per app and puts them in every js and js_reset's request metadata (`cua/indexFloors`, which a
 //   client cannot set), so a service that starts over in a later runtime or a replaced worker never reissues an index
 //   the model may still hold.
+// - A device session's seed (#712, the same module's INDEX_SEED_META): with `indexSeed` (src/mcp/http.mjs gives it, from
+//   the initialize parameters, checked), every js and js_reset's request metadata carries it, so each app numbers on
+//   from it at least; the InitializeResult acknowledges it (`_meta['cua/indexSeed']`, the same number), and every js,
+//   js_reset and end_task result, a tool error included, reports in the same key the number the next session's seed
+//   must reach: the seed or the highest floor kept, whichever is higher. A client's own key is dropped. Without
+//   `indexSeed` (a stdio connection, or a client that sent none) nothing of this happens.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -96,7 +102,7 @@ import {jsonLine, lines} from '../repl-host/jsonl.mjs';
 import {CONTROLLER_CLOSED, NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
-import {INDEX_FLOORS_META, raiseFloors} from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_META, raiseFloors} from '../services/engine/index-floors.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -145,7 +151,7 @@ export function createServer({
   hostNotes = hostNotesFor(surfaces, {platform, devices: devices !== null, feedbackDir}),
   model, sandboxState = null, completionDeadlineMs = 5000, teardownBudgetMs = 5000, newId = randomUUID, inAppBrowser = false,
   diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), onWithdrawn = () => {}, runtimeIdleMs = 0, idleTimer = realTimer, nativeEngine = null,
-  cursorContext = null, engine = null, engineVersion = null, replHost = null, engineNotice = null,
+  cursorContext = null, engine = null, engineVersion = null, replHost = null, engineNotice = null, indexSeed = null,
 }) {
   let nextUpstreamId = 0;
   let clientModel = model;
@@ -173,6 +179,9 @@ export function createServer({
   };
   // The highest next element index cua's engine service reported per app on this connection (#708): app path -> floor.
   const indexFloors = new Map();
+  // A device session's report (#712): what the next session's seed must reach, on the result `result`.
+  const reported = result => (indexSeed === null ? result
+    : {...result, _meta: {...(result?._meta ?? {}), [INDEX_SEED_META]: Math.max(indexSeed, ...indexFloors.values())}});
   // The connection's computer-use app approvals (./approval-memory.mjs), stamped with their provenance only for cua's own
   // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
   const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
@@ -198,7 +207,7 @@ export function createServer({
   // The turn metadata and the sandbox state, over whatever `_meta` the client sent, less the browser keys' metadata,
   // which only the connection puts on a call as it reaches the runtime (src/mcp/connection.mjs).
   const turnMeta = (taskId, callId, clientMeta) => {
-    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, [DELIVERED_DOCUMENTS_META]: ___, [INDEX_FLOORS_META]: ____, ...kept} = clientMeta ?? {};
+    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, [DELIVERED_DOCUMENTS_META]: ___, [INDEX_FLOORS_META]: ____, [INDEX_SEED_META]: _____, ...kept} = clientMeta ?? {};
     return withSandbox({
       ...kept, callId, threadId: sessionId, sessionId,
       'x-codex-turn-metadata': {session_id: sessionId, thread_id: sessionId, turn_id: taskId, call_id: callId, model: clientModel ?? 'mcp-client'},
@@ -326,7 +335,7 @@ export function createServer({
     const ticket = lifecycle.submit(({taskId, callId}) => {
       sent = {generation, withheld: deliveredBefore(generation)};
       const withheld = sent.withheld ? {[DELIVERED_DOCUMENTS_META]: sent.withheld} : {};
-      const floors = indexFloors.size ? {[INDEX_FLOORS_META]: Object.fromEntries(indexFloors)} : {};
+      const floors = {...(indexFloors.size ? {[INDEX_FLOORS_META]: Object.fromEntries(indexFloors)} : {}), ...(indexSeed === null ? {} : {[INDEX_SEED_META]: indexSeed})};
       // The reply's floors are kept before the lifecycle settles it, since settling dispatches the next queued call.
       return upstreamRequest('tools/call', {
         ...msg.params,
@@ -338,7 +347,7 @@ export function createServer({
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, ...meta} = result._meta ?? {};
+      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_META]: _seed, ...meta} = result._meta ?? {};
       if (result._meta) result._meta = meta;
       if (result.isError !== true && documents && typeof documents === 'object') {
         for (const [name, digest] of Object.entries(documents)) {
@@ -365,17 +374,17 @@ export function createServer({
         result.content = [...(result.content ?? []), {type: 'text', text: noticePending}];
         noticePending = null;
       }
-      respond(msg.id, {...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}});
+      respond(msg.id, reported({...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}}));
     }, error => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
-      if (error.code !== 'cancelled') respond(msg.id, rejectionResult(error));
+      if (error.code !== 'cancelled') respond(msg.id, reported(rejectionResult(error)));
     });
   }
 
   function endTask(msg) {
     counted(lifecycle.endTask()).then(
-      result => respond(msg.id, statusResult(result)),
-      error => respond(msg.id, rejectionResult(error, {endTask: true})),
+      result => respond(msg.id, reported(statusResult(result))),
+      error => respond(msg.id, reported(rejectionResult(error, {endTask: true}))),
     );
   }
 
@@ -465,7 +474,12 @@ export function createServer({
       clientModel ??= typeof msg.params?.clientInfo?.name === 'string' ? msg.params.clientInfo.name : undefined;
       clientInitialize ??= msg.params;
       // A handshake that launched the runtime arms the idle stop, as a completed call does.
-      return passThrough(msg, result => { arm(); return {...result, instructions: withHostNotes(result?.instructions, hostNotes)}; });
+      // A device session's acknowledgement of its seed (#712): the client takes it as the promise that the seed holds.
+      return passThrough(msg, result => {
+        arm();
+        return {...result, instructions: withHostNotes(result?.instructions, hostNotes),
+          ...(indexSeed === null ? {} : {_meta: {...(result?._meta ?? {}), [INDEX_SEED_META]: indexSeed}})};
+      });
     }
     if (msg.method === 'tools/list') return passThrough(msg, result => ({...result, tools: modelTools(result?.tools, {surfaces, platform, devices: Boolean(target), inAppBrowser, engine, engineVersion})}));
     return passThrough(msg);

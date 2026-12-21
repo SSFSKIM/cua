@@ -918,3 +918,35 @@ test('a device session\'s initialize carries the client\'s cursor context as cua
   assert.equal((await use(bare, 'none')).result.isError, false);
   assert.equal(Object.hasOwn(none.posts('initialize')[0].message.params, 'cua/cursor'), false);
 });
+
+// #712: the index floors (#708) across tasks on a device. end_task closes the device session, so the next task's
+// device-side server and runtime start with none; the floors the device's runtime reported in the first task must reach
+// the runtime of the session the second task opens, so the engine service there numbers each app on from them and an
+// index the model kept from the first task is refused, never re-aimed (the service's half: services-engine-service
+// .test.mjs, '#708: the floors'). The client's own key never decides them, and the model sees none.
+test('#712: two tasks on one device: the floors the first task\'s runtime reported reach the second task\'s new session; a client\'s key does not lower them', {todo: '#712 remote half: the channel awaits the coordinator\'s ruling'}, async t => {
+  const home = userHome(t);
+  const mini = await device(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  const CALC = '/System/Applications/Calculator.app';
+  const NOTES = '/System/Applications/Notes.app';
+
+  const first = h.client.call('js', {code: 'const calc = await cua.getApp("Calculator")'});
+  const firstJs = await mini.upstreamOf(0).nextCall('js');
+  mini.upstreamOf(0).text(firstJs, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 23, [NOTES]: 4}}});
+  assert.equal(Object.hasOwn((await first.response).result._meta, 'cua/indexFloors'), false, 'the model never sees the floors');
+  const ended = h.client.call('end_task');
+  mini.upstreamOf(0).reply(await mini.upstreamOf(0).nextCall('turn_ended'), {content: [], isError: false});
+  await ended.response;
+  assert.equal(mini.deletes().length, 1, 'end_task ended the first session');
+
+  const second = h.client.call('js', {code: 'await calc.click(7)'}, {meta: {'cua/indexFloors': {[CALC]: 0}}});
+  await until(() => mini.open.opened.length === 2, 'the second task\'s device session');
+  const secondJs = await mini.upstreamOf(1).nextCall('js');
+  assert.deepEqual(secondJs.params._meta['cua/indexFloors'], {[CALC]: 23, [NOTES]: 4},
+    'the new session\'s runtime numbers on from the first task\'s floors, whatever the client sent');
+  mini.upstreamOf(1).text(secondJs, 'refused', {_meta: {'cua/indexFloors': {[CALC]: 30, [NOTES]: 4}}});
+  assert.equal(Object.hasOwn((await second.response).result._meta, 'cua/indexFloors'), false);
+});

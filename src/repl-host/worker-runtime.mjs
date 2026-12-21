@@ -398,13 +398,14 @@ export function createWorkerRuntime({ cwd, env, homeDir, tmpDir }) {
     return true;
   }
 
-  function listen(handleMessage) {
+  function listen(handleMessage, declarations = {}) {
     // cua: the process has loaded (its time zone settled above) and now reads work; the supervisor holds work for it
     // until this arrives and replaces a child that never sends it (src/repl-host/supervisor.mjs). A lifeline the
     // supervisor names must be watched first (./lifeline.mjs): a child that cannot watch it says why on stderr, which
-    // the supervisor's exit diagnostic carries, and ends instead of running unprotected.
+    // the supervisor's exit diagnostic carries, and ends instead of running unprotected. `declarations` go with it
+    // (the trusted worker's, ./trusted-worker.mjs).
     lifelineWatched().then(
-      () => send({ type: "runtime_ready" }),
+      () => send({ type: "runtime_ready", ...declarations }),
       (error) => {
         process.stderr.write(`${error.message}\n`, () => process.exit(1));
       },

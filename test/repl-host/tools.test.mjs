@@ -37,18 +37,18 @@ test('the base tools: js, js_reset and the private turn_ended, in the vendor\'s 
   assert.deepEqual(toolsFor({sandboxed: false})[1].annotations, reset.annotations);
 });
 
-test('initialize names cua-repl-host and its version, negotiates the protocol as rmcp 1.5.0 does and advertises the sandbox meta only when it can sandbox', () => {
+test('initialize names cua-repl-host and its version, negotiates the protocol as rmcp 1.5.0 does, advertises the sandbox meta only when it can sandbox, and declares that it honours a device session\'s index seed (#712)', () => {
   const result = initializeResult({protocolVersion: '2025-06-18', sandboxed: true});
   assert.deepEqual(result, {
     protocolVersion: '2025-06-18',
-    capabilities: {experimental: {'codex/sandbox-state-meta': {}}, tools: {listChanged: true}},
+    capabilities: {experimental: {'codex/sandbox-state-meta': {}, 'cua/indexSeedHonoured': {version: 1}}, tools: {listChanged: true}},
     serverInfo: {name: REPL_HOST_NAME, version: REPL_HOST_VERSION},
     instructions: SERVER_INSTRUCTIONS,
   });
   for (const version of PROTOCOL_VERSIONS) assert.equal(initializeResult({protocolVersion: version, sandboxed: true}).protocolVersion, version);
   assert.equal(initializeResult({protocolVersion: '2099-01-01', sandboxed: true}).protocolVersion, '2025-11-25');
   assert.equal(initializeResult({sandboxed: true}).protocolVersion, '2025-11-25');
-  assert.deepEqual(initializeResult({protocolVersion: '2025-06-18', sandboxed: false}).capabilities, {tools: {listChanged: true}});
+  assert.deepEqual(initializeResult({protocolVersion: '2025-06-18', sandboxed: false}).capabilities, {experimental: {'cua/indexSeedHonoured': {version: 1}}, tools: {listChanged: true}});
 });
 
 const refusal = fn => { try { fn(); } catch (error) { assert.ok(error instanceof InvalidParams, error.message); return error.message; } assert.fail('accepted'); };

@@ -10,21 +10,45 @@
 //
 // A device session (#712, the same spec's #712 entry) cannot carry per-app floors across sessions: the client keeps one
 // high-water number per device instead, the seed, which the next session's server puts under every app's floor.
+// Prevention comes before dispatch: on a session whose server acknowledged the seed, no seeded work reaches a component
+// unless every layer down to the service that numbers has declared, for its current instance, that it honours the seed
+// (INDEX_SEED_PROTOCOL): it numbers on from the seed, or hands seeded work only to a next layer that declared the same.
+// A layer that has not declared gets none, and is told why (unhonoured).
+//
+//   declarations  the REPL host: its InitializeResult's capabilities.experimental[INDEX_SEED_HONOURED], {version}, on
+//                 every launch (src/repl-host/tools.mjs; the device server reads each launch's own, src/mcp/server.mjs);
+//                 a trusted worker: `index_seed_honoured` in its runtime_ready (src/repl-host/trusted-worker.mjs); a
+//                 service module that issues element indexes (INDEXED_SERVICES): an `indexSeedHonoured()` export that
+//                 returns or resolves the version (src/services/sky.mjs, from its delegate; ./service.mjs)
 //
 //   result meta   INDEX_FLOORS_META: {<app path>: next}, every app the service has numbered (./service.mjs, after each
 //                 observation shown)
 //   request meta  INDEX_FLOORS_META: {<app path>: next}, the highest each app reached on the connection (the server's
 //                 alone: a client's key is dropped); INDEX_SEED_META: the device session's seed, every app's floor at
 //                 least (the server's alone, and only a device session's)
-//   result meta   INDEX_SEED_APPLIED_META: the seed this service numbered from, set by every request that carried one:
-//                 the attestation, by the component that assigns indexes, that the seed was honoured. A runtime that does
-//                 not set it (an older service, Linux's, the vendor's) never had a seed honoured (src/mcp/server.mjs).
-//   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, and the device's report in a
-//                 work result's meta once its service attested the seed: the seed or the highest next index of the
-//                 session's apps, whichever is higher (src/mcp/http.mjs, server.mjs, target.mjs)
+//   result meta   INDEX_SEED_APPLIED_META: the seed this service numbered from, set by every request that carried one;
+//                 a result that reached the engine without it breaks the session (src/mcp/server.mjs)
+//   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, the device server's
+//                 acknowledgement in its InitializeResult's meta (the same number), and its report in every work result's
+//                 meta from the first: the seed or the highest next index of the session's apps, whichever is higher
+//                 (src/mcp/http.mjs, server.mjs, target.mjs)
 export const INDEX_FLOORS_META = 'cua/indexFloors';
 export const INDEX_SEED_META = 'cua/indexSeed';
 export const INDEX_SEED_APPLIED_META = 'cua/indexSeedApplied';
+export const INDEX_SEED_HONOURED = 'cua/indexSeedHonoured';
+// The version of the declarations above; any other value, or none, is no declaration.
+export const INDEX_SEED_PROTOCOL = 1;
+// The trusted services that issue element indexes, the computer surface's (src/runtime/launch.mjs SURFACE_SERVICES).
+// Others issue none the floors cover (the browser service's AX actions are unavailable,
+// src/browser-service/snapshot.mjs), so their requests need only a worker that declared.
+export const INDEXED_SERVICES = new Set(['sky']);
+// Why seeded work was not handed to `layer`, which has not declared that it honours the seed; and why a cell's later
+// work was not sent once one of its requests met such a layer. Either took no effect.
+const UPDATE = 'it may be older than the rest of cua on this device: update cua there';
+export const unhonoured = layer => `cua: index_seed_unhonoured: ${layer} does not declare that it numbers element IDs on `
+  + `from this device's earlier sessions, so nothing was sent to it and this took no effect (${UPDATE})`;
+export const UNHONOURED_FENCE = 'cua: index_seed_unhonoured: an earlier request of this cell met a part of cua that does not '
+  + `declare that it numbers element IDs on from this device's earlier sessions, so no later request of the cell is sent and this took no effect (${UPDATE})`;
 // The highest seed a device session takes or a client carries forward. A session numbers on from it, so it leaves 2^52
 // increments before an index stops being a safe integer.
 export const SEED_LIMIT = 2 ** 52;

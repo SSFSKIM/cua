@@ -39,12 +39,28 @@ export function fakeUpstream() {
   const sent = watchList();
   let onMessage = () => {};
   let onExit = () => {};
+  // As src/mcp/lazy-runtime.mjs's `admit`: a request `admit` answers is answered in its place and never sent (kept in
+  // `refused`), judged against the InitializeResult this fake answered (`handshake`).
+  let admit = () => null;
+  let handshake = null;
+  const initializes = new Set();
   const fake = {
     sent: sent.items,
+    refused: [],
     terminations: [],
     // Replace to control teardown (e.g. a promise the test resolves later).
     terminateImpl: async () => ({confirmed: true, steps: ['eof']}),
-    send(msg) { sent.push(structuredClone(msg)); },
+    send(msg) {
+      if (msg.method === 'initialize' && msg.id !== undefined) initializes.add(msg.id);
+      const answer = msg.method !== undefined && msg.id !== undefined ? admit(msg, handshake) : null;
+      if (answer) {
+        fake.refused.push(structuredClone(msg));
+        queueMicrotask(() => onMessage({jsonrpc: '2.0', id: msg.id, ...structuredClone(answer)}));
+        return;
+      }
+      sent.push(structuredClone(msg));
+    },
+    admit(fn) { admit = fn; },
     onMessage(fn) { onMessage = fn; },
     onExit(fn) { onExit = fn; },
     terminate(options) { fake.terminations.push(options); return fake.terminateImpl(options); },
@@ -52,7 +68,10 @@ export function fakeUpstream() {
     next: (predicate, options) => sent.next(predicate, options),
     nextCall: (name, options) => sent.next(m => m.method === 'tools/call' && m.params?.name === name, {label: `upstream ${name} call`, ...options}),
     nextRequest: (method, options) => sent.next(m => m.method === method && m.id !== undefined, {label: `upstream ${method}`, ...options}),
-    emit(msg) { onMessage(structuredClone(msg)); },
+    emit(msg) {
+      if (msg.method === undefined && initializes.delete(msg.id) && msg.result) handshake = structuredClone(msg.result);
+      onMessage(structuredClone(msg));
+    },
     reply(request, result) { fake.emit({jsonrpc: '2.0', id: request.id, result}); },
     replyError(request, error) { fake.emit({jsonrpc: '2.0', id: request.id, error}); },
     text: (request, text, extra = {}) => fake.reply(request, {content: [{type: 'text', text}], isError: false, ...extra}),
@@ -152,8 +171,10 @@ export const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
 // createServer runs over a fake upstream that answers initialize and tools/list by itself; everything else waits for
 // the test (`open.opened[i].upstream`). `open.failWith` (a code) makes the next opens fail, with `open.failNotice` as the
 // error's engineNotice (src/mcp/connection.mjs withEngineFallback); `open.negotiate` is the protocol
-// version the runtime answers initialize with.
+// version the runtime answers initialize with; `open.honoursSeed`, that its host declares that it honours a device
+// session's index seed (#712), as cua's own host does.
 const UPSTREAM_INIT = {protocolVersion: '2025-06-18', capabilities: {tools: {}}, serverInfo: {name: 'rmcp', version: '1.5.0'}, instructions: 'Upstream.'};
+const HONOURS_SEED = {experimental: {'cua/indexSeedHonoured': {version: 1}}};
 
 export function inProcessConnections(options = {}) {
   const opened = [];
@@ -163,7 +184,8 @@ export function inProcessConnections(options = {}) {
     const send = upstream.send;
     upstream.send = msg => {
       send(msg);
-      if (msg.method === 'initialize') queueMicrotask(() => upstream.reply(msg, {...UPSTREAM_INIT, ...(open.negotiate ? {protocolVersion: open.negotiate} : {})}));
+      if (msg.method === 'initialize') queueMicrotask(() => upstream.reply(msg, {...UPSTREAM_INIT, ...(open.negotiate ? {protocolVersion: open.negotiate} : {}),
+        ...(open.honoursSeed ? {capabilities: {...UPSTREAM_INIT.capabilities, ...HONOURS_SEED}} : {})}));
       if (msg.method === 'tools/list') queueMicrotask(() => upstream.reply(msg, {tools: UPSTREAM_TOOLS}));
     };
     const server = createServer({...options, input, output, upstream, sessionId, onWithdrawn, indexSeed, diagnostics: () => {}, completionDeadlineMs: 100, teardownBudgetMs: 100});

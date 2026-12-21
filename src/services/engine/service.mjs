@@ -40,7 +40,8 @@
 //   `cua/indexFloors` for it, and every observation shown reports each app's next index there in the result meta, which
 //   the MCP connection keeps across a runtime's idle stop or a replaced worker, so no service reissues an index. A device
 //   session's seed (`cua/indexSeed`, #712) is every app's floor at least, and every request that carries one says, as
-//   `cua/indexSeedApplied`, the seed it numbered from: the attestation the device's server reports on.
+//   `cua/indexSeedApplied`, the seed it numbered from, which the device's server checks on every result that reached
+//   the engine. `indexSeedHonoured` (module and instance) declares it before any seeded work is handed here.
 // - Result meta, per call (response meta merges by key across an execution's calls, so each call resets its keys and
 //   one that does not set a key leaves no earlier call's value standing as its own): codex/toolSurface (the policy's);
 //   cua/nativeEngine {engine, version, build} on every result; cua/engineMs, the client's time around the socket round
@@ -131,7 +132,7 @@ import {EFFECT_PHRASES} from './interruption.mjs';
 import {browserDiscoveryRequest, createEngineClient, createInputAdmission} from './client.mjs';
 import {nativeRuntime} from './native-call.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, floorOf, raiseFloors, seedOf} from './index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_PROTOCOL, floorOf, raiseFloors, seedOf} from './index-floors.mjs';
 import {createObservations, publishedThrough} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
@@ -499,8 +500,12 @@ export function createService({nodeRepl, client = null}) {
       default: throw new Error(`Unsupported sky request type: ${String(request?.type)}`);
     }
   }
-  return {handleRpc};
+  return {handleRpc, indexSeedHonoured};
 }
+
+// This service's declaration that it numbers on from a device session's seed (#712, ./index-floors.mjs): the trusted
+// wrapper hands it seeded work only on it (src/services/sky.mjs).
+export const indexSeedHonoured = () => INDEX_SEED_PROTOCOL;
 
 // The service as the trusted worker loads it: one per worker (the worker is the connection's), on the worker's nodeRepl.
 let service = null;

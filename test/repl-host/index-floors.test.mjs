@@ -4,12 +4,19 @@
 // or driven; synthetic trees only. Needs Node 24 or later (CUA_NODE); skips visibly otherwise.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {delimiter, join} from 'node:path';
+import {createInterface} from 'node:readline';
+import {PassThrough} from 'node:stream';
 import {fileURLToPath} from 'node:url';
 import {CUA_BOOTSTRAP_BANNER} from '../../src/runtime/launch.mjs';
+import {sandboxState} from '../../src/runtime/sandbox.mjs';
+import {lazyRuntime} from '../../src/mcp/lazy-runtime.mjs';
 import {INDEX_FLOORS_META} from '../../src/services/engine/index-floors.mjs';
-import {TRUSTED_EXIT_SENTENCE} from '../../src/repl-host/supervisor.mjs';
+import {startKernelChild} from '../../src/repl-host/kernel-child.mjs';
+import {createSupervisor, TRUSTED_EXIT_SENTENCE, TRUSTED_WORKER} from '../../src/repl-host/supervisor.mjs';
+import {harness, textOf} from '../fixtures/mcp-harness.mjs';
 import {node as axNode} from '../native-goldens/builder.mjs';
 import {startFakeEngine} from '../helpers/fake-engine.mjs';
 import {kernelNode} from './kernel-harness.mjs';
@@ -147,4 +154,205 @@ test('#712: a cell keeps its service\'s seed attestation only while every report
   assert.equal(Object.hasOwn(engine._meta, 'cua/indexSeedApplied'), false, 'a call that reached the engine without it');
   const wrong = await h.js(cell([{meta: {'cua/indexFloors': {A: 1}, 'cua/indexSeedApplied': 3}}]), seeded);
   assert.equal(wrong._meta['cua/indexSeedApplied'], undefined, 'an attestation of another seed is none');
+});
+
+// ---- #712: the device's path, every layer from the device server's initialize down to the engine ----
+// The device server (createServer with a device session's seed, through the in-memory client) over the real lazy
+// runtime, a real host per launch (in process: its children are real), its kernel and trusted worker, the trusted sky
+// wrapper and cua's engine service, and a fake engine. On a session whose server acknowledged the seed, no seeded work
+// reaches a layer that has not declared, for its current instance, that it honours the seed: a host's handshake, a
+// worker's runtime_ready, the wrapper's and its delegate's declarations. An older one stands in for each in turn.
+const SEED = 40;
+const pathSky = flag => `
+  import {existsSync, readFileSync} from 'node:fs';
+  import {createEngineClient} from ${moduleURL('../../src/services/engine/client.mjs')};
+  import {createService} from ${moduleURL('../../src/services/engine/service.mjs')};
+  import {createSkyService} from ${moduleURL('../../src/services/sky.mjs')};
+  // What a rolled-back checkout left on disk when this process loaded it: an older wrapper or an older engine service,
+  // each numbering as before and declaring nothing.
+  const rolled = existsSync(${JSON.stringify(flag)}) ? readFileSync(${JSON.stringify(flag)}, 'utf8') : '';
+  const client = createEngineClient({nodeRepl, appPath: '/fixture.app', socketPath: nodeRepl.cwd + '/engine.sock', expected: ${JSON.stringify(identity)}});
+  const service = createService({nodeRepl, client});
+  const sky = createSkyService({platform: 'darwin', cuaEngine: true, loadVendor: async () => rolled === 'delegate' ? {handleRpc: service.handleRpc} : service});
+  export const {handleRpc} = sky;
+  export const indexSeedHonoured = rolled === 'wrapper' ? undefined : sky.indexSeedHonoured;
+`;
+// Ends its worker; `rollBack` first leaves the older module on disk for the next worker to load.
+const pathDie = flag => `
+  import {writeFileSync} from 'node:fs';
+  export async function handleRpc(request) {
+    if (request?.rollBack) writeFileSync(${JSON.stringify(flag)}, request.rollBack);
+    setTimeout(() => process.exit(7), 20);
+    return new Promise(() => {});
+  }
+`;
+
+// -> {client, engine, js(code), stop(), launches, sentToHost(): the tools/call names every launch was sent}.
+// `olderHost(n)`: the nth launch's host answers its handshake without the declaration; `olderWorker(n)`: the nth
+// worker's runtime_ready carries none; `record`: a recorded handshake that answers initialize without a launch.
+async function devicePath(t, {olderHost = () => false, olderWorker = () => false, record = null} = {}) {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'cua-712-path-')));
+  t.after(() => rmSync(cwd, {recursive: true, force: true}));
+  const flag = join(cwd, 'rolled-back');
+  writeFileSync(join(cwd, 'sky.mjs'), pathSky(flag));
+  writeFileSync(join(cwd, 'die.mjs'), pathDie(flag));
+  const engine = await startFakeEngine(t, join(cwd, 'engine.sock'), {identity, handlers: {
+    'execute:resolve_app': ({args}) => APPS.find(app => [app.displayName, app.appPath, app.bundleIdentifier].includes(args.app)),
+    'execute:get_app_state': ({args}) => {
+      const app = APPS.find(each => each.appPath === args.app);
+      return scene(app, `L-${app.displayName}`, [win(app.displayName), button('t1', 'Seven'), button('t2', 'Eight')]);
+    },
+    'execute:click': () => ({meta: {}}),
+    endTask: () => ({}),
+  }});
+  const env = {
+    HOME: cwd, TMPDIR: cwd, PATH: '/usr/bin:/bin', CUA_REPL_NODE_PATH: node, CUA_REPL_TRUSTED_RPC_ENABLED: '1',
+    CUA_REPL_TRUSTED_SERVICES: JSON.stringify({sky: join(cwd, 'sky.mjs'), die: join(cwd, 'die.mjs')}),
+    CUA_REPL_TRUSTED_CODE_PATHS: [cwd, fileURLToPath(new URL('../../', import.meta.url))].join(delimiter),
+    CUA_REPL_JS_BANNER: CUA_BOOTSTRAP_BANNER, CUA_REPL_ENABLED_SURFACES: 'computer', CUA_REPL_UNTRUSTED_ENV_ALLOWLIST: 'CUA_REPL_ENABLED_SURFACES',
+    CUA_ENGINE_SCREENSHOTS: cwd,
+  };
+  let launches = 0;
+  let workers = 0;
+  const sent = [];
+  const start = async () => {
+    const launch = ++launches;
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const supervisor = createSupervisor({input, output, env, cwd, log: () => {}, startKernel(spec, options) {
+      if (spec.args.includes(TRUSTED_WORKER) && olderWorker(++workers)) {
+        const {onMessage} = options;
+        options = {...options, onMessage: message => onMessage(message.type === 'runtime_ready' ? {type: 'runtime_ready'} : message)};
+      }
+      return startKernelChild(spec, options);
+    }});
+    t.after(() => supervisor.shutdown());
+    return {
+      onMessage(fn) {
+        createInterface({input: output}).on('line', line => {
+          const message = JSON.parse(line);
+          if (message.id === 'cua-handshake' && olderHost(launch)) delete message.result.capabilities.experimental?.['cua/indexSeedHonoured'];
+          fn(message);
+        });
+      },
+      onExit(fn) { supervisor.closed.then(code => fn({code})); },
+      send(message) {
+        if (message.method === 'tools/call') sent.push(`${launch}:${message.params.name}`);
+        input.write(JSON.stringify(message) + '\n');
+        return true;
+      },
+      async terminate() { await supervisor.shutdown(); return {confirmed: true, steps: ['eof']}; },
+    };
+  };
+  const upstream = lazyRuntime({start, records: {read: () => record, write: () => {}}});
+  const {client, output} = harness({upstream, server: {
+    engine: 'cua', replHost: 'cua', platform: 'darwin', surfaces: ['computer'], sandboxState: sandboxState('disabled', cwd),
+    completionDeadlineMs: 5000, indexSeed: SEED,
+  }});
+  // Every app approval is accepted, as the person would.
+  createInterface({input: output}).on('line', line => {
+    const message = JSON.parse(line);
+    if (message.method === 'elicitation/create') client.send({jsonrpc: '2.0', id: message.id, result: {action: 'accept', content: {}}});
+  });
+  const initialized = await client.request('initialize', {protocolVersion: '2025-06-18', capabilities: {elicitation: {}}}).response;
+  const js = async code => client.response(client.call('js', {code}).id, {timeoutMs: 20_000});
+  return {client, engine, initialized, js, stop: () => upstream.stop(), sentToHost: () => sent, get launches() { return launches; }};
+}
+const outcomes = `nodeRepl.write(JSON.stringify(seen));`;
+const attempt = step => `try { seen.push(await (async () => { ${step} })()); } catch (error) { seen.push(error.message); }`;
+const UNHONOURED = /^cua: index_seed_unhonoured: /;
+
+test('#712: every layer current: the device server acknowledges the seed, the engine service numbers on from it, and every result reports', own, async t => {
+  const p = await devicePath(t);
+  assert.equal(p.initialized.result._meta['cua/indexSeed'], SEED, 'the server acknowledges at initialize');
+  const result = await p.js(`const seen = [];
+    ${attempt(`return (await cua.getApp('Calculator', {emit: false})).getAXState({emit: false, disableDiffing: true});`)}
+    ${outcomes}`);
+  const [tree] = JSON.parse(textOf(result).split('\n').at(-1));
+  assert.match(tree, /\n40 standard window Calculator.*\n\t41 button Seven\n\t42 button Eight\n/, `the first index is the seed:\n${tree}`);
+  assert.equal(result.result._meta['cua/indexSeed'], 43, 'the report: the next index');
+  assert.equal(Object.hasOwn(result.result._meta, 'cua/indexSeedApplied'), false);
+});
+
+test('#712: a host that does not declare, in the handshake of its own launch, that it honours the seed runs no seeded work; a declaration never carries to a later launch, nor comes from a recorded handshake', own, async t => {
+  // The first launch's host is older; after the idle stop, the second's is current.
+  const p = await devicePath(t, {olderHost: n => n === 1});
+  const refused = await p.js(`await cua.getApp('Calculator', {emit: false}); nodeRepl.write('ran');`);
+  assert.equal(refused.result.isError, true);
+  assert.match(textOf(refused), /^cua: index_seed_unhonoured: the REPL host this device started does not declare/);
+  assert.equal(refused.result._meta['cua/indexSeed'], SEED, 'nothing ran: the report is the seed');
+  assert.deepEqual([p.sentToHost(), p.engine.received.length], [[], 0], 'nothing reached the host or the engine');
+  await p.stop();
+  const ran = await p.js(`await cua.getApp('Calculator', {emit: false}); nodeRepl.write('ran');`);
+  assert.equal(textOf(ran).split('\n').at(-1), 'ran', 'the next launch declared for itself');
+  assert.equal(p.launches, 2);
+
+  // The other order: a current launch, then an older one after the idle stop.
+  const q = await devicePath(t, {olderHost: n => n === 2});
+  assert.equal(textOf(await q.js(`await cua.getApp('Calculator', {emit: false}); nodeRepl.write('ran');`)).split('\n').at(-1), 'ran');
+  await q.stop();
+  const before = q.engine.received.length;
+  const later = await q.js(`await cua.getApp('Notes', {emit: false}); nodeRepl.write('ran');`);
+  assert.match(textOf(later), /^cua: index_seed_unhonoured: the REPL host this device started/);
+  assert.deepEqual([q.sentToHost().filter(call => call.startsWith('2:')), q.engine.received.length - before], [[], 0],
+    'the earlier launch\'s declaration is not the later one\'s');
+
+  // A recorded handshake that declares answers initialize; the host the first call launches does not declare.
+  const r = await devicePath(t, {olderHost: () => true, record: {initialize: {protocolVersion: '2025-06-18',
+    capabilities: {experimental: {'cua/indexSeedHonoured': {version: 1}}, tools: {listChanged: true}}, serverInfo: {name: 'cua-repl-host', version: '0.5.14'}},
+  tools: {tools: []}}});
+  assert.equal(r.launches, 0, 'initialize was answered from the record');
+  assert.equal(r.initialized.result._meta['cua/indexSeed'], SEED);
+  const recorded = await r.js(`await cua.getApp('Calculator', {emit: false}); nodeRepl.write('ran');`);
+  assert.match(textOf(recorded), /^cua: index_seed_unhonoured: the REPL host this device started/, 'a record declares nothing for the host a launch starts');
+  assert.deepEqual([r.sentToHost(), r.engine.received.length], [[], 0]);
+});
+
+test('#712: a trusted worker that does not declare, in its own runtime_ready, that it honours the seed gets no seeded work: from the start, or as a replacement partway through a cell, whose later requests are fenced', own, async t => {
+  // From the start: the cell's first request to the worker (the cua API's own, as the cell begins) is refused, and the
+  // cell with it.
+  const p = await devicePath(t, {olderWorker: n => n === 1});
+  const fresh = await p.js(`const seen = [];
+    ${attempt(`return (await cua.getApp('Calculator', {emit: false})).getAXState({emit: false, disableDiffing: true});`)}
+    ${outcomes}`);
+  assert.equal(fresh.result.isError, true);
+  assert.match(textOf(fresh), /^cua: index_seed_unhonoured: the trusted worker on this device does not declare/);
+  assert.equal(p.engine.received.length, 0, 'nothing reached the engine');
+  assert.equal(fresh.result._meta['cua/indexSeed'], SEED, 'nothing numbered: the report is the seed');
+
+  // The first worker declares and observes Notes; the one that replaces it partway through the cell does not.
+  const q = await devicePath(t, {olderWorker: n => n === 2});
+  const replaced = await q.js(`const seen = [];
+    ${attempt(`return (await cua.getApp('Notes', {emit: false})).getAXState({emit: false, disableDiffing: true});`)}
+    ${attempt(`return nodeRepl.rpc('die', {});`)}
+    ${attempt(`return (await cua.getApp('Calculator', {emit: false})).getAXState({emit: false, disableDiffing: true});`)}
+    ${attempt(`const calc = await cua.getApp('Calculator', {emit: false}); await calc.click(2); return 'clicked';`)}
+    ${outcomes}`);
+  const [notes, died, calc, click] = JSON.parse(textOf(replaced).split('\n').at(-1));
+  assert.match(notes, /\n40 standard window Notes/);
+  assert.equal(died, TRUSTED_EXIT_SENTENCE);
+  assert.match(calc, /^cua: index_seed_unhonoured: the trusted worker on this device does not declare/);
+  assert.match(click, /^cua: index_seed_unhonoured: an earlier request of this cell met a part of cua/);
+  const calculator = q.engine.executes().filter(each => each.args?.app === CALC.appPath || each.args?.app === 'Calculator' || each.method === 'click');
+  assert.deepEqual(calculator, [], 'nothing of Calculator reached the engine');
+});
+
+test('#712: a service module that does not declare that it honours the seed gets no seeded work: an older wrapper or an older engine service loaded by a replacement partway through a cell, after the cell observed another app', own, async t => {
+  for (const rolled of ['wrapper', 'delegate']) {
+    const p = await devicePath(t);
+    const result = await p.js(`const seen = [];
+      ${attempt(`return (await cua.getApp('Notes', {emit: false})).getAXState({emit: false, disableDiffing: true});`)}
+      ${attempt(`return nodeRepl.rpc('die', {rollBack: ${JSON.stringify(rolled)}});`)}
+      ${attempt(`const calc = await cua.getApp('Calculator', {emit: false}); return calc.getAXState({emit: false, disableDiffing: true});`)}
+      ${attempt(`const calc = await cua.getApp('Calculator', {emit: false}); await calc.click(2); return 'clicked';`)}
+      ${outcomes}`);
+    const [notes, died, calc, click] = JSON.parse(textOf(result).split('\n').at(-1));
+    assert.match(notes, /\n40 standard window Notes/, rolled);
+    assert.equal(died, TRUSTED_EXIT_SENTENCE);
+    assert.match(calc, /^cua: index_seed_unhonoured: the sky service on this device does not declare/, rolled);
+    assert.match(click, /^cua: index_seed_unhonoured: an earlier request of this cell met a part of cua/, rolled);
+    const calculator = p.engine.executes().filter(each => each.args?.app === CALC.appPath || each.args?.app === 'Calculator' || each.method === 'click');
+    assert.deepEqual(calculator, [], `${rolled}: nothing of Calculator reached the engine`);
+    assert.equal(result.result._meta['cua/indexSeed'], 43, `${rolled}: the report covers what the first worker numbered`);
+  }
 });

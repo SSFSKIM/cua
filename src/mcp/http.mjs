@@ -65,9 +65,10 @@
 // that carries them sends the initialize parameter `cua/indexSeed`, the highest next index the device reported to it.
 // It must be a safe integer from 0 to SEED_LIMIT; anything else refuses the open (400) before a runtime starts, since
 // numbering below a floor the client knew would reissue its indexes. The key is taken out of the initialize the runtime
-// sees, and the number goes to that session's open alone (createServer's `indexSeed`). The session reports against it
-// only once its engine service has attested that it numbers on from it (src/mcp/server.mjs); otherwise, and without
-// the key, it numbers as before #712 and reports nothing.
+// sees, and the number goes to that session's open alone (createServer's `indexSeed`). The session acknowledges it in
+// the InitializeResult, and reports against it, only when it runs cua's macOS engine service through cua's own host,
+// where no seeded work reaches a layer that has not declared that it honours the seed (src/mcp/server.mjs); otherwise,
+// and without the key, it numbers as before #712 and neither acknowledges nor reports.
 //
 // `open` is the connection opener, a seam for tests.
 import {randomUUID} from 'node:crypto';

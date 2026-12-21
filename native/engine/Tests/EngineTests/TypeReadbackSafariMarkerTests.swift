@@ -740,6 +740,15 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     var wrongOk: [String] = [], delegatedWrongOk: [String] = [], mainsWrongOk: [String] = []
     var ambiguousKeeps: [(keep: String, witness: String)] = []
     var lostKeeps: [String] = []
+    /// Landings by kind (a right one by where its caret is, a wrong one by its edit), each under one reading of a
+    /// placeholder `<br>`: how many, how many main confirms, how many #719 does, and how many one confirms and the other
+    /// refuses.
+    var table: [String: [String: Int]] = [:]
+    mutating func count(_ row: String, main: Bool, ours: Bool) {
+      for (column, holds) in [("landings", true), ("main", main), ("#719", ours), ("main only", main && !ours), ("#719 only", ours && !main)] where holds {
+        table[row, default: [:]][column, default: 0] += 1
+      }
+    }
   }
 
   private func collisionSearch(_ cases: [SearchCase], run: SearchRun) -> SearchFindings {
@@ -769,6 +778,7 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           let ours = run(c, landing, true, shows).ok
           let main = mainConfirms(landing, shows)
           if name == "right" { found.rights += 1; if ours { found.rightConfirmed += 1 }; if main { found.rightMainOk += 1 } }
+          found.count(name == "right" ? "right, caret right after the text" : "right, caret elsewhere", main: main, ours: ours)
           guard main, !ours else { continue }
           let label = "\(c.name) \(name) placeholder \(shows)"
           let seen = observed(c, landing, placeholderShows: shows)
@@ -787,6 +797,10 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           found.runs += 1
           found.wrongs += 1
           let ours = run(c, landing, true, shows)
+          let kind = name.hasPrefix("image") ? "wrong: an image kept or taken" : name.hasPrefix("Returns as hard breaks, padded") ? "wrong: a padded hard break"
+            : name.hasPrefix("Returns as hard breaks") ? "wrong: a hard break" : name.hasPrefix("a position") ? "wrong: one position early or late"
+            : name.hasPrefix("Returns") ? "wrong: a Return doubled or dropped" : "wrong: a break kept or taken"
+          found.count(kind, main: mainConfirms(landing, shows), ours: ours.ok)
           guard ours.ok else { continue }
           let label = "\(c.name) \(name) placeholder \(shows)"
           if !ours.placed { found.mainsWrongOk.append(label) }
@@ -888,6 +902,9 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           + "markers placed the selection; main's read-back, where they placed nothing, confirms \(found.mainsWrongOk.count) \(found.mainsWrongOk); "
           + "\(found.rightConfirmed) of \(found.rights) right results confirmed (main \(found.rightMainOk)); "
           + "\(found.ambiguousKeeps.count) witnessed lost confirmations")
+    for (row, columns) in found.table.sorted(by: { $0.key < $1.key }) {
+      print("  | \(row) | " + ["landings", "main", "#719", "main only", "#719 only"].map { "\(columns[$0] ?? 0)" }.joined(separator: " | ") + " |")
+    }
     for (kind, value) in kinds.sorted(by: { $0.key < $1.key }) {
       print("  \(kind): \(value.count), \(value.caretRight) with the caret right after the text, in \(value.cells.count) cells \(value.cells.sorted())")
     }

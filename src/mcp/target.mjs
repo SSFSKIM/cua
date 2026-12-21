@@ -36,7 +36,10 @@
 //   says that earlier element IDs there still name their element or are refused. A device that does not acknowledge it
 //   (one older than #712) gets no such sentence, and, once an earlier session of it said so, a sentence that this one
 //   does not carry them. A report that is no seed (malformed, or past SEED_LIMIT) leaves no safe number to go on from:
-//   no further session of that device is opened (index_seed_unsafe). The seed and the reports never reach the model, and
+//   no further session of that device is opened (index_seed_unsafe). A js or js_reset result that comes without a report
+//   from a device that acknowledged its seed is not shown (index_report_missing): it may show element IDs the number
+//   does not cover. Only what cannot show one may come without it: the device's classified refusals (which carry no
+//   cell output), a JSON-RPC error, and the other tools' answers. The seed and the reports never reach the model, and
 //   a local client's own keys for them never reach the device. A new session never starts below a result an earlier
 //   one can still deliver: a link leaves its target only by being closed, and a closed session settles every request
 //   still pending on it at once (src/remote/client.mjs), so nothing an earlier session of the device ran can be shown
@@ -61,6 +64,11 @@ const gone = () => new DeviceError('device_session_ended', 'the device session w
 const closingError = () => new DeviceError('connection_closing', 'this connection is closing and accepts no more work');
 const unsafeSeed = why => new DeviceError('index_seed_unsafe', `the device reported an element numbering this connection cannot go on from (${why}), `
   + 'so no new session is opened on it: one could give an element ID from an earlier task to another element. devices_use still reaches other devices and local');
+// The device's classified refusals that carry no cell output (its lifecycle's and its console check's): they show no
+// element ID, so they may come without a report (#712).
+const REFUSALS = new Set(['task_ending', 'connection_closing', 'connection_failed', 'console_locked']);
+const unreportedError = () => new DeviceError('index_report_missing', 'the device answered without the element-index report it agreed to give, so its '
+  + 'answer is not shown: the call ran there, but an element ID it showed could later be given to another element. Observe again for the current IDs');
 // The sentence a new session's announcement adds about earlier element IDs (#712), by the link's `continuity`.
 const continuityNote = (continuity, device) => (continuity === 'carries' ? ` Element IDs from earlier tasks on ${device} still name the same element or are refused.`
   : continuity === 'lapsed' ? ` Element IDs from earlier tasks on ${device} do not carry into this session: observe again before using one.` : '');
@@ -114,6 +122,14 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
     const value = meta[INDEX_SEED_META];
     if (validSeed(value)) entry.high = Math.max(entry.high, value);
     else entry.unsafe ??= Number.isSafeInteger(value) && value > SEED_LIMIT ? `${value} is past ${SEED_LIMIT}` : 'a report that is no integer';
+  }
+  // Whether `reply` is a js or js_reset result from a device that acknowledged its seed, which could show element IDs
+  // and came without the report that would cover them: it is never shown.
+  function unreported(link, tool, reply) {
+    const result = reply?.result;
+    if (!link.carries || !WORK_TOOLS.has(tool) || !result || typeof result !== 'object') return false;
+    if (result._meta && typeof result._meta === 'object' && Object.hasOwn(result._meta, INDEX_SEED_META)) return false;
+    return !(result.isError === true && REFUSALS.has(result.structuredContent?.code));
   }
 
   const targetName = () => current?.name ?? LOCAL;
@@ -286,6 +302,7 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
       let failure;
       try { reply = await link.session.request('tools/call', {...msg.params, ...(msg.params._meta ? {_meta: withoutSeed(msg.params._meta)} : {})}, {signal}); } catch (error) { failure = error; }
       absorb(link, reply);
+      if (unreported(link, tool, reply)) throw unreportedError();
       const end = sessionEnd(reply, failure);
       if (!end) {
         if (failure) {

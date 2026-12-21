@@ -17,6 +17,7 @@ import {clientSecretKey} from '../src/remote/device.mjs';
 import {deviceDirectory} from '../src/remote/directory.mjs';
 import {fileStore, storeDir} from '../src/secrets/store.mjs';
 import {SEED_LIMIT} from '../src/services/engine/index-floors.mjs';
+import {statusResult} from '../src/mcp/surface.mjs';
 import {assertModelSeesText, harness, initialized, inProcessConnections, structured, textOf, tick, UPSTREAM_TOOLS} from './fixtures/mcp-harness.mjs';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 
@@ -940,12 +941,12 @@ const noSeedKeys = (response, label) => {
 
 // One js on `d`'s nth session, whose runtime reports `floors` (the device's engine service, as it does after an
 // observation) → {js: what that runtime was sent, response: the local client's answer}.
-async function runReporting(h, d, n, floors, {code = 'await cua.getApp("Calculator")', clientMeta} = {}) {
+async function runReporting(h, d, n, floors, {code = 'await cua.getApp("Calculator")', clientMeta, text = 'tree'} = {}) {
   const call = h.client.call('js', {code}, clientMeta ? {meta: clientMeta} : undefined);
   await until(() => d.open.opened.length > n, `the device's session ${n}`);
   const up = d.upstreamOf(n);
   const js = await up.nextCall('js');
-  up.text(js, 'tree', floors ? {_meta: {'cua/indexFloors': floors}} : {});
+  up.text(js, text, floors ? {_meta: {'cua/indexFloors': floors}} : {});
   return {js, response: await call.response};
 }
 
@@ -1168,4 +1169,45 @@ test('#712: a device that does not acknowledge the seed (older than #712) is nev
   assert.equal(Object.hasOwn(js.params._meta, 'cua/indexSeed'), false);
   plain.upstreamOf(0).text(js, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 4}}});
   assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false);
+});
+
+test('#712: a js result without its report from a device that acknowledged the seed is never shown; refusals and other tools may come without one; the reopen covers every ID shown', async t => {
+  const home = userHome(t);
+  const mini = await device(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  const first = await runReporting(h, mini, 0, {[CALC]: 10}, {text: '9 button Seven'});
+  assert.equal(first.response.result.content.at(-1).text, '9 button Seven');
+  // The device leaves its report off (its front answers in its place): these answers could show IDs from 10 on, which
+  // the number the client holds (10) does not cover, so a reopen seeded with it could give them to other elements.
+  const answer = (entry, result) => {
+    entry.res.writeHead(200, {'Content-Type': 'application/json'});
+    entry.res.end(JSON.stringify({jsonrpc: '2.0', id: entry.message.id, result}));
+  };
+  mini.front = entry => {
+    if (entry.method !== 'POST' || entry.message?.method !== 'tools/call') return false;
+    const {name, arguments: args} = entry.message.params;
+    if (name === 'js' && args.code === 'unreported') answer(entry, {content: [{type: 'text', text: '15 button Seven'}], isError: false, _meta: {'cua/taskId': 't'}});
+    else if (name === 'js' && args.code === 'thrown') answer(entry, {content: [{type: 'text', text: '16 button Eight\nError: thrown'}], isError: true});
+    else if (name === 'js_reset') answer(entry, {content: [{type: 'text', text: 'js kernel reset'}], isError: false});
+    else if (name === 'js' && args.code === 'locked') answer(entry, statusResult({status: 'error', code: 'console_locked'}, {isError: true, message: 'cua: the console is locked'}));
+    else if (name === 'secrets_list') answer(entry, statusResult({status: 'ok', labels: []}));
+    else return false;
+    return true;
+  };
+  for (const [tool, args] of [['js', {code: 'unreported'}], ['js', {code: 'thrown'}], ['js_reset', {}]]) {
+    const withheld = await h.client.call(tool, args).response;
+    assert.equal(code(withheld), 'index_report_missing', `${tool} ${JSON.stringify(args)}`);
+    assert.match(textOf(withheld), /mini: the device answered without the element-index report it agreed to give, so its answer is not shown/);
+  }
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /15 button Seven|16 button Eight/, 'no ID the number does not cover reached the model');
+  assert.equal(code(await h.client.call('js', {code: 'locked'}).response), 'console_locked', 'a refusal that ran nothing is shown');
+  assert.equal(structured(await h.client.call('secrets_list').response).status, 'ok', 'and another tool\'s answer');
+  mini.front = null;
+  await endTaskOn(h, mini, 0);
+  const reopened = await runReporting(h, mini, 1, null);
+  assert.equal(seedSent(mini, 1), 10, 'the reopen numbers from 10: the 9 the model was shown is refused there, never given to another element');
+  assert.equal(reopened.response.result.content[0].text, `cua: this is a new session on mini: its REPL state is fresh (rebind apps and tabs). ${CARRIES('mini')}`,
+    'every ID the model holds is covered, so the note still says so');
 });

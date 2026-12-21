@@ -11158,8 +11158,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     raise numbering, and it lands before any index is issued.
   - No silent loss. A device reporting an integer past `SEED_LIMIT`, or anything that is not an integer, leaves no safe
     number to go on from: that device opens no further session on the connection (`index_seed_unsafe`, said with the
-    reason; devices_use still reaches other devices and local). A known number is never dropped or capped down. A
-    result without a report keeps the number carried so far.
+    reason; devices_use still reaches other devices and local). A known number is never dropped or capped down. A js or
+    js_reset result from a device that acknowledged its seed, if it comes without a report, could show IDs the number
+    does not cover, so it is not shown (`index_report_missing`; the coordinator's finding 1776 on 348f3e76). Only
+    answers that cannot show one may come without a report: the device's classified refusals (task_ending,
+    connection_closing, connection_failed, console_locked), which carry no cell output, a JSON-RPC error, end_task's
+    answer, and the other tools' answers. Whatever the model was shown is therefore always covered, and the note never
+    claims a chain that has a gap in it.
   - Old peers (ruling 1774: negotiated and acknowledged). The continuity is stated to the model only where it holds: the
     note that opens a session (devices_use's answer, or a lazily opened session's first answer) adds "Element IDs from
     earlier tasks on <device> still name the same element or are refused" when the client sent the seed and the device
@@ -11180,8 +11185,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     mid-cell, and the kept index is refused with nothing sent; the per-app maximum, and later requests, a replacement's
     included, carry the floors), `test/mcp-devices.test.mjs` (two tasks on one device; the overlap driven in its real
     order, which fails both without end_task's report and with an old link left open; aliases, other devices and a
-    re-pointed name; the device's boundary on a seed, at the limit too; reports past the limit or malformed; old devices
-    and old clients), `test/services-engine-service.test.mjs` (a seed under every app's floor, an app's own higher floor
+    re-pointed name; the device's boundary on a seed, at the limit too; reports past the limit or malformed; a work result
+    without its report withheld, then a reopen that covers every ID shown; old devices and old clients),
+    `test/services-engine-service.test.mjs` (a seed under every app's floor, an app's own higher floor
     winning, and safe indexes at the limit).
   Date/Author: 2026-12-21, cursor235's builder for #712.
 

@@ -667,8 +667,9 @@ test('the host identity names the answering host and its version: the own host\'
   // 0.5.8 for #721's macOS gesture methods and supervised release, 0.5.9 for #725's bounded app discovery in
   // browser state, 0.5.10 for #715's typing document (rich text selected by the page's own text positions),
   // 0.5.11 for #724's app handoff and observation receipt, 0.5.12 for its call-scoped native stop
-  // and cleanup evidence, so no recorded handshake or evidence of an earlier host passes for this one.
-  assert.equal(REPL_HOST_VERSION, '0.5.12');
+  // and cleanup evidence, 0.5.13 for #719's typing document (Safari's rich text read back past its first paragraph),
+  // so no recorded handshake or evidence of an earlier host passes for this one.
+  assert.equal(REPL_HOST_VERSION, '0.5.13');
   assert.deepEqual(hostIdentity({host: 'cua', release: '26.928.40906-darwin-arm64'}), {host: 'cua', version: REPL_HOST_VERSION});
   assert.deepEqual(hostIdentity({host: 'vendor', release: '26.928.40906-darwin-arm64'}), {host: 'vendor', version: '26.928.40906-darwin-arm64'});
 });

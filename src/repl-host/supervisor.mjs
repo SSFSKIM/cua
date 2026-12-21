@@ -27,7 +27,9 @@
 //   cancellation, elicitation answers) stays live.
 // - running + trusted_service_request / trusted_service_hooks: become the worker's `service` / `run_hooks` with the
 //   execution's request meta and form-elicitation support; the worker's `trusted_service_response` goes back to the
-//   kernel that asked, by request id, and never to a later kernel generation.
+//   kernel that asked, by request id, and never to a later kernel generation. The request meta's index floors
+//   (`cua/indexFloors`, src/services/engine/index-floors.mjs, #712) are raised to what the execution's reports reached,
+//   so a worker that replaced another partway through the cell never reissues an index the cell was already shown.
 // - running + suspend_timeout / resume_timeout from the worker, or an elicitation awaiting the client: the budget pauses
 //   and resumes (nested). A worker's open levels end with it, so a cell that catches its exit is back on its budget.
 // - running + elicit: asked of the client every time. A computer-use app the connection already accepted or declined is
@@ -35,7 +37,8 @@
 // - running + submitted_code_complete: the submitted code and its tracked background work have drained; the budget
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
-//   execution's service requests and hooks. An error holds back cua's API documents for its kernel and its next
+//   execution's service requests and hooks (a later value for a key wins, except the index floors, kept at each app's
+//   maximum, #712). An error holds back cua's API documents for its kernel and its next
 //   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
 //   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
 // - cancellation: fence this invocation's native work (./native-stop.mjs); the JS result still settles.
@@ -100,6 +103,7 @@ import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
 import {ELICITATION_CANCELLED_SENTENCE, elicitationOutcome, elicitationParams, formElicitationSupported} from './elicitation.mjs';
 import {launchServicesAction} from './launch-services.mjs';
 import {SANDBOX_META_KEY, SandboxStateError} from '../runtime/sandbox.mjs';
+import {INDEX_FLOORS_META, highestFloors} from '../services/engine/index-floors.mjs';
 import {parseDenyRead, policyTable, tableKey as launchKey, writeRootsOf} from '../sandbox/policy.mjs';
 import {sandboxedLaunch} from '../sandbox/index.mjs';
 import {jsonLine, lines} from './jsonl.mjs';
@@ -366,7 +370,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     const sent = self.post(sortedJson({
       type: hooks ? 'run_hooks' : 'service', id: message.id, exec_id: current.id,
       ...(hooks ? {} : {service: message.service, request: message.request}),
-      request_meta: current.requestMeta, form_elicitation_supported: formSupported,
+      request_meta: serviceRequestMeta(current), form_elicitation_supported: formSupported,
       native_call: current.native.uuid, native_stopped: current.native.stopped,
     }));
     if (!sent) {
@@ -377,6 +381,14 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       current.hooks = {id: message.id, until: performance.now() + limit};
       armDrainDeadline(current);
     }
+  }
+
+  // The request meta a service request or hook run of `current` carries: the call's, its index floors raised to what
+  // the execution's reports reached (#712), which a worker started partway through the cell has no other way to know.
+  function serviceRequestMeta(current) {
+    const reported = current.responseMeta?.[INDEX_FLOORS_META];
+    if (!reported) return current.requestMeta;
+    return {...current.requestMeta, [INDEX_FLOORS_META]: highestFloors(current.requestMeta?.[INDEX_FLOORS_META], reported)};
   }
 
   function launchWorker(policy) {
@@ -549,12 +561,20 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         if (depth === 1) self.suspensions.delete(current); else self.suspensions.set(current, depth - 1);
         return current.budget.resume();
       }
-      case 'response_meta':
+      case 'response_meta': {
         // Each service request and hook run has its own worker-side state, so the host merges what they set across the
-        // execution (the vendor host keeps every RPC's and hook's keys; a later value for a key wins).
-        if (execution && message.id === execution.id && message.response_meta && typeof message.response_meta === 'object' && !Array.isArray(message.response_meta))
-          execution.responseMeta = sortedJson({...execution.responseMeta, ...message.response_meta});
+        // execution (the vendor host keeps every RPC's and hook's keys; a later value for a key wins). The index floors
+        // are kept at each app's maximum (#712): a replacement worker's report never lowers or drops the first one's.
+        const given = message.response_meta;
+        if (!execution || message.id !== execution.id || !given || typeof given !== 'object' || Array.isArray(given)) return;
+        const merged = {...execution.responseMeta, ...given};
+        if (Object.hasOwn(given, INDEX_FLOORS_META)) {
+          const floors = highestFloors(execution.responseMeta?.[INDEX_FLOORS_META], given[INDEX_FLOORS_META]);
+          if (floors) merged[INDEX_FLOORS_META] = floors; else delete merged[INDEX_FLOORS_META];
+        }
+        execution.responseMeta = sortedJson(merged);
         return;
+      }
       case 'launch_services_action':
         if (!current || (settings.workerEnv.CUA_ENGINE_APP && message.application_path === settings.workerEnv.CUA_ENGINE_APP && !native.allowed(current)))
           return reply({type: 'privileged_result', id: message.id, ok: false, error: EXEC_CONTEXT_NOT_FOUND});

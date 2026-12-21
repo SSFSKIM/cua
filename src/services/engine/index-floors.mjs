@@ -2,7 +2,10 @@
 // next index the connection's numbering would issue (./render.mjs, `next`), carried by the MCP connection
 // (src/mcp/server.mjs) across what ends the service that numbered it while the connection lives on: the runtime's idle
 // stop and a replaced trusted worker. A service that starts over numbers each app on from its floor, so it never
-// reissues an index the model may still hold, in its context or in a kernel that outlived the worker.
+// reissues an index the model may still hold, in its context or in a kernel that outlived the worker. Within one cell
+// cua's REPL host (src/repl-host/supervisor.mjs, #712) merges the reports by each app's maximum and sends every later
+// service request of the cell the request's floors raised to them, so a worker replaced partway through the cell
+// numbers on from what the one before it issued.
 //
 //   result meta   INDEX_FLOORS_META: {<app path>: next}, every app the service has numbered (./service.mjs, after each
 //                 observation shown)
@@ -25,4 +28,12 @@ export function raiseFloors(floors, given) {
   if (!given || typeof given !== 'object' || Array.isArray(given)) return floors;
   for (const [app, value] of Object.entries(given)) if (valid(value) && value > (floors.get(app) ?? 0)) floors.set(app, value);
   return floors;
+}
+
+// The per-app maximum of `given` (each a request's or a result's INDEX_FLOORS_META, any of them absent) as a plain
+// object, or null when none has a valid entry.
+export function highestFloors(...given) {
+  const floors = new Map();
+  for (const each of given) raiseFloors(floors, each);
+  return floors.size ? Object.fromEntries(floors) : null;
 }

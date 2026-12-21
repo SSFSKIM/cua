@@ -912,13 +912,11 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
         return closed == nil
       })
       marked = placed
-      // A placement that is the range itself with a Return of one break is #716's own reading of it: the read-back stays
-      // main's (its placeholder line and caret rules included: the third review of #719, item 2). Any other is marked, and
-      // each confirmation whose expected value is main's own, its right result no wrong one reads as, stays main's too
-      // (`readbackMarkedOrMains`).
-      if case .placed(let ranges, let width, let boundary) = placed, ranges != [range] || width != 1 {
-        placement = .marked(ranges, returnWidth: width, boundary: boundary)
-      }
+      // Every placement is marked, its boundary with it, the range itself with a Return of one break included: each
+      // confirmation then stays main's where main's reading is the markers' and its right result no wrong one reads as
+      // (`readbackMarkedOrMains`; its placeholder line and caret rules included: the third review of #719, item 2), and
+      // confirms nothing where one does (#742: text typed past an image right after the caret, which main confirmed).
+      if case .placed(let ranges, let width, let boundary) = placed { placement = .marked(ranges, returnWidth: width, boundary: boundary) }
       if case .missed(.moved) = placed {
         if case .selection? = baseline { return .refused(.selectionChanged) }
         placement = .unplaced

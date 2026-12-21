@@ -70,14 +70,18 @@ const PLACE = Object.fromEntries(PROBE_PLACES.map(p => [p.id, p]));
 // (the page's `wrongInput`) for the rows whose text must come out wrong. `firstMid` lies in the first block, where both
 // spaces count alike. `returnTyped` is wrong in ProseMirror, whose page binds no keymap and so drops the Return; right in
 // the plain editor. `returnSel` types an ending Return over a selection to a block's end: dropped in ProseMirror, it
-// reads as the right result of the break taken with the selection, and right, as a doubled Return's with it taken, so
-// the fix answers typeUnconfirmed whatever the editor did (`unsure`). `residual` names the rows the fix cannot tell (the
-// field reports one offset either side of a break).
+// reads in Chromium as the right result of the break taken with the selection, and right, as a doubled Return's with it
+// taken, so Chromium answers typeUnconfirmed whatever the editor did (`unsure`). `unobservable` names the rows whose
+// right result a wrong one reads as in Safari past the first block, value and caret alike, so that Safari answers
+// typeUnconfirmed (`selectionUnplaced`) whatever the editor did (#719's high review, items 1 and 2): text typed right
+// before an image (an editor that took the image reads the same), and an ending Return before a break (a hard break with
+// the placeholder `<br>` a browser pads it with reads as the new paragraph). `residual` names the rows the fix cannot
+// tell (the field reports one offset either side of a break).
 export const CELLS = Object.freeze([
-  {id: 'firstMid'}, {id: 'laterMid'}, {id: 'blockEnd'}, {id: 'blockStart'}, {id: 'listEnd'}, {id: 'beforeImage'}, {id: 'afterImage'},
+  {id: 'firstMid'}, {id: 'laterMid'}, {id: 'blockEnd'}, {id: 'blockStart'}, {id: 'listEnd'}, {id: 'beforeImage', unobservable: true}, {id: 'afterImage'},
   {id: 'afterBr'}, {id: 'docEnd'}, {id: 'selMid'}, {id: 'selToEnd'}, {id: 'selFromBreak'}, {id: 'selAcross'},
   {id: 'returnTyped', place: 'laterMid', text: 'X\nQ'},
-  {id: 'returnSel', from: start('flat.'), to: end('flat.'), text: 'XQ\n', unsure: true},
+  {id: 'returnSel', from: start('flat.'), to: end('flat.'), text: 'XQ\n', unsure: true, unobservable: true},
   {id: 'emojiTyped', place: 'afterSurrogate', text: '\u{1F44D}\u{1F3FD}'},
   {id: 'dropLater', place: 'laterMid', wrong: 'drop'},
   {id: 'dropEnd', place: 'docEnd', wrong: 'drop'},
@@ -132,23 +136,23 @@ export function cellTruth(row) {
 }
 
 // What the branch must answer on a row (`cellsVerdict`): ok where the text came out right, Safari's rich text past its
-// first block included (#719); typeUnconfirmed wherever it came out wrong. An `unsure` row (an ending Return over a
-// selection to a block's end) is typeUnconfirmed in Chromium, whose range reads a wrong result the same; Safari's
-// markers place it, so there a right one may answer either (`either`). A concealed row past Safari's first block keeps
-// main's concealed mismatch; elsewhere it is judged against main's answer alone (`cellsVerdict`). Null for a residual row
-// and that concealed row, reported only.
+// first block included (#719); typeUnconfirmed wherever it came out wrong. An `unsure` row is typeUnconfirmed in
+// Chromium, whose range reads a wrong result the same; an `unobservable` one past Safari's first block typeUnconfirmed
+// with `selectionUnplaced` there, so neither an ok nor another reason passes (#719's high review, item 5: one answer
+// pinned). A concealed row past Safari's first block keeps main's concealed mismatch; elsewhere it is judged against
+// main's answer alone (`cellsVerdict`). Null for a residual row and that concealed row, reported only.
 export function branchWants(row) {
   if (row.residual) return null;
   if (row.truth === 'wrong') return {ok: false, errorName: 'typeUnconfirmed'};
   if (row.concealed) return row.lane === 'safari' && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'concealedMismatch'} : null;
-  if (row.unsure) return row.lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed', either: true} : {ok: false, errorName: 'typeUnconfirmed'};
-  return {ok: true};
+  if (row.lane === 'safari') return row.unobservable && pastFirstBlock(row) ? {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'} : {ok: true};
+  return row.unsure ? {ok: false, errorName: 'typeUnconfirmed'} : {ok: true};
 }
 // Ok as the read-back confirmed it (`confirmed`), never ok with the field unread (a note): an ok that confirmed
 // nothing is no keep (the review of 44a4352c..ee8b71a1, item 6).
 export const confirmedOk = a => a?.ok === true && a?.meta?.typeReadback?.confirmed === true;
-const answered = (answer, want) => !!answer && ((want.either && confirmedOk(answer)) || (want.ok ? confirmedOk(answer)
-  : answer.ok === false && answer.errorName === want.errorName && (!want.reason || answer.meta?.typeReadback?.reason === want.reason)));
+const answered = (answer, want) => !!answer && (want.ok ? confirmedOk(answer)
+  : answer.ok === false && answer.errorName === want.errorName && (!want.reason || answer.meta?.typeReadback?.reason === want.reason));
 const answerName = a => (a?.ok ? (confirmedOk(a) ? 'ok' : 'ok/unconfirmed')
   : `${a?.errorName ?? 'error'}${a?.meta?.typeReadback?.reason ? `/${a.meta.typeReadback.reason}` : ''}`);
 
@@ -335,7 +339,8 @@ async function cells(s, scratch, person, report, reps) {
           const rows = [...RICH_TARGETS.flatMap(target => CELLS.map(cell => ({target, cell}))), ...CONTROLS.map(cell => ({target: cell.target, cell}))];
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
-              wrong: cell.wrong, residual: residualIn(cell, label), unsure: cell.unsure === true, concealed: cell.concealed === true});
+              wrong: cell.wrong, residual: residualIn(cell, label), unsure: cell.unsure === true,
+              unobservable: cell.unobservable === true, concealed: cell.concealed === true});
             report.rows.push(row);
             logCell(row);
           }

@@ -1401,6 +1401,8 @@ with the Safari answers it described.
 amendment for #719 extends it) has `typeText`'s read-back on cua's macOS engine place Safari's selection in its rich
 text past the first paragraph by the field's own text markers, so text typed there reads back as anywhere else, a
 typed line break as Safari shows its own paragraphs. A `{{secret:…}}` never takes that path and keeps its answer
-there. #716's sentence now reads:
+there, and where a wrong result reads as the right one there (an inline image at the selection's edge, an ending
+Return before a line break, a Return past an image where paragraphs show one break each) it answers `typeUnconfirmed`
+(#719's high review). #716's sentence now reads:
 
-> `typeText` then reads its text back in rich text as anywhere else, in a Chromium-based app and in Safari, except a `{{secret:…}}` past the first paragraph of Safari's rich text, where it fails with `typeUnconfirmed` although the secret may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.
+> `typeText` then reads its text back in rich text as anywhere else, in a Chromium-based app and in Safari, except, past the first paragraph of Safari's rich text, a `{{secret:…}}`, and text where a wrong result would read just as the right one: text typed right before an inline image or over a selection that holds one, text that ends in a Return typed right before a line break or the field's end, and, in an editor whose paragraphs read with no empty line between them, text with a Return typed anywhere after an inline image. There it fails with `typeUnconfirmed` although the text may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.

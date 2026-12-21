@@ -264,6 +264,16 @@ func readbackInsertion(_ units: [TypedUnit], returnUnits: [UInt16] = [0x0A]) -> 
   return String(utf16CodeUnits: joined, count: joined.count)
 }
 
+/// #719: the marker read of type_text's snapshot over the field's own Accessibility calls (`field`: its parameterized
+/// reads, batches, symbols and containment; the live one in `ReadbackReads.live`, a fake in the tests), its
+/// classification replaced by the read-back's R1 (`open`), run before every marker call and every batch: a false from
+/// it closes the field there, with no call after (#719's high review, item 4: the bridge itself is what is tested).
+func readbackMarkerRead(value: [UInt16], range: NSRange, open: @escaping () -> Bool, field: MarkerAX) throws -> ReadbackMarkerPlaced {
+  var ax = field
+  ax.classify = { open() ? readbackMarkerOpenRead() : nil }
+  return readbackMarkerPlaced(try markerSelectionOffsets(MarkerField(ax), value: value, range: range), value: value)
+}
+
 /// #719: the classification `MarkerField` is handed once the read-back's own (R1, `ReadbackRetry.fieldClosed`) found the
 /// field as the snapshot's: open, so its marker call goes ahead.
 func readbackMarkerOpenRead() -> AttributeRead {
@@ -276,7 +286,7 @@ func readbackMarkerOpenRead() -> AttributeRead {
 /// #719: what the marker placement did (`ReadbackReads.markerPlacement`, the record's `markers`): the value ranges the
 /// selection can be, or why nothing was placed and the range stayed as it was.
 enum ReadbackMarkerPlaced: Equatable {
-  case placed([NSRange], returnWidth: Int)
+  case placed([NSRange], returnWidth: Int, boundary: ReadbackMarkerBoundary)
   case missed(ReadbackMarkerMiss)
 }
 
@@ -559,10 +569,10 @@ extension ReadbackReads where Element == AXUIElement {
     }, rangeCountsLikeMarkers: markerRoute, markerPlacement: !markerRoute ? nil : { element, value, range, open in
       // #719: the field's own markers, each call classified by the read-back's R1 just before it (`open`); reads only.
       guard let symbols = SelectMarkerSymbols.live else { return .missed(.symbols) }
-      let field = MarkerField(MarkerAX(element: element, classify: { open() ? readbackMarkerOpenRead() : nil },
-                                       parameterized: { ax.copyParameterized(element, $0, $1).value }, batch: { ax.batch(element, $0) },
-                                       symbols: symbols, contains: MarkerAX.live(element, ax: .live, symbols: symbols).contains))
-      return readbackMarkerPlaced(try markerSelectionOffsets(field, value: value, range: range), value: value)
+      // Its classification the read-back's (`readbackMarkerRead`); closed until then.
+      let field = MarkerAX(element: element, classify: { nil }, parameterized: { ax.copyParameterized(element, $0, $1).value },
+                           batch: { ax.batch(element, $0) }, symbols: symbols, contains: MarkerAX.live(element, ax: .live, symbols: symbols).contains)
+      return try readbackMarkerRead(value: value, range: range, open: open, field: field)
     }, lastError: { failed.last },
        effect: { effectSample(of: $0, withinMs: $1, focused: { element($0, kAXFocusedUIElementAttribute) }, batch: { ax.batch($0, $1) }) },
        applicationFocus: { read($0, kAXFocusedUIElementAttribute, asElement) },
@@ -903,8 +913,11 @@ private func readbackSnapshotPlan<Element>(reads: ReadbackReads<Element>, settle
       })
       marked = placed
       // A placement that is the range itself with a Return of one break is #716's own reading of it: the read-back stays
-      // main's (its placeholder line and caret rules included: the third review of #719, item 2).
-      if case .placed(let ranges, let width) = placed, ranges != [range] || width != 1 { placement = .marked(ranges, returnWidth: width) }
+      // main's (its placeholder line and caret rules included: the third review of #719, item 2). Any other is marked, and
+      // each confirmation whose expected value is main's own stays main's too (`readbackMarkedOrMains`).
+      if case .placed(let ranges, let width, let boundary) = placed, ranges != [range] || width != 1 {
+        placement = .marked(ranges, returnWidth: width, boundary: boundary)
+      }
       if case .missed(.moved) = placed {
         if case .selection? = baseline { return .refused(.selectionChanged) }
         placement = .unplaced
@@ -1525,8 +1538,9 @@ final class TypeReadback<Element> {
       let cutoff = cutoff ?? reads.now() + budgetMs()
       return try confirmLength(through: end, beforeKey: beforeKey, cutoff: cutoff)
     }
-    guard case .expect(let field, let identity, let before, let range, let returnIsText, let found, let placement) = plan else { return }
+    guard case .expect(let field, let identity, let before, let range, let returnIsText, let found, let planned) = plan else { return }
     let typedUnits = units[0..<end].filter { !leaves($0) }  // a key that can leave adds nothing to the field
+    let placement = readbackMarkedOrMains(planned, before: before, range: range, typed: typedUnits)
     // #716: the value ranges the snapshot's range can be (one unless it was placed with an edge at a gap), and the carets
     // right after the text, as the field's range space counts them. A read of a candidate that a wrong result reads as
     // well (`readbackCollidingCandidates`; every candidate of a range that could not be placed) confirms nothing, and
@@ -1629,7 +1643,15 @@ final class TypeReadback<Element> {
       } else {
         carets = [range.location + (readbackInsertion(typedUnits) as NSString).length]
       }
-      let colliding = placement == .unplaced ? Set(expecteds.indices)
+      // #719: a marked placement whose right result a wrong one reads as (`readbackMarkerUnobservable`: an image at its edge,
+      // a Return a hard break can stand for) confirms nothing: every candidate collides, and an equal read answers
+      // `selectionUnplaced` (`ambiguous`).
+      var unobservable = false
+      if case .marked(_, let width, let boundary) = placement {
+        unobservable = readbackMarkerUnobservable(boundary, returnWidth: width, returns: typedUnits.contains { $0.text == [0x0D] },
+                                                  endsInReturn: typedUnits.last?.text == [0x0D])
+      }
+      let colliding = placement == .unplaced || unobservable ? Set(expecteds.indices)
         : readbackCollidingCandidates(expecteds.map { Array($0.utf16) }, value: Array(before.utf16), candidates: candidates, typed: Array(typed.utf16))
       // #665: the typed text alone, where the field's empty value was a lone "\n" the typing replaced. Held to the caret
       // right after the text, then a value read after that caret read (`equalAfterCaret`): a field with a placeholder

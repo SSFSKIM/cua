@@ -40,8 +40,15 @@ test('the branch: ok over right text, Safari past its first block included; type
   assert.deepEqual(branchWants(r('safari', 'otherSideEnd', 'wrong')), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'},
     'an ending Return over a selection to a block\'s end reads as a wrong result too');
-  assert.deepEqual(branchWants(r('safari', 'returnSel', 'right', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed', either: true});
-  assert.deepEqual(branchWants(r('safari', 'returnSel', 'wrong', {unsure: true})), {ok: false, errorName: 'typeUnconfirmed'});
+  // #719's high review, items 1, 2 and 5: Safari's right result a wrong one reads as, one answer pinned.
+  const unobservable = {unsure: true, unobservable: true};
+  assert.deepEqual(branchWants(r('safari', 'returnSel', 'right', unobservable)), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
+  assert.deepEqual(branchWants(r('safari', 'returnSel', 'wrong', unobservable)), {ok: false, errorName: 'typeUnconfirmed'});
+  assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', unobservable)), {ok: false, errorName: 'typeUnconfirmed'});
+  assert.deepEqual(branchWants(r('safari', 'beforeImage', 'right', {unobservable: true})), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
+  assert.deepEqual(branchWants(r('electron', 'beforeImage', 'right', {unobservable: true})), {ok: true}, 'Chromium as main');
+  assert.deepEqual(CELLS.filter(c => c.unobservable).map(c => c.id), ['beforeImage', 'returnSel']);
+  assert.deepEqual(CELLS.filter(c => c.unsure).map(c => c.id), ['returnSel']);
   assert.deepEqual(branchWants(r('safari', 'firstMid', 'right')), {ok: true}, 'the first block counts alike');
   assert.deepEqual(branchWants(r('safari', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true}, 'main\'s read-back in the first block');
   assert.deepEqual(branchWants(r('chrome', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true});
@@ -110,6 +117,14 @@ test('the verdict: main shows Safari\'s fault past the first block, the branch a
   const thin = reports();
   thin.branch.reps = 1;
   assert.match(failuresOf(thin), /1 reps, 3 required/);
+  // A right Safari row whose result a wrong one reads as: typeUnconfirmed with selectionUnplaced, and nothing else.
+  for (const [type, failure] of [[UNPLACED, null], [OK, /returnSel rep 0: right, answered ok, wanted typeUnconfirmed selectionUnplaced/],
+    [{ok: false, errorName: 'typeUnconfirmed', meta: {typeReadback: {reason: 'valueMismatch'}}}, /returnSel rep 0: right, answered typeUnconfirmed valueMismatch/]]) {
+    const pinned = reports();
+    pinned.branch.rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'returnSel', truth: 'right', unsure: true, unobservable: true, rep: 0, type});
+    if (failure) assert.match(failuresOf(pinned), failure);
+    else assert.deepEqual(cellsVerdict(pinned).failures, []);
+  }
   const noWrong = reports();
   noWrong.branch.rows = noWrong.branch.rows.filter(r => !(r.lane === 'electron' && r.placement === 'covered' && r.cell === 'dropLater'));
   assert.match(failuresOf(noWrong), /branch electron covered pm: no wrong row/);

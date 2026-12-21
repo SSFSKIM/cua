@@ -12,7 +12,9 @@ import XCTest
 /// the DOM selection between tokens, and what typing does to it (a Return a new block). Every marker call the
 /// read-back's placement makes is logged in `calls` ("marker …"), each after the read-back's classification of its own.
 final class SafariField {
-  enum Token: Equatable { case char(UInt16), block, image, hardBreak, list([UInt16]) }
+  /// `placeholder`: the `<br>` a browser puts after a trailing hard break so its empty line shows (`placeholderShows`: as
+  /// a break in the value, or as nothing).
+  enum Token: Equatable { case char(UInt16), block, image, hardBreak, list([UInt16]), placeholder }
   var tokens: [Token]
   /// The DOM selection, as token positions.
   var selection: (start: Int, end: Int)
@@ -29,8 +31,21 @@ final class SafariField {
   /// A click that lands between the snapshot's range read and the markers' selection read, moving the caret this many
   /// tokens on.
   var clickBeforeMarkerSelection: Int?
+  /// Whether the read-back may ask the markers at all (main's engine may not).
+  var markersEnabled = true
+  /// The marker read in place of this fake's own (the production bridge over another fake's Accessibility calls).
+  var markerRead: ((SafariField, [UInt16], NSRange, @escaping () -> Bool) throws -> ReadbackMarkerPlaced)?
+  /// What the page holds once the last key has gone in (`deliveries` of them), whatever the keys did before.
+  var landing: (tokens: [Token], caret: Int)?
+  var deliveries = 0
+  var placeholderShows = true
+  /// AXSelectedTextRange answers nothing once a key has gone in.
+  var rangeUnreadableAfterTyping = false
+  private var keyed = false
   var calls: [String] = []
   var clock: Double = 0
+  /// How much further the clock moves than a wait asks: fewer reads of a page that holds still.
+  var timeScale = 1.0
 
   /// Blocks of text; in a block, U+FFFC an image and U+2028 a hard break; `lists` a list item's marker by block.
   init(blocks: [String], lists: [Int: String] = [:]) {
@@ -59,14 +74,15 @@ final class SafariField {
     case .block: return [UInt16](repeating: 0x0A, count: blockBreaks)
     case .image, .list: return []
     case .hardBreak: return [0x0A]
+    case .placeholder: return placeholderShows ? [0x0A] : []
     }
   }
   static func markerUnits(_ t: Token) -> [UInt16] {
-    switch t { case .char(let u): return [u]; case .block, .hardBreak: return [0x0A]; case .image: return [0xFFFC]; case .list(let m): return m }
+    switch t { case .char(let u): return [u]; case .block, .hardBreak, .placeholder: return [0x0A]; case .image: return [0xFFFC]; case .list(let m): return m }
   }
   /// Safari's range: one unit per block, a hard break and an image one each, no list marker.
   static func rangeCount(_ t: Token) -> Int {
-    switch t { case .char, .block, .hardBreak, .image: return 1; case .list: return 0 }
+    switch t { case .char, .block, .hardBreak, .image: return 1; case .list, .placeholder: return 0 }
   }
   private func count(_ upTo: Int, _ measure: (Token) -> Int) -> Int { tokens[0..<upTo].reduce(0) { $0 + measure($1) } }
 
@@ -94,11 +110,16 @@ final class SafariField {
   }
 
   func deliver(_ text: [UInt16]) {
+    keyed = true
     var typed = text.map { $0 == 0x0D ? Token.block : Token.char($0) }
     var at = selection
     if let mangle { let (t, a) = mangle(typed, at); typed = t; at = (a.0, a.1) }
     tokens.replaceSubrange(at.start..<at.end, with: typed)
     selection = (at.start + typed.count + caretShift, at.start + typed.count + caretShift)
+    if let landing {
+      deliveries -= 1
+      if deliveries == 0 { tokens = landing.tokens; selection = (landing.caret, landing.caret) }
+    }
   }
 
   /// AXStringForRange as Safari answers it: the value's units, nil past its end.
@@ -140,11 +161,13 @@ final class SafariField {
                   subrole: { f in f.calls.append("subrole"); return f.subrole },
                   value: { f in f.calls.append("value"); return f.value },
                   valueUnits: { f in f.calls.append("value"); return Array(f.value.utf16) },
-                  range: { f in f.calls.append("range"); return f.reportedRange },
+                  range: { f in f.calls.append("range"); return f.rangeUnreadableAfterTyping && f.keyed ? nil : f.reportedRange },
                   rangedString: { f, range in f.calls.append("ranged"); return f.string(range) },
                   rangeCountsLikeMarkers: true,
-                  markerPlacement: { f, value, range, open in try f.markerPlacement(value, range, open) },
-                  now: { self.clock }, sleep: { self.clock += $0 })
+                  markerPlacement: !markersEnabled ? nil : { f, value, range, open in
+                    try f.markerRead.map { try $0(f, value, range, open) } ?? f.markerPlacement(value, range, open)
+                  },
+                  now: { self.clock }, sleep: { self.clock += $0 * self.timeScale })
   }
 }
 
@@ -235,24 +258,38 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
                                          marker: Array(("a" + String(repeating: "\n", count: 40) + "b").utf16), start: 20, end: 20), "mixed widths")
   }
 
-  func testAnImageAloneSelectedIsTheEmptyRangeWhereTheValueShowsNothing() {
-    // "b", an image, "c" in the second block: the image selected is the place between "b" and "c" (the review of
-    // 44a4352c..ee8b71a1, item 3), and a selection with text in it keeps its text.
+  func testAnImageAtTheSelectionsEdgeConfirmsNothing() {
+    // An image the value shows nothing of: selected alone it has no place (#719's high review, item 1: the right
+    // replacement and text typed before the image it kept read alike), and with text, or right after the selection,
+    // the placement is marked unobservable, so no read confirms.
     let value = Array("a\n\nbc".utf16), marker = Array("a\nb\u{FFFC}c".utf16)
-    XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 3, end: 4), [NSRange(location: 4, length: 0)])
+    XCTAssertNil(readbackMarkerPlacement(value: value, marker: marker, start: 3, end: 4))
     XCTAssertEqual(readbackMarkerPlacement(value: value, marker: marker, start: 2, end: 4), [NSRange(location: 3, length: 1)])
-    // An image between a hard break and a block break, both edges placed on either side of a break: only the empty
-    // ranges, never one that would take a break with the image (the re-review of 44a4352c..d8964730, item 3).
-    let between = Array("a\n\n\nb".utf16), imaged = Array("a\n\u{FFFC}\nb".utf16)
-    for range in readbackMarkerPlacement(value: between, marker: imaged, start: 2, end: 3) ?? [] { XCTAssertEqual(range.length, 0, "\(range)") }
-    let f = SafariField(blocks: ["Quarterly plan", "Logo \u{FFFC} after image."])
-    f.selection = (f.place("Logo ", end: true), f.place("Logo ", end: true) + 1)
-    let before = f.value, at = f.valueSelection
-    XCTAssertEqual(at.length, 0, "the value shows nothing of the image")
-    let (error, record) = type("XQ", into: f)
-    XCTAssertEqual(f.value, (before as NSString).replacingCharacters(in: at, with: "XQ"), "the page put it in place of the image")
-    XCTAssertNil(error, error?.message ?? "")
-    XCTAssertEqual(record["markers"] as? String, "placed")
+    XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 2, end: 4), ReadbackMarkerBoundary(imageAtEdit: true, breakAfter: false))
+    XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 3, end: 3), ReadbackMarkerBoundary(imageAtEdit: true, breakAfter: false))
+    XCTAssertEqual(readbackMarkerBoundary(marker: marker, start: 4, end: 4), ReadbackMarkerBoundary(imageAtEdit: false, breakAfter: false),
+                   "an image before the caret the caret counts")
+    for (name, from, to) in [("the image alone", 0, 1), ("text and the image", -1, 1), ("a caret before it", 0, 0)] {
+      let f = SafariField(blocks: ["Quarterly plan", "We keep it", "Logo \u{FFFC}bc"])
+      let at = f.place("Logo ", end: true)
+      f.selection = (at + from, at + to)
+      let (error, record) = type("XQ", into: f)
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", "\(name): \(record)")
+      XCTAssertEqual(record["confirmed"] as? Bool, false, name)
+    }
+  }
+
+  func testAWidthWithNoReturnTypedKeepsMainsComparison() {
+    // #719's high review, item 3: a caret whose range is its value's place, past a doubled paragraph, with no Return typed:
+    // main's own comparison, which needs no caret, so a caret that cannot be read after the typing loses nothing.
+    let f = SafariField(blocks: ["a", "b\u{FFFC}cd"])
+    let at = f.place("cd") + 1
+    f.selection = (at, at)
+    XCTAssertEqual(f.reportedRange.location, f.valueSelection.location, "the range is its value's place")
+    f.rangeUnreadableAfterTyping = true
+    let (error, record) = type("X", into: f)
+    XCTAssertNil(error, "\(error?.message ?? "") \(record)")
+    XCTAssertNil(record["placements"], "main's comparison")
   }
 
   func testATypedReturnOverASelectedBlockBreakAndAnotherEmptyBlockAreTold() {
@@ -284,26 +321,20 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
   }
 
   func testAMarkedPlacementConfirmsOnlyWithItsCaretRightAfterTheText() {
-    // An image, which the value shows nothing of: text the page put on its other side reads as the value expects, but
-    // Safari's range counts the image, so the caret tells (the fourth review of #719).
-    for (name, shift, text) in [("right", 0, "XQ"), ("past the image", 1, "XQ"), ("right, a Return", 0, "X\nQ"), ("past the image, a Return", 1, "X\nQ")] {
+    // An image right before the caret, which the value shows nothing of: the page taking it with the typing reads as the
+    // value expects, but Safari's range counts the image, so the caret tells (the fourth review of #719).
+    for (name, takesImage) in [("right", false), ("the image taken", true)] {
       let f = SafariField(blocks: ["Quarterly plan", "We keep it", "Logo \u{FFFC}bc"])
-      let caret = f.place("Logo ", end: true)
+      let caret = f.place("bc")
       f.selection = (caret, caret)
-      f.mangle = { t, at in at.0 == caret ? (t, (at.0 + shift, at.1 + shift)) : (t, at) }  // the first key's place only
-      let before = f.value
-      let (error, record) = type(text, into: f)
-      if shift == 1 {
-        XCTAssertEqual(f.value, (before as NSString).replacingCharacters(in: NSRange(location: (before as NSString).range(of: "Logo ").upperBound, length: 0),
-                                                                        with: text.replacingOccurrences(of: "\n", with: "\n\n")),
-                       "\(name): the value reads as if typed before the image")
-      }
+      var taken = false  // the first key takes the image with it; the rest go in after it
+      if takesImage { f.mangle = { t, at in defer { taken = true }; return taken ? (t, at) : (t, (at.0 - 1, at.1)) } }
+      let (error, record) = type("XQ", into: f)
       XCTAssertEqual(record["markers"] as? String, "placed", name)
-      if shift == 0 {
+      if !takesImage {
         XCTAssertNil(error, "\(name): \(error?.message ?? "") \(record)")
       } else {
         XCTAssertEqual(error?.errorName, "typeUnconfirmed", "\(name): \(record)")
-        XCTAssertEqual(record["reason"] as? String, "selectionUnplaced", name)
         XCTAssertEqual(record["unplaced"] as? String, "caret", name)
       }
     }
@@ -381,7 +412,6 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
       ("blockStart", field(caret: "Then"), "XQ"),
       ("listEnd", field(caret: "alpha step", end: true), "XQ"),
       ("listStart", field(caret: "beta step"), "XQ"),
-      ("beforeImage", field(caret: "Logo ", end: true), "XQ"),
       ("afterImage", field(caret: " after image"), "XQ"),
       ("afterBr", field(caret: "line two"), "XQ"),
       ("docEnd", field(caret: "ends here.", end: true), "XQ"),
@@ -520,6 +550,219 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
     type("XQ", into: f)
     for (i, call) in f.calls.enumerated() where call.hasPrefix("marker") {
       XCTAssertEqual(Array(f.calls[(i - 2)..<i]), ["role", "subrole"], "\(call) at \(i): \(f.calls)")
+    }
+  }
+
+  // MARK: the collision search (#719's high review: a wrong result that reads as the right one)
+
+  /// One typed text at one place, and every plausible wrong result the page could make there (`edits`), each run through
+  /// the whole read-back twice, with the markers (#719) and without (main's #716). Each run under both readings of a
+  /// placeholder `<br>` (a break in the value, or nothing).
+  private struct SearchCase { var name: String; var blocks: [String]; var lists: [Int: String] = [:]; var blockBreaks = 2
+    var from: (SafariField) -> Int; var to: (SafariField) -> Int; var text: String }
+
+  private func searchField(_ c: SearchCase, landing: (tokens: [SafariField.Token], caret: Int), placeholderShows: Bool) -> SafariField {
+    let f = SafariField(blocks: c.blocks, lists: c.lists)
+    f.blockBreaks = c.blockBreaks
+    f.placeholderShows = placeholderShows
+    f.selection = (c.from(f), c.to(f))
+    f.landing = landing
+    f.deliveries = c.text.utf16.count
+    f.timeScale = 25  // the page holds still after the last key: a few reads tell what a hundred would
+    return f
+  }
+  /// Whether the read-back confirmed the landing, and whether by a marked placement's comparison (`placements` recorded:
+  /// #719's own, not main's).
+  private func run(_ c: SearchCase, landing: (tokens: [SafariField.Token], caret: Int), markers: Bool, placeholderShows: Bool) -> (ok: Bool, marked: Bool) {
+    let f = searchField(c, landing: landing, placeholderShows: placeholderShows)
+    f.markersEnabled = markers
+    let (error, record) = type(c.text, into: f)
+    return (error == nil, record["placements"] != nil)
+  }
+  /// What a read after the typing can see of a landing: the value and the range.
+  private func observed(_ c: SearchCase, _ landing: (tokens: [SafariField.Token], caret: Int), placeholderShows: Bool) -> String {
+    let f = searchField(c, landing: landing, placeholderShows: placeholderShows)
+    f.tokens = landing.tokens
+    f.selection = (landing.caret, landing.caret)
+    return "\(f.value.debugDescription) \(f.reportedRange)"
+  }
+
+  /// The right result of typing `text` over `selection`, and the plausible wrong ones at its edges: each image or break in
+  /// the selection kept (before the text or after it), the image or break right before or after it taken, each Return a
+  /// hard break (padded with a placeholder `<br>` where the text ends a block, as a browser pads a trailing one), doubled
+  /// or dropped, and the text one position early or late (a list item's marker is no position of the page's: text goes
+  /// in on the same side of it either way); with the right text's caret left at its start or one token back.
+  private func edits(_ tokens: [SafariField.Token], _ selection: (Int, Int), _ text: String)
+    -> (right: [SafariField.Token], caret: Int, wrong: [(String, [SafariField.Token], Int)], caretOnly: [(String, Int)]) {
+    let typed = text.utf16.map { $0 == 0x0A ? SafariField.Token.block : .char($0) }
+    let (s, e) = selection
+    let right = Array(tokens[0..<s]) + typed + Array(tokens[e...])
+    let c = s + typed.count
+    var wrong: [(String, [SafariField.Token], Int)] = []
+    func with(_ t: [SafariField.Token]) -> [SafariField.Token] { Array(tokens[0..<s]) + t + Array(tokens[e...]) }
+    let edge = { (t: SafariField.Token) in t == .image || t == .block || t == .hardBreak }
+    for (i, token) in tokens[s..<e].enumerated() where edge(token) {
+      var after = right; after.insert(token, at: c); wrong.append(("\(token) \(i) kept after", after, c))
+      var before = right; before.insert(token, at: s); wrong.append(("\(token) \(i) kept before", before, c + 1))
+    }
+    if c < right.count, edge(right[c]) { var t = right; t.remove(at: c); wrong.append(("\(right[c]) after taken", t, c)) }
+    if s > 0, edge(right[s - 1]) { var t = right; t.remove(at: s - 1); wrong.append(("\(right[s - 1]) before taken", t, c - 1)) }
+    if typed.contains(.block) {
+      let hard = typed.map { $0 == .block ? SafariField.Token.hardBreak : $0 }
+      wrong.append(("Returns as hard breaks", with(hard), c))
+      if typed.last == .block, e == tokens.count || tokens[e] == .block {
+        wrong.append(("Returns as hard breaks, padded", with(hard + [.placeholder]), c))
+      }
+      let doubled = typed.flatMap { $0 == .block ? [SafariField.Token.block, .block] : [$0] }
+      wrong.append(("Returns doubled", with(doubled), s + doubled.count))
+      let dropped = typed.filter { $0 != .block }
+      wrong.append(("Returns dropped", with(dropped), s + dropped.count))
+    }
+    if s == e {
+      // One position on or back from the caret, past any list marker crossed on the way.
+      func isList(_ t: SafariField.Token) -> Bool { if case .list = t { return true }; return false }
+      func moved(_ d: Int) -> Int? {
+        var p = s
+        repeat {
+          guard d < 0 ? p > 0 : p < tokens.count else { return nil }
+          p += d
+        } while isList(tokens[d < 0 ? p : p - 1])
+        return p
+      }
+      for (name, d) in [("late", 1), ("early", -1)] {
+        guard let p = moved(d) else { continue }
+        wrong.append(("a position \(name)", Array(tokens[0..<p]) + typed + Array(tokens[p...]), p + typed.count))
+      }
+    }
+    return (right, c, wrong.filter { $0.1 != right }, [("caret at the start", s), ("caret a token back", max(0, c - 1))].filter { $0.1 != c })
+  }
+
+  func testTheCollisionSearchFindsNoWrongResultConfirmedBeyondMainsAndNoKeepLost() {
+    let places: [(String, (SafariField) -> Int, (SafariField) -> Int)] = [
+      ("laterMid", { $0.place("no new", end: true) }, { $0.place("no new", end: true) }),
+      ("blockEnd", { $0.place("flat.", end: true) }, { $0.place("flat.", end: true) }),
+      ("blockStart", { $0.place("Then") }, { $0.place("Then") }),
+      ("listEnd", { $0.place("alpha step", end: true) }, { $0.place("alpha step", end: true) }),
+      ("listStart", { $0.place("beta step") }, { $0.place("beta step") }),
+      ("beforeImage", { $0.place("Logo ", end: true) }, { $0.place("Logo ", end: true) }),
+      ("afterImage", { $0.place(" after image") }, { $0.place(" after image") }),
+      ("afterBr", { $0.place("line two") }, { $0.place("line two") }),
+      ("docEnd", { $0.place("ends here.", end: true) }, { $0.place("ends here.", end: true) }),
+      ("selMid", { $0.place("italic") }, { $0.place("italic", end: true) }),
+      ("selToEnd", { $0.place("beta step") }, { $0.place("beta step", end: true) }),
+      ("selFromBreak", { $0.place("flat.", end: true) }, { $0.place("Then", end: true) }),
+      ("selAcross", { $0.place("budget") }, { $0.place("Then we", end: true) }),
+      ("returnSel", { $0.place("flat.") }, { $0.place("flat.", end: true) }),
+      ("theImage", { $0.place("Logo ", end: true) }, { $0.place("Logo ", end: true) + 1 }),
+      ("overTheImage", { $0.place("Logo") }, { $0.place(" after") }),
+      ("aBreak", { $0.place("flat.", end: true) }, { $0.place("flat.", end: true) + 1 }),
+    ]
+    var cases: [SearchCase] = []
+    for (name, from, to) in places {
+      for text in ["XQ", "X\nQ", "XQ\n", "\n"] { cases.append(SearchCase(name: "\(name) \(text.debugDescription)", blocks: blocks, lists: lists, from: from, to: to, text: text)) }
+    }
+    // Empty blocks, an image at a block's edge, and a field whose blocks show one break each.
+    let edges = ["Quarterly plan", "", "", "Logo \u{FFFC}", "\u{FFFC}bc", "line one\u{2028}", "end"]
+    let edgePlaces: [(String, (SafariField) -> Int, (SafariField) -> Int)] = [
+      ("firstEmpty", { $0.place("Quarterly plan", end: true) + 1 }, { $0.place("Quarterly plan", end: true) + 1 }),
+      ("secondEmpty", { $0.place("Quarterly plan", end: true) + 2 }, { $0.place("Quarterly plan", end: true) + 2 }),
+      ("imageEnd", { $0.place("Logo ", end: true) + 1 }, { $0.place("Logo ", end: true) + 1 }),
+      ("imageStart", { $0.place("bc") - 1 }, { $0.place("bc") - 1 }),
+      ("afterImageStart", { $0.place("bc") }, { $0.place("bc") }),
+      ("hardBreakEnd", { $0.place("line one", end: true) + 1 }, { $0.place("line one", end: true) + 1 }),
+      ("beforeHardBreak", { $0.place("line one", end: true) }, { $0.place("line one", end: true) }),
+    ]
+    for (name, from, to) in edgePlaces {
+      for text in ["XQ", "X\nQ", "XQ\n", "\n"] { cases.append(SearchCase(name: "edges \(name) \(text.debugDescription)", blocks: edges, from: from, to: to, text: text)) }
+    }
+    for (name, from, to) in places {
+      for text in ["XQ", "X\nQ", "XQ\n", "\n"] {
+        cases.append(SearchCase(name: "divs \(name) \(text.debugDescription)", blocks: blocks, lists: lists, blockBreaks: 1, from: from, to: to, text: text))
+      }
+    }
+    // Asserted: #719's own comparison (a marked placement's) confirms no wrong result; every wrong result #719 confirms is
+    // one main confirms as well, on main's comparison; and every right result main confirms #719 confirms. Reported: the
+    // wrong results main confirms that #719 leaves to main, each either read as a right result main keeps (value and range
+    // alike, so no read could refuse it and keep that one) or main's own (main reads no caret where the value changed).
+    var runs = 0, wrongs = 0, rights = 0, rightConfirmed = 0, rightMainOk = 0
+    var markedWrongOk: [String] = [], newWrongOk: [String] = [], forcedWrongOk: [String] = [], mainsWrongOk: [String] = []
+    var lostKeeps: [String] = []
+    for c in cases {
+      let probe = SafariField(blocks: c.blocks, lists: c.lists)
+      let selection = (c.from(probe), c.to(probe))
+      let (right, caret, wrong, caretOnly) = edits(probe.tokens, selection, c.text)
+      for shows in [true, false] {
+        // The right text, its caret right after it or elsewhere: kept wherever main keeps it.
+        var keptReads: Set<String> = []
+        for (name, at) in [("right", caret)] + caretOnly {
+          runs += 2
+          let ours = run(c, landing: (right, at), markers: true, placeholderShows: shows).ok
+          let mains = run(c, landing: (right, at), markers: false, placeholderShows: shows).ok
+          if name == "right" { rights += 1; if ours { rightConfirmed += 1 }; if mains { rightMainOk += 1 } }
+          if mains { keptReads.insert(observed(c, (right, at), placeholderShows: shows)) }
+          if mains && !ours { lostKeeps.append("\(c.name) \(name) placeholder \(shows)") }
+        }
+        for (name, tokens, at) in wrong {
+          runs += 2
+          wrongs += 1
+          let ours = run(c, landing: (tokens, at), markers: true, placeholderShows: shows)
+          guard ours.ok else { continue }
+          let label = "\(c.name) \(name) placeholder \(shows)"
+          if ours.marked { markedWrongOk.append(label) }
+          if !run(c, landing: (tokens, at), markers: false, placeholderShows: shows).ok { newWrongOk.append(label) }
+          else if keptReads.contains(observed(c, (tokens, at), placeholderShows: shows)) { forcedWrongOk.append(label) }
+          else { mainsWrongOk.append(label) }
+        }
+      }
+    }
+    XCTAssertEqual(markedWrongOk, [], "a wrong result #719's own comparison confirms")
+    XCTAssertEqual(newWrongOk, [], "a wrong result #719 confirms and main does not")
+    XCTAssertEqual(lostKeeps, [], "a result main confirms and #719 does not")
+    XCTAssertGreaterThan(rightConfirmed, rightMainOk, "#719 confirms right results main could not")
+    print("collision search: \(cases.count) cases, \(runs) read-backs, \(wrongs) wrong results; #719 confirms \(rightConfirmed) of \(rights) "
+          + "right results (main \(rightMainOk)) and \(forcedWrongOk.count + mainsWrongOk.count) wrong ones, all on main's comparison and "
+          + "all main's: \(forcedWrongOk.count) reading as a right result main keeps \(forcedWrongOk), \(mainsWrongOk.count) main's own \(mainsWrongOk)")
+  }
+
+  // MARK: the production bridge (#719's high review, item 4)
+
+  func testTheBridgeClassifiesEveryMarkerCallThroughTheReadBack() throws {
+    // `readbackMarkerRead`, the live closure's own bridge, over #715's fake marker calls (a field of its own, the read-back
+    // reading the Safari fake): every marker call it lets through comes right after the read-back's role and subrole
+    // reads, and a field that reads as a password field at any of them is asked nothing more and typed nothing.
+    func bridged(_ f: SafariField) -> FakeMarkerText {
+      let fake = FakeMarkerText(.webkit, field: ["Quarterly plan", "We keep the core team", "Then we ship"])
+      let k = (fake.markerText as NSString).range(of: "core")
+      _ = fake.write([fake.marker(Place(fake, k.location)), fake.marker(Place(fake, k.location + k.length))] as CFArray)
+      fake.rangeServed = { _, _ in f.reportedRange }
+      var ax = fake.ax
+      let parameterized = ax.parameterized, batch = ax.batch
+      ax.parameterized = { name, parameter in f.calls.append("marker \(name)"); return parameterized(name, parameter) }
+      ax.batch = { names in f.calls.append("marker batch"); return batch(names) }
+      f.markerRead = { _, value, range, open in try readbackMarkerRead(value: value, range: range, open: open, field: ax) }
+      return fake
+    }
+    let plain = field(caret: "no new", end: true)
+    _ = bridged(plain)
+    type("XQ", into: plain)
+    let markerCalls = plain.calls.indices.filter { plain.calls[$0].hasPrefix("marker") }
+    XCTAssertGreaterThan(markerCalls.count, 4, "\(plain.calls)")
+    for i in markerCalls where !plain.calls[i - 1].hasPrefix("marker") {
+      XCTAssertEqual(Array(plain.calls[(i - 2)..<i]), ["role", "subrole"], "\(plain.calls[i]) at \(i)")
+    }
+    let first = try XCTUnwrap(markerCalls.first)
+    let rolesBefore = plain.calls[0..<first].filter { $0 == "role" }.count
+    let classified = plain.calls.filter { $0 == "role" }.count - rolesBefore + 1
+    for flip in 0..<min(classified, 8) {
+      let f = field(caret: "no new", end: true)
+      _ = bridged(f)
+      let before = f.value
+      f.secureAfterRoleReads = rolesBefore + flip - 1
+      let (error, record) = type("XQ", into: f)
+      XCTAssertEqual(error?.errorName, "typeUnconfirmed", "flip \(flip)")
+      XCTAssertEqual(record["reason"] as? String, "becameSecure", "flip \(flip): \(record)")
+      XCTAssertEqual(f.calls.last, "subrole", "flip \(flip): its classification the last read, no marker call after it")
+      XCTAssertEqual(f.value, before, "flip \(flip): nothing typed")
     }
   }
 

@@ -11748,6 +11748,74 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     gates: the PR's own CI.
   Date/Author: 2026-12-20, cursor235's builder for #732.
 
+- Decision (#719, 2026-12-20; ticket #719 and the coordinator's brief, under ruling 1ea561bc:1708 as the #214 entry's
+  amendment for #719 extends it): **`type_text`'s read-back places Safari's rich-text selection in its value's units by
+  the field's own text markers, so text typed past the first paragraph answers ok when the field reads it exactly there
+  and `typeUnconfirmed` when it does not; a concealed request never asks them and keeps its answer.** Engine 0.4.30,
+  plugin 0.33.37, REPL host 0.5.13. `TypeReadback.swift` (the snapshot's marker step, `ReadbackReads.markerPlacement`,
+  `ReadbackMarkerPlaced`, the record's `markers`), `TypeReadbackPlacement.swift` (`readbackMarkerPlacement`,
+  `readbackMarkerOffsets`, `readbackBreakWidths`, `readbackMarkerReturnWidth`, the `marked` placement),
+  `MarkerSelect.swift` (`markerSelectionOffsets`), `macos/typing.md`.
+  - The failure (#716 entry, rule 4): Safari's AXSelectedTextRange counts one unit per block break where its AXValue
+    shows two, and nothing ruling 824 allowed type_text read its units, so past the first paragraph main answered
+    `typeUnconfirmed` over every right row (`selectionUnplaced`, or `valueMismatch` with a Return).
+  - The rules. (1) When: in the snapshot, after #716's placement left the range `same`, for a plain request in Safari
+    (`markerPlacement`, set where `rangeCountsLikeMarkers`), where a gap unit lies before the range's end or right at
+    it; the first paragraph's text, plain fields and Chromium ask nothing. (2) The read (`markerSelectionOffsets`,
+    #715's `MarkerField`, every call classified first): the field's marker range and text (equal to the value: `plain`,
+    a text area); its ends ordered; its selected marker range read in one batch with AXSelectedTextRange, which must be
+    the snapshot's range (another is a selection that moved between the two reads, `moved`, whatever else the batch
+    gave); each edge measured as the marker text's length from the field's start to it. (3) The placement: the marker
+    text aligned with the value by #715's `markerAlignment`, its list markers and U+FFFC taken out, and #716's
+    `readbackOffsets` over what is left (one mapping, no third); an edge takes the place beside the character it touches,
+    so a block's end and the next block's start are two places, an image selected alone is the empty range the value
+    shows there, and an edge inside a run of breaks has a place only where the run's widths are all one or all two
+    (`readbackBreakWidths`: every marker break is one or two value units; a mixed run of hard and block breaks places
+    nothing). (4) The expected value: the placed range, and a typed Return as the field shows its paragraphs
+    (`readbackMarkerReturnWidth`): two breaks where a run of breaks before the selection's end shows more in the value
+    than in the marker text, else one, as #716 took it. A placement that is the range itself with a one-break Return is
+    #716's own reading and stays `same` (its placeholder line and caret rules). A marked one confirms only once the
+    caret has read right after the text in the range space (a Return one unit, an image one), then a value read after
+    it: the value shows nothing of an image and the same two breaks for a paragraph as for two hard breaks, so text typed
+    on an image's other side, or two hard breaks for a Return, read as expected; never seen, the answer is
+    `selectionUnplaced` (`unplaced: "caret"`). (5) Anything the markers place nothing for (`plain`, `unread`,
+    `unaligned`, `symbols`) keeps #716's range and answers; a `moved` selection is refused under select_text's range
+    (`selectionChanged`, nothing typed) and otherwise unplaced, confirming nothing. So no request main confirms is
+    refused: where #716's reading of the range is right (no doubled run before the selection's end, no image), the
+    branch expects what main expected.
+  - Privacy: the #214 entry's amendment for #719 (the five conditions, each enforced and tested). #719 adds reads only,
+    all before the first key; the keyed route's intervention, stop and ownership check (`checkInFlight`) and the
+    DesktopGate-gated post run right before each key, and the paste route's R3 gate and in-flight check right before
+    every ⌘V and Return.
+  - Stated limits (tech-debt-tracker): a secret past Safari's first paragraph keeps `concealedMismatch` (condition 5);
+    the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length by
+    images, and a list item holding an image, keep #716's answer (the medium review's items 4 and 5).
+  - Proof: `TypeReadbackSafariMarkerTests` (16 tests: the placement's units, runs and images; right rows past the
+    first block confirmed and wrong ones not, on a fake that keeps Safari's three unit spaces; the moved selection; the
+    caret rule; the five conditions), each guard failing a test when taken out (a mutation run: a concealed request let
+    in, R1 taken out of the classification, no narrowing to the touched character, a Return as one break, the path
+    never run). The dispatch gate `type-rich` on 10db93ce (run 50697275495; main c20867ba5 the control): Safari behind
+    the cover, past the first block, the branch answered ok on 84 of 84 right rows (main 0 of 28: 26 `selectionUnplaced`,
+    2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no false confirmation; its 12
+    concealed rows `concealedMismatch`, main's answer, no record naming a marker; its first-block and control rows as
+    main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3 `selectionUnplaced` on right
+    rows, Electron 198 and 6). Safari in front: every row of both engines answered `appChangedByPeer` ("The keyboard
+    destination could not be established", #724's key-target check, 19cc1a641 and 2b6dc8209 on main), so that lane is
+    not judged on this main; run 50686195573 (749beae7, before #736 and #737 and before the reviews' fixes) ran it in
+    front and behind: 198 right rows ok, every wrong one unconfirmed but the plain editor's `returnSel`, which the page
+    read as wrong for the `<br>` an empty block holds and reads right since (`emptyBlocks`). `select-text-chrome`,
+    `-electron` and `-safari` passed on 10db93ce (the same run).
+  - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
+    the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
+  - Reviews: medium (44a4352c..ee8b71a1: a selection moved between the snapshot and the markers adopted; every place in
+    a run of breaks; an image selected alone; the gate's ok unconfirmed; fixed; a range past the value by images and a
+    list item with an image, logged), its re-review (d8964730: a move seen on a partial batch read as unread; the range
+    kept after a move; mixed runs; image edges; fixed), a third (5ee97543: an image counted as a break; the identity
+    placement's placeholder line; a Return's caret counted as none; the ProseMirror truth; fixed) and a fourth (bc7efeb6:
+    text typed on an image's other side confirmed; fixed by the caret rule, which only makes a marked confirmation
+    harder, so the loop stopped there).
+  Date/Author: 2026-12-20, cursor235's builder for #719.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

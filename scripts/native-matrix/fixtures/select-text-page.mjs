@@ -9,6 +9,8 @@
 // once per load, and its visibility, so the harness takes a reading only from the document it bound at load (as #354's
 // kit bound its record to the visible document) and never from a document a reload or a navigation left behind.
 
+// The inline image the documents hold.
+const LOGO = '<img alt="logo" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23c33%22/%3E%3C/svg%3E">';
 // The document, as HTML both editors take (ProseMirror parses it with the schema below; the contenteditable holds it).
 export const DOC_HTML = [
   '<h2>Quarterly plan</h2>',
@@ -21,7 +23,7 @@ export const DOC_HTML = [
   '<p>the cat sat; the cat ran; the dog sat.</p>',
   '<p>price\u00A0100 USD and emoji \u{1F44D}\u{1F3FD} thumbs</p>',
   '<p>line one<br>line two</p>',
-  '<p>Logo <img alt="logo" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23c33%22/%3E%3C/svg%3E"> after image.</p>',
+  `<p>Logo ${LOGO} after image.</p>`,
   '<p>A <strong>bold <em>mixed</em> run</strong> ends here.</p>',
 ].join('');
 
@@ -56,6 +58,20 @@ export const TIE_HTML = '<p>Top line here</p><p>bottom words</p>';
 export const BOLD_HTML = '<p>one <strong>cat</strong> and cat</p><p>end</p>';
 export const BOLD_MOVED_HTML = '<p>one cat and <strong>cat</strong></p><p>end</p>';
 export const BARE_HTML = '<ul><li>first bare</li><li>bare item end</li></ul><p>after list</p>';
+// #742's live row (../type-rich-hosted.mjs): a document the plain editor holds for that row alone (`reset`'s `doc`),
+// where an image before the caret evens out the paragraph break, so Safari's range at a caret right before the second
+// image is its value's place (one unit each for the break and the image; two breaks in the value, none for the image).
+export const EVENED_HTML = `<p>Top line</p><p>${LOGO}mid${LOGO}tail end</p>`;
+// #719's div-line rows: one `<div>` per line, with a list before the caret (the marker text shows its bullet, so the
+// markers place the selection) and without one (the marker text is the value where each line shows one break, so they
+// place nothing and main's read-back runs), the caret at the same spot in both.
+export const DIVS_LIST_HTML = '<div>Top line</div><ul><li>point one</li></ul><div>alpha words</div><div>last line</div>';
+export const DIVS_PLAIN_HTML = '<div>Top line</div><div>point one</div><div>alpha words</div><div>last line</div>';
+// #742's own shape, live (../type-rich-hosted.mjs, `divImage*`): the div-line document with its list, an inline image
+// right after "alpha", where the caret goes; the Safari fake's `divs beforeImage` (one break per line, the markers placing
+// the selection, the image right after the caret).
+export const DIVS_IMAGE_HTML = `<div>Top line</div><ul><li>point one</li></ul><div>alpha${LOGO} words</div><div>last line</div>`;
+const CONTENTS = {evened: EVENED_HTML, divsList: DIVS_LIST_HTML, divsPlain: DIVS_PLAIN_HTML, divsImage: DIVS_IMAGE_HTML};
 
 // The ProseMirror packages the page imports, by the path the server answers them at (/pm/<package>/dist/index.js).
 export const PM_PACKAGES = Object.freeze(['prosemirror-model', 'prosemirror-state', 'prosemirror-view', 'prosemirror-transform', 'orderedmap']);
@@ -104,6 +120,7 @@ const TIE_HTML = ${JSON.stringify(TIE_HTML)};
 const BOLD_HTML = ${JSON.stringify(BOLD_HTML)};
 const BOLD_MOVED_HTML = ${JSON.stringify(BOLD_MOVED_HTML)};
 const BARE_HTML = ${JSON.stringify(BARE_HTML)};
+const CONTENTS = ${JSON.stringify(CONTENTS)};
 const lane = new URLSearchParams(location.search).get('lane') || '?';
 const doc = crypto.randomUUID();
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({lane, doc, ...body}));
@@ -124,7 +141,11 @@ secure.addEventListener('focus', () => { if (secure.type !== 'password') { secur
 // into them, so type_text's read-back must answer typeUnconfirmed. \`drop\` loses every Q, \`swap\` makes it an O,
 // \`extra\` doubles every X, \`elsewhere\` puts the first text typed (and so what follows it) at the start of
 // "the cat sat", and \`otherSide\` puts it across the block break the caret is at (the end of a block for the next one's
-// start, or back): a place the field reports at the same range offset.
+// start, or back): a place the field reports at the same range offset. #742's \`late\` puts it past an image right
+// after the caret, where the value reads the same. #719's \`early\` puts it before an image right before the caret, and
+// its \`imageTaken\` deletes that image and puts the text where it was: Safari's value shows nothing of an image and its
+// AX range counts it as nothing, so both read as the right text does. #719's \`hardBreak\` makes a Return a \`<br>\` (the
+// page's own insertLineBreak) where the editor would split its block.
 const ELSEWHERE = 'the cat sat;';
 let wrong = null, wrongMoved = false;
 const wrongInput = text => {
@@ -132,7 +153,7 @@ const wrongInput = text => {
   if (wrong === 'drop' && text === 'Q') return {text: ''};
   if (wrong === 'swap' && text === 'Q') return {text: 'O'};
   if (wrong === 'extra' && text === 'X') return {text: 'XX'};
-  if ((wrong === 'elsewhere' || wrong === 'otherSide') && !wrongMoved) { wrongMoved = true; return {text, to: wrong}; }
+  if (['elsewhere', 'otherSide', 'late', 'early', 'imageTaken'].includes(wrong) && !wrongMoved) { wrongMoved = true; return {text, to: wrong}; }
   return null;
 };
 let pm = null, pmError = null;
@@ -194,11 +215,11 @@ try {
   pm = {view, reset: () => view.updateState(EditorState.create({doc: parsed()}))};
 } catch (error) { pmError = String(error && error.message || error).slice(0, 300); }
 
-const reset = mode => {
+const reset = (mode, content) => {
   wrong = mode || null;
   wrongMoved = false;
   if (pm) pm.reset();
-  ce.innerHTML = DOC_HTML;
+  ce.innerHTML = Object.hasOwn(CONTENTS, content ?? '') ? CONTENTS[content] : DOC_HTML;
   input.value = INPUT_VALUE;
   area.value = AREA_VALUE;
   mini.innerHTML = MINI_HTML;
@@ -225,6 +246,7 @@ const reset = mode => {
 const within = (el, node) => !!node && (el === node || el.contains(node));
 // The CE editors' wrong modes: the browser's own insertion of typed text, taken over before it lands.
 for (const el of [ce, mini]) el.addEventListener('beforeinput', e => {
+  if (wrong === 'hardBreak' && e.inputType === 'insertParagraph') { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
   if (e.inputType !== 'insertText' || typeof e.data !== 'string') return;
   const plan = wrongInput(e.data);
   if (!plan) return;
@@ -241,6 +263,25 @@ for (const el of [ce, mini]) el.addEventListener('beforeinput', e => {
       else if (q > 0 && sr.text[q - 1] === BREAK) { q--; while (q > 0 && !sr.at[q]) q--; if (sr.at[q]) place = [sr.at[q][0], sr.at[q][1] + 1]; }
     }
     if (place) s.collapse(place[0], place[1]);
+  } else if (plan.to === 'late') {
+    const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
+    if (r) {
+      const c = r.startContainer, o = r.startOffset;
+      const next = c.nodeType === 3 ? (o === c.nodeValue.length ? c.nextSibling : null) : c.childNodes[o];
+      if (next && next.nodeName === 'IMG') s.collapse(next.parentNode, Array.prototype.indexOf.call(next.parentNode.childNodes, next) + 1);
+    }
+  } else if (plan.to === 'early' || plan.to === 'imageTaken') {
+    // The image right before the caret: a caret at a text node's start past it, or at an element offset right after it.
+    const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0) : null;
+    if (r) {
+      const c = r.startContainer, o = r.startOffset;
+      const prev = c.nodeType === 3 ? (o === 0 ? c.previousSibling : null) : c.childNodes[o - 1];
+      if (prev && prev.nodeName === 'IMG') {
+        const parent = prev.parentNode, at = Array.prototype.indexOf.call(parent.childNodes, prev);
+        if (plan.to === 'imageTaken') { prev.remove(); if (c.nodeType === 3) s.collapse(c, 0); else s.collapse(parent, at); }
+        else s.collapse(parent, at);
+      }
+    }
   }
   if (plan.text) document.execCommand('insertText', false, plan.text);
 }, true);
@@ -374,7 +415,7 @@ reset(null);
 const commands = new EventSource('/commands?lane=' + encodeURIComponent(lane));
 commands.onmessage = m => {
   let c; try { c = JSON.parse(m.data); } catch { return; }
-  if (c.op === 'reset') reset(c.wrong);
+  if (c.op === 'reset') reset(c.wrong, c.doc);
   if (c.op === 'select') {
     const failed = select(c.which, c.from, c.to);
     if (failed) { send('/reply', {id: c.id, op: c.op, state: failed, at: Date.now()}); return; }

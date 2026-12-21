@@ -1394,3 +1394,15 @@ the sentence ending "the result's text says the selection could not be confirmed
 The fallback it names for that case and for any `selectUnconfirmed` is the click and keys the dispatch gate
 `select-text-fallback` measured (#214), with the check before typing; the occurrence clause of #214's wording is gone
 with the Safari answers it described.
+
+### Table 3 amendment (2026-12-20, #719)
+
+#719 (the own native engine spec's Decision Log, the #719 entry, under ruling 1ea561bc:1708 as the #214 entry's
+amendment for #719 extends it) has `typeText`'s read-back on cua's macOS engine place Safari's selection in its rich
+text past the first paragraph by the field's own text markers, so text typed there reads back as anywhere else, a
+typed line break as Safari shows its own paragraphs. A `{{secret:…}}` never takes that path and keeps its answer
+there, and where a wrong result reads as the right one there (an inline image at either edge of the selection, an ending
+Return before a line break, any Return where paragraphs show one break and the field holds a list or an image) it
+answers `typeUnconfirmed` (#719's high review and its re-check, #742). #716's sentence now reads:
+
+> `typeText` then reads its text back in rich text as anywhere else, in a Chromium-based app and in Safari, except, past the first paragraph of Safari's rich text, a `{{secret:…}}`, and text where a wrong result would read just as the right one: text typed right before or right after an inline image, or over a selection that holds one; text that ends in a Return typed right before a line break or the field's end; and, in an editor whose paragraphs read with no empty line between them and that holds a list or an inline image, any text with a Return. There it fails with `typeUnconfirmed` although the text may have gone in right: observe the field there, as for any `typeUnconfirmed`, before typing again.

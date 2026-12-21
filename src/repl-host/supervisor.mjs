@@ -38,7 +38,8 @@
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
 //   execution's service requests and hooks (a later value for a key wins, except the index floors, kept at each app's
-//   maximum, #712). An error holds back cua's API documents for its kernel and its next
+//   maximum, and a device session's seed attestation, dropped for good once a report that reached the engine lacks it,
+//   #712). An error holds back cua's API documents for its kernel and its next
 //   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
 //   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
 // - cancellation: fence this invocation's native work (./native-stop.mjs); the JS result still settles.
@@ -103,7 +104,7 @@ import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
 import {ELICITATION_CANCELLED_SENTENCE, elicitationOutcome, elicitationParams, formElicitationSupported} from './elicitation.mjs';
 import {launchServicesAction} from './launch-services.mjs';
 import {SANDBOX_META_KEY, SandboxStateError} from '../runtime/sandbox.mjs';
-import {INDEX_FLOORS_META, highestFloors} from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, highestFloors, seedOf} from '../services/engine/index-floors.mjs';
 import {parseDenyRead, policyTable, tableKey as launchKey, writeRootsOf} from '../sandbox/policy.mjs';
 import {sandboxedLaunch} from '../sandbox/index.mjs';
 import {jsonLine, lines} from './jsonl.mjs';
@@ -572,6 +573,13 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
           const floors = highestFloors(execution.responseMeta?.[INDEX_FLOORS_META], given[INDEX_FLOORS_META]);
           if (floors) merged[INDEX_FLOORS_META] = floors; else delete merged[INDEX_FLOORS_META];
         }
+        // A device session's seed attestation (#712) holds for the execution only while every report of a call that
+        // numbered or reached the engine carries it: a worker started partway through the cell from a service that
+        // ignores the seed must not shelter behind the first worker's.
+        const seed = seedOf(execution.requestMeta);
+        const engineReport = Object.hasOwn(given, INDEX_FLOORS_META) || Object.hasOwn(given, 'cua/nativeEngine');
+        if (seed !== null && engineReport && given[INDEX_SEED_APPLIED_META] !== seed) execution.seedUnattested = true;
+        if (execution.seedUnattested) delete merged[INDEX_SEED_APPLIED_META];
         execution.responseMeta = sortedJson(merged);
         return;
       }

@@ -34,24 +34,26 @@
 //   displayed name every identity the name has denoted, whatever the registry says later. An open, by devices_use or a
 //   lazy reopen, sends as its seed the highest number of the identity it resolved and of every identity its name has
 //   denoted; when one of them has no safe number the open is refused before anything is sent (index_seed_unsafe). No
-//   name and no app path crosses. A device that acknowledges the seed (only cua's macOS engine service honours it,
-//   src/mcp/server.mjs) numbers every app on from it, and every js and js_reset result of that link must carry a report
-//   no lower than the seed it acknowledged and no higher than SEED_LIMIT, or it is not shown: index_report_missing or
-//   index_report_invalid, each saying the call may already have taken effect. Only a known refusal (rebuilt here from
-//   its code and this side's text, so nothing else it carried passes), a JSON-RPC error and the other tools' answers
-//   may come without one. A device that does not acknowledge numbers as before #712. Either way a new session's note
-//   says to observe again before using an element ID, and nothing claims that earlier ones carry. The seed and the
-//   reports never reach the model, and a local client's own keys for them never reach the device. A new session never
-//   starts below a result an earlier one can still deliver: a link leaves its target only by being closed, and a closed
-//   session settles every request still pending on it at once (src/remote/client.mjs), so nothing an earlier session
-//   ran is shown once the next open starts; devices_use waits for the calls in flight before it opens anything; and
-//   end_task's answer reports what a js it overtook ran. A link already retired (end_task's own) announces nothing.
+//   name and no app path crosses. A device reports against the seed only once the service that numbers its apps has
+//   attested that it numbers on from it (src/mcp/server.mjs); its first report acknowledges the seed. From then on
+//   every js and js_reset result of that link must carry a report no lower than the link's seed and no higher than
+//   SEED_LIMIT, or it is not shown: index_report_missing or index_report_invalid, each saying the call may already have
+//   taken effect. Only a known refusal (rebuilt here from its code and this side's text, so nothing else it carried
+//   passes), a JSON-RPC error and the other tools' answers may come without one. A link with no report yet (a device
+//   older than #712, Linux, the vendor's engine, or a service that ignores the seed) numbers as before. Either way a
+//   new session's note says to observe again before using an element ID, and nothing claims that earlier ones carry.
+//   The seed and the reports never reach the model, and a local client's own keys for them never reach the device. A
+//   new session never starts below a result an earlier one can still deliver: a link leaves its target only by being
+//   closed, and a closed session settles every request still pending on it at once (src/remote/client.mjs), so nothing
+//   an earlier session ran is shown once the next open starts; devices_use waits for the calls in flight before it
+//   opens anything; and end_task's answer reports what a js it overtook ran. A link already retired (end_task's own)
+//   announces nothing.
 import {NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DeviceError} from '../remote/client.mjs';
 import {DEVICE_NAME, LOCAL} from '../remote/devices.mjs';
 import {CONSOLE_LOCKED_MESSAGE, statusResult, withFeedbackNote, WORK_TOOLS} from './surface.mjs';
 import {LIFECYCLE_MESSAGES} from './task.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_META, SEED_LIMIT} from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_META, SEED_LIMIT} from '../services/engine/index-floors.mjs';
 
 const idKey = id => JSON.stringify(id);
 const shellQuote = text => `'${text.replaceAll("'", "'\\''")}'`;
@@ -86,8 +88,8 @@ const unusable = (value, seed) => (!Number.isSafeInteger(value) || value < 0 ? '
   : value > SEED_LIMIT ? `${value} is past ${SEED_LIMIT}` : value < seed ? `${value} is below the seed ${seed} the session acknowledged` : null);
 // The keys the device's seed and reports travel under, which neither a local client nor the model ever sees or sets.
 const withoutSeed = meta => {
-  if (!meta || typeof meta !== 'object' || (!Object.hasOwn(meta, INDEX_SEED_META) && !Object.hasOwn(meta, INDEX_FLOORS_META))) return meta;
-  const {[INDEX_SEED_META]: _seed, [INDEX_FLOORS_META]: _floors, ...rest} = meta;
+  if (!meta || typeof meta !== 'object' || ![INDEX_SEED_META, INDEX_FLOORS_META, INDEX_SEED_APPLIED_META].some(key => Object.hasOwn(meta, key))) return meta;
+  const {[INDEX_SEED_META]: _seed, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_APPLIED_META]: _applied, ...rest} = meta;
   return rest;
 };
 
@@ -129,16 +131,19 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
     if (unsafe) throw unsafeSeed(unsafe.unsafe);
     return Math.max(...denoted.map(entry => entry.high));
   };
-  // A device's reply, before anything else reads it. On a link whose device acknowledged its seed, a report raises the
-  // identity's number when it is usable against the seed that link acknowledged (a later reply's lower number, at or
-  // above that seed, is only out of order), and otherwise leaves no safe number. A js or js_reset result is shown only
-  // with a usable report; a known refusal without one is rebuilt; anything else throws, and is not shown.
+  // A device's reply, before anything else reads it. A link's first report acknowledges its seed. On an acknowledged
+  // link a report raises the identity's number when it is usable against the link's seed (a later reply's lower number,
+  // at or above that seed, is only out of order), and otherwise leaves no safe number. A js or js_reset result is shown
+  // only with a usable report; a known refusal without one is rebuilt; anything else throws, and is not shown.
   function vetted(link, tool, reply) {
     const result = reply?.result;
-    if (!link.carries || !result || typeof result !== 'object') return reply;
+    if (!result || typeof result !== 'object') return reply;
+    const reports = Boolean(result._meta) && typeof result._meta === 'object' && Object.hasOwn(result._meta, INDEX_SEED_META);
+    if (reports && link.seed !== null && link.identity !== null) link.carries = true;
+    if (!link.carries) return reply;
     const entry = identityOf(link.identity);
     const work = WORK_TOOLS.has(tool);
-    if (result._meta && typeof result._meta === 'object' && Object.hasOwn(result._meta, INDEX_SEED_META)) {
+    if (reports) {
       const value = result._meta[INDEX_SEED_META];
       const why = unusable(value, link.seed);
       if (!why) {
@@ -222,11 +227,10 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
     const cursor = cursorContext ? await cursorContext() : null;
     link.session = await devices.open(name, {initializeParams: initializeParams(), cursor, indexSeed: seedFor(name), signal, diagnostics,
       onMessage: msg => fromDevice(link, msg)});
-    // The device acknowledges the seed it took (#712); one that does not numbers as before, and its reports go unread.
+    // The seed it sent (#712); the link carries it once the device's first report acknowledges it.
     const {identity = null, indexSeed: sent = null} = link.session;
     link.identity = identity;
     link.seed = sent;
-    link.carries = identity !== null && sent !== null && link.session.initializeResult?._meta?.[INDEX_SEED_META] === sent;
     return link;
   }
 

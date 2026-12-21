@@ -38,7 +38,9 @@
 //   execute carries the lineage of that observation (coordinates and keys too), which the engine checks.
 // - Index floors (#708, ./index-floors.mjs): an app's numbering starts no lower than the request metadata's
 //   `cua/indexFloors` for it, and every observation shown reports each app's next index there in the result meta, which
-//   the MCP connection keeps across a runtime's idle stop or a replaced worker, so no service reissues an index.
+//   the MCP connection keeps across a runtime's idle stop or a replaced worker, so no service reissues an index. A device
+//   session's seed (`cua/indexSeed`, #712) is every app's floor at least, and every request that carries one says, as
+//   `cua/indexSeedApplied`, the seed it numbered from: the attestation the device's server reports on.
 // - Result meta, per call (response meta merges by key across an execution's calls, so each call resets its keys and
 //   one that does not set a key leaves no earlier call's value standing as its own): codex/toolSurface (the policy's);
 //   cua/nativeEngine {engine, version, build} on every result; cua/engineMs, the client's time around the socket round
@@ -129,7 +131,7 @@ import {EFFECT_PHRASES} from './interruption.mjs';
 import {browserDiscoveryRequest, createEngineClient, createInputAdmission} from './client.mjs';
 import {nativeRuntime} from './native-call.mjs';
 import {checkGesture, checkGestureRequest, isHeldInput} from './held-input.mjs';
-import {INDEX_FLOORS_META, floorOf, raiseFloors} from './index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, floorOf, raiseFloors, seedOf} from './index-floors.mjs';
 import {createObservations, publishedThrough} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
@@ -394,8 +396,11 @@ export function createService({nodeRepl, client = null}) {
     // worker) numbers on from what the connection's earlier one issued; and the floors go back for the next one.
     const floor = floorOf(nodeRepl?.requestMeta, target.appPath);
     const {text, outline, handoffReceipt} = observations.read(target.appPath, skyshot, view ? {root, depth, floor} : {disableDiff: input.disableDiff === true, floor});
-    // The request's floors with this service's raised over them: a report never drops an app an earlier service numbered.
-    setMeta({[INDEX_FLOORS_META]: Object.fromEntries(raiseFloors(raiseFloors(new Map(), nodeRepl?.requestMeta?.[INDEX_FLOORS_META]), observations.floors()))});
+    // The request's floors with this service's raised over them: a report never drops an app an earlier service numbered;
+    // with a device session's seed, the seed it numbered from beside them (#712).
+    const seed = seedOf(nodeRepl?.requestMeta);
+    setMeta({[INDEX_FLOORS_META]: Object.fromEntries(raiseFloors(raiseFloors(new Map(), nodeRepl?.requestMeta?.[INDEX_FLOORS_META]), observations.floors())),
+      ...(seed === null ? {} : {[INDEX_SEED_APPLIED_META]: seed})});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
     if (skyshot.screenshotOmitted) setMeta({'cua/screenshotOmitted': skyshot.screenshotOmitted});
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});
@@ -477,6 +482,9 @@ export function createService({nodeRepl, client = null}) {
   }
 
   async function handleRpc(request, admitted = publishedThrough()) {
+    // A device session's seed (#712), honoured by every numbering of this request (floorOf), attested on its result.
+    const seed = seedOf(nodeRepl?.requestMeta);
+    if (seed !== null) setMeta({[INDEX_SEED_APPLIED_META]: seed});
     switch (request?.type) {
       case 'setup': return {target: 'mac', methods: [...METHODS]};
       case 'observation_received':

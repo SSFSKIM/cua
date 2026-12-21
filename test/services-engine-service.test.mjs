@@ -262,8 +262,13 @@ test('#712: a device session\'s seed: every app numbers on from it, an app\'s ow
   assert.equal(state.text, 'Window: "Untitled", App: TextEdit.\n40 standard window Untitled, Secondary Actions: Raise\n\t41 button OK\n\t42 button Cancel\n');
   assert.match((await getApp('Finder')).state.text, /\n50 standard window Untitled/, 'an app\'s own floor above the seed');
   assert.deepEqual(meta['cua/indexFloors'], {[APPS.TextEdit.appPath]: 43, [APPS.Finder.appPath]: 53});
+  assert.equal(meta['cua/indexSeedApplied'], 40, 'the service attests the seed it numbered from');
   await assert.rejects(call(() => app.click(7)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`}, 'an index of an earlier session is refused');
   assert.equal(engine.executes().filter(p => p.method === 'click').length, 0, 'nothing sent');
+  assert.equal(meta['cua/indexSeedApplied'], 40, 'every call that carries the seed attests it');
+  const plain = await session(t);
+  await plain.getApp('TextEdit');
+  assert.equal(Object.hasOwn(plain.meta, 'cua/indexSeedApplied'), false, 'a request with no seed attests none');
 
   const edge = await session(t);
   edge.nodeRepl.requestMeta = {...edge.nodeRepl.requestMeta, 'cua/indexSeed': 2 ** 52};

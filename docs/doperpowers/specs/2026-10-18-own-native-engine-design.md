@@ -11126,18 +11126,18 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
 - Decision (#712, 2026-12-21; ticket #712, from #708's logged residuals; coordinator rulings 1774, 1775, 1778 and 1779,
-  finding 1776, and the independent review of 2b6b3db3 on its remote half; amends the #708 entry's rule (c)): **an
-  element index the model may hold is not reissued to another element where the model's context survives a worker or a
-  device's session. (d) Within one cell, cua's REPL host merges the service's `cua/indexFloors` reports by each app's
-  maximum and sends every later service request and hook run of the cell the request's floors raised to them, so a
-  worker started partway through the cell numbers on from what the one before it issued. (e) Across a device's sessions,
-  the client-facing connection keeps one high-water number per device identity and per displayed name, and seeds every
-  new device session with it as `cua/indexSeed`; a device session that runs cua's macOS engine service through cua's own
-  host acknowledges the seed and puts it under every app's floor. It is a structural guard: the model is told nothing
-  of it, and a new session's note says to observe again before using an element ID.** Plugin 0.33.39, REPL host
-  0.5.14; no engine change; the API documents unchanged. `src/repl-host/supervisor.mjs`,
-  `src/services/engine/index-floors.mjs`, `src/mcp/server.mjs`, `src/mcp/http.mjs`, `src/mcp/connection.mjs`,
-  `src/mcp/target.mjs`, `src/remote/client.mjs`, `src/remote/directory.mjs`.
+  finding 1776, and the independent reviews of 2b6b3db3 and f8074616 on its remote half; amends the #708 entry's rule
+  (c)): **an element index the model may hold is not reissued to another element where the model's context survives a
+  worker or a device's session. (d) Within one cell, cua's REPL host merges the service's `cua/indexFloors` reports by
+  each app's maximum and sends every later service request and hook run of the cell the request's floors raised to them,
+  so a worker started partway through the cell numbers on from what the one before it issued. (e) Across a device's
+  sessions, the client-facing connection keeps one high-water number per device identity and per displayed name, and
+  seeds every new device session with it as `cua/indexSeed`; cua's macOS engine service puts it under every app's floor
+  and attests on each result that it did, and only on that attestation does the device report. It is a structural guard:
+  the model is told nothing of it, and a new session's note says to observe again before using an element ID.** Plugin
+  0.33.40, REPL host 0.5.14; no engine change; the API documents unchanged. `src/services/engine/service.mjs`,
+  `src/repl-host/supervisor.mjs`, `src/services/engine/index-floors.mjs`, `src/mcp/server.mjs`, `src/mcp/http.mjs`,
+  `src/mcp/connection.mjs`, `src/mcp/target.mjs`, `src/remote/client.mjs`, `src/remote/directory.mjs`.
   - The failures, both reproduced on main before the fix. A worker replaced mid-cell got the cell's starting request
     meta and renumbered the changed view from 0, so Seven's kept index 1 pressed the text above it and answered ok; the
     supervisor's last-write-wins merge let the replacement's report drop the first worker's raise. On a device a routed
@@ -11151,12 +11151,17 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     keep their own. A client's own key is dropped from the forwarded initialize and from per-call meta on both sides;
     reports are stripped before the model sees a result. Only a holder of the device credential opens sessions, and
     that holder can already run any JavaScript there; a seed only raises numbering.
-  - Who acknowledges (the review's critical finding). Only the floor-aware service honours a seed: cua's macOS engine
-    service through cua's own host (`server.mjs` `owned`). Cua's Linux service numbers each worker's `ElementIds` from 0,
-    and the vendor's engine or host bypasses the service; their sessions neither acknowledge nor report and number as
-    before #712. The selection is made once at the open for every launch of the connection (`connection.mjs`), and a
-    runtime result whose engine attestation names another engine gets no report, so the client withholds it (fail
-    closed) rather than trust a stale seed.
+  - Who acknowledges (both reviews' critical or important finding). The component that numbers says so, not a layer that
+    infers it: an engine brand or a launch plan also fits an older cua service that ignores the seed (a rolled-back
+    checkout), whose low floors would become a report. The service echoes the seed it numbered from on every request
+    that carried one (`cua/indexSeedApplied`). The REPL host keeps that echo for a cell only while every report that
+    reached the engine (floors or `cua/nativeEngine`) carries it, so a worker started partway through the cell from a
+    service that ignores the seed cannot shelter behind the first one's. The device's server offers the seed only to
+    cua's macOS engine service through cua's own host (`owned`), reports only once a result attested it, and never again
+    once a runtime result that reached the engine came without it: an older service, Linux's (each worker's `ElementIds`
+    count from 0), the vendor's engine or host, or a relaunch that loaded one of them. There is no handshake
+    acknowledgement: the device's first report acknowledges. A session never attested shows its results as a device
+    older than #712 does; one attested and then broken has its later work withheld (fail closed).
   - Identity and name (the review; ruling 1779). The client keeps, per identity (the registry entry's deviceId an open
     resolved), the highest usable report and whether one was unusable, and per displayed name every identity it has
     denoted, whatever the registry says later. An open, by devices_use or a lazy reopen, sends the highest number of its
@@ -11186,13 +11191,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     nothing, since the next session may have announced itself meanwhile (the review).
   - Tests: `test/repl-host/index-floors.test.mjs` (the real host, facade, service and a fake engine: a worker replaced
     mid-cell, the kept index refused with nothing sent; the per-app maximum, and later requests, a replacement's
-    included, carry the floors); `test/mcp-devices.test.mjs` (two tasks on one device; the overlap in its real order with
-    the retired session's DELETE held; aliases, another device, a repointed name on devices_use and a lazy reopen; the
-    device's boundary on a seed; Linux and the vendor's engine and host as non-acknowledging; a result attesting another
-    engine withheld; unusable reports, a name that denoted an unsafe device, an out-of-order report kept; missing
-    reports, rebuilt refusals; older devices, acknowledged-older-acknowledged, older clients), each checked to fail with
-    its fix removed; `test/services-engine-service.test.mjs` (a seed under every app's floor, an app's own higher floor
-    winning, an earlier index refused, safe indexes at the limit).
+    included, carry the floors); `test/mcp-devices.test.mjs` (two tasks on one device; the overlap in its real order
+    with the retired session's DELETE held; aliases, another device, a repointed name on devices_use and a lazy reopen;
+    the device's boundary on a seed and no report before an attested result; Linux and the vendor's engine and host as
+    non-acknowledging; an older cua service that ignores the seed, from the start and after an attested cell, and a
+    session that switches services; unusable reports, a name that denoted an unsafe device, an out-of-order report kept;
+    missing reports, rebuilt refusals; older devices, acknowledged-older-acknowledged, older clients), each checked to
+    fail with its fix removed; `test/services-engine-service.test.mjs` (a seed under every app's floor, an app's own
+    higher floor winning, an earlier index refused, safe indexes at the limit, the seed echoed only when sent); the REPL
+    host's cell keeping the attestation only while every engine report carries it.
   - Not covered: cua's Linux service keeps no floor across a runtime's idle stop or a replaced worker (each worker's
     `ElementIds` counts from 0), so #708's guarantee there holds only within one runtime; reported to the coordinator for
     its own ticket.

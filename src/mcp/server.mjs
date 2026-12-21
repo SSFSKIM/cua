@@ -72,14 +72,17 @@
 //   client cannot set), so a service that starts over in a later runtime or a replaced worker never reissues an index
 //   the model may still hold.
 // - A device session's seed (#712, the same module's INDEX_SEED_META): with `indexSeed` (src/mcp/http.mjs gives it, from
-//   the initialize parameters, checked), and only when the connection runs cua's macOS engine service through cua's
-//   own host (`owned`: the one service that numbers on from a floor, selected once at the open for every launch of the
-//   connection, src/mcp/connection.mjs), every js and js_reset's request metadata carries it, so each app numbers on
-//   from it at least; the InitializeResult acknowledges it (`_meta['cua/indexSeed']`, the same number), and every js,
-//   js_reset and end_task result, a tool error included, reports in the same key the number the next session's seed
-//   must reach: the seed or the highest floor kept, whichever is higher. A runtime result whose engine attestation
-//   (`cua/nativeEngine`) names another engine gets no report, so the client withholds it (fail closed). A client's own
-//   key is dropped. Otherwise (a stdio connection, a client that sent none, Linux, the vendor's engine or host) nothing
+//   the initialize parameters, checked), and only when the connection was opened for cua's macOS engine service
+//   through cua's own host (`owned`), every js and js_reset's request metadata carries it. Whether it was honoured is
+//   the service's to say, not this server's to infer: a service that numbers on from the seed attests it on each
+//   result it reached (INDEX_SEED_APPLIED_META, stripped here). The session is attested by the first such result whose
+//   attestation names the seed, and broken for good by any runtime result that reached the engine (`cua/nativeEngine`
+//   or floors in the runtime's own meta) without it: an older service, Linux's, the vendor's, or a relaunch that loaded
+//   one of them. While attested and not broken, every js, js_reset and end_task result, a tool error included, reports
+//   in INDEX_SEED_META the number the next session's seed must reach: the seed or the highest floor kept, whichever is
+//   higher. Its first report is the acknowledgement; before it nothing is reported and the client shows results as
+//   from a device older than #712; once broken nothing is, and the client withholds the session's work (fail closed).
+//   A client's own key is dropped. Otherwise (a stdio connection, a client that sent none, any other runtime) nothing
 //   of this happens.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
@@ -106,7 +109,7 @@ import {jsonLine, lines} from '../repl-host/jsonl.mjs';
 import {CONTROLLER_CLOSED, NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
 import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
-import {INDEX_FLOORS_META, INDEX_SEED_META, raiseFloors} from '../services/engine/index-floors.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_META, raiseFloors} from '../services/engine/index-floors.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -187,10 +190,22 @@ export function createServer({
   // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
   const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
   const owned = replHost === 'cua' && engine === 'cua' && platform === 'darwin' && surfaces.includes('computer');
-  // A device session's seed (#712), taken only by the floor-aware service, and its report on `result`: what the next
-  // session's seed must reach. `served`, a runtime result's engine attestation, must be cua's engine for a report.
+  // A device session's seed (#712), offered only to cua's macOS engine service, and whether its service attested it
+  // (`seedAttested`) or a runtime result that reached the engine came without that attestation (`seedBroken`).
   const seed = indexSeed !== null && owned ? indexSeed : null;
-  const reported = (result, {served = {engine: 'cua'}} = {}) => (seed === null || served?.engine !== 'cua' ? result
+  let seedAttested = false;
+  let seedBroken = false;
+  // A runtime result's own meta, read before anything is merged into it.
+  const attest = runtimeMeta => {
+    if (seed === null || !runtimeMeta || typeof runtimeMeta !== 'object') return;
+    const reached = Object.hasOwn(runtimeMeta, 'cua/nativeEngine') || Object.hasOwn(runtimeMeta, INDEX_FLOORS_META)
+      || Object.hasOwn(runtimeMeta, INDEX_SEED_APPLIED_META);
+    if (!reached) return;
+    if (runtimeMeta[INDEX_SEED_APPLIED_META] === seed) seedAttested = true;
+    else seedBroken = true;
+  };
+  // The report on `result`: what the next session's seed must reach, while the service's attestation holds.
+  const reported = result => (seed === null || !seedAttested || seedBroken ? result
     : {...result, _meta: {...(result?._meta ?? {}), [INDEX_SEED_META]: Math.max(seed, ...indexFloors.values())}});
   // MCP request IDs cannot repeat within a session. In particular, a late cancellation must
   // never target a successor bearing an earlier js ID. Numbers and strings are distinct.
@@ -353,7 +368,8 @@ export function createServer({
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_META]: _seed, ...meta} = result._meta ?? {};
+      attest(result._meta);
+      const {[DOCUMENTS_META]: documents, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_META]: _seed, [INDEX_SEED_APPLIED_META]: _applied, ...meta} = result._meta ?? {};
       if (result._meta) result._meta = meta;
       if (result.isError !== true && documents && typeof documents === 'object') {
         for (const [name, digest] of Object.entries(documents)) {
@@ -380,8 +396,7 @@ export function createServer({
         result.content = [...(result.content ?? []), {type: 'text', text: noticePending}];
         noticePending = null;
       }
-      const served = engine['cua/nativeEngine'] ?? result._meta?.['cua/nativeEngine'] ?? null;
-      respond(msg.id, reported({...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}}, {served}));
+      respond(msg.id, reported({...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}}));
     }, error => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (error.code !== 'cancelled') respond(msg.id, reported(rejectionResult(error)));
@@ -481,12 +496,7 @@ export function createServer({
       clientModel ??= typeof msg.params?.clientInfo?.name === 'string' ? msg.params.clientInfo.name : undefined;
       clientInitialize ??= msg.params;
       // A handshake that launched the runtime arms the idle stop, as a completed call does.
-      // A device session's acknowledgement of its seed (#712): the client takes it as the promise that the seed holds.
-      return passThrough(msg, result => {
-        arm();
-        return {...result, instructions: withHostNotes(result?.instructions, hostNotes),
-          ...(seed === null ? {} : {_meta: {...(result?._meta ?? {}), [INDEX_SEED_META]: seed}})};
-      });
+      return passThrough(msg, result => { arm(); return {...result, instructions: withHostNotes(result?.instructions, hostNotes)}; });
     }
     if (msg.method === 'tools/list') return passThrough(msg, result => ({...result, tools: modelTools(result?.tools, {surfaces, platform, devices: Boolean(target), inAppBrowser, engine, engineVersion})}));
     return passThrough(msg);

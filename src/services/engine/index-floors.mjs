@@ -16,11 +16,15 @@
 //   request meta  INDEX_FLOORS_META: {<app path>: next}, the highest each app reached on the connection (the server's
 //                 alone: a client's key is dropped); INDEX_SEED_META: the device session's seed, every app's floor at
 //                 least (the server's alone, and only a device session's)
-//   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, the device's acknowledgement
-//                 in its InitializeResult's meta, and its report in every work result's meta: the seed or the highest
-//                 next index of the session's apps, whichever is higher (src/mcp/http.mjs, server.mjs, target.mjs)
+//   result meta   INDEX_SEED_APPLIED_META: the seed this service numbered from, set by every request that carried one:
+//                 the attestation, by the component that assigns indexes, that the seed was honoured. A runtime that does
+//                 not set it (an older service, Linux's, the vendor's) never had a seed honoured (src/mcp/server.mjs).
+//   device wire   INDEX_SEED_META: the seed in a device session's initialize parameters, and the device's report in a
+//                 work result's meta once its service attested the seed: the seed or the highest next index of the
+//                 session's apps, whichever is higher (src/mcp/http.mjs, server.mjs, target.mjs)
 export const INDEX_FLOORS_META = 'cua/indexFloors';
 export const INDEX_SEED_META = 'cua/indexSeed';
+export const INDEX_SEED_APPLIED_META = 'cua/indexSeedApplied';
 // The highest seed a device session takes or a client carries forward. A session numbers on from it, so it leaves 2^52
 // increments before an index stops being a safe integer.
 export const SEED_LIMIT = 2 ** 52;
@@ -28,6 +32,8 @@ export const SEED_LIMIT = 2 ** 52;
 const valid = value => Number.isSafeInteger(value) && value >= 0;
 // Whether `value` is a seed a session may number on from.
 export const validSeed = value => valid(value) && value <= SEED_LIMIT;
+// The seed `meta` (a request's metadata) carries, or null.
+export const seedOf = meta => (validSeed(meta?.[INDEX_SEED_META]) ? meta[INDEX_SEED_META] : null);
 
 // The floor `meta` (a request's metadata) gives `app`: its own, or the device session's seed when that is higher, or 0.
 export function floorOf(meta, app) {

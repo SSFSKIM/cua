@@ -124,3 +124,27 @@ test('#712: floor reports merge by each app\'s maximum, and later requests of th
   ], 'each request carries the cell\'s floors with every report before it raised over them');
   assert.deepEqual(result._meta[INDEX_FLOORS_META], {A: 5, B: 3, C: 1}, 'no report lowers or drops an app another set');
 });
+
+// #712: a device session's seed attestation (cua/indexSeedApplied), which the engine service sets on every call whose
+// request carries a seed. The host keeps it for a cell only while every report of a call that numbered or reached the
+// engine carries it, so a worker started partway through the cell from a service that ignores the seed breaks it.
+const ATTESTER = `export async function handleRpc(request) {
+  const seed = nodeRepl.requestMeta?.['cua/indexSeed'];
+  nodeRepl.setResponseMeta({...request.meta, ...(request.attest ? {'cua/indexSeedApplied': seed} : {})});
+  return null;
+}`;
+
+test('#712: a cell keeps its service\'s seed attestation only while every report that reached the engine carries it, a replacement worker\'s included', own, async t => {
+  const h = await startHost(t, {node, services: {attester: ATTESTER, die: DIE}});
+  const seeded = {extra: {'cua/indexSeed': 7}};
+  const cell = calls => `${calls.map(call => call === 'die' ? 'try { await nodeRepl.rpc("die", {}); } catch {}' : `await nodeRepl.rpc('attester', ${JSON.stringify(call)});`).join('\n')}\nnodeRepl.write('ok');`;
+  const kept = await h.js(cell([{meta: {'cua/indexFloors': {A: 3}}, attest: true}, {meta: {}, attest: true}, {meta: {'cua/nativeEngine': {engine: 'cua'}}, attest: true}]), seeded);
+  assert.equal(kept.isError, false, texts(kept).join('\n'));
+  assert.equal(kept._meta['cua/indexSeedApplied'], 7);
+  const replaced = await h.js(cell([{meta: {'cua/indexFloors': {A: 3}}, attest: true}, 'die', {meta: {'cua/indexFloors': {A: 5}}}, {meta: {}, attest: true}]), seeded);
+  assert.equal(Object.hasOwn(replaced._meta, 'cua/indexSeedApplied'), false, 'the replacement numbered without it: the cell\'s attestation is gone for good');
+  const engine = await h.js(cell([{meta: {}, attest: true}, {meta: {'cua/nativeEngine': {engine: 'cua'}}}]), seeded);
+  assert.equal(Object.hasOwn(engine._meta, 'cua/indexSeedApplied'), false, 'a call that reached the engine without it');
+  const wrong = await h.js(cell([{meta: {'cua/indexFloors': {A: 1}, 'cua/indexSeedApplied': 3}}]), seeded);
+  assert.equal(wrong._meta['cua/indexSeedApplied'], undefined, 'an attestation of another seed is none');
+});

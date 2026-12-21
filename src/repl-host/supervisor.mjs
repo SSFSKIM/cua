@@ -27,7 +27,13 @@
 //   cancellation, elicitation answers) stays live.
 // - running + trusted_service_request / trusted_service_hooks: become the worker's `service` / `run_hooks` with the
 //   execution's request meta and form-elicitation support; the worker's `trusted_service_response` goes back to the
-//   kernel that asked, by request id, and never to a later kernel generation.
+//   kernel that asked, by request id, and never to a later kernel generation. The request meta's index floors
+//   (`cua/indexFloors`, src/services/engine/index-floors.mjs, #712) are raised to what the execution's reports reached,
+//   so a worker that replaced another partway through the cell never reissues an index the cell was already shown. A
+//   device session's seeded request reaches a worker only when the worker's current process declared, in its own
+//   runtime_ready, that it honours the seed (the worker holds each service that numbers to the same); otherwise it is
+//   refused here, nothing sent, and so is everything the cell asks after it, as after the worker's own such refusal.
+//   This host declares the rule in every handshake it answers (./tools.mjs).
 // - running + suspend_timeout / resume_timeout from the worker, or an elicitation awaiting the client: the budget pauses
 //   and resumes (nested). A worker's open levels end with it, so a cell that catches its exit is back on its budget.
 // - running + elicit: asked of the client every time. A computer-use app the connection already accepted or declined is
@@ -35,9 +41,11 @@
 // - running + submitted_code_complete: the submitted code and its tracked background work have drained; the budget
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
-//   execution's service requests and hooks. An error holds back cua's API documents for its kernel and its next
-//   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
-//   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
+//   execution's service requests and hooks (a later value for a key wins, except the index floors, kept at each app's
+//   maximum, and a device session's seed attestation, null for good once a report that reached the engine lacks it or a
+//   floor map is unsound, which also fences the cell, #712). An error holds back cua's API documents for its kernel and
+//   its next successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A
+//   successful result names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
 // - cancellation: fence this invocation's native work (./native-stop.mjs); the JS result still settles.
 // - running + timeout: the kernel's generation ends first (its later messages are dropped), then it is killed; the
 //   timeout sentence answers the call once and the next execution starts a fresh kernel, bindings gone.
@@ -100,6 +108,8 @@ import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
 import {ELICITATION_CANCELLED_SENTENCE, elicitationOutcome, elicitationParams, formElicitationSupported} from './elicitation.mjs';
 import {launchServicesAction} from './launch-services.mjs';
 import {SANDBOX_META_KEY, SandboxStateError} from '../runtime/sandbox.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_PROTOCOL, UNHONOURED_FENCE, UNSOUND_FENCE, highestFloors, seedOf, unhonoured,
+  validFloors} from '../services/engine/index-floors.mjs';
 import {parseDenyRead, policyTable, tableKey as launchKey, writeRootsOf} from '../sandbox/policy.mjs';
 import {sandboxedLaunch} from '../sandbox/index.mjs';
 import {jsonLine, lines} from './jsonl.mjs';
@@ -355,6 +365,9 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     const hooks = message.type === 'trusted_service_hooks';
     if (!settings.services) return answer(hooks ? {ok: true, value: null} : {ok: false, error: NO_TRUSTED_SERVICES});
     if (!current) return answer({ok: false, error: EXEC_CONTEXT_NOT_FOUND});
+    // A cell one of whose seeded requests met a layer that does not honour the seed, or reported unsound floors, sends
+    // nothing more (#712).
+    if (current.seedFence) return answer({ok: false, error: current.seedFence});
     if (hooks && !worker) return answer({ok: true, value: null});
     let self;
     try { self = worker ?? launchWorker(current.policy); } catch (error) {
@@ -362,13 +375,23 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       throw error;
     }
     if (!self) return answer({ok: false, error: TRUSTED_EXIT_SENTENCE});
-    self.pending.set(message.id, {kernelSelf, execId: current.id});
+    self.pending.set(message.id, {kernelSelf, execId: current.id, current});
+    // A device session's seeded request (#712) goes only to a worker whose current process declared that it honours
+    // the seed, checked as it is sent (a worker still starting declares in its runtime_ready), never from an earlier one.
+    const refuse = seedOf(current.requestMeta) === null ? null : () => {
+      self.pending.delete(message.id);
+      answered(self, message.id);
+      hooksAnswered(message.id);
+      current.seedFence ??= UNHONOURED_FENCE;
+      if (kernel === kernelSelf) answer({ok: false, error: unhonoured('the trusted worker on this device')});
+    };
     const sent = self.post(sortedJson({
       type: hooks ? 'run_hooks' : 'service', id: message.id, exec_id: current.id,
       ...(hooks ? {} : {service: message.service, request: message.request}),
-      request_meta: current.requestMeta, form_elicitation_supported: formSupported,
+      request_meta: serviceRequestMeta(current), form_elicitation_supported: formSupported,
       native_call: current.native.uuid, native_stopped: current.native.stopped,
-    }));
+    }), refuse);
+    if (sent === 'refused') return;
     if (!sent) {
       self.pending.delete(message.id);
       answer({ok: false, error: TRUSTED_EXIT_SENTENCE});
@@ -379,16 +402,26 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     }
   }
 
+  // The request meta a service request or hook run of `current` carries: the call's, its index floors raised to what
+  // the execution's reports reached (#712), which a worker started partway through the cell has no other way to know.
+  function serviceRequestMeta(current) {
+    const reported = current.responseMeta?.[INDEX_FLOORS_META];
+    if (!reported) return current.requestMeta;
+    return {...current.requestMeta, [INDEX_FLOORS_META]: highestFloors(current.requestMeta?.[INDEX_FLOORS_META], reported)};
+  }
+
   function launchWorker(policy) {
     if (terminated) return null;
     const self = {key: null, launch: workerLaunch(settings, policy), sandboxed: !policy.disabled, pending: new Map(), turns: new Map(), resets: new Map(), queue: [], attempts: 0, ready: false, failed: false,
       deadlines: {afterCode: 0, turnEnded: 0}, bounds: new Map(), suspensions: new Map(), nativeWrites: new Map(), nativeStops: new Map()};
     self.key = self.launch.key;
-    // Work for the worker waits in `queue` until it announced it is ready (the header).
-    self.post = message => {
-      if (self.ready) return self.child.send(message);
-      self.queue.push(message);
-      return true;
+    // Work for the worker waits in `queue` until it announced it is ready (the header). `refuse`, for a device session's
+    // seeded work, answers it in place of sending it when the worker's current process has not declared that it honours
+    // the seed (#712); then post returns 'refused'.
+    self.post = (message, refuse = null) => {
+      if (!self.ready) { self.queue.push([message, refuse]); return true; }
+      if (refuse && !self.honoursSeed) { refuse(); return 'refused'; }
+      return self.child.send(message);
     };
     worker = self;
     startWorkerChild(self);
@@ -399,6 +432,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   function startWorkerChild(self) {
     self.attempts++;
     self.ready = false;
+    self.honoursSeed = false;
     let release = () => {};
     // on Linux the engine is also the launcher's resident shim, when it serves as one (checked once): the shim SIGKILLs
     // the worker's tree when this process dies, however it ends, then releases what the engine's record still holds, and
@@ -408,7 +442,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       reap: () => { release(); return reap(); },
       onMessage: message => {
         if (worker !== self || self.child !== child) return;
-        if (message.type === 'runtime_ready') return workerReady(self);
+        if (message.type === 'runtime_ready') return workerReady(self, message);
         fromWorker(self, message);
       },
       onEnd: ending => { if (self.child === child && !self.failed) workerEnded(self, ending); },
@@ -421,11 +455,16 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
     self.cancelReady = timer(readyTimeoutMs, () => workerNotReady(self, child));
   }
 
-  function workerReady(self) {
+  // `message`, the runtime_ready of the worker's current process, carries what that process declares (#712).
+  function workerReady(self, message) {
     self.ready = true;
+    self.honoursSeed = message.index_seed_honoured === INDEX_SEED_PROTOCOL;
     self.cancelReady();
     holdLauncher(self);
-    for (const message of self.queue.splice(0)) self.child.send(message);
+    for (const [queued, refuse] of self.queue.splice(0)) {
+      if (refuse && !self.honoursSeed) refuse();
+      else self.child.send(queued);
+    }
   }
 
   // Once the input has ended, the trusted worker's sandbox launcher is held (kernel-child.mjs holdLauncher; Linux, where
@@ -518,10 +557,13 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
       case 'trusted_service_response': {
         const request = self.pending.get(message.id);
         if (!request) return;
-        const {kernelSelf} = request;
+        const {kernelSelf, current} = request;
         self.pending.delete(message.id);
         answered(self, message.id);
         hooksAnswered(message.id);
+        // The worker refused a seeded request for a service that has not declared that it honours the seed (#712):
+        // the cell sends nothing more.
+        if (message.index_seed_unhonoured === true && current) current.seedFence ??= UNHONOURED_FENCE;
         // Only to the kernel that asked, and only while it lives: a later generation never sees an earlier one's reply.
         if (kernel === kernelSelf) kernelSelf.child.send(sortedJson(message));
         return;
@@ -549,12 +591,35 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         if (depth === 1) self.suspensions.delete(current); else self.suspensions.set(current, depth - 1);
         return current.budget.resume();
       }
-      case 'response_meta':
+      case 'response_meta': {
         // Each service request and hook run has its own worker-side state, so the host merges what they set across the
-        // execution (the vendor host keeps every RPC's and hook's keys; a later value for a key wins).
-        if (execution && message.id === execution.id && message.response_meta && typeof message.response_meta === 'object' && !Array.isArray(message.response_meta))
-          execution.responseMeta = sortedJson({...execution.responseMeta, ...message.response_meta});
+        // execution (the vendor host keeps every RPC's and hook's keys; a later value for a key wins). The index floors
+        // are kept at each app's maximum (#712): a replacement worker's report never lowers or drops the first one's.
+        const given = message.response_meta;
+        if (!execution || message.id !== execution.id || !given || typeof given !== 'object' || Array.isArray(given)) return;
+        // A device session's seed attestation (#712) holds for the execution only while every report of a call that
+        // numbered or reached the engine carries it, and every floor map reported is sound as a whole (judged as sent,
+        // before any merge): a worker started partway through the cell from a service that ignores the seed must not
+        // shelter behind the first worker's, and an unsound map, whose entries a merge would drop, ends the attestation
+        // and fences the cell, so no earlier high-water mark is certified past an index it showed. A broken attestation is
+        // passed on as null.
+        const seed = seedOf(execution.requestMeta);
+        const unsound = seed !== null && Object.hasOwn(given, INDEX_FLOORS_META) && !validFloors(given[INDEX_FLOORS_META]);
+        if (unsound) {
+          execution.seedUnattested = true;
+          execution.seedFence ??= UNSOUND_FENCE;
+        }
+        const merged = {...execution.responseMeta, ...given};
+        if (Object.hasOwn(given, INDEX_FLOORS_META)) {
+          const floors = highestFloors(execution.responseMeta?.[INDEX_FLOORS_META], unsound ? null : given[INDEX_FLOORS_META]);
+          if (floors) merged[INDEX_FLOORS_META] = floors; else delete merged[INDEX_FLOORS_META];
+        }
+        const engineReport = Object.hasOwn(given, INDEX_FLOORS_META) || Object.hasOwn(given, 'cua/nativeEngine');
+        if (seed !== null && engineReport && given[INDEX_SEED_APPLIED_META] !== seed) execution.seedUnattested = true;
+        if (execution.seedUnattested) merged[INDEX_SEED_APPLIED_META] = null;
+        execution.responseMeta = sortedJson(merged);
         return;
+      }
       case 'launch_services_action':
         if (!current || (settings.workerEnv.CUA_ENGINE_APP && message.application_path === settings.workerEnv.CUA_ENGINE_APP && !native.allowed(current)))
           return reply({type: 'privileged_result', id: message.id, ok: false, error: EXEC_CONTEXT_NOT_FOUND});

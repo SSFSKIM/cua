@@ -445,6 +445,10 @@ export function persistAccepted(result, persist) {
 }
 
 // A model-visible tool result carrying a value-free structured status.
+// The device's answer to a js or js_reset while its Mac's console refuses them (src/mcp/http.mjs), which a client
+// rebuilds from its code (src/mcp/target.mjs, #712).
+export const CONSOLE_LOCKED_MESSAGE = 'cua: the Mac\'s screen is locked or the session is not on the console; unlock it and retry';
+
 export function statusResult(structured, {isError = false, message} = {}) {
   const text = message ? `${message}\n${JSON.stringify(structured)}` : JSON.stringify(structured);
   return {content: [{type: 'text', text}], structuredContent: structured, isError};

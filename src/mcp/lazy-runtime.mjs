@@ -24,6 +24,10 @@
 //   stops are held and launch a fresh one once it is gone; `stopped` (the connection's cleanup of the launch's working
 //   directory) runs after every stop. A runtime that is not running (never launched, launching, ended) has nothing to
 //   stop.
+// - `admit(fn)` (the connection's server sets it): every request about to reach a runtime is first given to
+//   `fn(msg, handshake)`, with `handshake` the InitializeResult that runtime itself answered at its launch (never a
+//   record, nor an earlier launch's), and a reply `fn` returns answers it here in its place (the request is not sent).
+//   A device session's seeded work needs the host's own declaration this way (#712, src/mcp/server.mjs).
 // - `closing` (the connection began to close) abandons a launch that has not spawned the runtime yet: the calls it held
 //   are answered connection_closing, and the task they opened completes with nothing to tell a runtime. `terminate`
 //   of a connection that never launched confirms at once with nothing to stop; otherwise it terminates what was
@@ -106,14 +110,24 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
   let record = null;           // the handshake answered locally
   let firstInitialize = null;  // {id, version}: the client's initialize, answered from the launch's handshake
   let pendingRecord = null;    // {version, initialize}: waiting for the live tools/list
+  let live = null;             // the InitializeResult the running runtime answered at its own launch
+  let admit = () => null;
   const liveToolsLists = new Set();
   const held = [];
 
   const emit = msg => onMessage(msg);
   const later = msg => queueMicrotask(() => emit(msg));
+  // Sends `msg` to the running runtime unless `admit` answers it here.
+  const toRuntime = msg => {
+    const answer = isRequest(msg) ? admit(msg, live) : null;
+    if (!answer) return runtime.send(outgoing(msg));
+    later({jsonrpc: '2.0', id: msg.id, ...answer});
+    return true;
+  };
 
   function launch() {
     state = 'starting';
+    live = null;
     spawned = (async () => {
       let self;
       try {
@@ -148,9 +162,10 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
     } else if (record && msg.result.protocolVersion !== record.initialize.protocolVersion) {
       diagnostics(`the runtime negotiated protocol ${msg.result.protocolVersion}, its record says ${record.initialize.protocolVersion}`);
     }
+    live = msg.result;
     runtime.send({jsonrpc: '2.0', method: 'notifications/initialized'});
     state = 'running';
-    for (const msg of held.splice(0)) runtime.send(outgoing(msg));
+    for (const msg of held.splice(0)) toRuntime(msg);
   }
 
   function fromRuntime(msg) {
@@ -215,8 +230,9 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
         else held.push(msg);
         return true;
       }
-      return runtime.send(outgoing(msg));
+      return toRuntime(msg);
     },
+    admit(fn) { admit = fn; },
     // True while a runtime is up and answering: what `stop` would end.
     get running() { return state === 'running'; },
     // Terminates the running runtime and returns to the state before a launch. Resolves its teardown, or null when no
@@ -225,6 +241,7 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
       if (state !== 'running') return Promise.resolve(null);
       state = 'stopping';
       const dying = runtime;
+      live = null;
       stopTeardown = (async () => {
         const teardown = await dying.terminate(options);
         runtime = null;

@@ -12,7 +12,11 @@
 // NODE_REPL_TOOL_OVERRIDES ({server_instructions, tools: {<tool>: {description, field_descriptions: {<field>}}}}); the
 // own host takes the same JSON from CUA_REPL_TOOL_OVERRIDES (built by src/runtime/launch.mjs from ./instructions.mjs) and
 // applies it the same way. Without it (cua's no-services parity lane) the base text is served.
+// cua's capability INDEX_SEED_HONOURED (#712, ../services/engine/index-floors.mjs) is this host's declaration, made by
+// each process in its own handshake, that it hands a device session's seeded work only to a trusted worker whose
+// current process declared the same (./supervisor.mjs).
 import {REPL_HOST_NAME, REPL_HOST_VERSION} from './identity.mjs';
+import {INDEX_SEED_HONOURED, INDEX_SEED_PROTOCOL} from '../services/engine/index-floors.mjs';
 
 // The protocol versions the vendor's rmcp 1.5.0 knows: a client asking for one of them gets it, any other gets the latest.
 export const PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
@@ -106,7 +110,8 @@ function baseTools({sandboxed}) {
 export function initializeResult({protocolVersion, sandboxed, overrides = null}) {
   return {
     protocolVersion: PROTOCOL_VERSIONS.includes(protocolVersion) ? protocolVersion : PROTOCOL_VERSIONS.at(-1),
-    capabilities: {...(sandboxed ? {experimental: {[SANDBOX_CAPABILITY]: {}}} : {}), tools: {listChanged: true}},
+    capabilities: {experimental: {...(sandboxed ? {[SANDBOX_CAPABILITY]: {}} : {}), [INDEX_SEED_HONOURED]: {version: INDEX_SEED_PROTOCOL}},
+      tools: {listChanged: true}},
     serverInfo: {name: REPL_HOST_NAME, version: REPL_HOST_VERSION},
     instructions: overrides?.server_instructions ?? SERVER_INSTRUCTIONS,
   };

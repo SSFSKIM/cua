@@ -50,6 +50,9 @@
 // no such export and is not asked. The same goes for `kernelReset`, which the trusted worker calls when the REPL host
 // ended the kernel (js_reset, a cell's timeout): passed on only to a loaded service that has it (cua's Linux service).
 //
+// A device session's seed (#712): this wrapper declares that it honours it (`indexSeedHonoured`) only when the service
+// it delegates to declares the same, which cua's macOS engine service does; the vendor's and Linux's do not.
+//
 // Approvals on Linux (docs/doperpowers/specs/2026-10-18-own-native-engine-design.md, "The service", Policy and approvals,
 // its Linux sentence): sky_linux has no policy of its own, so this wrapper asks through the policy module
 // (./engine/policy.mjs createLinuxPolicy) where the vendor would be reached: after its own refusals (a secret reference
@@ -66,6 +69,7 @@ import {errorNameOf} from './engine/error-names.mjs';
 import {checkGestureRequest, isHeldInput} from './engine/held-input.mjs';
 import {APPROVAL_META, createLinuxPolicy, toolSurface} from './engine/policy.mjs';
 import {readInterruption} from './engine/interruption.mjs';
+import {INDEX_SEED_PROTOCOL} from './engine/index-floors.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
   interventionKind, userIntervened, secretMayShow, secretUnentered, secretsFromEnv, foregroundNotRestored, leadingForegroundNotRestored,
@@ -333,7 +337,14 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     const service = await Promise.resolve(vendor).catch(() => null);
     if (typeof service?.kernelReset === 'function') await service.kernelReset();
   }
-  return {handleRpc, kernelReset};
+  // Whether this wrapper honours a device session's seed (#712, ./engine/index-floors.mjs): only as its delegate
+  // declares it does, so the trusted worker hands it seeded work only when the service it would reach numbers on from
+  // the seed. Loading the delegate runs none of its work.
+  async function indexSeedHonoured() {
+    const service = await vendorService();
+    return typeof service?.indexSeedHonoured === 'function' && await service.indexSeedHonoured() === INDEX_SEED_PROTOCOL ? INDEX_SEED_PROTOCOL : null;
+  }
+  return {handleRpc, kernelReset, indexSeedHonoured};
 }
 
 // cua's own engine services, macOS's (./engine/service.mjs, #602) and Linux's (./engine/linux/service.mjs, #604): the
@@ -384,4 +395,8 @@ export function handleRpc(request) {
 }
 export async function kernelReset() {
   await service?.kernelReset();
+}
+export function indexSeedHonoured() {
+  service ??= skyServiceFromEnv();
+  return service.indexSeedHonoured();
 }

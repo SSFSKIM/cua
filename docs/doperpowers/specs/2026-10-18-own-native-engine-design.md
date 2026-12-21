@@ -11833,58 +11833,72 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     (`readbackBreakWidths`: every marker break is one or two value units; a mixed run of hard and block breaks places
     nothing). (4) The expected value: the placed range, and a typed Return as the field shows its paragraphs
     (`readbackMarkerReturnWidth`): two breaks where a run of breaks before the selection's end shows more in the value
-    than in the marker text, else one, as #716 took it. A placement that is the range itself with a one-break Return is
-    #716's own reading and stays `same` (its placeholder line and caret rules), and so does each confirmation whose
-    expected value is the one main expects of the range as read (`readbackMarkedOrMains`): main's comparison, its
-    answers and its residuals, so no keep of main's is lost (the high review, item 3: a doubled width applied to text
-    with no Return refused what main confirmed). A marked one confirms only once the caret has read right after the
-    text in the range space (a Return one unit, an image one), then a value read after it: the value shows nothing of
-    an image and the same two breaks for a paragraph as for two hard breaks, so text typed on an image's other side, or
-    two hard breaks for a Return, read as expected; never seen, the answer is `selectionUnplaced` (`unplaced:
+    than in the marker text, else one, as #716 took it. Every placement is marked, its boundary with it
+    (`readbackMarkerBoundary`). A confirmation stays on main's comparison (`readbackMarkedOrMains`) only where its
+    expected value is the one main expects of the range as read, no image lies right before the selection (the caret,
+    which counts it, is what tells it was kept: main reads no caret once the value changed) and rule 5 finds nothing;
+    its answers are then main's, its placeholder line and caret rules included, so no keep of main's is lost there (the
+    high review, item 3). A marked one confirms only once the caret has read right after the text in the range space (a
+    Return one unit, an image one), then a value read after it: the value shows nothing of an image and the same two
+    breaks for a paragraph as for two hard breaks, so text typed on an image's other side, or two hard breaks for a
+    Return, read as expected; never seen, the answer is `selectionUnplaced` (`unplaced:
     "caret"`). (5) What the value and the caret cannot tell confirms nothing (`readbackMarkerUnobservable`, every
-    candidate colliding, `selectionUnplaced` with `unplaced: "ambiguous"`), by the selection's boundary in the marker
-    text (`readbackMarkerBoundary`): an image inside the selection or right after it (an editor that took it, or typed
-    on its far side, reads the same: the high review, item 1); a Return typed last right before a break or the field's
-    end (a hard break with the placeholder `<br>` a browser pads it with reads as the new paragraph: item 2); any Return
-    where the field's paragraphs show one break (a hard break reads the same). (6) Anything the markers place nothing for
-    (`plain`, `unread`, `unaligned`, `symbols`) keeps #716's range and answers; a `moved` selection is refused under
-    select_text's range (`selectionChanged`, nothing typed) and otherwise unplaced, confirming nothing.
+    candidate colliding, `selectionUnplaced` with `unplaced: "ambiguous"`; to the model `typeUnconfirmed`, whose text
+    says the text may have gone in and not to type it again), by the selection's boundary in the marker text: an image
+    inside the selection or right after it (an editor that took it, or typed on its far side, reads the same: the high
+    review, item 1); a Return typed last right before a break or the field's end (a hard break with the placeholder
+    `<br>` a browser pads it with reads as the new paragraph: item 2); any Return where the field's paragraphs show one
+    break (a `<br>` reads the same, and a one-break width does not show what the Return made: the coordinator's ruling
+    on that class). No fallback re-confirms what rule 5 refuses, main's placeholder line included (the coordinator's
+    ruling on the high review's re-check), and a lost confirmation stands only with a checked witness (the collision
+    search). (6) Anything the markers place nothing for (`plain`, `unread`, `unaligned`, `symbols`) keeps #716's range
+    and answers; a `moved` selection is refused under select_text's range (`selectionChanged`, nothing typed) and
+    otherwise unplaced, confirming nothing. So the same Return in a field whose paragraphs show one break is refused
+    where the markers place the selection (the field holds a list or an image) and confirmed by main's read-back,
+    unchanged, where they place nothing (its marker text is its value): rule 5 does not reach main's path.
   - Privacy: the #214 entry's amendment for #719 (the five conditions, each enforced and tested). #719 adds reads only,
     all before the first key; the keyed route's intervention, stop and ownership check (`checkInFlight`) and the
     DesktopGate-gated post run right before each key, and the paste route's R3 gate and in-flight check right before
     every ⌘V and Return.
   - Stated limits (tech-debt-tracker): a secret past Safari's first paragraph keeps `concealedMismatch` (condition 5);
-    rule 5's shapes answer `typeUnconfirmed` when right (gate rows `beforeImage` and `returnSel` in Safari); the units a
-    typed Return shows are inferred from the field's own paragraphs; a range past the value's length by images, and a
-    list item holding an image, keep #716's answer (the medium review's items 4 and 5); where #719 stays on main's
-    comparison, main's wrong confirmations stay too (the collision search below: in editors whose paragraphs show one
-    break, before any image).
-  - Proof: `TypeReadbackSafariMarkerTests` (19 tests: the placement's units, runs and images; right rows past the
-    first block confirmed and wrong ones not, on a fake that keeps Safari's three unit spaces; the moved selection; the
-    caret rule; rule 5; the five conditions, conditions 1 and 4 also through the live closure's own bridge,
+    rule 5's shapes answer `typeUnconfirmed` when right (gate rows `beforeImage` and `returnSel` in Safari; the counts
+    below); the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length
+    by images, and a list item holding an image, keep #716's answer (the medium review's items 4 and 5); where the
+    markers place nothing, main's read-back and its wrong confirmations stay (a `<br>` for a Return where paragraphs
+    show one break: 16 in the search); the same shape as #742 in Safari's first paragraph, where no marker is asked,
+    keeps main's answer.
+  - Proof, synthetic (the Safari fake and the search harness; no live reproduction of rule 5's shapes or #742):
+    `TypeReadbackSafariMarkerTests` (22 tests: the placement's units, runs and images; right rows past the first block
+    confirmed and wrong ones not, on a fake that keeps Safari's three unit spaces; the moved selection; the caret rule;
+    rule 5, each refusal of a result main confirms pinned with its witness, the matched pair of the one-break Return
+    placed and not; #742; the five conditions, conditions 1 and 4 also through the live closure's own bridge,
     `readbackMarkerRead`), each guard failing a test when taken out (a mutation run: a concealed request let in, R1
     taken out of the classification, no narrowing to the touched character, a Return as one break, the path never run;
-    and the bridge's `open()` bypassed). The collision search (`testTheCollisionSearch…`, the high review's ask): 164
-    cases (17 places in #214's document, 7 at empty blocks, images and hard breaks, all 17 again in an editor whose
-    paragraphs show one break; each with "XQ", "X\nQ", "XQ\n" and "\n"), each with its right result, the right text
-    with its caret moved back, and every plausible wrong one at its edges (an image or break kept or taken, a Return as a
+    and the bridge's `open()` bypassed). The collision search (`testTheCollisionSearch…`): 228 cases (17 places in
+    #214's document, 7 at empty blocks, images and hard breaks, 8 in two small fields, one whose image evens out a
+    doubled break, one with a selected break before an empty block; each in WebKit's paragraphs and in a field whose
+    paragraphs show one break; each with "XQ", "X\nQ", "XQ\n" and "\n"), each with its right result, the right text with
+    its caret moved back, and every plausible wrong one at its edges (an image or break kept or taken, a Return as a
     hard break, padded at a block's end, doubled or dropped, the text one position early or late), under both readings
-    of a placeholder `<br>`: 5072 read-backs, 1552 wrong results. #719's own comparison confirms none of them; it
-    confirms 106, every one on main's comparison and confirmed by main (all in the one-break editor: 98 read, value and
-    range, as a right result main keeps, so no read could refuse them and keep it; 8 main's own, text typed one place
-    late across an image after the caret, which main confirms reading no caret); no result main confirms is refused; 222
-    of 328 right results confirmed against main's 104. The dispatch gate `type-rich` on 10db93ce (run 50697275495; main
-    c20867ba5 the control; before the high review, so `beforeImage` and `returnSel` then answered ok): Safari behind
-    the cover, past the first block, the branch answered ok on 84 of 84 right rows (main 0 of 28: 26 `selectionUnplaced`,
-    2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no false confirmation; its 12
-    concealed rows `concealedMismatch`, main's answer, no record naming a marker; its first-block and control rows as
-    main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3 `selectionUnplaced` on right
-    rows, Electron 198 and 6). Safari in front: every row of both engines answered `appChangedByPeer` ("The keyboard
-    destination could not be established", #724's key-target check, 19cc1a641 and 2b6dc8209 on main), so that lane is
-    not judged on this main; run 50686195573 (749beae7, before #736 and #737 and before the reviews' fixes) ran it in
-    front and behind: 198 right rows ok, every wrong one unconfirmed but the plain editor's `returnSel`, which the page
-    read as wrong for the `<br>` an empty block holds and reads right since (`emptyBlocks`). `select-text-chrome`,
-    `-electron` and `-safari` passed on 10db93ce (the same run).
+    of a placeholder `<br>`: 4926 read-backs as run, 2168 wrong results. Where the markers place the selection #719
+    confirms none of them and leaves none to main's comparison; where they place nothing main's read-back, unchanged,
+    confirms 16 (a `<br>` for a Return in a field whose paragraphs show one break). Gain: 204 of 456 right results
+    confirmed against main's 160. Lost, reported apart: 298 right results main confirms that #719 refuses, each with a
+    checked witness (a wrong landing from the same start, read alike, value and range, that main confirms too), none
+    without one (a test fails the search for a refusal without one): 226 hard break (78 with the caret right after the
+    text, the rest a caret the page left elsewhere), 56 image (16; 24 of them #742's counterparts), 16 placeholder (12).
+    The harness's earlier count, 5072, counted main runs it skipped. Live: The dispatch gate `type-rich` on 10db93ce
+    (run 50697275495; main c20867ba5 the control; before the high review, so `beforeImage` and `returnSel` then answered
+    ok): Safari behind the cover, past the first block, the branch answered ok on 84 of 84 right rows (main 0 of 28: 26
+    `selectionUnplaced`, 2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no false
+    confirmation; its 12 concealed rows `concealedMismatch`, main's answer, no record naming a marker; its first-block
+    and control rows as main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3
+    `selectionUnplaced` on right rows, Electron 198 and 6). Safari in front: every row of both engines answered
+    `appChangedByPeer` ("The keyboard destination could not be established", #724's key-target check, 19cc1a641 and
+    2b6dc8209 on main), so that lane is not judged on this main; run 50686195573 (749beae7, before #736 and #737 and
+    before the reviews' fixes) ran it in front and behind: 198 right rows ok, every wrong one unconfirmed but the plain
+    editor's `returnSel`, which the page read as wrong for the `<br>` an empty block holds and reads right since
+    (`emptyBlocks`). `select-text-chrome`, `-electron` and `-safari` passed on 10db93ce (the same run).
   - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
     the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
   - Reviews: medium (44a4352c..ee8b71a1: a selection moved between the snapshot and the markers adopted; every place in
@@ -11898,8 +11912,32 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     3), a flip test that bypassed the production bridge (4) and the gate's `either` on Safari's `returnSel` (5); fixed by
     rules 4 and 5, the collision search, the bridge test and one pinned answer. Items 2 and 5 met: no permitted read
     tells a right `returnSel` from the padded hard break, so the gate pins Safari's right `returnSel` to
-    `selectionUnplaced`, not ok.
+    `selectionUnplaced`, not ok. Its re-check (7080acf1f..0f7884b05) closed items 1, 2, 4 and 5 and found main's
+    placeholder-line keep lost where an image evens out a doubled break before a Return at the field's end; that keep
+    confirms an edit a padded hard break reads as, so the coordinator ruled that no fallback re-confirms it and that a
+    lost confirmation stands only with a checked witness (rule 5, the search's witness check); ship-with: `cellTruth`
+    scores 4 of the search's 776 wrong edits right in the plain editor and 2 in ProseMirror (a Return at a list's start,
+    the plain editor's empty-line reading), so the earlier "98 indistinguishable" overcounted (tracker).
   Date/Author: 2026-12-20, cursor235's builder for #719.
+
+- Decision (#742, 2026-12-21; folded into #719 by the coordinator's ruling): **text typed past an image right after the
+  caret is no longer confirmed where Safari's markers place the selection at main's range.** Main's comparison reads no
+  caret once the value changed, so with a caret right before an image in a field whose paragraphs show one break (or
+  where an image evens out a doubled break), it confirmed text the page put after the image: `divs beforeImage` with
+  "XQ", "X\nQ", "XQ\n" and "\n" under both readings of a placeholder `<br>`, eight landings, reproduced by the review on
+  origin/main's own comparison. The fix: every marker placement is marked, its boundary with it, so an image at the
+  selection's edge confirms nothing there either (rule 5 of the #719 entry) and an image right before it holds the
+  confirmation to the caret. The late text's caret reads one place past the right text's; the right text reads, value
+  and caret alike, as the page taking the image, which main confirms too, so it is refused as well, that landing its
+  witness (24 of the search's 56 image losses). Evidence, synthetic only:
+  `testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed` (each of the eight confirmed on main's comparison and
+  refused after the fix, its counterpart and witness, the caret read after the typing) and the collision search, on the
+  Safari fake. No live reproduction: no `type-rich` row exercises it, its editors showing two breaks per paragraph (the
+  range never meets the value's place past the first paragraph) and its `beforeImage` row refused by rule 5 already; one
+  can be added without relaxing anything, a third rich target whose paragraphs show one break, holding a list and an
+  inline image, with a caret-before-image row and a late wrong mode. The same shape in Safari's first paragraph, where
+  no marker is asked, keeps main's answer (tracker).
+  Date/Author: 2026-12-21, cursor235's builder for #719.
 
 ## Outcomes & Retrospective
 

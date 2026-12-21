@@ -28,10 +28,33 @@
 //   they are, except its cancellation of such a request, which names our id for it (and is dropped when it names none);
 //   a local answer to a `cua-device-` id no longer awaited is dropped.
 // - close(): ends the device session (DELETE, bounded) and settles what is still in flight.
+// - Element index floors across a device's sessions (#712; src/services/engine/index-floors.mjs INDEX_SEED_META), a
+//   structural guard the model is not told of. The connection keeps, per device identity (the registry entry's deviceId
+//   an open resolved), the highest next index a session reported and whether a report left no safe number, and per
+//   displayed name every identity the name has denoted, whatever the registry says later. An open, by devices_use or a
+//   lazy reopen, sends as its seed the highest number of the identity it resolved and of every identity its name has
+//   denoted; when one of them has no safe number the open is refused before anything is sent (index_seed_unsafe). No
+//   name and no app path crosses. A device whose server acknowledges the seed in its InitializeResult (the same number;
+//   src/mcp/server.mjs, which then lets seeded work reach only layers that declared that they honour it) negotiates the
+//   link; an acknowledgement of another number refuses the open (index_seed_contrary). On a negotiated link every js
+//   and js_reset result, from the first on, must carry a report no lower than the link's seed and no higher than
+//   SEED_LIMIT, or it is not shown: index_report_missing or index_report_invalid, each saying the call may already have
+//   taken effect. Only a known refusal (rebuilt here from its code and this side's text, so nothing else it carried
+//   passes), a JSON-RPC error and the other tools' answers may come without one. A link that acknowledged nothing (a
+//   device older than #712, Linux, the vendor's engine or host) numbers as before and is not read. Either way a new
+//   session's note says to observe again before using an element ID, and nothing claims that earlier ones carry. The
+//   seed and the reports never reach the model, and a local client's own keys for them never reach the device. A new
+//   session never starts below a result an earlier one can still deliver: a link leaves its target only by being
+//   closed, and a closed session settles every request still pending on it at once (src/remote/client.mjs), so nothing
+//   an earlier session ran is shown once the next open starts; devices_use waits for the calls in flight before it
+//   opens anything; and end_task's answer reports what a js it overtook ran. A link already retired (end_task's own)
+//   announces nothing.
 import {NATIVE_FENCE, NATIVE_STOP} from '../repl-host/tools.mjs';
 import {DeviceError} from '../remote/client.mjs';
 import {DEVICE_NAME, LOCAL} from '../remote/devices.mjs';
-import {statusResult, withFeedbackNote, WORK_TOOLS} from './surface.mjs';
+import {CONSOLE_LOCKED_MESSAGE, statusResult, withFeedbackNote, WORK_TOOLS} from './surface.mjs';
+import {LIFECYCLE_MESSAGES} from './task.mjs';
+import {INDEX_FLOORS_META, INDEX_SEED_APPLIED_META, INDEX_SEED_META, SEED_BROKEN, SEED_LIMIT} from '../services/engine/index-floors.mjs';
 
 const idKey = id => JSON.stringify(id);
 const shellQuote = text => `'${text.replaceAll("'", "'\\''")}'`;
@@ -45,6 +68,35 @@ const lost = () => new DeviceError('device_session_ended', 'the device session e
 const unsure = () => new DeviceError('device_session_ended', 'the device session ended as this call reached it, so whether it ran there is unknown and it was not resent; the next call opens a new session (rebind apps and tabs)');
 const gone = () => new DeviceError('device_session_ended', 'the device session was ended while the call waited (the target changed or this connection is closing)');
 const closingError = () => new DeviceError('connection_closing', 'this connection is closing and accepts no more work');
+// #712's answers. A result withheld for its report ran on the device all the same.
+const unsafeSeed = why => new DeviceError('index_seed_unsafe', `the device reported an element numbering this connection cannot go on from (${why}), `
+  + 'so no new session is opened on it under this name: one could give an element ID from an earlier task to another element. devices_use still reaches other devices and local');
+const TOOK_EFFECT = 'The call ran there and may already have taken effect: observe the app before acting again, and do not simply repeat the call.';
+const contraryAck = (acked, sent) => new DeviceError('index_seed_contrary', `the device acknowledged ${String(JSON.stringify(acked)).slice(0, 40)} `
+  + `as its element-index seed, not the ${sent ?? 'none'} it was sent, so its session was closed with nothing run there`);
+const unreportedError = () => new DeviceError('index_report_missing', 'the device answered without the element-index report it agreed to give, so its '
+  + `answer is not shown. ${TOOK_EFFECT} An element ID its answer showed could later be given to another element`);
+const invalidReportError = why => new DeviceError('index_report_invalid', `the device answered with an element-index report this connection cannot go on from (${why}), `
+  + `so its answer is not shown and no new session is opened on it. ${TOOK_EFFECT} devices_use still reaches other devices and local`);
+// The device's known refusals of a js or js_reset (its lifecycle's, its console check's, and a broken session's, #712),
+// which carry no cell output.
+// One that comes without a report is rebuilt from its code and these sentences, so nothing else it carried is shown.
+const REFUSALS = {
+  task_ending: `cua: ${LIFECYCLE_MESSAGES.task_ending}`,
+  connection_closing: `cua: ${LIFECYCLE_MESSAGES.connection_closing}`,
+  connection_failed: `cua: ${LIFECYCLE_MESSAGES.connection_failed}`,
+  console_locked: CONSOLE_LOCKED_MESSAGE,
+  index_seed_broken: SEED_BROKEN,
+};
+// Why a report cannot be gone on from, against the seed its link acknowledged, or null for one that can.
+const unusable = (value, seed) => (!Number.isSafeInteger(value) || value < 0 ? 'a report that is not a whole number'
+  : value > SEED_LIMIT ? `${value} is past ${SEED_LIMIT}` : value < seed ? `${value} is below the seed ${seed} the session acknowledged` : null);
+// The keys the device's seed and reports travel under, which neither a local client nor the model ever sees or sets.
+const withoutSeed = meta => {
+  if (!meta || typeof meta !== 'object' || ![INDEX_SEED_META, INDEX_FLOORS_META, INDEX_SEED_APPLIED_META].some(key => Object.hasOwn(meta, key))) return meta;
+  const {[INDEX_SEED_META]: _seed, [INDEX_FLOORS_META]: _floors, [INDEX_SEED_APPLIED_META]: _applied, ...rest} = meta;
+  return rest;
+};
 
 // Whether an outcome says the device session ended, and whether the call may have run there. Only a request the device
 // refused with 404, or one never sent because the session had already ended, certainly did not run; the device's own
@@ -67,6 +119,51 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
   const uses = new Set();          // the AbortControllers of devices_use calls not yet settled (close aborts their opens)
   const deviceRequests = new Map(); // 'cua-device-<n>' -> {link, id}: the device's requests awaiting the local client
   let nextDeviceRequest = 0;
+  // #712: per device identity (deviceId) {high, unsafe}: the highest usable report and why one was not; per displayed
+  // name the identities it has denoted, kept here whatever the registry says later.
+  const identities = new Map();
+  const names = new Map();
+  const identityOf = id => {
+    if (!identities.has(id)) identities.set(id, {high: 0, unsafe: null});
+    return identities.get(id);
+  };
+  // The seed an open of `name` sends, asked by the directory with the identity that open resolved: the highest number of
+  // every identity the name has denoted, this one included, or a refusal when one of them has no safe number.
+  const seedFor = name => identity => {
+    if (!names.has(name)) names.set(name, new Set());
+    const denoted = [...names.get(name).add(identity)].map(identityOf);
+    const unsafe = denoted.find(entry => entry.unsafe);
+    if (unsafe) throw unsafeSeed(unsafe.unsafe);
+    return Math.max(...denoted.map(entry => entry.high));
+  };
+  // A device's reply, before anything else reads it. On a link whose device acknowledged its seed at initialize, a
+  // report raises the identity's number when it is usable against the link's seed (a later reply's lower number, at or
+  // above that seed, is only out of order), and otherwise leaves no safe number. A js or js_reset result is shown only
+  // with a usable report, from the first on; a known refusal without one is rebuilt; anything else throws, and is not
+  // shown. A link that acknowledged nothing (a device older than #712, or one not running cua's macOS engine service
+  // through cua's own host) is not read.
+  function vetted(link, tool, reply) {
+    const result = reply?.result;
+    if (!link.carries || !result || typeof result !== 'object') return reply;
+    const entry = identityOf(link.identity);
+    const work = WORK_TOOLS.has(tool);
+    if (result._meta && typeof result._meta === 'object' && Object.hasOwn(result._meta, INDEX_SEED_META)) {
+      const value = result._meta[INDEX_SEED_META];
+      const why = unusable(value, link.seed);
+      if (!why) {
+        entry.high = Math.max(entry.high, value);
+        return reply;
+      }
+      entry.unsafe ??= why;
+      if (work) throw invalidReportError(why);
+      return reply;
+    }
+    if (!work) return reply;
+    const code = result.structuredContent?.code;
+    if (result.isError === true && typeof code === 'string' && Object.hasOwn(REFUSALS, code))
+      return {result: statusResult({status: 'error', code}, {isError: true, message: REFUSALS[code]})};
+    throw unreportedError();
+  }
 
   const targetName = () => current?.name ?? LOCAL;
   const respond = (id, result) => write({jsonrpc: '2.0', id, result});
@@ -87,14 +184,14 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
   // a note the model must read goes in both.
   function tagged(result, device, fresh) {
     const content = Array.isArray(result?.content) ? result.content : [];
-    const text = `cua: this is a new session on ${device}: its REPL state is fresh (rebind apps and tabs).`;
+    const text = `cua: this is a new session on ${device}: its REPL state is fresh (rebind apps and tabs, and observe again before using an element ID).`;
     const structured = result?.structuredContent;
     const noted = fresh && structured && typeof structured === 'object' && !Array.isArray(structured);
     return {
       ...result,
       ...(fresh ? {content: [{type: 'text', text}, ...content]} : {}),
       ...(noted ? {structuredContent: {...structured, 'cua/note': text}} : {}),
-      _meta: {...(result?._meta ?? {}), 'cua/device': device, ...(fresh ? {'cua/deviceSession': 'new'} : {})},
+      _meta: {...(withoutSeed(result?._meta) ?? {}), 'cua/device': device, ...(fresh ? {'cua/deviceSession': 'new'} : {})},
     };
   }
 
@@ -130,10 +227,23 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
   // A link is one device session: {name, session (set once open), announced}. A link opened lazily is announced (the
   // new-session note) on the first call it answers; devices_use's own answer announces the one it opens.
   async function openLink(name, signal, {announced = false} = {}) {
-    const link = {name, session: null, announced};
+    const link = {name, session: null, announced, identity: null, seed: null, carries: false};
     const cursor = cursorContext ? await cursorContext() : null;
-    link.session = await devices.open(name, {initializeParams: initializeParams(), cursor, signal, diagnostics,
+    link.session = await devices.open(name, {initializeParams: initializeParams(), cursor, indexSeed: seedFor(name), signal, diagnostics,
       onMessage: msg => fromDevice(link, msg)});
+    // The seed it sent (#712) and the device's acknowledgement of it, which must name that seed: one that names another
+    // contradicts the open, which is refused with nothing run there.
+    const {identity = null, indexSeed: sent = null} = link.session;
+    link.identity = identity;
+    link.seed = sent;
+    const meta = link.session.initializeResult?._meta;
+    if (meta && typeof meta === 'object' && Object.hasOwn(meta, INDEX_SEED_META)) {
+      if (identity === null || sent === null || meta[INDEX_SEED_META] !== sent) {
+        void link.session.close().catch(() => {});
+        throw contraryAck(meta[INDEX_SEED_META], sent);
+      }
+      link.carries = true;
+    }
     return link;
   }
 
@@ -226,7 +336,8 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
       if (work) rec.taskOpen = true;
       let reply;
       let failure;
-      try { reply = await link.session.request('tools/call', msg.params, {signal}); } catch (error) { failure = error; }
+      try { reply = await link.session.request('tools/call', {...msg.params, ...(msg.params._meta ? {_meta: withoutSeed(msg.params._meta)} : {})}, {signal}); } catch (error) { failure = error; }
+      if (reply) reply = vetted(link, tool, reply);
       const end = sessionEnd(reply, failure);
       if (!end) {
         if (failure) {
@@ -267,8 +378,11 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
         const {reply, link} = await remoteCall(rec, msg, controller?.signal ?? NEVER);
         if (tool === 'end_task') await endSession(rec);
         if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
-        const fresh = Boolean(link && !link.announced);
-        if (link) link.announced = true;
+        // A link already retired (end_task's own, closed before its answer went out) announces nothing: the next session
+        // may have opened and announced itself meanwhile.
+        const live = Boolean(link) && tool !== 'end_task' && rec.link === link;
+        const fresh = live && !link.announced;
+        if (live) link.announced = true;
         respond(msg.id, tagged(reply.result, rec.name, fresh));
       } catch (error) {
         const endTask = tool === 'end_task';
@@ -353,8 +467,8 @@ export function connectionTarget({devices, write, diagnostics, initializeParams,
     current = {name: wanted, link, opening: null, taskOpen: false, pendingWork: 0, inflight: new Set(), ended: false};
     const notes = link.session.initializeResult?.instructions;
     const note = `cua: every tool (js, js_reset, end_task, secrets_list, profiles_list) now drives ${wanted}, in a new session `
-      + 'there (its REPL state is fresh). Its host notes (hostNotes) and its js and profiles_list descriptions (tools) apply '
-      + 'until devices_use switches again, in place of this server\'s.';
+      + 'there (its REPL state is fresh: rebind apps and tabs, and observe again before using an element ID). Its host notes '
+      + '(hostNotes) and its js and profiles_list descriptions (tools) apply until devices_use switches again, in place of this server\'s.';
     const hostNotes = withFeedbackNote(typeof notes === 'string' && notes ? notes : '(the device sent none)', feedbackDir);
     const tools = Object.fromEntries(listed.result.tools
       .filter(tool => RULED_TOOLS.includes(tool?.name) && typeof tool.description === 'string')

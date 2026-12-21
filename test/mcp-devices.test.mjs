@@ -16,6 +16,8 @@ import {addDevice} from '../src/remote/devices.mjs';
 import {clientSecretKey} from '../src/remote/device.mjs';
 import {deviceDirectory} from '../src/remote/directory.mjs';
 import {fileStore, storeDir} from '../src/secrets/store.mjs';
+import {SEED_BROKEN, SEED_LIMIT} from '../src/services/engine/index-floors.mjs';
+import {statusResult} from '../src/mcp/surface.mjs';
 import {assertModelSeesText, harness, initialized, inProcessConnections, structured, textOf, tick, UPSTREAM_TOOLS} from './fixtures/mcp-harness.mjs';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 
@@ -38,10 +40,11 @@ function userHome(t) {
 }
 
 // A device: its own credential, the real handler behind a relay-like front on an ephemeral port.
-async function device(t, options = {}) {
+// `server`: the createServer options of each session's in-process connection.
+async function device(t, {server: sessions = {}, ...options} = {}) {
   const credential = randomBytes(32).toString('hex');
   const deviceId = randomBytes(16).toString('base64url');
-  const open = inProcessConnections();
+  const open = inProcessConnections(sessions);
   const diagnostics = [];
   const http = createMcpHttp({home: '/nowhere', env: {}, clientCredential: credential, open, diagnostics: line => diagnostics.push(line), ...options});
   const requests = [];
@@ -917,4 +920,517 @@ test('a device session\'s initialize carries the client\'s cursor context as cua
   const bare = await local(t, home);
   assert.equal((await use(bare, 'none')).result.isError, false);
   assert.equal(Object.hasOwn(none.posts('initialize')[0].message.params, 'cua/cursor'), false);
+});
+
+
+// ---- #712: element index floors across a device's sessions ----
+// end_task closes the device session, so the next task's device-side server and runtime started with no floors. The
+// connection now carries, per device identity and per displayed name, the highest next index the device reported, and
+// seeds every new session with it, so cua's macOS engine service there numbers each app on from it and an element ID
+// the model kept from an earlier task is refused, never re-aimed (the service's half: services-engine-service.test.mjs,
+// '#712: a device session's seed'). The model is told nothing of it: a new session's note says to observe again.
+const CALC = '/System/Applications/Calculator.app';
+const NOTES = '/System/Applications/Notes.app';
+const FRESH = device => `cua: this is a new session on ${device}: its REPL state is fresh (rebind apps and tabs, and observe again before using an element ID).`;
+const TOOK_EFFECT = 'The call ran there and may already have taken effect: observe the app before acting again, and do not simply repeat the call.';
+// A session served by cua's macOS engine service through cua's own host, the one that honours the seed; its runtime's
+// host declares so in each handshake (`open.honoursSeed`), as cua's own host does (src/repl-host/tools.mjs).
+const FLOOR_AWARE = {replHost: 'cua', engine: 'cua', platform: 'darwin', surfaces: ['computer'], nativeEngine: {engine: 'cua', version: '0.4.31', build: 'test'}};
+const floorAware = async t => {
+  const d = await device(t, {server: FLOOR_AWARE});
+  d.open.honoursSeed = true;
+  return d;
+};
+// The seed the nth initialize sent to `d` carried.
+const seedSent = (d, n) => d.posts('initialize')[n].message.params['cua/indexSeed'];
+const meta = response => response.result?._meta ?? {};
+const noSeedKeys = (response, label) => {
+  assert.equal(Object.hasOwn(meta(response), 'cua/indexSeed'), false, `${label}: the model never sees the reports`);
+  assert.equal(Object.hasOwn(meta(response), 'cua/indexFloors'), false, `${label}: nor any floors`);
+};
+
+const CUA_ENGINE = {engine: 'cua', version: '0.4.31', build: 'test'};
+// What a runtime's engine service puts in a result after an observation that issued indexes up to `floors`: `service`
+// 'current' attests the seed it numbered from (#712); 'older' (cua's service before #712, the brand still cua) does not.
+const serviceMeta = (floors, seed, service = 'current') => (floors ? {'cua/nativeEngine': CUA_ENGINE, 'cua/indexFloors': floors,
+  ...(service === 'current' && seed !== undefined ? {'cua/indexSeedApplied': seed} : {})} : {});
+
+// One js on `d`'s nth session, whose runtime's service reports `floors` (null: a cell that never reached the service)
+// → {js: what that runtime was sent, response: the local client's answer}.
+async function runReporting(h, d, n, floors, {code = 'await cua.getApp("Calculator")', clientMeta, text = 'tree', service = 'current', runtimeMeta = {}} = {}) {
+  // Counted before the call: a lazily opened session can answer its handshake and take the js between two polls.
+  const after = d.open.opened[n]?.upstream.sent.length ?? 0;
+  const call = h.client.call('js', {code}, clientMeta ? {meta: clientMeta} : undefined);
+  await until(() => d.open.opened.length > n, `the device's session ${n}`);
+  const up = d.upstreamOf(n);
+  const js = await up.nextCall('js', {after});
+  up.text(js, text, {_meta: {...serviceMeta(floors, js.params._meta?.['cua/indexSeed'], service), ...runtimeMeta}});
+  return {js, response: await call.response};
+}
+
+async function endTaskOn(h, d, n) {
+  const up = d.upstreamOf(n);
+  const after = up.sent.length;
+  const ended = h.client.call('end_task');
+  up.reply(await up.nextCall('turn_ended', {after}), {content: [], isError: false});
+  return (await ended.response).result;
+}
+
+// Hands `entry` to the device's handler as `message` (default: what the client sent), with what the device answers
+// held back until the returned release() when `hold` (then written to a client that may have gone).
+function forward(d, entry, {message, hold = false} = {}) {
+  const res = entry.res;
+  const held = [];
+  let released = !hold;
+  const flush = () => { for (const [op, args] of held.splice(0)) if (!res.destroyed && !res.writableEnded) res[op](...args); };
+  const step = op => (...args) => { held.push([op, args]); if (released) flush(); };
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  const body = message === undefined ? entry.body : Buffer.from(JSON.stringify(message));
+  d.http.handle({method: entry.method, url: '/mcp', headers: entry.headers, body: [body], signal: controller.signal},
+    {writeHead: step('writeHead'), write: step('write'), end: step('end')});
+  return () => { released = true; flush(); };
+}
+
+// The front answering a tools/call in the device's place with `result`.
+function answer(entry, result) {
+  entry.res.writeHead(200, {'Content-Type': 'application/json'});
+  entry.res.end(JSON.stringify({jsonrpc: '2.0', id: entry.message.id, result}));
+}
+const toolCall = (entry, name, code) => entry.method === 'POST' && entry.message?.method === 'tools/call' && entry.message.params?.name === name
+  && (code === undefined || entry.message.params.arguments?.code === code);
+
+test('#712: two tasks on one device: the second session is seeded with the highest index the first reported; a client\'s own keys decide nothing and the model sees none', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  const switched = await use(h, 'mini');
+  assert.equal(seedSent(mini, 0), 0, 'the first session is offered 0');
+  assert.match(structured(switched).note, /in a new session there \(its REPL state is fresh: rebind apps and tabs, and observe again before using an element ID\)/);
+  assert.equal(Object.hasOwn((await mini.upstreamOf(0).nextRequest('initialize')).params, 'cua/indexSeed'), false, 'the device\'s runtime never sees the key');
+
+  const first = await runReporting(h, mini, 0, {[CALC]: 23, [NOTES]: 4});
+  assert.equal(first.js.params._meta['cua/indexSeed'], 0);
+  noSeedKeys(first.response, 'the first task');
+  noSeedKeys({result: await endTaskOn(h, mini, 0)}, 'end_task');
+  assert.equal(mini.deletes().length, 1, 'end_task ended the first session');
+
+  const second = await runReporting(h, mini, 1, {[CALC]: 30}, {clientMeta: {'cua/indexSeed': 0, 'cua/indexFloors': {[CALC]: 0}}});
+  assert.equal(seedSent(mini, 1), 23, 'the next open is seeded with the highest next index any app of the first session reached');
+  assert.equal(second.js.params._meta['cua/indexSeed'], 23, 'its runtime numbers every app on from it, whatever the client sent');
+  assert.equal(Object.hasOwn(second.js.params._meta, 'cua/indexFloors'), false, 'and is given no floors the client wrote');
+  assert.equal(second.response.result.content[0].text, FRESH('mini'), 'the note claims nothing about earlier IDs: it says to observe again');
+  noSeedKeys(second.response, 'the second task');
+  await endTaskOn(h, mini, 1);
+  await runReporting(h, mini, 2, null);
+  assert.equal(seedSent(mini, 2), 30, 'and the third with what the second reached');
+});
+
+test('#712: a js that end_task overtook is never shown, the next session\'s seed covers what it ran though its answer arrives after that session\'s initialize, and the retired session announces nothing', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  assert.equal(structured(await h.client.call('end_task').response).status, 'noop', 'devices_use\'s session ends with no task');
+  let releaseA = null;
+  let holdDeletes = false;
+  const deletes = [];
+  mini.front = entry => {
+    if (entry.method === 'DELETE' && holdDeletes) return Boolean(deletes.push(entry));
+    if (!toolCall(entry, 'js', 'A')) return false;
+    releaseA = forward(mini, entry, {hold: true});
+    return true;
+  };
+  holdDeletes = true;
+  // A opens the next session lazily, so that session's first answer, were it shown, would announce it.
+  const a = h.client.call('js', {code: 'A'});
+  await until(() => mini.open.opened.length === 2, 'A\'s session');
+  const l1 = mini.upstreamOf(1);
+  l1.text(await l1.nextCall('js'), 'A-RESULT', {_meta: serviceMeta({[CALC]: 23}, 0)});
+  await until(() => releaseA !== null, 'the device to have A');
+  // The device has answered A on a stream the client has not read; end_task, which the device answers only after A,
+  // reaches the client first, and the client's DELETE of that session is held.
+  const ended = h.client.call('end_task');
+  l1.reply(await l1.nextCall('turn_ended'), {content: [], isError: false});
+  await until(() => deletes.length === 1, 'the retired session\'s DELETE');
+
+  const b = h.client.call('js', {code: 'B'});
+  await until(() => mini.posts('initialize').length === 3, 'the next session\'s initialize');
+  releaseA();   // A's answer arrives now, after that initialize is out
+  const l2 = mini.upstreamOf(2);
+  l2.text(await l2.nextCall('js'), 'B-RESULT');
+  const bResult = (await b.response).result;
+  assert.deepEqual(bResult.content.map(item => item.text), [FRESH('mini'), 'B-RESULT'], 'the new session announces itself');
+  assert.equal(seedSent(mini, 2), 23, 'end_task\'s answer carried what A ran');
+  holdDeletes = false;
+  for (const entry of deletes) forward(mini, entry);
+  const endedResult = (await ended.response).result;
+  assert.equal(endedResult.structuredContent.status, 'ended');
+  assert.equal(endedResult._meta['cua/deviceSession'], undefined, 'a retired session announces nothing');
+  assert.doesNotMatch(JSON.stringify(endedResult), /new session/, 'its answer is the completion status alone');
+  const aAnswer = (await a.response).result;
+  assert.equal(aAnswer.structuredContent?.code, 'device_session_ended', `the closed session settled A, never its late answer: ${JSON.stringify(aAnswer.content)}`);
+  await tick(20);
+  assert.equal(h.client.responsesFor(a.id).length, 1, 'A was answered once');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /A-RESULT/, 'and its result never reached the model');
+});
+
+test('#712: the seed follows the device and the name: an alias shares its device\'s number, another device keeps its own, and a name pointed elsewhere keeps every number it has denoted, on devices_use and a lazy reopen', async t => {
+  const home = userHome(t);
+  const a = await floorAware(t);
+  const b = await floorAware(t);
+  await register(home, 'mini', a);
+  await register(home, 'twin', a);
+  await register(home, 'other', b);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  await runReporting(h, a, 0, {[CALC]: 23});
+  await endTaskOn(h, a, 0);
+  await use(h, 'other');
+  assert.equal(seedSent(b, 0), 0, 'another device starts from its own');
+  await runReporting(h, b, 0, {[NOTES]: 5});
+  await endTaskOn(h, b, 0);
+  await use(h, 'local');
+  await use(h, 'twin');
+  assert.equal(seedSent(a, 1), 23, 'an alias of the same device carries its number');
+  await use(h, 'mini');
+  assert.equal(seedSent(a, 2), 23);
+  await runReporting(h, a, 2, {[CALC]: 30});
+  await endTaskOn(h, a, 2);
+  // `mini` is pointed at the other device while the connection lives: its next session, opened lazily, is b's, and is
+  // seeded above every ID `mini` ever showed.
+  addDevice({env: home.env, name: 'mini', relayUrl: b.relayUrl, deviceId: b.deviceId, replace: true});
+  await runReporting(h, b, 1, {[NOTES]: 7});
+  assert.equal(seedSent(b, 1), 30, 'the lazy reopen of the repointed name: a\'s 30, not b\'s 5');
+  await endTaskOn(h, b, 1);
+  await use(h, 'local');
+  await use(h, 'mini');
+  assert.equal(seedSent(b, 2), 30, 'and devices_use the same');
+  await use(h, 'other');
+  assert.equal(seedSent(b, 3), 30, 'b\'s own number, which now counts what its session under `mini` numbered from 30');
+  for (const d of [a, b]) for (const post of d.posts('initialize')) assert.deepEqual(Object.keys(post.message.params).filter(key => key.startsWith('cua/')), ['cua/indexSeed'], 'no name and no app path crosses');
+});
+
+test('#712: a device refuses a seed that is no integer from 0 to the limit before a session opens; at the limit it takes it, and its runtime and reports see it', async t => {
+  const mini = await floorAware(t);
+  const endpoint = `${mini.relayUrl}/d/${mini.deviceId}/mcp`;
+  for (const seed of ['23', -1, 1.5, SEED_LIMIT + 1, Number.MAX_SAFE_INTEGER, null, {}]) {
+    const response = await fetch(endpoint, {method: 'POST', headers: {authorization: `Bearer ${mini.credential}`, accept: 'application/json, text/event-stream', 'content-type': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'initialize', params: {...CLIENT_INIT, 'cua/indexSeed': seed}})});
+    assert.equal(response.status, 400, JSON.stringify(seed));
+    assert.match((await response.json()).error.message, /^cua: index_seed_invalid: /);
+  }
+  assert.equal(mini.open.opened.length, 0, 'no session opened');
+
+  const session = await openDeviceSession({endpoint, credential: mini.credential, initializeParams: {...CLIENT_INIT, 'cua/indexSeed': 3}, indexSeed: SEED_LIMIT});
+  t.after(() => session.close());
+  assert.equal(session.initializeResult._meta['cua/indexSeed'], SEED_LIMIT, 'the handshake acknowledges the seed it took');
+  assert.equal(mini.posts('initialize').at(-1).message.params['cua/indexSeed'], SEED_LIMIT, 'the client\'s own key is never what is sent');
+  const up = mini.upstreamOf(0);
+  const cell = async (meta, clientMeta = {}) => {
+    const after = up.sent.length;
+    const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}, _meta: clientMeta});
+    const js = await up.nextCall('js', {after});
+    up.text(js, 'tree', {_meta: meta});
+    return {js, result: (await ran).result};
+  };
+  const plain = await cell({}, {'cua/indexSeed': 0});
+  assert.equal(plain.js.params._meta['cua/indexSeed'], SEED_LIMIT, 'a client\'s per-call key is dropped');
+  assert.equal(plain.result._meta['cua/indexSeed'], SEED_LIMIT, 'every result reports from the first: a cell that never reached the service, the seed');
+  const attested = await cell(serviceMeta({[CALC]: SEED_LIMIT + 3}, SEED_LIMIT));
+  assert.equal(attested.result._meta['cua/indexSeed'], SEED_LIMIT + 3, 'the highest floor kept, past the seed');
+  assert.equal(Object.hasOwn(attested.result._meta, 'cua/indexSeedApplied'), false, 'the service\'s attestation stays on the device');
+});
+
+test('#712: only cua\'s macOS engine service through cua\'s own host takes the seed: Linux and the vendor\'s engine or host neither acknowledge nor report, and their sessions number as before', async t => {
+  const runtimes = {
+    linux: {replHost: 'cua', engine: 'cua', platform: 'linux', surfaces: ['computer']},
+    'vendor engine': {replHost: 'cua', engine: 'vendor', platform: 'darwin', surfaces: ['computer'], nativeEngine: {engine: 'vendor', version: '1', build: 'b'}},
+    'vendor host': {replHost: 'vendor', engine: 'vendor', platform: 'darwin', surfaces: ['computer'], nativeEngine: {engine: 'vendor', version: '1', build: 'b'}},
+  };
+  for (const [label, server] of Object.entries(runtimes)) {
+    const d = await device(t, {server});
+    const session = await openDeviceSession({endpoint: `${d.relayUrl}/d/${d.deviceId}/mcp`, credential: d.credential, initializeParams: CLIENT_INIT, indexSeed: 23});
+    t.after(() => session.close());
+    assert.equal(Object.hasOwn(session.initializeResult._meta ?? {}, 'cua/indexSeed'), false, `${label}: not acknowledged`);
+    const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
+    const js = await d.upstreamOf(0).nextCall('js');
+    assert.equal(Object.hasOwn(js.params._meta, 'cua/indexSeed'), false, `${label}: its runtime is given no seed`);
+    d.upstreamOf(0).text(js, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 4}}});
+    assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false, `${label}: and nothing is reported`);
+  }
+  // Through the client: such a device's results are shown as they are, nothing withheld, under the same note.
+  const home = userHome(t);
+  const linux = await device(t, {server: runtimes.linux});
+  await register(home, 'linux', linux);
+  const h = await local(t, home);
+  await use(h, 'linux');
+  assert.equal(seedSent(linux, 0), 0, 'offered');
+  assert.equal((await runReporting(h, linux, 0, {[CALC]: 4})).response.result.content.at(-1).text, 'tree');
+  await endTaskOn(h, linux, 0);
+  const reopened = await runReporting(h, linux, 1, null);
+  assert.equal(reopened.response.result.content[0].text, FRESH('linux'));
+  assert.equal(seedSent(linux, 1), 0, 'reports it never acknowledged go unread');
+});
+
+test('#712: on an acknowledged link a result that reached the engine without the service\'s attestation of the seed, or with a floor map not sound as a whole, is withheld, and the session sends and reports nothing more, whether an older cua service (the brand still cua), the vendor\'s engine or an unsound report, first or after attested work', async t => {
+  const home = userHome(t);
+  const h = await local(t, home);
+  const VENDOR = {'cua/nativeEngine': {engine: 'vendor', version: '1', build: 'b'}};
+  // Each from a fresh link: [label, what the device's runtime answers in turn]. 'older' is cua's service from before
+  // #712: it brands its results cua and reports its floors, but numbers from 0 whatever the seed, and attests nothing;
+  // 'vendor' names the vendor's engine and attests nothing; 'mixed' attests the seed correctly but reports a floor map
+  // with a valid entry and one that is no whole number, which a merge would drop. The last answer is withheld, and the
+  // call after it is answered on the device, never sent.
+  const cases = [
+    ['an older service first', ['older']],
+    ['an older service after attested work', ['current', 'older']],
+    ['the vendor\'s engine after attested work', ['current', 'vendor']],
+    ['an unsound floor map after attested work', ['current', 'mixed']],
+  ];
+  for (const [n, [label, runs]] of cases.entries()) {
+    const d = await floorAware(t);
+    await register(home, `d${n}`, d);
+    await use(h, `d${n}`);
+    for (const [k, run] of runs.entries()) {
+      const text = `${12 + k} button ${label}`;
+      const floors = run === 'vendor' ? null : run === 'mixed' ? {[CALC]: 14, [NOTES]: String(12 + k + 30)} : {[CALC]: 12 + k};
+      const {response} = await runReporting(h, d, 0, floors, {service: run === 'older' ? 'older' : 'current', runtimeMeta: run === 'vendor' ? VENDOR : {}, text});
+      if (k < runs.length - 1) {
+        assert.equal(response.result.content.at(-1).text, text, `${label}: ${run} is shown`);
+        continue;
+      }
+      assert.equal(code(response), 'index_report_missing', `${label}: ${run} is withheld`);
+      assert.ok(textOf(response).includes(TOOK_EFFECT));
+      assert.doesNotMatch(JSON.stringify(h.client.frames), new RegExp(text));
+    }
+    const up = d.upstreamOf(0);
+    const sent = up.calls('js').length;
+    const after = await h.client.call('js', {code: 'after'}).response;
+    assert.deepEqual([code(after), textOf(after).split('\n')[0]], ['index_seed_broken', SEED_BROKEN], `${label}: the session sends nothing more`);
+    assert.equal(up.calls('js').length, sent, `${label}: nothing reached the runtime`);
+    await endTaskOn(h, d, 0);
+    if (runs.length > 1) {
+      await runReporting(h, d, 1, null);
+      assert.equal(seedSent(d, 1), 12, `${label}: the next session is seeded with what the shown results certified, never what the withheld one reported`);
+      await endTaskOn(h, d, 1);
+    }
+    await use(h, 'local');
+  }
+
+  // A queued call behind an unsound report is not sent: the session broke before the lifecycle dispatched it.
+  const queued = await floorAware(t);
+  await register(home, 'queued', queued);
+  await use(h, 'queued');
+  const first = h.client.call('js', {code: 'first'});
+  const up = queued.upstreamOf(0);
+  const js = await up.nextCall('js');
+  const second = h.client.call('js', {code: 'second'});
+  await until(() => queued.posts('tools/call').filter(entry => entry.message.params.name === 'js').length === 2, 'the second call at the device');
+  up.text(js, '41 button Seven', {_meta: {'cua/nativeEngine': CUA_ENGINE, 'cua/indexFloors': {[CALC]: 42, [NOTES]: '43'}, 'cua/indexSeedApplied': js.params._meta['cua/indexSeed']}});
+  assert.equal(code(await first.response), 'index_report_missing');
+  assert.equal(code(await second.response), 'index_seed_broken');
+  assert.deepEqual(up.calls('js').map(call => call.params.arguments.code), ['first'], 'the queued call never reached the runtime');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /41 button Seven/);
+
+  // The device's own answers: an older service's floors never become a report, and the session sends nothing more.
+  const direct = await floorAware(t);
+  const session = await openDeviceSession({endpoint: `${direct.relayUrl}/d/${direct.deviceId}/mcp`, credential: direct.credential, initializeParams: CLIENT_INIT, indexSeed: 23});
+  t.after(() => session.close());
+  assert.equal(session.initializeResult._meta['cua/indexSeed'], 23);
+  const directUp = direct.upstreamOf(0);
+  const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
+  directUp.text(await directUp.nextCall('js'), 'tree', {_meta: serviceMeta({[CALC]: 4}, 23, 'older')});
+  assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false, 'no report from a session an older service numbered');
+  const later = (await session.request('tools/call', {name: 'js', arguments: {code: '2'}})).result;
+  assert.deepEqual([later.structuredContent.code, Object.hasOwn(later._meta ?? {}, 'cua/indexSeed'), directUp.calls('js').length], ['index_seed_broken', false, 1]);
+});
+
+test('#712: a device whose runtime\'s host does not declare, in the handshake it answered, that it honours the seed runs none of the session\'s work: each call is answered there, run nowhere', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  mini.open.honoursSeed = false;   // a host older than #712 behind a server after it
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  assert.equal(seedSent(mini, 0), 0);
+  for (const [tool, args] of [['js', {code: 'await cua.getApp("Calculator")'}], ['js_reset', {}]]) {
+    const refused = await h.client.call(tool, args).response;
+    assert.equal(refused.result.isError, true, tool);
+    assert.match(textOf(refused), /^cua: index_seed_unhonoured: the REPL host this device started does not declare that it numbers element IDs on from this device's earlier sessions, so nothing was sent to it and this took no effect/);
+    noSeedKeys(refused, tool);
+  }
+  const up = mini.upstreamOf(0);
+  assert.deepEqual(up.calls('js').concat(up.calls('js_reset')), [], 'nothing reached its runtime');
+  assert.deepEqual(up.refused.map(msg => msg.params.name), ['js', 'js_reset']);
+});
+
+test('#712: an acknowledgement that names another seed than the one sent contradicts the open, which is refused with nothing run', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  await register(home, 'mini', mini);
+  mini.front = entry => {
+    if (entry.method !== 'POST' || entry.message?.method !== 'initialize') return false;
+    forward(mini, entry, {message: {...entry.message, params: {...entry.message.params, 'cua/indexSeed': entry.message.params['cua/indexSeed'] + 5}}});
+    return true;
+  };
+  const h = await local(t, home);
+  const refused = await use(h, 'mini');
+  assert.equal(code(refused), 'index_seed_contrary');
+  assert.match(textOf(refused), /the device acknowledged 5 as its element-index seed, not the 0 it was sent, so its session was closed with nothing run there/);
+  await until(() => mini.deletes().length === 1, 'the contrary session closed');
+  assert.deepEqual(mini.upstreamOf(0).calls('js'), []);
+});
+
+test('#712: an unusable report (past the limit, not a whole number, below the seed its session acknowledged) withholds its result and leaves no safe number: no further session opens under that device or any name that denoted it; an out-of-order report at or above the seed is kept', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  const other = await floorAware(t);
+  const fresh = await floorAware(t);
+  const edge = await floorAware(t);
+  await register(home, 'mini', mini);
+  await register(home, 'other', other);
+  await register(home, 'edge', edge);
+  await register(home, 'spare', fresh);
+  const h = await local(t, home);
+
+  await use(h, 'mini');
+  const past = await runReporting(h, mini, 0, {[CALC]: SEED_LIMIT + 1}, {text: '15 button Seven'});
+  assert.equal(code(past.response), 'index_report_invalid');
+  assert.match(textOf(past.response), /cannot go on from \(4503599627370497 is past 4503599627370496\), so its answer is not shown/);
+  assert.ok(textOf(past.response).includes(TOOK_EFFECT));
+  await endTaskOn(h, mini, 0);
+  const refused = await h.client.call('js', {code: '1'}).response;
+  assert.equal(code(refused), 'index_seed_unsafe');
+  assert.equal(mini.posts('initialize').length, 1, 'nothing was sent to open another');
+  await use(h, 'local');
+  assert.equal(code(await use(h, 'mini')), 'index_seed_unsafe', 'devices_use is refused the same way');
+  // The name carries its device's state: pointed at a device with nothing against it, it still opens nothing.
+  addDevice({env: home.env, name: 'mini', relayUrl: fresh.relayUrl, deviceId: fresh.deviceId, replace: true});
+  assert.equal(code(await use(h, 'mini')), 'index_seed_unsafe', 'a name that denoted an unsafe device');
+  assert.equal(fresh.posts('initialize').length, 0);
+  assert.equal(structured(await use(h, 'spare')).status, 'ok', 'that device under a name with no such past opens');
+
+  // Not a whole number, and below the seed, each through a front answering in the device's place.
+  await use(h, 'other');
+  await runReporting(h, other, 0, {[CALC]: 23});
+  await endTaskOn(h, other, 0);
+  const reports = {x: 40, y: 30, z: 10};
+  other.front = entry => {
+    const code = entry.message?.params?.arguments?.code;
+    if (!toolCall(entry, 'js') || !Object.hasOwn(reports, code)) return false;
+    answer(entry, {content: [{type: 'text', text: `${code}-result`}], isError: false, _meta: {'cua/indexSeed': reports[code]}});
+    return true;
+  };
+  const x = await h.client.call('js', {code: 'x'}).response;
+  assert.equal(seedSent(other, 1), 23);
+  assert.equal(x.result.content.at(-1).text, 'x-result');
+  assert.equal((await h.client.call('js', {code: 'y'}).response).result.content.at(-1).text, 'y-result', 'below the latest (40) but not the seed (23): only out of order');
+  const z = await h.client.call('js', {code: 'z'}).response;
+  assert.equal(code(z), 'index_report_invalid');
+  assert.match(textOf(z), /\(10 is below the seed 23 the session acknowledged\)/);
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /z-result|15 button Seven/);
+  other.front = null;
+  await endTaskOn(h, other, 1).catch(() => {});
+  assert.equal(code(await h.client.call('js', {code: '2'}).response), 'index_seed_unsafe');
+
+  await use(h, 'edge');
+  edge.front = entry => {
+    if (!toolCall(entry, 'js', 'malformed')) return false;
+    answer(entry, {content: [{type: 'text', text: 'tree'}], isError: false, _meta: {'cua/indexSeed': '7'}});
+    return true;
+  };
+  const malformed = await h.client.call('js', {code: 'malformed'}).response;
+  assert.equal(code(malformed), 'index_report_invalid');
+  assert.match(textOf(malformed), /\(a report that is not a whole number\)/);
+
+  await h.client.call('end_task').response;
+  const limit = await floorAware(t);
+  await register(home, 'limit', limit);
+  await use(h, 'local');
+  await use(h, 'limit');
+  await runReporting(h, limit, 0, {[CALC]: SEED_LIMIT});
+  await endTaskOn(h, limit, 0);
+  await runReporting(h, limit, 1, null);
+  assert.equal(seedSent(limit, 1), SEED_LIMIT, 'a report at the limit is carried');
+});
+
+test('#712: a work result without its report from a device that acknowledged the seed is never shown, and a known refusal without one is rebuilt from its code; only answers that cannot show an ID pass; the reopen covers every ID shown', async t => {
+  const home = userHome(t);
+  const mini = await floorAware(t);
+  await register(home, 'mini', mini);
+  const h = await local(t, home);
+  await use(h, 'mini');
+  const first = await runReporting(h, mini, 0, {[CALC]: 10}, {text: '9 button Seven'});
+  assert.equal(first.response.result.content.at(-1).text, '9 button Seven');
+  // The device leaves its report off (its front answers in its place): these answers could show IDs from 10 on, which
+  // the number the client holds (10) does not cover, so a reopen seeded with it could give them to other elements.
+  mini.front = entry => {
+    if (toolCall(entry, 'js', 'unreported')) answer(entry, {content: [{type: 'text', text: '15 button Seven'}], isError: false, _meta: {'cua/taskId': 't'}});
+    else if (toolCall(entry, 'js', 'thrown')) answer(entry, {content: [{type: 'text', text: '16 button Eight\nError: thrown'}], isError: true});
+    else if (toolCall(entry, 'js_reset')) answer(entry, {content: [{type: 'text', text: 'js kernel reset'}], isError: false});
+    else if (toolCall(entry, 'js', 'ending')) answer(entry, {content: [{type: 'text', text: '17 button Nine'}], isError: true, structuredContent: {status: 'error', code: 'task_ending', extra: '18 text'}});
+    else if (toolCall(entry, 'js', 'locked')) answer(entry, statusResult({status: 'error', code: 'console_locked'}, {isError: true, message: 'cua: 19 button Locked'}));
+    else if (toolCall(entry, 'secrets_list')) answer(entry, statusResult({status: 'ok', labels: []}));
+    else return false;
+    return true;
+  };
+  for (const [tool, args] of [['js', {code: 'unreported'}], ['js', {code: 'thrown'}], ['js_reset', {}]]) {
+    const withheld = await h.client.call(tool, args).response;
+    assert.equal(code(withheld), 'index_report_missing', `${tool} ${JSON.stringify(args)}`);
+    assert.equal(textOf(withheld).split('\n')[0], `cua: mini: the device answered without the element-index report it agreed to give, so its answer is not shown. ${TOOK_EFFECT} An element ID its answer showed could later be given to another element`);
+  }
+  const ending = await h.client.call('js', {code: 'ending'}).response;
+  assert.deepEqual([code(ending), textOf(ending).split('\n')[0]], ['task_ending', 'cua: the current task is ending; send new work after end_task returns'], 'rebuilt from its code alone');
+  const locked = await h.client.call('js', {code: 'locked'}).response;
+  assert.deepEqual([code(locked), textOf(locked).split('\n')[0]], ['console_locked', 'cua: the Mac\'s screen is locked or the session is not on the console; unlock it and retry']);
+  assert.equal(structured(await h.client.call('secrets_list').response).status, 'ok', 'another tool\'s answer passes');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /15 button Seven|16 button Eight|17 button Nine|18 text|19 button Locked/, 'no ID the number does not cover reached the model');
+  mini.front = null;
+  await endTaskOn(h, mini, 0);
+  const reopened = await runReporting(h, mini, 1, null);
+  assert.equal(seedSent(mini, 1), 10, 'the reopen numbers from 10: the 9 the model was shown is refused there, never given to another element');
+  assert.equal(reopened.response.result.content[0].text, FRESH('mini'));
+});
+
+test('#712: a device that does not acknowledge the seed (older than #712) numbers as before and is never claimed to carry IDs; acknowledged, then older, then acknowledged again, the last is seeded with the first\'s number and claims nothing', async t => {
+  const home = userHome(t);
+  const later = await floorAware(t);
+  await register(home, 'later', later);
+  // An older device: its handler never sees the key, as one that ignores it, so it neither acknowledges nor reports.
+  let older = false;
+  later.front = entry => {
+    if (!older || entry.method !== 'POST' || entry.message?.method !== 'initialize') return false;
+    const {'cua/indexSeed': _, ...params} = entry.message.params;
+    forward(later, entry, {message: {...entry.message, params}});
+    return true;
+  };
+  const h = await local(t, home);
+  await use(h, 'later');
+  await runReporting(h, later, 0, {[CALC]: 9});
+  await endTaskOn(h, later, 0);
+  older = true;   // replaced by an older cua while the connection lives
+  const old = await runReporting(h, later, 1, {[CALC]: 3}, {text: '5 button Five'});
+  assert.equal(seedSent(later, 1), 9, 'offered');
+  assert.equal(Object.hasOwn(old.js.params._meta, 'cua/indexSeed'), false, 'the older device numbers as before');
+  assert.deepEqual(old.response.result.content.map(item => item.text), [FRESH('later'), '5 button Five'], 'its results are shown, and its note claims nothing');
+  await endTaskOn(h, later, 1);
+  older = false;
+  const again = await runReporting(h, later, 2, null);
+  assert.equal(seedSent(later, 2), 9, 'the older interval\'s numbering is not counted as covered: the seed is the first session\'s');
+  assert.equal(again.response.result.content[0].text, FRESH('later'), 'and the note says to observe again');
+  assert.doesNotMatch(JSON.stringify(h.client.frames), /still name the same element|carry into this session/, 'no continuity is ever claimed');
+
+  // A client older than #712 sends no seed: the device neither acknowledges nor reports, and its runtime numbers as before.
+  const plain = await floorAware(t);
+  const session = await openDeviceSession({endpoint: `${plain.relayUrl}/d/${plain.deviceId}/mcp`, credential: plain.credential, initializeParams: CLIENT_INIT});
+  t.after(() => session.close());
+  assert.equal(Object.hasOwn(session.initializeResult._meta ?? {}, 'cua/indexSeed'), false);
+  const ran = session.request('tools/call', {name: 'js', arguments: {code: '1'}});
+  const js = await plain.upstreamOf(0).nextCall('js');
+  assert.equal(Object.hasOwn(js.params._meta, 'cua/indexSeed'), false);
+  plain.upstreamOf(0).text(js, 'tree', {_meta: {'cua/indexFloors': {[CALC]: 4}}});
+  assert.equal(Object.hasOwn((await ran).result._meta, 'cua/indexSeed'), false);
 });

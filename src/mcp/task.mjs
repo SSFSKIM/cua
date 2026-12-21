@@ -25,7 +25,8 @@ export class LifecycleError extends Error {
   }
 }
 
-const MESSAGES = {
+// The lifecycle's refusal sentences, which src/mcp/target.mjs also gives for a device's refusal it rebuilds (#712).
+export const LIFECYCLE_MESSAGES = {
   task_ending: 'the current task is ending; send new work after end_task returns',
   connection_failed: 'this connection failed and accepts no more work; start a new connection',
   connection_closing: 'this connection is closing and accepts no more work',
@@ -33,6 +34,7 @@ const MESSAGES = {
   completion_timeout: 'task completion did not finish within its deadline; this connection is closed',
   completion_failed: 'the runtime did not confirm task completion; this connection is closed',
 };
+const MESSAGES = LIFECYCLE_MESSAGES;
 const error = (code, detail) => new LifecycleError(code, MESSAGES[code], detail);
 
 function deferred() {

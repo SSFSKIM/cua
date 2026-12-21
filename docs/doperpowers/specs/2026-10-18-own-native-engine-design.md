@@ -11125,6 +11125,115 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     suite not yet run against the departure above.
   Date/Author: 2026-12-16, cursor235's builder for #708.
 
+- Decision (#712, 2026-12-21; ticket #712, from #708's logged residuals; coordinator rulings 1774, 1775, 1778, 1779,
+  1782 and 1784, finding 1776, and the independent reviews of 2b6b3db3, f8074616, 6f981b33 and ea6ff85e on its remote
+  half; amends the #708 entry's rule (c)). **The invariant: on a device link whose server acknowledged the seed, no
+  seeded work reaches a component, and no ID-bearing result reaches the model, unless every layer down to the component
+  that numbers has declared, for its current instance, that it honours the seed; and every ID-bearing result from the
+  first one onward carries a confirmed report.** Prevention comes before dispatch: a report can never undo a click.
+  Under it: an element index the model may hold is not reissued to another element where the model's context survives a
+  worker or a device's session. (d) Within one cell, cua's REPL host merges the service's `cua/indexFloors` reports by
+  each app's maximum and sends every later service request and hook run of the cell the request's floors raised to them,
+  so a worker started partway through the cell numbers on from what the one before it issued. (e) Across a device's
+  sessions, the client-facing connection keeps one high-water number per device identity and per displayed name and
+  seeds every new device session with it as `cua/indexSeed`, under every app's floor there. It is a structural guard:
+  the model is told nothing of it, and a new session's note says to observe again before using an element ID. Plugin
+  0.33.40, REPL host 0.5.14; no engine change; the API documents unchanged. `src/services/engine/index-floors.mjs`,
+  `src/services/engine/service.mjs`, `src/services/sky.mjs`, `src/repl-host/trusted-worker.mjs`,
+  `src/repl-host/worker-runtime.mjs`, `src/repl-host/supervisor.mjs`, `src/repl-host/tools.mjs`,
+  `src/mcp/lazy-runtime.mjs`, `src/mcp/server.mjs`, `src/mcp/http.mjs`, `src/mcp/connection.mjs`, `src/mcp/target.mjs`,
+  `src/remote/client.mjs`, `src/remote/directory.mjs`.
+  - The failures, both reproduced on main before the fix. A worker replaced mid-cell got the cell's starting request
+    meta and renumbered the changed view from 0, so Seven's kept index 1 pressed the text above it and answered ok; the
+    supervisor's last-write-wins merge let the replacement's report drop the first worker's raise. On a device a routed
+    call bypasses `runWork` and `end_task` closes the device session, so the next task's session reached its runtime
+    with no floors.
+  - One number, not a per-app map (ruling 1774): it sends no app paths, needs no cap on apps, and cannot silently reset
+    when one app's entry is dropped. Gaps in the numbering are harmless. The seed rides the initialize parameters beside
+    `cua/cursor`; the device's HTTP layer takes it out of what the runtime sees and refuses a seed that is not an
+    integer from 0 to `SEED_LIMIT` (2^52, leaving 2^52 safe-integer increments) before any runtime starts
+    (`index_seed_invalid`). It lives in that session's connection only; nothing persists, and another client's sessions
+    keep their own. A client's own key is dropped from the forwarded initialize and from per-call meta on both sides;
+    reports are stripped before the model sees a result. Only a holder of the device credential opens sessions, and that
+    holder can already run any JavaScript there; a seed only raises numbering.
+  - Negotiation (ruling 1774; the review of 6f981b33). The device's server acknowledges the seed in its InitializeResult
+    (`_meta['cua/indexSeed']`, the same number) only when the connection was opened for cua's macOS engine service
+    through cua's own host and its upstream can hold seeded work back (`admit`). The acknowledgement is the server's
+    commitment to the rules below, separate from any layer's declaration; it is not inferred from a later result, since
+    the client cannot tell an older peer from a link whose first report is missing or late. The client negotiates the
+    link on it; one that names another number contradicts the open, which is refused with nothing run
+    (`index_seed_contrary`). A peer that acknowledges nothing (a device or client older than #712, Linux, the vendor's
+    engine or host) is a genuine older peer: its results pass unread and it numbers as before.
+  - Declarations before dispatch (ruling 1782; the reviews of f8074616 and 6f981b33). Each layer between the device
+    server and the numbering service declares for its current instance, and each hands seeded work only to a next layer
+    that declared, checked as the work is sent: the REPL host in the handshake each launch answers
+    (`capabilities.experimental['cua/indexSeedHonoured']`; the lazy runtime judges every seeded call against the
+    InitializeResult of the runtime it is about to reach, never a recorded handshake or an earlier launch's); the
+    trusted worker in its own `runtime_ready`, reset with each process the host starts; the trusted sky wrapper
+    (`indexSeedHonoured()`) only as its delegate declares; cua's engine service by its own `indexSeedHonoured`. A layer
+    that has not declared gets nothing: the server answers the call itself, the host or the worker answers the service
+    request, each with `index_seed_unhonoured` (nothing was sent, this took no effect, update cua on the device), and
+    the host sends nothing more of that cell (fenced). An engine brand or a launch plan is not a declaration: both also
+    fit a rolled-back checkout whose older service ignores the seed. Only the services that issue element indexes
+    (`INDEXED_SERVICES`, the computer surface's) are asked; the browser service issues none the floors cover.
+  - Reports. Every js, js_reset and end_task result of an acknowledged session, a tool error and a refusal included,
+    reports the number the next session's seed must reach: the seed or the highest floor kept, whichever is higher. The
+    evidence behind it is judged as sent, before any merge could drop part of it (ruling 1784): the engine service
+    echoes the seed it numbered from (`cua/indexSeedApplied`), and every floor map must be sound as a whole, each entry
+    a whole number. The host passes the echo on for a cell only while every engine report carries it and every map is
+    sound; otherwise it passes on null and, for an unsound map, fences the cell. The server judges each runtime reply in
+    the continuation that runs before the lifecycle settles it, so the next queued call cannot start on it: a reply that
+    reached the engine without the echo, or with an unsound map, breaks the session for good. A broken session reports
+    nothing more, so the client withholds what it returned, and sends nothing more: every later call is answered on the
+    device (`index_seed_broken`, a refusal the client rebuilds, which says to call end_task).
+  - Identity and name (the review of 2b6b3db3; ruling 1779). The client keeps, per identity (the registry entry's
+    deviceId an open resolved), the highest usable report and whether one was unusable, and per displayed name every
+    identity it has denoted, whatever the registry says later. An open, by devices_use or a lazy reopen, sends the
+    highest number of its identity and of every identity its name has denoted, and is refused before anything is sent
+    (`index_seed_unsafe`) when one of them has no safe number. No name crosses the wire.
+  - What a negotiated link must report. Every js and js_reset result, from the first, must carry a report no lower than
+    the link's seed and no higher than `SEED_LIMIT`; a lower later report at or above the seed is only out of order.
+    Without a report it is withheld (`index_report_missing`, finding 1776); with an unusable one it is withheld and the
+    identity has no safe number (`index_report_invalid`). Both answers say the call ran there and may already have taken
+    effect, to observe the app before acting again, and not to simply repeat the call (ruling 1778). Only a known
+    refusal (task_ending, connection_closing, connection_failed, console_locked), rebuilt on the client from its code
+    and the client's own sentence so nothing else it carried is shown, a JSON-RPC error, end_task's answer and the other
+    tools' answers may come without a report.
+  - No continuity sentence (ruling 1779). An earlier draft told the model that IDs from earlier tasks on a device still
+    named their element, and retracted it on an older peer. Both are gone: the claim held only where every session of
+    the device acknowledged, and a model that observes again loses nothing. Acknowledged, then older, then acknowledged
+    again, the last is seeded with the first's number only, and nothing claims the older interval's IDs are covered. The
+    fresh-session note reads "its REPL state is fresh (rebind apps and tabs, and observe again before using an element
+    ID)", and `macos/accessibility-tree`'s device sentence (within one task; observe again after `end_task`) stands as
+    #708 wrote it.
+  - The overlap (ruling 1775). A result from an earlier session that arrives after the next session's initialize is out
+    would come too late to raise its seed. It cannot be shown: a link leaves its target only by being closed, and a
+    closed device session settles every request still pending on it at once (`client.mjs` `finish`), so nothing it ran
+    is shown once the next open starts; devices_use already waits for calls in flight. No wait is added. end_task's
+    answer, which the device gives only after the task's work, reports what a js it overtook ran; that js was already
+    answered `device_session_ended` before #712 (tech-debt-tracker). A link already retired, end_task's own, announces
+    nothing, since the next session may have announced itself meanwhile.
+  - Tests, each checked to fail with its fix removed. `test/repl-host/index-floors.test.mjs`: the worker half (a worker
+    replaced mid-cell, the kept index refused with nothing sent; the per-app maximum carried to later requests and a
+    replacement; the cell's attestation); and the device's path from the server's initialize to a fake engine through
+    the real lazy runtime, a host per launch, its kernel and worker, the sky wrapper and the engine service: every layer
+    current; an older host on the first launch, on a later one after an idle stop, and behind a recorded handshake that
+    declares; an older worker from the start and as a replacement mid-cell; an older wrapper and an older engine service
+    loaded by a replacement mid-cell after the cell observed another app, the cell's later click fenced; a floor map
+    with a valid and an invalid entry under a correct echo, the cell's later click fenced, the result uncertified and a
+    queued call never dispatched; each asserting what reached the host and the engine. `test/mcp-devices.test.mjs`: two
+    tasks on one device; the overlap in its real order with the retired session's DELETE held; aliases, another device,
+    a repointed name on devices_use and a lazy reopen; the device's boundary, its acknowledgement and a report from the
+    first result; a contrary acknowledgement; Linux and the vendor's engine and host as non-acknowledging; a host that
+    does not declare; results that reached the engine without the service's attestation or with an unsound floor map,
+    each from a fresh link, the next call and a queued one never sent; unusable and missing reports, rebuilt refusals;
+    older devices, acknowledged-older-acknowledged, older clients. `test/services-engine-service.test.mjs`: a seed under
+    every app's floor, an app's own higher floor winning, an earlier index refused, safe indexes at the limit, the echo.
+  - Not covered: cua's Linux service keeps no floor across a runtime's idle stop or a replaced worker (each worker's
+    `ElementIds` counts from 0), so #708's guarantee there holds only within one runtime (#747). Linux devices never
+    acknowledge the seed.
+  Date/Author: 2026-12-21, cursor235's builder for #712.
+
 - Decision (#214, 2026-12-16; ticket #214 and the coordinator's brief): **`select_text` answers ok only when the field
   reads back the requested text selected, or its caret where it was written; otherwise it answers `selectUnconfirmed`,
   saying what the field reports selected, or `selectionNotSettable` before writing anything where no range the field

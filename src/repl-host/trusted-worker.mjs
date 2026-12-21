@@ -10,7 +10,9 @@
 // services by real path, and resolving names through the vendor module tree would reach the legacy services the own
 // route excludes); no response-meta tracing (NR:tracing.js, vendor telemetry) and no audio; cua's lifeline watcher
 // (./lifeline.mjs) is added, so a worker never outlives its supervisor, and on Linux it takes the engine's held record
-// (../services/engine/linux/held-record.mjs) before it starts anything; cua's `kernel_reset` is added (below). Every
+// (../services/engine/linux/held-record.mjs) before it starts anything; cua's `kernel_reset` is added (below); and a
+// device session's seed (#712) reaches an element-numbering service only once it declared that it honours it, which
+// this process declares in its runtime_ready (handleServiceRequest). Every other
 // sentence trusted code or a cell can observe is the vendor's. #120's clean-room rewrite replaces this port before distribution.
 // Trusted service host. JSONL on stdout is reserved for the supervisor.
 import { Console } from "node:console";
@@ -26,6 +28,12 @@ import {
 } from "./worker-runtime.mjs";
 import { watchLifeline } from "./lifeline.mjs";
 import { takeHeldRecord } from "../services/engine/linux/held-record.mjs";
+import {
+  INDEX_SEED_PROTOCOL,
+  INDEXED_SERVICES,
+  seedOf,
+  unhonoured,
+} from "../services/engine/index-floors.mjs";
 
 // cua: a child busy in synchronous code never reads its stdin's end, so a watcher thread ends it once its supervisor
 // is gone (./lifeline.mjs). First, so the setting has left the environment before anything copies it.
@@ -124,7 +132,7 @@ function resolveTrustedService(configured) {
   );
 }
 
-async function loadHandler(service) {
+function loadModule(service) {
   let loading = modules.get(service);
   if (loading === undefined) {
     const configured = configuredServices[service];
@@ -134,7 +142,11 @@ async function loadHandler(service) {
     loading = import(resolveTrustedService(configured));
     modules.set(service, loading);
   }
-  const module = await loading;
+  return loading;
+}
+
+async function loadHandler(service) {
+  const module = await loadModule(service);
   if (typeof module.handleRpc !== "function") {
     throw new Error(`Trusted RPC service ${service} does not export handleRpc`);
   }
@@ -184,7 +196,37 @@ async function runInExecContext(message, operation) {
   }
 }
 
+// cua (#712, ../services/engine/index-floors.mjs): whether `service`, as this process loaded it, declares that it
+// honours a device session's seed. Loading it runs none of its work; a module that cannot load declares nothing.
+async function honoursSeed(service) {
+  try {
+    const module = await loadModule(service);
+    return typeof module.indexSeedHonoured === "function" &&
+      (await module.indexSeedHonoured()) === INDEX_SEED_PROTOCOL;
+  } catch {
+    return false;
+  }
+}
+
 async function handleServiceRequest(message) {
+  // cua: a seeded request reaches a service that issues element indexes only once it declared that it honours the
+  // seed; otherwise it is answered here, marked so the supervisor sends nothing more of the cell.
+  if (
+    seedOf(message.request_meta) !== null &&
+    INDEXED_SERVICES.has(message.service) &&
+    !(await honoursSeed(message.service))
+  ) {
+    send({
+      type: "trusted_service_response",
+      id: message.id,
+      output: [],
+      content_items: [],
+      ok: false,
+      error: unhonoured(`the ${message.service} service on this device`),
+      index_seed_unhonoured: true,
+    });
+    return;
+  }
   await runInExecContext(message, async () => {
     const handler = await loadHandler(message.service);
     return await handler(message.request);
@@ -224,10 +266,15 @@ function handleNodeReplMessage(message) {
   }
 }
 
-runtime.listen((message) => {
-  if (message.type === "service") {
-    void handleServiceRequest(message);
-    return;
-  }
-  handleNodeReplMessage(message);
-});
+// cua: this process declares, for itself, that it hands a device session's seeded work to an element-numbering service
+// only once that service declared the same (handleServiceRequest; #712).
+runtime.listen(
+  (message) => {
+    if (message.type === "service") {
+      void handleServiceRequest(message);
+      return;
+    }
+    handleNodeReplMessage(message);
+  },
+  { index_seed_honoured: INDEX_SEED_PROTOCOL },
+);

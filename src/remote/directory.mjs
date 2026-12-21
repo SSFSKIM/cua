@@ -4,12 +4,15 @@
 // take effect without a reconnect; and the device session client (src/remote/client.mjs) to reach one. The credential
 // is read here, in the server process, and handed to the client only: no result, error or diagnostic carries it.
 //
-// deviceDirectory({env}) → {list(), probe(name), open(name, {initializeParams, cursor, onMessage, signal, diagnostics})}:
+// deviceDirectory({env}) → {list(), probe(name), open(name, {initializeParams, cursor, indexSeed, onMessage, signal, diagnostics})}:
 // - list() → [{name, deviceId, relayUrl}], by name; an unreadable registry throws its CuaError (devices_invalid).
 // - probe(name) → {status: online|offline|locked|unauthorized, code?}, never opening a session (probeDevice); a device
 //   with no usable credential reads unauthorized, credential_missing, without asking it.
 // - open(name, …) → an open device session; a DeviceError device_unknown or credential_missing before anything is sent,
-//   else whatever the open itself rejects with. Its diagnostics are prefixed with the device's name.
+//   else whatever the open itself rejects with. Its diagnostics are prefixed with the device's name. `indexSeed`
+//   (deviceId → number, or a throw that refuses the open before anything is sent; #712) is asked with the identity of
+//   the entry this open resolved, never the name, which the registry may point elsewhere by the next open; the session
+//   carries that identity (`identity`) and the seed it sent (`indexSeed`, null without the callback).
 import {fileStore, SecretStoreError, storeDir} from '../secrets/store.mjs';
 import {clientSecretKey} from './device.mjs';
 import {DEVICE_NAME, endpointOf, readDevices} from './devices.mjs';
@@ -49,11 +52,13 @@ export function deviceDirectory({env = process.env, fetch = globalThis.fetch, st
       }
       return probeDevice({endpoint: endpointOf(entry), credential, fetch, timeoutMs: probeTimeoutMs});
     },
-    async open(name, {initializeParams, cursor = null, onMessage, signal, diagnostics = () => {}}) {
+    async open(name, {initializeParams, cursor = null, indexSeed = null, onMessage, signal, diagnostics = () => {}}) {
       const entry = entryOf(name);
       const credential = await credentialOf(entry);
-      return openDeviceSession({endpoint: endpointOf(entry), credential, initializeParams, cursor, fetch, onMessage, signal,
+      const seed = indexSeed ? indexSeed(entry.deviceId) : null;
+      const session = await openDeviceSession({endpoint: endpointOf(entry), credential, initializeParams, cursor, indexSeed: seed, fetch, onMessage, signal,
         diagnostics: line => diagnostics(`device ${name}: ${line}`)});
+      return Object.assign(session, {identity: entry.deviceId, indexSeed: seed});
     },
   };
 }

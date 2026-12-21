@@ -118,7 +118,7 @@ export async function openConnection({home, env = process.env, sessionId, input,
   devices = null, settings = settingsFrom(env, {platform: host.platform, devices: devices !== null}),
   diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), prepareLaunch = launch => launch, chrome = chromeFacts({host, env}),
   listBackends, onWithdrawn, probeUserns, verifyHelper, browserBackends = null, project = null, idleTimer, onProfilesList, resolveOwnNode, engine,
-  cursor = null, resolveCursor = resolveCursorContext}) {
+  cursor = null, resolveCursor = resolveCursorContext, indexSeed = null}) {
   const {secrets: secretsEnabled, sandbox, ...serverSettings} = settings;
   let runtime;
   try { runtime = resolveRuntime({home, host}); } catch (error) {
@@ -226,6 +226,8 @@ export async function openConnection({home, env = process.env, sessionId, input,
       replHost: replHost.host,
       cursorContext: cursorContext ? () => cursorContext : null,
       engineNotice: fallback ? sessionNotice(fallback) : null,
+      // A device session's seed (#712; src/mcp/http.mjs checked it).
+      indexSeed,
       ...(idleTimer ? {idleTimer} : {}), ...serverSettings});
   } catch (error) {
     await release();

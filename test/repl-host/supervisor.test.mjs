@@ -29,7 +29,7 @@ const diagnosticOf = result => {
 test('the handshake names cua-repl-host; every tool result carries the host marker', own, async t => {
   const host = await startHost(t, {node});
   assert.deepEqual(host.initialized.result.serverInfo, {name: REPL_HOST_NAME, version: REPL_HOST_VERSION});
-  assert.deepEqual(host.initialized.result.capabilities, {experimental: {'codex/sandbox-state-meta': {}}, tools: {listChanged: true}});
+  assert.deepEqual(host.initialized.result.capabilities, {experimental: {'codex/sandbox-state-meta': {}, 'cua/indexSeedHonoured': {version: 1}}, tools: {listChanged: true}});
   assert.deepEqual((await host.request('tools/list', {})).result, {tools: toolsFor({sandboxed: true})});
   assert.deepEqual((await host.request('ping', {})).result, {});
   assert.deepEqual((await host.request('resources/list', {})).result, {resources: []});
@@ -252,7 +252,7 @@ test('a sandbox launcher that fails is a refusal on every platform: no cell runs
 
 test('without a sandbox launcher the host advertises no sandbox and refuses sandboxed calls; disabled runs unconfined only when asked', own, async t => {
   const host = await startHost(t, {node, sandbox: null});
-  assert.deepEqual(host.initialized.result.capabilities, {tools: {listChanged: true}});
+  assert.deepEqual(host.initialized.result.capabilities, {experimental: {'cua/indexSeedHonoured': {version: 1}}, tools: {listChanged: true}});
   assert.equal(Object.hasOwn((await host.request('tools/list', {})).result.tools[0], 'annotations'), false);
   for (const mode of ['scoped', 'default']) assert.deepEqual(texts(await host.js('nodeRepl.write(1)', {mode})), [NO_SANDBOX_SENTENCE], mode);
   assert.deepEqual(texts(await host.js('nodeRepl.write("unconfined")', {mode: 'disabled'})), ['unconfined']);

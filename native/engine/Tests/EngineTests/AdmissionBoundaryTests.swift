@@ -23,7 +23,8 @@ final class AdmissionBoundaryTests: XCTestCase {
       if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
       return focused
     }, parent: { _, _ in nil }, publicPid: { _ in 10 }, actualPid: { [unowned self] _ in actual },
-       kind: { [unowned self] in $0 == 10 ? .application : kind }, refuseForbidden: { _ in })
+       kind: { [unowned self] in $0 == 10 ? .application : kind },
+       isSafari: { $0 == 10 }, setMessagingTimeout: { _, _ in .success }, refuseForbidden: { _ in })
     if !spi { reads.actualPid = nil }
     configure(&reads)
     return Engine(paths: ServerPaths(socket: "/unused", directory: "/unused", lock: "/unused", usage: "/unused"),
@@ -106,11 +107,13 @@ final class AdmissionBoundaryTests: XCTestCase {
     kind = .unknown
     let other = AXUIElementCreateApplication(70_103)
     var verified = false
+    var signedHost = true
     var parent: AXUIElement? = application
     var otherOwner: pid_t? = 30
     var clock = 0.0
     let engine = engine { reads in
       reads.isWebContent = { $0 == 20 && verified }
+      reads.isSafari = { $0 == 10 && signedHost }
       reads.parent = { [self] item, _ in
         clock += 1
         return CFEqual(item, field) ? parent : application
@@ -127,6 +130,9 @@ final class AdmissionBoundaryTests: XCTestCase {
       }
       rejected() // unverified service even though parent belongs to Safari
       verified = true
+      signedHost = false
+      rejected() // a matching bundle id cannot stand in for Apple's signature
+      signedHost = true
       parent = nil
       rejected()
       parent = other
@@ -143,6 +149,79 @@ final class AdmissionBoundaryTests: XCTestCase {
     parent = application
     try withApp(engine) { context in
       refused("appChangedByPeer", try engine.finalKeyTarget(application, pid: 10, app: app, context: context))
+    }
+  }
+
+  private func webReads() -> KeyTargetReads {
+    var reads = engine().keyTargetReads
+    reads.isWebContent = { $0 == 20 }
+    reads.actualPid = { [self] item in CFEqual(item, application) ? 10 : 20 }
+    return reads
+  }
+
+  func testSafariFocusRecheckUsesOnlyTheWalkTimeLeftAndRestoresTheTimeout() throws {
+    var reads = webReads()
+    var clock = 0.0
+    var timeout = elementMessagingTimeout
+    var observed: [Float] = []
+    var elapsed = 175.0
+    var focusMs = 0.0
+    reads.now = { clock }
+    reads.parent = { [self] _, _ in clock += elapsed; return application }
+    reads.setMessagingTimeout = { [self] item, seconds in
+      XCTAssertTrue(CFEqual(item, application))
+      timeout = seconds
+      return .success
+    }
+    reads.focused = { [self] _ in
+      observed.append(timeout)
+      clock += focusMs
+      if let focusError { return try KeyTargetReads.keyboardFocus((nil, focusError)) }
+      return field
+    }
+    func check() throws -> Bool {
+      try reads.webContentBelongsToApp(field, application: application, renderer: 20, app: 10, deadline: unixMilliseconds() + 60_000)
+    }
+    XCTAssertTrue(try check())
+    XCTAssertEqual(observed, [0.075])
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 245
+    focusError = .cannotComplete
+    refused("appChangedByPeer", try check())
+    XCTAssertEqual(observed, [0.075, 0.05])
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 250
+    XCTAssertFalse(try check())
+    XCTAssertEqual(observed.count, 2)
+    focusError = nil
+    elapsed = 245
+    focusMs = 6
+    XCTAssertFalse(try check(), "an answer within AX's 50 ms floor can still miss the walk cutoff")
+    XCTAssertEqual(observed.count, 3)
+    XCTAssertEqual(timeout, elementMessagingTimeout)
+    elapsed = 10
+    reads.setMessagingTimeout = { _, _ in .cannotComplete }
+    XCTAssertFalse(try check())
+    XCTAssertEqual(observed.count, 3)
+  }
+
+  func testSafariFocusRecheckHonorsAStopDuringEitherRead() throws {
+    for stopInParent in [true, false] {
+      let stop = NativeStop(call: "fixture", after: 1, fd: -1)
+      var reads = webReads()
+      reads.parent = { [self] _, _ in
+        if stopInParent { stop.stop(on: a) }
+        return application
+      }
+      reads.focused = { [self] _ in
+        XCTAssertFalse(stopInParent, "a stop during ancestry must prevent the focus read")
+        stop.stop(on: a)
+        return field
+      }
+      try NativeStop.$current.withValue(stop) {
+        refused("nativeStopRequested", try reads.webContentBelongsToApp(field, application: application, renderer: 20,
+                                                                        app: 10, deadline: unixMilliseconds() + 60_000))
+      }
     }
   }
 

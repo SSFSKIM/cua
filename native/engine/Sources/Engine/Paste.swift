@@ -633,7 +633,11 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // The intervention check runs again as the last step before the events (the whole-branch review's scalpel-5#1):
         // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
         // write, and a person's event during them stops the key it would otherwise go after.
-        do { try checkInFlight(); try NativeStop.check() } catch { gated = error; return }
+        do {
+          if !anyPosted { try AppRequest.current?.checkWebFocusBeforeFirstKey?() }
+          try checkInFlight()
+          try NativeStop.check()
+        } catch { gated = error; return }
         let at = unixNow()
         posted = meta.posting(events)
         let doneAt = unixNow()

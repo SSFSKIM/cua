@@ -692,6 +692,7 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
   do {
     for (index, unit) in units.enumerated() {
       try beforeUnit(index)
+      if !keyed { try AppRequest.current?.checkWebFocusBeforeFirstKey?() }
       try checkIntervention()
       let single = unit.presses == 1
       try postKeyUnit(unit.events, before: { position in
@@ -746,6 +747,7 @@ func inputSourceChanged(_ count: EnteredCount, total: Int, concealed: Bool) -> E
 /// the keys' effect is unconfirmed.
 func keyPresses(_ presses: [KeyPress], checkIntervention: () throws -> Void, post: (KeyEvent) -> Bool, meta: inout InputMeta) throws {
   defer { if meta.startedAt != nil { meta.keyEffectUnconfirmed = true } }
+  if !presses.isEmpty { try AppRequest.current?.checkWebFocusBeforeFirstKey?() }
   for press in presses {
     try checkIntervention()
     try postKeyUnit(keyPressEvents(press), post: { spec in meta.posting { post(spec) } })

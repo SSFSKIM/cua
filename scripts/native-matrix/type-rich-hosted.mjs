@@ -101,13 +101,13 @@ export const CELLS = Object.freeze([
   // `late` mode putting the text past the image right after the caret, where Safari's value reads the same.
   // `divImage*` is #742's own shape (the page's DIVS_IMAGE_HTML; the Safari fake's `divs beforeImage`: one break per
   // line, a list, so the markers place the selection), in Safari only. `evened*` is another (the page's EVENED_HTML: two
-  // paragraphs, an image before the caret the fake has evening out the doubled break), which run 50728348979 showed does
-  // not even out live: main answered selectionUnplaced (`later`) on both landings, in front and behind. Main's answer in
-  // Safari is pinned to what it was seen to answer (`mainWants`; `divImage*`'s the fake's, until a run shows Safari's),
-  // a late row's only where the page's DOM shows the late landing (`cellsVerdict`); the branch answers typeUnconfirmed on
-  // each and never confirms a late landing. Each records Safari's reading of the field before and after the typing
-  // (`axReads`), which must be read. Chromium reports one offset either side of an image, so its evened late rows are
-  // reported only, as `otherSide`'s are.
+  // paragraphs, an image before the caret the fake has evening out the doubled break), which does not even out live:
+  // Safari's range counts the images as nothing there. Main's answer in Safari is pinned to what it was seen to answer
+  // (`mainWants`; run 50736702258: ok on both landings of #742's own shape, so #742 shows live, and selectionUnplaced,
+  // `later`, on both of the evened one), a late row's only where the page's DOM shows the late landing (`cellsVerdict`);
+  // the branch answers typeUnconfirmed on each and never confirms a late landing. Each records Safari's reading of the
+  // field before and after the typing (`axReads`), which must be read. Chromium reports one offset either side of an
+  // image, so its evened late rows are reported only, as `otherSide`'s are.
   {id: 'evenedImage', from: end('mid'), doc: 'evened', targets: ['ce'], unobservable: true, axReads: true, mainWants: 'typeUnconfirmed/selectionUnplaced'},
   {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, unobservable: true, axReads: true,
     mainWants: 'typeUnconfirmed/selectionUnplaced'},

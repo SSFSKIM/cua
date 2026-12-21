@@ -11865,7 +11865,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     below); the units a typed Return shows are inferred from the field's own paragraphs; a range past the value's length
     by images, and a list item holding an image, keep #716's answer (the medium review's items 4 and 5); where the
     markers place nothing, main's read-back and its wrong confirmations stay (a `<br>` for a Return where paragraphs
-    show one break: 16 in the search); the same shape as #742 in Safari's first paragraph, where no marker is asked,
+    show one break: 16 in the search, and live the 6 `divBrPlain` rows of run 50728348979, #744); the same shape as #742 in Safari's first paragraph, where no marker is asked,
     keeps main's answer.
   - Proof, synthetic (the Safari fake and the search harness; no live reproduction of rule 5's shapes or #742):
     `TypeReadbackSafariMarkerTests` (22 tests: the placement's units, runs and images; right rows past the first block
@@ -11904,7 +11904,19 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     row's landing by the page's DOM and each engine's answer recorded apart with Safari's reading of the field, each row
     judged as the case its landing makes it; an unread row, a missing case, a wrong landing #719 confirms by its
     markers, or plain text it refuses where main confirms fails the gate, and where Safari answers or reads otherwise
-    than the fake predicts it is reported, not failed. They run on the head that merges #741. Live: The dispatch gate
+    than the fake predicts it is reported, not failed. They ran on 119ab601f with main 3f838e358 the control (run
+    50728348979), in front and behind: every answer as the fake predicts, no difference; Safari's value shows one break
+    per `<div>` line, list or not, and a `<br>` reads as the new line does, value and range alike. Since then a proof row
+    (these and #742's) needs Safari's value and range read before and after the typing and an answer after delivery, or
+    it fails as unread (two missing readings never compare equal), and every Safari wrong ok is tallied by engine and
+    path, a landing no case names included. That run's Safari wrong oks on the branch were 6, all `divBrPlain` (a `<br>`
+    for a Return in the plain one-break field, three repetitions in each placement), on main's unchanged path where the
+    markers place nothing: a live residual, filed as #744, apart from the marker path, where there were none. Live: on
+    119ab601f (#741 merged, so Safari in front is judged: no `appChangedByPeer`), run 50728348979, main 3f838e358 the
+    control: past the first block of the gate's document in Safari, in front and behind, the branch confirmed 150 of
+    168 right rows, the other 18 the pinned `beforeImage` and `returnSel` (`selectionUnplaced`), and refused all 96
+    wrong ones (main confirmed 0 of 56 right and 0 of 32 wrong); Chromium and the concealed rows answered as main's;
+    `select-text-chrome`, `-electron`, `-safari` and `-fallback` passed. Earlier, the dispatch gate
     `type-rich` on 10db93ce (run 50697275495; main c20867ba5 the control; before the high review, so `beforeImage` and
     `returnSel` then answered ok): Safari behind the cover, past the first block, the branch answered ok on 84 of 84
     right rows (main 0 of 28: 26 `selectionUnplaced`, 2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48
@@ -11918,6 +11930,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     since (`emptyBlocks`). `select-text-chrome`, `-electron` and `-safari` passed on 10db93ce (the same run).
   - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
     the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
+    On run 50728348979, Safari past the first block in front and behind: snapshotMs p50 4.0 ms (p95 14.6) against
+    main's 1.7 (11.1), wall time p50 63 ms against 1038.
   - Reviews: medium (44a4352c..ee8b71a1: a selection moved between the snapshot and the markers adopted; every place in
     a run of breaks; an image selected alone; the gate's ok unconfirmed; fixed; a range past the value by images and a
     list item with an image, logged), its re-review (d8964730: a move seen on a partial batch read as unread; the range
@@ -11946,17 +11960,26 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   selection's edge confirms nothing there either (rule 5 of the #719 entry) and an image right before it holds the
   confirmation to the caret. The late text's caret reads one place past the right text's; the right text reads, value
   and caret alike, as the page taking the image, which main confirms too, so it is refused as well, that landing its
-  witness (24 of the search's 56 image losses). Evidence, synthetic only:
+  witness (24 of the search's 56 image losses). Evidence, synthetic:
   `testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed` (each of the eight confirmed on main's comparison and
   refused after the fix, its counterpart and witness, the caret read after the typing) and the collision search, on the
   Safari fake. The eight lie in the paragraph "Logo <img> after image.", the document's eleventh, past the first: each
-  takes the marker path, and each is refused. Live, added: `type-rich`'s rows `evenedImage` and `evenedLate`, in the
-  plain editor holding a document of their own (the page's `EVENED_HTML`, where an image before the caret evens out the
-  paragraph break, so Safari's range at the caret right before the next image is its value's place) with a `late` wrong
-  mode; main is the control and must confirm the late text in Safari, in front and behind, and the branch must answer
-  `typeUnconfirmed` on both (`selectionUnplaced` on the right one); each repetition counts only where the page's DOM
-  shows the late landing (one that landed right is judged as the right row it is, one unread is no proof); nothing else
-  in the gate changes. They run with the gates once #741 lands; until then the evidence is synthetic. The same shape in
+  takes the marker path, and each is refused. Live: `type-rich`'s rows `divImage` and `divImageLate`, #742's own shape
+  (the page's `DIVS_IMAGE_HTML`: one `<div>` per line with a list, an image right after the caret), typed right and
+  with a `late` wrong mode, in Safari. Run 50736702258 (4a8f136c4, main 3f838e358 the control), in front and behind:
+  the page put the text past the image on every late row (its DOM), main confirmed it (ok) on both placements, so #742
+  is a live wrong ok on main, and the branch answered `typeUnconfirmed` (`selectionUnplaced`, `ambiguous`) on all 6 late
+  rows and all 6 right ones. Safari's reading: before the typing the value "Top line\npoint one\nalpha words\nlast
+  line" and the range at 24; after it "…alphaXQ words…" at 26 for both landings. So Safari's range counts the image as
+  nothing and its caret does not tell the late text from the right one, where the fake has the late caret one past: the
+  refusal rests on the image at the selection's edge (rule 5 of the #719 entry), not on the caret. The rows `evenedImage`
+  and `evenedLate` (the page's `EVENED_HTML`: two paragraphs, an image opening the second, the caret right before the
+  next image, where the fake has the image evening out the doubled break) do not show #742: Safari's range counts both
+  images as nothing there too (12 before the typing where the value counts 13; 14 after it on both landings), so main's
+  range is a unit early and it answers `selectionUnplaced` (`later`) on both landings, in front and behind (runs
+  50728348979, 50735931300 and 50736702258). Main's answer on each of these rows is pinned to what it was seen to answer,
+  a late row's only where the page's DOM shows the late landing; each placement needs a DOM-verified late landing on both
+  engines; the branch never confirms one; each row needs Safari's reading before and after. The same shape in
   Safari's first paragraph, where no marker is asked, still confirms on main's unchanged path (a probe on the fake),
   which #719 leaves as it is: a variant of its own, not one of the eight, filed as #743.
   Date/Author: 2026-12-21, cursor235's builder for #719.

@@ -11960,7 +11960,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     Live, on the gate's own document at `afterImage`'s place in Safari's plain editor: `afterImageTaken` (the page takes
     the image) and `afterImageEarly` (the page types before it), each counted only where the page's DOM shows that
     landing, #719 refusing both and main pinned to what it answers; `afterImage`'s right rows answer
-    `selectionUnplaced` there now. {{IMAGE_ROUND_LIVE}}
+    `selectionUnplaced` there now. The gates' run on the head that carries this entry is the PR's proof (its readings
+    and answers there, not restated here, so the head the gates ran on is the one that merges).
   - Cost: on the covered Safari rows past the first block, snapshotMs p50 11.0 ms (p95 15.6) against main's 7.1 (10.3),
     the marker reads; type_text's wall time p50 58 ms against main's 1036, which waited out its budget on a mismatch.
     On run 50728348979, Safari past the first block in front and behind: snapshotMs p50 4.0 ms (p95 14.6) against

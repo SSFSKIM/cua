@@ -354,6 +354,16 @@ export function divLineVerdict({main, branch}) {
   return {failures, findings, table};
 }
 
+// #742's evened rows in Safari as Safari reads them, before and after the typing, with where the page put the text and
+// each engine's answer: report only (`cellsVerdict` judges them).
+export function evenedReadings({main, branch}) {
+  const ax = x => q({value: x?.value ?? null, selectedRange: x?.selectedRange ?? null});
+  return [['main', main], ['branch', branch]].flatMap(([name, report]) => (report?.rows ?? [])
+    .filter(r => r.lane === 'safari' && (r.cell === 'evenedImage' || r.cell === 'evenedLate'))
+    .map(r => `${name} ${r.placement} ${r.cell} rep ${r.rep}: ${r.truth ?? 'unread'}${landedLate(r) ? ', landed late' : ''}, ${answerName(r.type)}`
+      + `${r.type?.meta?.typeReadback?.unplaced ? `/${r.type.meta.typeReadback.unplaced}` : ''}; before ${ax(r.ax?.before)}; after ${ax(r.ax?.after)}`));
+}
+
 // The tally of a report's rows: per engine, the right and wrong rows and how each was answered.
 export function cellsTally(report) {
   const out = {right: {}, wrong: {}, residual: {}};
@@ -453,18 +463,20 @@ async function cellRow(s, lane, person, row) {
     await sleep(200);
     const rest = await control('state');
     row.rest = rest?.serial ? {serial: rest.serial} : {value: rest?.value, start: rest?.start, end: rest?.end, inside: rest?.inside};
-    // A div-line row's own reading of the field, before and after the typing (`divLineVerdict`), reads only.
+    // A div-line row's own reading of the field, before and after the typing (`divLineVerdict`), and a Safari evened
+    // row's (`evenedReadings`, #742): reads only.
+    const reads = row.divLine || (row.doc === 'evened' && row.lane === 'safari');
     const axRead = () => {
       const r = s.axCall(['read', lane.pid, TARGETS[row.target].locator]);
       return r ? {value: r.value ?? null, selectedRange: r.selectedRange ?? null, numberOfCharacters: r.numberOfCharacters ?? null,
         valueError: r.valueError ?? null, selectedRangeError: r.selectedRangeError ?? null} : null;
     };
-    if (row.divLine) row.ax = {before: axRead()};
+    if (reads) row.ax = {before: axRead()};
     const t0 = Date.now();
     row.type = await answerOf(() => s.client.execute('type_text', {app: lane.path, text: row.text, ...(row.concealed ? {concealed: true} : {})}));
     row.wallMs = Date.now() - t0;
     await sleep(300);
-    if (row.divLine) row.ax.after = axRead();
+    if (reads) row.ax.after = axRead();
     const typed = await control('state');
     row.typed = typed?.serial ? {serial: {text: typed.serial.text}} : {value: typed?.value};
   } catch (error) {
@@ -546,6 +558,7 @@ function judge(out) {
   const main = read('cells-main'), branch = read('cells-branch');
   const judged = cellsVerdict({main, branch});
   const divLine = divLineVerdict({main, branch});
+  const evened = evenedReadings({main, branch});
   // Cost: the control rows (ok on both engines) and the rich rows each engine answered, by the meta's own times; Safari's
   // rich rows past the first block apart (#719's marker reads).
   const control = r => r.truth === 'right' && !pastFirstBlock(r) && !r.concealed, rich = r => r.truth === 'right' && pastFirstBlock(r) && r.lane !== 'safari' && !r.concealed;
@@ -556,7 +569,7 @@ function judge(out) {
     cost: {control: {main: cellsCost(main, control), branch: cellsCost(branch, control)}, rich: {main: cellsCost(main, rich), branch: cellsCost(branch, rich)},
       safari: {main: cellsCost(main, safari), branch: cellsCost(branch, safari)}},
     residual: (branch?.rows ?? []).filter(r => r.residual).map(r => ({key: key(r), rep: r.rep, truth: r.truth, answer: brief(r.type)})),
-    divLine: {table: divLine.table, findings: divLine.findings}, failures: judged.failures};
+    divLine: {table: divLine.table, findings: divLine.findings}, evened, failures: judged.failures};
   report.result = judged.pass ? 'PASS' : 'FAIL';
   fs.mkdirSync(out, {recursive: true});
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -568,7 +581,8 @@ function judge(out) {
     '## The div-line check (#719)', '', '| placement | case, by the page | rows (main / #719) | main | #719 | #719 markers | the fake predicts |', '|---|---|---|---|---|---|---|',
     ...divLine.table.filter(t => !t.reading).map(t => `| ${t.placement} | ${t.row} | ${t.rows.main || '-'} / ${t.rows.branch || '-'} | ${t.main} | ${t.branch} | ${t.markers} | ${t.predicted.truth}: main ${t.predicted.main}, #719 ${t.predicted.branch} |`),
     '', ...divLine.table.filter(t => t.reading).map(t => `- ${t.reading}`),
-    '', `### Where Safari differs from the fake (${divLine.findings.length})`, ...divLine.findings.slice(0, 80).map(f => `- ${f}`), ''];
+    '', `### Where Safari differs from the fake (${divLine.findings.length})`, ...divLine.findings.slice(0, 80).map(f => `- ${f}`), '',
+    `## #742's evened rows, as Safari reads them (${evened.length})`, ...evened.map(l => `- ${l}`), ''];
   fs.writeFileSync(join(out, 'report.md'), lines.join('\n'));
   process.stdout.write(lines.join('\n'));
   return judged.pass ? 0 : 1;

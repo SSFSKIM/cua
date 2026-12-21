@@ -11748,6 +11748,65 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     gates: the PR's own CI.
   Date/Author: 2026-12-20, cursor235's builder for #732.
 
+- Decision (#709, 2026-12-20; ticket #709, from #521's spike, and the coordinator's ruling 1ea561bc:1752 splitting out
+  the first-check site as #739; extends the #521 entry above): **#433's control beneath an inert layer, taken through a
+  re-created handle, counts as the recorded control only where #521's label verified it; the veto falls on main's final
+  keep and is terminal, so no other candidate is ever taken in the vetoed one's place.** Engine and plugin versions are
+  assigned at release. `StalePoint.swift` (`underlyingRefusal`, `UnderlyingJudgment`, `StalePointLabelCheck.underlying`,
+  `labelVetoed`), `MenuItemPoint.swift` (`recordedAtPoint`, `recordedMenuItems`), `PopUpPoint.swift` (`recordedHolds`).
+  - What it fixes: #433's check of the control beneath (`underlyingRefusal`) took a replacement through #521's lenient
+    match (`recreatedHandle`) and kept the point with `underlying` re-created, so the click passed through the layer to
+    a replacement no label verified (the spike's `testTheControlBeneathAnInertLayerIsMatchedTheSameWay`). #442's named
+    candidate is judged by the same function.
+  - The match is main's pick: `underlyingRefusal` answers the element its re-created match took, and #433's loop and
+    #442's named branch add it to the verdict's label checks as `underlying` stands. A veto inside the loop's judgment
+    would send the loop on to the next control beneath, or #442's named branch back to the loop's judgment, a target
+    change (the spike's `testAVetoInsideTheLoopWouldPromoteTheNextControl`), so the label is read only at the final
+    keep, after every read of main's, as #521's are. Where #442 takes another control for the click (its named
+    candidate, live), the check follows it: the loop's match no longer carries the click, and main's keep on the named
+    control stands.
+  - The refusal is #433's for a control beneath found gone: `screenChangedSinceScreenshot`, reason `nodeGone`,
+    `underlyingRefused`, the control beneath main's and named in the sentence ("that control is gone or was replaced"),
+    nothing named as found for it (no `underlyingIdentity`), the node and how it was found main's; the meta's
+    `labelUnverified: true` marks it. No new error name or sentence; `docs/cua-api` is unchanged, so no host bump.
+  - Every reader of `underlying` meets it as terminal: on the first check the guard runs it before it returns (no
+    deferral is bound there), so the click throws it before #454's menu-item route and #458's pop-up route read the
+    verdict, and the element route's press check never runs; after a wait `StalePointGate.check` runs it after the press
+    check, on a keep only, as #521's. MenuItemPoint's and PopUpPoint's readers also name nothing from a refused verdict
+    (`recordedAtPoint`, `recordedMenuItems` with no recorded row standing in, `recordedHolds`), which changes no answer
+    (the click's routes read only a kept first check) and holds wherever a verdict is read.
+  - The first-check site of the #521 entry ("Left open") now carries this check too and is #739.
+  - Unit proof: `UnderlyingLabelVerifiedTests` (4 tests, each failing on main): the spike's repro refusing with its
+    exact sentence and wire; no other control promoted (a live checkbox beneath judged after the vetoed button; #442's
+    named candidate re-created in a race, its handle gone between `firstActing`'s reads and the judgment); the first
+    check refusing inside the guard with nothing pending and the readers naming nothing; and a per-line differential
+    over 28,822 lines in thirteen scenes (#433's loop in a page and in a shifted native window, a second control beneath
+    judged after or before the subject, a Chromium second hit naming the replacement, a live control #442 re-targets to,
+    a control #442 finds moved on top, #442's named candidate, a menu item and a pop-up button beneath, the element route
+    after a wait pressing the layer and the replacement, and the replacement's n-th parent read failing) against main's
+    lines frozen in `Fixtures/underlying-label-main.txt` (recorded by the test on c20867ba5's source, the file in place):
+    every changed line is main's keep through a re-created control beneath turned into that control's `nodeGone`, in an
+    unverified class (in each of the nine scenes where main kept so: 25 none, 432 one-sided, 1,688 unknown; 4 under the
+    fault), the press gate's line with it or after a wait main's kept press, the flag set on exactly the changed
+    records; no line where #442 re-targets or refuses, or where main's press check already refused the replacement; no
+    verified line, no refusal of main's, no target. #521's tests stand, its `press` scene now refusing at the verdict
+    for the control beneath (its differential admits this class; its flips unchanged).
+  - Hosted proof, run 50696034405 on 520d3dc99, GREEN. `qual-433-keep-cft`, `-safari` and
+    `-electron` (new, dispatch-only; main c20867ba5 against this head, 19 cells, 36 units, 432 rows a lane): every pair
+    answered as main, verdict and guard reason, in every unit of every lane (CfT 215 pairs, one head row invalidated by
+    the presentation witness; Safari 216; Electron 216), and no head click reached a control main's did not.
+    `rebuildunder` and `tipremount`, whose link beneath is re-rendered whole, kept through the re-created match on both
+    engines (`AXLink:recreated`, the label verifying: Electron kept-landed, CfT kept-missed as main, its element route
+    pressing the overlay); Safari hit-tests through the veil, so the check does not run there, as on main. No row of any
+    lane had an unguarded or failed observation, so the report as the review tightened it (2ded4c2f8) judges the same
+    rows alike. `qual-431-keep-*`: 156 pairs a lane kept and landed as main. `recreated-label` and `recreated-label-web`
+    answer as in #521's entry. `engine-swift` and `engine-swift-xcode27` PASS. Guard p50, main / head: CfT 140.3 /
+    136.9 ms and Electron 132.3 / 136.9 ms (#442's 80 ms wait), Safari 2.2 / 2.3 ms.
+  - Review: doperpowers:review-code at medium on c20867ba5..520d3dc99 found no path that keeps a re-created control
+    beneath without its label check; its two findings, in the keep report (a mismatch beside an attested failed
+    observation left uncompared; unguarded rows counted as evidence), were fixed.
+  Date/Author: 2026-12-20, cursor235's builder for #709.
+
 - Decision (#719, 2026-12-20; ticket #719 and the coordinator's brief, under ruling 1ea561bc:1708 as the #214 entry's
   amendment for #719 extends it): **`type_text`'s read-back places Safari's rich-text selection in its value's units by
   the field's own text markers, so text typed past the first paragraph answers ok when the field reads it exactly there

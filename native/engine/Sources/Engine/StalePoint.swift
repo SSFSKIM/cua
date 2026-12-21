@@ -34,7 +34,8 @@ import Foundation
 // region the model types into is exempt (`editedInPlace`, ruling 1ea561bc:553). #433: a point kept at an inert layer (a
 // node that does not act on its own, with no acting ancestor in its document: a transparent overlay), with a hit that
 // names no interactive element, is judged again at the recorded control beneath it (`underlyingTarget`), which a click
-// passes through to: gone with no re-created handle #431 accepts, moved off the point, or relabelled, it refuses. #443:
+// passes through to: gone with no re-created handle #431 accepts (#709: and #521's label verifies), moved off the point,
+// or relabelled, it refuses. #443:
 // an inert node kept on its own handle whose recorded control is confirmed destroyed, and which lies in another control
 // now, refuses (`controlGoneVerdict`: a decoration moved from a replaced link into its replacement). #442 (ruling 1073): a
 // point kept through #433's check or past a non-interactive hit is judged by the control the corrected hit lies in (on
@@ -650,7 +651,8 @@ struct StalePointVerdict<Element> {
   /// meta's `hitMs` then reports.
   var correctedHitMs: Double?
   /// #521: the refusal is the re-created match's own label veto (`recreatedLabelVerified`): a replacement found in the
-  /// node's place (#296) or taken for the recorded hit (#305) whose label never verified it. The meta's `labelUnverified`.
+  /// node's place (#296), taken for the recorded hit (#305), or (#709) taken for #433's control beneath an inert layer,
+  /// whose label never verified it. The meta's `labelUnverified`.
   var labelUnverified = false
   /// #521: on a keep, the re-created matches it rests on, their labels still to be read and checked once every rule
   /// after #296's has kept the point too (`labelVetoed`), so that main's rules read exactly what main reads and each
@@ -660,11 +662,13 @@ struct StalePointVerdict<Element> {
 }
 
 /// A re-created match a keep rests on, its label to be checked (#521, `StalePointVerdict.labelChecks`): #296's, of the
-/// node itself (`recreatedHandle`), or #305's, of the hit taken as a recorded node (`recordedHitMatch`); each the
-/// recorded node and the element taken for it.
+/// node itself (`recreatedHandle`), or #305's, of the hit taken as a recorded node (`recordedHitMatch`); or (#709) the
+/// one #433's check took for the control beneath an inert layer (`underlyingRefusal`, by #433's loop or #442's named
+/// candidate), the verdict's `underlying` as it stands; each the recorded node and the element taken for it.
 enum StalePointLabelCheck<Element> {
   case node(ScreenshotNode<Element>, Element)
   case hit(ScreenshotNode<Element>, Element)
+  case underlying(ScreenshotNode<Element>, Element)
 }
 
 /// #521: whether `stalePointVerdict` leaves its label checks pending (`StalePointVerdict.labelChecks`) for its caller to
@@ -1232,7 +1236,8 @@ func recreatedLabelCheck<Element>(_ node: ScreenshotNode<Element>, _ candidate: 
 }
 
 /// #521 (the coordinator's ruling 1ea561bc:1701): whether `candidate`, a handle found in place of `node` and chosen by
-/// #296's match (`recreatedHandle`) or #305's re-created identity (`recordedHitMatch`), is verified by its label. Those
+/// #296's match (`recreatedHandle`), #305's re-created identity (`recordedHitMatch`) or (#709) #433's match of the control
+/// beneath an inert layer (`underlyingRefusal`), is verified by its label. Those
 /// matches let a label only refuse (`stalePointLabelsAgree`: a part either side cannot read or does not carry never
 /// counts against them), so a replacement whose label never verified was taken on its role, its frame and the record
 /// (#431) alone, pressed and answered ok: a text button replaced by an icon button named by aria-label, a nameless control
@@ -1329,8 +1334,11 @@ func stalePointVerdict<Element>(at point: CGPoint, windowShift: CGVector = .zero
 /// (`StalePointVerdict.labelChecks`, `recreatedLabelVerified`, read here, after every rule of main's has read what it
 /// reads); every refusal, main's own reasons included, passes as it came. The checks in order, the first unverified
 /// refusing: #296's match `nodeGone`, nothing named as found (as #431's veto refuses), the control beneath #433's layer
-/// still reported; #305's as `interactiveHit`, main's answer for a hit it does not take. Each is marked
-/// `labelUnverified`.
+/// still reported; #305's as `interactiveHit`, main's answer for a hit it does not take; #709's control beneath an inert
+/// layer as #433 refuses one found gone (`nodeGone` for that control, `underlyingRefused`, the sentence naming the layer
+/// and it), the control main's and nothing named as found for it. Each is marked `labelUnverified`. Terminal: the
+/// verdict ends here, so no other candidate (#433's next control beneath, or the one its loop kept before #442 named
+/// another) is ever taken in a vetoed one's place.
 func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads: StalePointReads<Element>) -> StalePointVerdict<Element> {
   guard !verdict.refused, !verdict.labelChecks.isEmpty else { return verdict }
   var kept = verdict
@@ -1350,6 +1358,14 @@ func labelVetoed<Element>(_ verdict: StalePointVerdict<Element>, _ reads: StaleP
                                   hitRole: verdict.hitRole, hit: verdict.hit, gaps: verdict.gaps, point: verdict.point,
                                   windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
                                   webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
+    case let .underlying(control, element):
+      if recreatedLabelVerified(control, element, reads) { continue }
+      // As #433's loop refuses a control beneath found gone (`inertLayerVerdict`): the node and how it was found main's.
+      refused = StalePointVerdict(reason: .nodeGone, node: verdict.node, identity: verdict.identity, current: verdict.current,
+                                  hitRole: verdict.hitRole, hit: verdict.hit, gaps: verdict.gaps, point: verdict.point,
+                                  windowShift: verdict.windowShift, nodes: verdict.nodes, frameless: verdict.frameless, recorded: verdict.recorded,
+                                  webAreaReads: verdict.webAreaReads, newElementReads: verdict.newElementReads)
+      (refused.underlying, refused.underlyingRefused) = (control, true)
     }
     refused.hitCorrection = verdict.hitCorrection
     refused.labelUnverified = true
@@ -1377,21 +1393,22 @@ private func inertLayerVerdict<Element>(at point: CGPoint, windowShift: CGVector
   else { return verdict }
   // Kept while any control under the point is still there (hosted batch B, `bgbutton`: an unrelated button behind the
   // link removed); refused, on the first, only when none is.
-  func judge(_ control: ScreenshotNode<Element>) -> (refusal: StalePointReason?, identity: StalePointIdentity?, labelNow: StalePointLabelNow?) {
+  func judge(_ control: ScreenshotNode<Element>) -> UnderlyingJudgment<Element> {
     underlyingRefusal(control, at: point, windowShift: windowShift, hit: verdict.hit, nodes: nodes, frameless: frameless,
                       recorded: recorded, reads)
   }
-  let judged = judge(target)
-  guard let reason = judged.refusal else {
-    (verdict.underlying, verdict.underlyingIdentity) = (target, judged.identity)
+  func kept(_ control: ScreenshotNode<Element>, _ judged: UnderlyingJudgment<Element>) -> StalePointVerdict<Element> {
+    (verdict.underlying, verdict.underlyingIdentity) = (control, judged.identity)
+    // #709: main's pick, a re-created match's label checked only once every rule has kept the point (`labelVetoed`),
+    // never here, where a veto would send the loop on to the next control.
+    if let element = judged.recreated { verdict.labelChecks.append(.underlying(control, element)) }
     return verdict
   }
+  let judged = judge(target)
+  guard let reason = judged.refusal else { return kept(target, judged) }
   for control in targets.dropFirst() {
     let answer = judge(control)
-    if answer.refusal == nil {
-      (verdict.underlying, verdict.underlyingIdentity) = (control, answer.identity)
-      return verdict
-    }
+    if answer.refusal == nil { return kept(control, answer) }
   }
   var refused = StalePointVerdict(reason: reason, node: node, identity: verdict.identity, current: verdict.current, hitRole: verdict.hitRole,
                                   hit: verdict.hit, gaps: verdict.gaps, point: point, windowShift: windowShift, nodes: nodes,
@@ -1453,6 +1470,10 @@ func otherControlOnTopVerdict<Element>(_ kept: StalePointVerdict<Element>, corre
                                    recorded: kept.recorded, reads)
     if judged.refusal == nil {
       (verdict.underlying, verdict.underlyingIdentity) = (named, judged.identity)
+      // #709: the label check follows the control beneath as it now stands: the named one's re-created match, if it is
+      // one, replaces the loop's (whose control no longer carries the click), checked once this rule keeps the point.
+      verdict.labelChecks.removeAll { if case .underlying = $0 { return true } else { return false } }
+      if let element = judged.recreated { verdict.labelChecks.append(.underlying(named, element)) }
       return verdict
     }
   }
@@ -1670,18 +1691,20 @@ func underlyingTargets<Element>(of node: ScreenshotNode<Element>, current: Eleme
 /// hit on the overlay reaches nothing under it), that #431's record does not refuse (`recreatedRefused`: a twin in the
 /// record, a region not recorded whole, its own handle alive with only its frame unread). A control whose role or actions
 /// did not read is never taken as re-created (item 2: what replaced it is unknown too). The refusal's reason (nil when
-/// kept), how the control was found, and for `relabelled` the label it reads now.
+/// kept), how the control was found, for `relabelled` the label it reads now, and (#709) on a keep through a re-created
+/// handle the element taken for the control, whose label is not checked here: it is main's pick, checked by the verdict
+/// once every rule has kept the point (`StalePointLabelCheck.underlying`, `labelVetoed`), so a veto never sends #433's
+/// loop or #442's named candidate on to another control.
 func underlyingRefusal<Element>(_ target: ScreenshotNode<Element>, at point: CGPoint, windowShift: CGVector, hit: Element?,
                                 nodes: [ScreenshotNode<Element>], frameless: [ScreenshotNode<Element>], recorded: (Element) -> Bool?,
-                                _ reads: StalePointReads<Element>)
-  -> (refusal: StalePointReason?, identity: StalePointIdentity?, labelNow: StalePointLabelNow?) {
+                                _ reads: StalePointReads<Element>) -> UnderlyingJudgment<Element> {
   if let frame = reads.frame(target.element) {
-    guard holdsPoint(frame, point) else { return (.frameMoved, .handle, nil) }
-    if let now = relabelledLabel(target, reads) { return (.relabelled, .handle, now) }
-    return (nil, .handle, nil)
+    guard holdsPoint(frame, point) else { return (.frameMoved, .handle, nil, nil) }
+    if let now = relabelledLabel(target, reads) { return (.relabelled, .handle, now, nil) }
+    return (nil, .handle, nil, nil)
   }
-  if let hit, reads.same(hit, target.element) || isInside(hit, target.element, reads) { return (nil, .handle, nil) }
-  guard target.actionable != nil else { return (.nodeGone, nil, nil) }
+  if let hit, reads.same(hit, target.element) || isInside(hit, target.element, reads) { return (nil, .handle, nil, nil) }
+  guard target.actionable != nil else { return (.nodeGone, nil, nil, nil) }
   var index = target.ancestor
   var levels = 0
   while let at = index, levels < stalePointAncestorLevels, reads.isGone(nodes[at].element) {
@@ -1689,10 +1712,16 @@ func underlyingRefusal<Element>(_ target: ScreenshotNode<Element>, at point: CGP
   }
   guard let anchor = index.map({ nodes[$0].element }),
         let found = recreatedHandle(of: target, near: anchor, windowShift: windowShift, nodes: nodes, frameless: frameless,
-                                    recorded: recorded, reads) else { return (.nodeGone, nil, nil) }
-  if found.refused { return (.nodeGone, nil, nil) }
-  return (holdsPoint(found.frame, point) ? nil : .frameMoved, .recreated, nil)
+                                    recorded: recorded, reads) else { return (.nodeGone, nil, nil, nil) }
+  if found.refused { return (.nodeGone, nil, nil, nil) }
+  guard holdsPoint(found.frame, point) else { return (.frameMoved, .recreated, nil, nil) }
+  return (nil, .recreated, nil, found.element)
 }
+
+/// #433's judgment of a control beneath an inert layer (`underlyingRefusal`): the refusal's reason (nil when kept), how
+/// the control was found, for `relabelled` the label it reads now, and (#709) the element a kept re-created match took.
+typealias UnderlyingJudgment<Element> = (refusal: StalePointReason?, identity: StalePointIdentity?, labelNow: StalePointLabelNow?,
+                                         recreated: Element?)
 
 /// #296's verdict on the recorded node at the point: `stalePointVerdict` before #433's check of the control beneath it.
 private func recordedNodeVerdict<Element>(at point: CGPoint, windowShift: CGVector, nodes: [ScreenshotNode<Element>],

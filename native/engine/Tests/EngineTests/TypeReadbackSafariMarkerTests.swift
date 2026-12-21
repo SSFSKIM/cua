@@ -763,6 +763,8 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           .map { ($0.0, Landing(tokens: l.tokens, caret: $0.1)) }
       }
       let variants = moved(right).enumerated().filter { i, v in i == 0 || v.1.caret != right.caret }.map(\.element)
+      // The field: #214's document (the gate's), a small one of WebKit's paragraphs, or one whose paragraphs show one break.
+      let field = c.blockBreaks == 1 ? "one-break fields" : c.blocks == blocks ? "#214's document" : "small two-break fields"
       var mains: [String: Bool] = [:]
       func mainConfirms(_ l: Landing, _ shows: Bool) -> Bool {
         let key = "\(l.tokens) \(l.caret) \(shows)"
@@ -778,7 +780,7 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           let ours = run(c, landing, true, shows).ok
           let main = mainConfirms(landing, shows)
           if name == "right" { found.rights += 1; if ours { found.rightConfirmed += 1 }; if main { found.rightMainOk += 1 } }
-          found.count(name == "right" ? "right, caret right after the text" : "right, caret elsewhere", main: main, ours: ours)
+          found.count("\(field): " + (name == "right" ? "right, caret right after the text" : "right, caret elsewhere"), main: main, ours: ours)
           guard main, !ours else { continue }
           let label = "\(c.name) \(name) placeholder \(shows)"
           let seen = observed(c, landing, placeholderShows: shows)
@@ -800,6 +802,7 @@ final class TypeReadbackSafariMarkerTests: XCTestCase {
           let kind = name.hasPrefix("image") ? "wrong: an image kept or taken" : name.hasPrefix("Returns as hard breaks, padded") ? "wrong: a padded hard break"
             : name.hasPrefix("Returns as hard breaks") ? "wrong: a hard break" : name.hasPrefix("a position") ? "wrong: one position early or late"
             : name.hasPrefix("Returns") ? "wrong: a Return doubled or dropped" : "wrong: a break kept or taken"
+          found.count("\(field): wrong", main: mainConfirms(landing, shows), ours: ours.ok)
           found.count(kind, main: mainConfirms(landing, shows), ours: ours.ok)
           guard ours.ok else { continue }
           let label = "\(c.name) \(name) placeholder \(shows)"

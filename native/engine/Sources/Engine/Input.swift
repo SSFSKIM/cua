@@ -1193,6 +1193,7 @@ extension Engine {
         // #663 D1 (FocusSettle.swift): on the hit the click finally resolved, a control's click reads the app's focus
         // before its events, to arm the settle.
         let focusArm = clickFocusArm(hit: pointerHit, button: button, count: count, pid: appPid)
+        var postedPointer = false
         // #470: main's posted click on a Chromium view's own pop-up button with the app not frontmost (`popUpClick.kept:
         // browserView`, dedicated mode): the answer says when the app brought itself to the front, as the element click's.
         let activationPids: Set<pid_t> = [appPid, owner]
@@ -1224,7 +1225,10 @@ extension Engine {
                                }
                              },
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
-                             pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
+                             pointerPosted: {
+                               postedPointer = true
+                               clickOrdering.pointerPosted(pids: [owner, appPid])
+                             },
                              post: gatedPost, meta: &meta) }
           }
         }
@@ -1234,6 +1238,10 @@ extension Engine {
         }
         recordClickFocusArm(focusArm, pid: appPid, meta: meta)
         if let unconfirmed { throw unconfirmed }
+        if postedPointer, button == .left, count == 1, app.bundleIdentifier == "com.apple.Safari",
+           let pointerHit, frontmostPid() == appPid {
+          settleSafariEditorClick(hit: pointerHit, pid: appPid, deadline: context.deadline)
+        }
       }
       var result: [String: Any] = ["meta": meta.wire]
       if let note = meta.note { result["note"] = note }

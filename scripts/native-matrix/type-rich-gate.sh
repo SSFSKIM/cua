@@ -6,7 +6,7 @@
 # other, never side by side. `probe` runs instead the reading the fix is built on, on this checkout's engine alone.
 #   sh scripts/native-matrix/type-rich-gate.sh [probe]
 set -eu
-BASE=cb62a69065b48e07cae745720e9a17f8182e7a18  # main under #719 (#716, #715, #736, #737 and #709 merged): its read-back is main's
+BASE=3f838e3588360fbdb021b6ff8f4e4819bacb8043  # main under #719 (#716, #715, #736, #737, #709 and #741 merged): its read-back is main's
 MODE="${1:-cells}"
 OUT="$PWD/type-rich-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

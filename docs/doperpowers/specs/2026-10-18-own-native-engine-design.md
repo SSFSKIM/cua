@@ -11880,19 +11880,22 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     paragraphs show one break; each with "XQ", "X\nQ", "XQ\n" and "\n"), each with its right result, the right text with
     its caret moved back, and every plausible wrong one at its edges (an image or break kept or taken, a Return as a
     hard break, padded at a block's end, doubled or dropped, the text one position early or late), under both readings
-    of a placeholder `<br>`: 4926 read-backs as run, 2168 wrong results. Where the markers place the selection #719
-    confirms none of them and leaves none to main's comparison; where they place nothing main's read-back, unchanged,
-    confirms 16 (a `<br>` for a Return in a field whose paragraphs show one break). Gain: 204 of 456 right results
-    confirmed against main's 160. Lost, reported apart: 298 right results main confirms that #719 refuses, each with a
-    checked witness (a wrong landing from the same start, read alike, value and range, that main confirms too), none
-    without one (a test fails the search for a refusal without one): 226 hard break (78 with the caret right after the
-    text, the rest a caret the page left elsewhere), 56 image (16; 24 of them #742's counterparts), 16 placeholder (12).
-    The harness's earlier count, 5072, counted main runs it skipped. Live: The dispatch gate `type-rich` on 10db93ce
-    (run 50697275495; main c20867ba5 the control; before the high review, so `beforeImage` and `returnSel` then answered
-    ok): Safari behind the cover, past the first block, the branch answered ok on 84 of 84 right rows (main 0 of 28: 26
-    `selectionUnplaced`, 2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no false
-    confirmation; its 12 concealed rows `concealedMismatch`, main's answer, no record naming a marker; its first-block
-    and control rows as main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3
+    of a placeholder `<br>`: 7001 read-backs as run. Counted per landing (one result, its caret, under one reading of
+    the placeholder): right with the caret right after the text, 456, main confirms 160 and #719 204 (54 both, 106 main
+    only, 150 #719 only); right with the caret the page left elsewhere, 912, main 284 and #719 92 (192 main only, none
+    #719 only); wrong, 2168, main 229 and #719 16, those 16 where the markers place nothing (main's read-back,
+    unchanged: a `<br>` for a Return in a field whose paragraphs show one break), so #719 refuses 213 wrong results main
+    confirms (122 a hard break, 21 a padded one, 20 an image kept or taken, 50 the text a position early or late) and
+    confirms none main refuses. Its 298 lost confirmations (106 + 192, of main's 444) each have a checked witness (a
+    wrong landing from the same start, read alike, value and range, that main confirms too), none without one (a test
+    fails the search for a refusal without one): 226 hard break (78 with the caret right after the text), 56 image (16;
+    24 of them #742's counterparts, 8 and 16), 16 placeholder (12). Earlier rounds' counts, 5072 and 4926 read-backs,
+    counted main runs the harness skipped or ran no main on wrong results. Live: The dispatch gate `type-rich` on
+    10db93ce (run 50697275495; main c20867ba5 the control; before the high review, so `beforeImage` and `returnSel` then
+    answered ok): Safari behind the cover, past the first block, the branch answered ok on 84 of 84 right rows (main 0
+    of 28: 26 `selectionUnplaced`, 2 `valueMismatch`) and `typeUnconfirmed` (`valueMismatch`) on 48 of 48 wrong rows, no
+    false confirmation; its 12 concealed rows `concealedMismatch`, main's answer, no record naming a marker; its
+    first-block and control rows as main's. Chromium: every row answered as main's, three times over (Chrome 99 ok and 3
     `selectionUnplaced` on right rows, Electron 198 and 6). Safari in front: every row of both engines answered
     `appChangedByPeer` ("The keyboard destination could not be established", #724's key-target check, 19cc1a641 and
     2b6dc8209 on main), so that lane is not judged on this main; run 50686195573 (749beae7, before #736 and #737 and
@@ -11932,11 +11935,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   witness (24 of the search's 56 image losses). Evidence, synthetic only:
   `testTextTypedPastAnImageRightAfterTheCaretIsNeverConfirmed` (each of the eight confirmed on main's comparison and
   refused after the fix, its counterpart and witness, the caret read after the typing) and the collision search, on the
-  Safari fake. No live reproduction: no `type-rich` row exercises it, its editors showing two breaks per paragraph (the
-  range never meets the value's place past the first paragraph) and its `beforeImage` row refused by rule 5 already; one
-  can be added without relaxing anything, a third rich target whose paragraphs show one break, holding a list and an
-  inline image, with a caret-before-image row and a late wrong mode. The same shape in Safari's first paragraph, where
-  no marker is asked, keeps main's answer (tracker).
+  Safari fake. The eight lie in the paragraph "Logo <img> after image.", the document's eleventh, past the first: each takes
+  the marker path, and each is refused. Live, added: `type-rich`'s rows `evenedImage` and `evenedLate`, in the plain
+  editor holding a document of their own (the page's `EVENED_HTML`, where an image before the caret evens out the
+  paragraph break, so Safari's range at the caret right before the next image is its value's place) with a `late` wrong
+  mode; main is the control and must confirm the late text in Safari, in front and behind, and the branch must answer
+  `typeUnconfirmed` on both (`selectionUnplaced` on the right one); nothing else in the gate changes. They run with the
+  gates once #741 lands; until then the evidence is synthetic. The same shape in Safari's first paragraph, where no
+  marker is asked, still confirms on main's unchanged path (a probe on the fake), which #719 leaves as it is: a variant
+  of its own, not one of the eight.
   Date/Author: 2026-12-21, cursor235's builder for #719.
 
 ## Outcomes & Retrospective

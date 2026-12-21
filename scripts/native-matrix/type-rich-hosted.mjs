@@ -97,7 +97,17 @@ export const CELLS = Object.freeze([
   // A Return typed in the first block, where no marker is asked: main's read-back, unchanged (run 50686195573: confirmed
   // in the plain editor, dropped and unconfirmed in ProseMirror, on both engines).
   {id: 'returnFirst', place: 'firstMid', text: 'X\nQ'},
+  // #742, in the plain editor only, holding a document of its own (`doc`: the page's EVENED_HTML, where an image before
+  // the caret evens out the paragraph break, so Safari's range at a caret right before the next image is its value's
+  // place): main's comparison, which reads no caret once the value changed, confirmed the text the page put past that
+  // image (`late`), and the right text reads as the image taken. Main is the control, its late rows ok in Safari
+  // (`mainConfirms`, `cellsVerdict`); the branch answers typeUnconfirmed on both. Chromium reports one offset either
+  // side of an image, so its late rows are reported only, as `otherSide`'s are.
+  {id: 'evenedImage', from: end('mid'), doc: 'evened', targets: ['ce'], unobservable: true, mainConfirms: true},
+  {id: 'evenedLate', from: end('mid'), doc: 'evened', targets: ['ce'], wrong: 'late', residual: true, mainConfirms: true},
 ]);
+// The rich editors a cell runs in: both, unless it names its own.
+export const cellTargets = cell => cell.targets ?? RICH_TARGETS;
 // The plain controls, whose range space is their value: no change.
 export const CONTROLS = Object.freeze([
   {id: 'inputMid', target: 'input', from: end('alpha beta')},
@@ -174,8 +184,19 @@ export function cellsVerdict({main, branch, minReps = REPS}) {
   if ((branch.reps ?? 0) < minReps) failures.push(`branch: ${branch.reps ?? 0} reps, ${minReps} required`);
   for (const r of main.rows ?? []) {
     if (r.truth !== 'right' || r.residual || r.concealed) continue;
-    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
+    if (r.lane === 'safari' && pastFirstBlock(r) && !r.unsure && !r.mainConfirms && r.type?.ok) failures.push(`main ${key(r)}: ok, so the control does not show the fault`);
     if (!pastFirstBlock(r) && !confirmedOk(r.type)) failures.push(`main ${key(r)}: ${answerName(r.type)} on a control row`);
+  }
+  // #742's control: main confirms the text Safari's page put past the image (`evenedLate`), wherever it typed it.
+  for (const r of main.rows ?? []) {
+    if (r.lane === 'safari' && r.cell === 'evenedLate' && r.truth === 'wrong' && !confirmedOk(r.type)) {
+      failures.push(`main ${key(r)} rep ${r.rep}: ${answerName(r.type)}, so the control does not show #742's fault`);
+    }
+  }
+  for (const [lane, placement] of PLACEMENTS.filter(([l]) => l === 'safari')) {
+    if (!(main.rows ?? []).some(r => r.lane === lane && r.placement === placement && r.cell === 'evenedLate' && r.truth === 'wrong')) {
+      failures.push(`main ${lane} ${placement}: no evenedLate row the page typed late, so #742's fault is not shown`);
+    }
   }
   const mainAnswer = new Map((main.rows ?? []).filter(r => r.truth).map(r => [key(r), r.type]));
   for (const r of branch.rows ?? []) {
@@ -297,7 +318,7 @@ async function cellRow(s, lane, person, row) {
   const control = (op, args = {}) => s.server.control(lane.label, op, {which: row.target, ...args});
   const place = row.place;
   try {
-    await control('reset', {wrong: row.wrong ?? null});
+    await control('reset', {wrong: row.wrong ?? null, doc: row.doc ?? null});
     await sleep(300);
     if (row.placement === 'front') await laneFront(lane); else await person.front();
     const selected = await control('select', {from: place.from, to: place.to ?? place.from});
@@ -336,11 +357,12 @@ async function cells(s, scratch, person, report, reps) {
       Object.assign(record, {warm: lane.warm ?? null, pm: lane.pm ?? null, pmError: lane.pmError ?? null});
       for (let rep = 0; rep < reps; rep++) {
         for (const [, placement] of PLACEMENTS.filter(([l]) => l === label)) {
-          const rows = [...RICH_TARGETS.flatMap(target => CELLS.map(cell => ({target, cell}))), ...CONTROLS.map(cell => ({target: cell.target, cell}))];
+          const rows = [...RICH_TARGETS.flatMap(target => CELLS.filter(cell => cellTargets(cell).includes(target)).map(cell => ({target, cell}))),
+            ...CONTROLS.map(cell => ({target: cell.target, cell}))];
           for (const {target, cell} of rows) {
             const row = await cellRow(s, lane, person, {lane: label, placement, target, cell: cell.id, rep, place: placeOf(cell), text: textOf(cell),
-              wrong: cell.wrong, residual: residualIn(cell, label), unsure: cell.unsure === true,
-              unobservable: cell.unobservable === true, concealed: cell.concealed === true});
+              wrong: cell.wrong, doc: cell.doc ?? null, residual: residualIn(cell, label), unsure: cell.unsure === true,
+              unobservable: cell.unobservable === true, mainConfirms: cell.mainConfirms === true, concealed: cell.concealed === true});
             report.rows.push(row);
             logCell(row);
           }

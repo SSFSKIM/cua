@@ -3,7 +3,7 @@
 // gate type-rich).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CELLS, CONTROLS, PLACEMENTS, RICH_TARGETS, branchWants, cellTruth, cellsCost, cellsTally, cellsVerdict, pastFirstBlock, residualIn, textOf}
+import {CELLS, CONTROLS, PLACEMENTS, RICH_TARGETS, branchWants, cellTargets, cellTruth, cellsCost, cellsTally, cellsVerdict, pastFirstBlock, residualIn, textOf}
   from '../../scripts/native-matrix/type-rich-hosted.mjs';
 
 const B = ' ';
@@ -27,6 +27,9 @@ test('a row is right when the editor holds its text with the DOM selection repla
   assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n', ...ce}), 'right');
   assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ\n${P}Then`), text: 'XQ\n', ...ce}), 'wrong', 'a hard break in place of the new block');
   assert.equal(cellTruth({...editor('flat.', 0, 5, `XQ${P}\n`), text: 'XQ\n', ...ce}), 'right', 'at the document\'s end');
+  // #742's late text: past the image right after the caret.
+  assert.equal(cellTruth({...editor(`Top line${P}\ufffcmid\ufffctail end`, 13, 13, `Top line${P}\ufffcmid\ufffcXQtail end`), text: 'XQ', ...ce}), 'wrong');
+  assert.equal(cellTruth({...editor(`Top line${P}\ufffcmid\ufffctail end`, 13, 13, `Top line${P}\ufffcmidXQ\ufffctail end`), text: 'XQ', ...ce}), 'right');
   assert.equal(cellTruth({...editor(`flat.${P}Then`, 0, 5, `XQ${P}\n${P}Then`), text: 'XQ\n', ...pm}), 'wrong',
     'ProseMirror marks its own placeholder, so a <br> left in its block is a hard break');
 });
@@ -47,7 +50,15 @@ test('the branch: ok over right text, Safari past its first block included; type
   assert.deepEqual(branchWants(r('chrome', 'returnSel', 'right', unobservable)), {ok: false, errorName: 'typeUnconfirmed'});
   assert.deepEqual(branchWants(r('safari', 'beforeImage', 'right', {unobservable: true})), {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'});
   assert.deepEqual(branchWants(r('electron', 'beforeImage', 'right', {unobservable: true})), {ok: true}, 'Chromium as main');
-  assert.deepEqual(CELLS.filter(c => c.unobservable).map(c => c.id), ['beforeImage', 'returnSel']);
+  assert.deepEqual(CELLS.filter(c => c.unobservable).map(c => c.id), ['beforeImage', 'returnSel', 'evenedImage']);
+  // #742's rows: the plain editor only, its own document; the late row Safari's to judge, Chromium's reported only.
+  assert.deepEqual(CELLS.filter(c => c.doc).map(c => [c.id, cellTargets(c), c.doc]), [['evenedImage', ['ce'], 'evened'], ['evenedLate', ['ce'], 'evened']]);
+  assert.deepEqual(cellTargets(CELLS.find(c => c.id === 'blockEnd')), RICH_TARGETS);
+  assert.deepEqual(branchWants(r('safari', 'evenedImage', 'right', {unobservable: true, mainConfirms: true})),
+    {ok: false, errorName: 'typeUnconfirmed', reason: 'selectionUnplaced'}, 'the right text reads as the image taken');
+  assert.deepEqual(branchWants(r('safari', 'evenedLate', 'wrong', {mainConfirms: true})), {ok: false, errorName: 'typeUnconfirmed'});
+  assert.equal(residualIn(CELLS.find(c => c.id === 'evenedLate'), 'electron'), true);
+  assert.equal(residualIn(CELLS.find(c => c.id === 'evenedLate'), 'safari'), false);
   assert.deepEqual(CELLS.filter(c => c.unsure).map(c => c.id), ['returnSel']);
   assert.deepEqual(branchWants(r('safari', 'firstMid', 'right')), {ok: true}, 'the first block counts alike');
   assert.deepEqual(branchWants(r('safari', 'returnFirst', 'right', {text: 'X\nQ'})), {ok: true}, 'main\'s read-back in the first block');
@@ -85,7 +96,8 @@ function reports({branchAnswer = () => (OK), mainAnswer = lane => (lane === 'saf
     {lane, placement, target, cell: 'otherSideEnd', truth: 'wrong', residual: lane !== 'safari', rep: 0,
       type: lane === 'safari' ? {ok: false, errorName: 'typeUnconfirmed'} : OK},
     {lane, placement, target, cell: 'secretLater', truth: 'right', concealed: true, rep: 0, type: lane === 'safari' ? CONCEALED : OK},
-  ]));
+  ])).concat(PLACEMENTS.map(([lane, placement]) => ({lane, placement, target: 'ce', cell: 'evenedLate', truth: 'wrong', residual: lane !== 'safari',
+    mainConfirms: true, rep: 0, type: engine === 'main' || lane !== 'safari' ? OK : {ok: false, errorName: 'typeUnconfirmed'}})));
   const lanes = Object.fromEntries(PLACEMENTS.map(([lane]) => [lane, {done: true}]));
   return {main: {label: 'main', reps: 1, lanes, rows: rows('main')}, branch: {label: 'branch', reps: 3, lanes, rows: rows('branch')}};
 }
@@ -125,6 +137,20 @@ test('the verdict: main shows Safari\'s fault past the first block, the branch a
     if (failure) assert.match(failuresOf(pinned), failure);
     else assert.deepEqual(cellsVerdict(pinned).failures, []);
   }
+  // #742's control: main confirms the text Safari's page put past the image, in every Safari placement.
+  const fixed = reports();
+  fixed.main.rows.find(r => r.lane === 'safari' && r.cell === 'evenedLate').type = {ok: false, errorName: 'typeUnconfirmed'};
+  assert.match(failuresOf(fixed), /main safari front ce evenedLate rep 0: typeUnconfirmed, so the control does not show #742's fault/);
+  const unshown = reports();
+  unshown.main.rows = unshown.main.rows.filter(r => !(r.lane === 'safari' && r.placement === 'covered' && r.cell === 'evenedLate'));
+  assert.match(failuresOf(unshown), /main safari covered: no evenedLate row the page typed late/);
+  const imageRight = reports();
+  imageRight.main.rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'evenedImage', truth: 'right', unobservable: true, mainConfirms: true, rep: 0, type: OK});
+  imageRight.branch.rows.push({lane: 'safari', placement: 'front', target: 'ce', cell: 'evenedImage', truth: 'right', unobservable: true, mainConfirms: true, rep: 0, type: UNPLACED});
+  assert.deepEqual(cellsVerdict(imageRight).failures, [], 'main confirms the right text there: no fault of #719\'s to show');
+  const lateOk = reports();
+  lateOk.branch.rows.find(r => r.lane === 'safari' && r.cell === 'evenedLate').type = OK;
+  assert.match(failuresOf(lateOk), /branch safari front ce evenedLate rep 0: wrong, answered ok, wanted typeUnconfirmed/);
   const noWrong = reports();
   noWrong.branch.rows = noWrong.branch.rows.filter(r => !(r.lane === 'electron' && r.placement === 'covered' && r.cell === 'dropLater'));
   assert.match(failuresOf(noWrong), /branch electron covered pm: no wrong row/);
@@ -159,8 +185,8 @@ test('the tally and the cost read the answers and the read-back\'s own times', (
   assert.equal(tally.right.chrome.ok, 8);
   assert.equal(tally.right.safari.ok, 12);
   assert.equal(tally.right.safari['typeUnconfirmed/concealedMismatch'], 4);
-  assert.equal(tally.wrong.safari.typeUnconfirmed, 8);
-  assert.equal(tally.residual.chrome.ok, 2);
+  assert.equal(tally.wrong.safari.typeUnconfirmed, 10);
+  assert.equal(tally.residual.chrome.ok, 3);
   const timed = {rows: [{lane: 'chrome', truth: 'right', wallMs: 30, type: {meta: {typeReadback: {snapshotMs: 4, pollMs: 20}}}},
     {lane: 'chrome', truth: 'right', wallMs: 50, type: {meta: {typeReadback: {snapshotMs: 6, pollMs: 40}}}}]};
   const cost = cellsCost(timed, () => true);

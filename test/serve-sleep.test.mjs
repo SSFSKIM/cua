@@ -65,7 +65,7 @@ function start(t, {env = {}, cwd} = {}) {
 test('an unused server sleeps with nothing left behind, and the first call wakes it where it was', {skip}, async t => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'cua-sleep-')));
   t.after(() => rmSync(cwd, {recursive: true, force: true}));
-  const server = start(t, {cwd});
+  const server = start(t, {cwd, env: {PERL_UNICODE: 'SA'}});     // which would make perl's sysread fatal
   await server.handshake();
   await server.fallsAsleep();
   assert.deepEqual(readdirSync(join(server.home, 'run')), [], 'the unused connection was released');

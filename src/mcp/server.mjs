@@ -378,7 +378,7 @@ export function createServer({
   function suspend() {
     // Paused first: from here on what the client sends stays in the kernel, for whoever reads the stream next.
     input.pause();
-    const settled = !shutdown && !used && transportOpen && initializeSeen && lifecycle.state === 'idle' && upstream.idle && !idleStop && !idleLeftover
+    const settled = !shutdown && !used && transportOpen && clientInitialize && lifecycle.state === 'idle' && upstream.idle && !idleStop && !idleLeftover
       && !upstreamPending.size && !reader.partial && !input.readableLength && !output.writableLength
       && JSON.stringify(clientInitialize).length <= RESUME_MAX_CHARS;
     if (!settled) {

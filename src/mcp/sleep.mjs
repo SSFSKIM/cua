@@ -15,6 +15,7 @@
 // The waiter is perl because it is on every macOS and Linux cua supports, needs no build or signature, and can wait
 // with select(2) on the non-blocking stdin Node leaves (a shell's `read` fails there with EAGAIN). It reads exactly one
 // byte, which tells input from EOF, and hands it over in CUA_SERVE_WAKE; the rest stays in the kernel for the server.
+// -C0 keeps a PERL_UNICODE in the session's environment from making that read fatal.
 import {accessSync, constants} from 'node:fs';
 import {Socket} from 'node:net';
 import {fail} from '../runtime/errors.mjs';
@@ -56,7 +57,7 @@ export function canSleep({input, env}) {
 export function sleep(state, {env}) {
   let cwd = '/';
   try { cwd = process.cwd(); } catch { /* gone already */ }
-  process.execve(PERL, ['cua-serve-asleep', '-e', WAITER, '--', cwd, process.execPath, ...process.execArgv, ...process.argv.slice(1)],
+  process.execve(PERL, ['cua-serve-asleep', '-C0', '-e', WAITER, '--', cwd, process.execPath, ...process.execArgv, ...process.argv.slice(1)],
     {...env, [RESUME]: JSON.stringify({...state, pid: process.pid})});
 }
 

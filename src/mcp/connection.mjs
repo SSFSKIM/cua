@@ -47,6 +47,10 @@
 // the project tier of the secret store: the stdio `serve` passes the project it was started in; the HTTP agent never
 // does, so a device's remote clients see the global tier only.
 //
+// `suspendAfterMs` and `resume` (the stdio `serve`'s, src/mcp/sleep.mjs): a connection no tool was called on is suspended
+// after that long without a word from its client, released as at any close, with `closed`'s `suspended` holding what the
+// connection that continues it takes as `resume`: {initialize, release, replHost, cursor}.
+//
 // The agent cursor (#235, docs/doperpowers/specs/2026-10-30-macos-agent-cursor-design.md, "Lifecycle and identity"): a
 // connection whose sessions can show one (cua's engine on macOS) or hand one to a device (`devices`) resolves its cursor
 // context once, from the open (src/runtime/cursor-identity.mjs resolveCursorContext, `resolveCursor` a seam for tests:
@@ -118,7 +122,7 @@ export async function openConnection({home, env = process.env, sessionId, input,
   devices = null, settings = settingsFrom(env, {platform: host.platform, devices: devices !== null}),
   diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), prepareLaunch = launch => launch, chrome = chromeFacts({host, env}),
   listBackends, onWithdrawn, probeUserns, verifyHelper, browserBackends = null, project = null, idleTimer, onProfilesList, resolveOwnNode, engine,
-  cursor = null, resolveCursor = resolveCursorContext, indexSeed = null}) {
+  cursor = null, resolveCursor = resolveCursorContext, indexSeed = null, suspendAfterMs = 0, resume = null}) {
   const {secrets: secretsEnabled, sandbox, ...serverSettings} = settings;
   let runtime;
   try { runtime = resolveRuntime({home, host}); } catch (error) {
@@ -154,6 +158,8 @@ export async function openConnection({home, env = process.env, sessionId, input,
   };
 
   let server;
+  let replHost;
+  let cursorContext;
   try {
     const secrets = connectionSecrets({enabled: secretsEnabled, env, project});
     // The REPL host is resolved once, at the open, from the caller's own environment, and every launch of this
@@ -166,7 +172,9 @@ export async function openConnection({home, env = process.env, sessionId, input,
     // so a Node installed meanwhile takes effect on the next connection.
     // On Linux the selection also carries the engine (launch.mjs linuxEngineFor): cua's engine by its path, resolved once
     // here, so every later launch of the connection runs what this open resolved.
-    const replHost = replHostFor({platform: runtime.manifest.platform, arch: runtime.manifest.arch, surfaces: serverSettings.surfaces, ambient: env, home, resolveOwnNode, engine});
+    // A suspended connection (`resume`, src/mcp/sleep.mjs) keeps the selection of its open for as long as its release is
+    // the active one.
+    replHost = resume?.release === runtime.release ? resume.replHost : replHostFor({platform: runtime.manifest.platform, arch: runtime.manifest.arch, surfaces: serverSettings.surfaces, ambient: env, home, resolveOwnNode, engine});
     // Why a macOS computer session keeps the vendor engine while cua's is the default (ruling 1148), for the first js
     // result: read once, at the open, as the selection is.
     const fallback = runtime.manifest.platform === 'darwin' ? engineFallbackFor({selection: replHost.engine, env, engine}) : null;
@@ -182,7 +190,7 @@ export async function openConnection({home, env = process.env, sessionId, input,
     assertSandboxFits(sandbox, planned);
     await assertSandboxConfines(sandbox, {platform: runtime.manifest.platform, launch: planned, probe: probeUserns, verifyHelper});
     // The agent cursor's context, resolving from now; a launch and a device session's open wait for it.
-    const cursorContext = planned.env.CUA_ENGINE_APP || devices !== null ? resolveCursor({env, given: cursor, log: diagnostics}) : null;
+    cursorContext = planned.env.CUA_ENGINE_APP || devices !== null ? resolveCursor({env, given: resume?.cursor ?? cursor, log: diagnostics}) : null;
     // The launch itself (lazy-runtime.mjs): on the first call that needs the runtime, after the MAWS backends' hellos
     // (so the launch prefers the in-app browser's instance and the first listBrowsers finds its host).
     const start = async ({signal}) => {
@@ -228,6 +236,7 @@ export async function openConnection({home, env = process.env, sessionId, input,
       engineNotice: fallback ? sessionNotice(fallback) : null,
       // A device session's seed (#712; src/mcp/http.mjs checked it).
       indexSeed,
+      suspendAfterMs, resume: resume?.initialize ?? null,
       ...(idleTimer ? {idleTimer} : {}), ...serverSettings});
   } catch (error) {
     await release();
@@ -236,7 +245,8 @@ export async function openConnection({home, env = process.env, sessionId, input,
 
   const closed = server.closed.then(async result => {
     const released = await release();
-    return {...result, code: released ? result.code : 1, listingLeftover};
+    const suspended = result.suspended && {suspended: {...result.suspended, release: runtime.release, replHost, cursor: await cursorContext}};
+    return {...result, code: released ? result.code : 1, listingLeftover, ...suspended};
   });
   return {
     sessionId,

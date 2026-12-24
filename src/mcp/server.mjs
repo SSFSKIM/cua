@@ -86,6 +86,11 @@
 //   nothing is reported from then on, the client withholds its work, and no more work is sent (index_seed_broken,
 //   answered here). A client's own key is dropped. Otherwise (a stdio connection, a client that sent none, any other
 //   runtime) nothing of this happens, and nothing is acknowledged.
+// - The sleep (src/mcp/sleep.mjs): with `suspendAfterMs` > 0, a connection whose client has called no tool and sent
+//   nothing for that long is suspended: it closes with nothing to complete or tear down, its input paused with no byte
+//   taken from it, its streams open, and `closed` carries `suspended` ({initialize}: the client's initialize params).
+//   A later connection given them as `resume` on the same streams continues it: they open its upstream, unanswered,
+//   since the client had its answer. One tool call, whatever it was, and the connection is never suspended.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -104,6 +109,7 @@ import {describeSweep, sweepRun} from '../runtime/run-dir.mjs';
 import {reasonText} from '../profiles/registry.mjs';
 import {sandboxModeFrom, withSandbox} from '../runtime/sandbox.mjs';
 import {runtimeIdleFrom} from './lazy-runtime.mjs';
+import {canSleep, sleep, sleepAfterFrom, takeResume} from './sleep.mjs';
 import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs';
 import {realHome} from '../runtime/layout.mjs';
 import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
@@ -148,6 +154,8 @@ export const withheldNotice = (ms, surfaces) => `cua: the runtime restarted afte
   + `(variables, apps, tabs) are gone: rebind what you need with ${rebindCalls(surfaces)}. cua's API document is unchanged and is not `
   + `repeated here; to read it again, run: ${REWRITE_CALL}`;
 const defersDocuments = content => (content ?? []).some(item => item?.type === 'text' && item.text === DEFERRED_DOCUMENTS_SENTENCE);
+// More initialize params than this do not cross a sleep (they travel in the environment); no client sends a tenth of it.
+const RESUME_MAX_CHARS = 32_768;
 // One timer on the real clock: returns its cancel. It never holds the process open.
 const realTimer = (fn, ms) => {
   const timer = setTimeout(fn, ms);
@@ -162,6 +170,7 @@ export function createServer({
   model, sandboxState = null, completionDeadlineMs = 5000, teardownBudgetMs = 5000, newId = randomUUID, inAppBrowser = false,
   diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), onWithdrawn = () => {}, runtimeIdleMs = 0, idleTimer = realTimer, nativeEngine = null,
   cursorContext = null, engine = null, engineVersion = null, replHost = null, engineNotice = null, indexSeed = null,
+  suspendAfterMs = 0, resume = null, quietTimer = realTimer,
 }) {
   let nextUpstreamId = 0;
   let clientModel = model;
@@ -358,6 +367,35 @@ export function createServer({
     });
   }
 
+  // ---- the sleep ----
+  let used = false;             // a tool was called
+  let cancelQuiet = null;
+  // The client was heard from, or could not be left yet: the quiet starts again.
+  function quiet() {
+    cancelQuiet?.();
+    cancelQuiet = suspendAfterMs > 0 && !used && !shutdown ? quietTimer(suspend, suspendAfterMs) : null;
+  }
+  function suspend() {
+    // Paused first: from here on what the client sends stays in the kernel, for whoever reads the stream next.
+    input.pause();
+    const settled = !shutdown && !used && transportOpen && clientInitialize && lifecycle.state === 'idle' && upstream.idle && !idleStop && !idleLeftover
+      && !upstreamPending.size && !reader.partial && !input.readableLength && !output.writableLength
+      && JSON.stringify(clientInitialize).length <= RESUME_MAX_CHARS;
+    if (!settled) {
+      input.resume();
+      return quiet();
+    }
+    shutdown = (async () => {
+      upstream.closing?.();
+      await target?.close();
+      const {completion} = await lifecycle.close();
+      const teardown = await upstream.terminate({budgetMs: teardownBudgetMs});
+      const result = {code: 0, reason: 'suspended', completion, teardown, suspended: {initialize: clientInitialize}};
+      resolveClosed(result);
+      return result;
+    })();
+  }
+
   function rejectionResult(error, {endTask = false} = {}) {
     const structured = {status: 'error', ...(endTask ? {ended: false} : {}), code: error.code};
     if (error.detail?.stage) structured.stage = error.detail.stage;
@@ -492,6 +530,7 @@ export function createServer({
     if (jsIds.has(key) || queuedWork.has(key) || waiting.has(key) || upstreamIdOf.has(key))
       return respondError(msg.id, -32600, 'cua: request id already used');
     if (msg.method === 'tools/call') {
+      used = true;
       const name = msg.params?.name;
       if (name === 'js') {
         if (typeof msg.id !== 'string' && !Number.isSafeInteger(msg.id)) return respondError(null, -32600, 'cua: invalid request id');
@@ -574,7 +613,8 @@ export function createServer({
   // The line reader re-emits an input error on itself, where an unhandled one would throw out of the stream before
   // the input's own listener runs; both lead to the same close.
   const inputFailed = () => close('eof');
-  lines(input).on('line', line => {
+  const reader = lines(input).on('line', line => {
+    quiet();
     if (!line.trim()) return;
     let msg;
     try { msg = JSON.parse(line); } catch { return respondError(null, -32700, 'Parse error'); }
@@ -629,6 +669,15 @@ export function createServer({
     abandonUpstream('connection_failed');
   });
 
+  // A suspended connection continues: its upstream is opened with the client's initialize params.
+  if (resume) {
+    initializeSeen = true;
+    clientModel ??= typeof resume.clientInfo?.name === 'string' ? resume.clientInfo.name : undefined;
+    clientInitialize = resume;
+    upstreamRequest('initialize', resume).then(arm);
+    quiet();
+  }
+
   // Bounded: a host that stops reading must not hold the server open. After the budget the transport is destroyed,
   // dropping whatever it could not take.
   async function flush(budgetMs = 1000) {
@@ -651,6 +700,7 @@ export function createServer({
       // The device session ends beside the local teardown (DELETE, bounded), before the final flush.
       const deviceClosed = target ? target.close() : Promise.resolve();
       disarm();
+      cancelQuiet?.();
       upstream.closing?.();
       // The normal completion waits for the running cell. The host must interrupt a held gesture before
       // that wait, on loss of the connection itself (not a cancellation or an individual HTTP stream).
@@ -704,6 +754,22 @@ export function settingsFrom(env, {platform = process.platform, devices = false,
 }
 
 
+// A woken server that cannot open its connection (its runtime uninstalled meanwhile) says why to the request that woke
+// it: its client is past the handshake, and would otherwise only see the server go.
+async function refuseWaking({input, output, error}) {
+  await new Promise(resolve => {
+    const timer = setTimeout(resolve, 1000);
+    const done = () => { clearTimeout(timer); resolve(); };
+    lines(input).on('line', line => {
+      let msg;
+      try { msg = JSON.parse(line); } catch { return; }
+      if (msg?.method === undefined || msg.id === undefined) return;
+      output.write(jsonLine({jsonrpc: '2.0', id: msg.id, error: {code: -32000, message: `cua: the server could not resume (${error.code ?? 'error'}): ${error.message}`}}), done);
+    }).on('error', done).on('close', done);
+  });
+  input.destroy?.();
+}
+
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 // `cua serve`: one connection (src/mcp/connection.mjs) on stdin/stdout, with the device tools (its target can be any
@@ -716,14 +782,20 @@ const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 // hosts close with the connection. Once recorded, the handshake needs no runtime (src/mcp/lazy-runtime.mjs), so a
 // session that never uses cua never launches one. The connection's close waits for a readiness listing still running
 // (so serve keeps its signal handlers meanwhile), and serve exits 1 when the connection's runtime teardown, or a
-// listing's, could not be confirmed. Returns the exit code. `prepareLaunch`, `chrome`, `listBackends`, `idleTimer` and
+// listing's, could not be confirmed. Returns the exit code. A server no session uses sleeps (src/mcp/sleep.mjs): its
+// connection is suspended and released, the process becomes a small waiter, and the client's next byte runs this
+// function again with what crossed the sleep; one with MAWS backends, whose hosts it runs, never does. `prepareLaunch`, `chrome`, `listBackends`, `idleTimer` and
 // `engine` are openConnection's seams, forwarded unchanged. `project` is the secret store's project (src/secrets/project.mjs):
 // Claude Code starts the server in its session's directory, so the server's own working directory names it.
 export async function serve({home, env = process.env, input = process.stdin, output = process.stdout,
-  prepareLaunch, diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), chrome, listBackends, idleTimer, engine, project = projectRoot(process.cwd(), {env, home})}) {
+  prepareLaunch, diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), chrome, listBackends, idleTimer, engine, project}) {
+  const resume = takeResume({input, env});
+  project ??= resume ? resume.project : projectRoot(process.cwd(), {env, home});
   let settings = settingsFrom(env, {devices: true});
   const mawsPaths = settings.surfaces.includes('browser') ? configuredBackends(env) : [];
   if (mawsPaths.length) settings = settingsFrom(env, {devices: true, inAppBrowser: true});
+  const sleepAfterMs = sleepAfterFrom(env);
+  const suspendAfterMs = !mawsPaths.length && canSleep({input, env}) ? sleepAfterMs : 0;
   try {
     const swept = describeSweep(sweepRun(home));
     if (swept) diagnostics(`$CUA_HOME/run: ${swept}`);
@@ -734,19 +806,24 @@ export async function serve({home, env = process.env, input = process.stdin, out
   // the session is claimed, so no signal can end the process between the claim and the cleanup that releases it.
   let connection;
   let signalled = false;
-  const onSignal = () => { if (connection) connection.close('signal'); else signalled = true; };
+  const onSignal = () => { signalled = true; connection?.close('signal'); };
   for (const signal of SIGNALS) process.on(signal, onSignal);
   let result;
   const browserBackends = mawsPaths.length ? startClientBackends({home: realHome(home), paths: mawsPaths, log: diagnostics}) : null;
   try {
     connection = await openConnection({home, env, sessionId: randomUUID(), input, output, settings, diagnostics,
-      prepareLaunch, chrome, listBackends, idleTimer, engine, devices: deviceDirectory({env}), browserBackends, project});
+      prepareLaunch, chrome, listBackends, idleTimer, engine, devices: deviceDirectory({env}), browserBackends, project,
+      suspendAfterMs, resume});
     if (signalled) connection.close('signal');
     result = await connection.closed;
+  } catch (error) {
+    if (resume) await refuseWaking({input, output, error});
+    throw error;
   } finally {
     await browserBackends?.close();
     for (const signal of SIGNALS) process.off(signal, onSignal);
   }
+  if (result.suspended && !signalled) sleep({...result.suspended, project}, {env});
   if (!result.listingLeftover) return result.code;
   diagnostics('a profiles_list readiness listing\'s runtime could not be confirmed stopped; owned processes may remain');
   return 1;

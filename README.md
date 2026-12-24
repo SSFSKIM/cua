@@ -605,6 +605,14 @@ tear down. The handshake answers come from the selected host itself: the first c
 connection used to, and its answers are recorded under `$CUA_HOME/state/handshake/<release>/` for the connections
 after it. A vendor answer cannot stand in for cua's, or an older host/API version for a new one.
 
+A session that has called no tool does not keep a Node process either (about 25 MB each). Once its client has been
+silent for 30 seconds (`CUA_SERVE_SLEEP_MS`, in milliseconds; `0` never sleeps), the server closes its unused connection
+and replaces itself, in the same process (same pid, same stdio), with a small `perl` waiter of about 1.7 MB, listed by
+`ps` as `cua-serve-asleep`. The client's next message starts the server again, about 0.2 s before a first call that
+takes one second or more anyway; nothing is lost, since nothing had been done. A server with a MAWS in-app browser
+(`CUA_BROWSER_BACKENDS`), one on a Node without `process.execve` (before 22.15), and one whose session has called a tool
+stay as they are.
+
 `cua serve` (the plugin's server) adds two more: `devices_list` and `devices_use`, which switch every other tool to a
 remote machine and back (Remote control, 4). The agent's HTTP sessions never list them.
 
@@ -2088,6 +2096,7 @@ The ChatGPT extension route's whole-phase runner (`--all`: C1–C7 with the host
 | `CUA_FEEDBACK_DIR` | unset | opt-in directory for agent-written cua_repl feedback: problems, friction, overall experience and feature requests; one Markdown file per task, problems first, before the final reply. Set it in the client's server environment (for example `~/cua-feedback`); the path is JSON-quoted as data, preserving spaces and `~`, and remains on the client when `devices_use` selects a remote device. Adds one host-note line, including alongside replaced/disabled built-in notes; unset, empty, or a value containing an ASCII control character (U+0000–U+001F or U+007F) adds nothing. This is an instruction to the agent, not an automatic file writer |
 | `CUA_SHIM_MODEL` | the client's name from `initialize` | model label sent in the runtime's turn metadata |
 | `CUA_SHIM_SECRETS` | `on` | `off` hands the runtime no secret store; `secrets_list` then reports secrets as disabled and a `{{secret:…}}` reference fails with `secrets_disabled` |
+| `CUA_SERVE_SLEEP_MS` | `30000` (30 seconds) | how long `cua serve`'s client may be silent, having called no tool, before the server sleeps as a small waiter (see Process footprint); `0` never sleeps; maximum `2147483647` |
 | `CUA_RUNTIME_IDLE_MS` | `900000` (15 minutes) | how long a launched runtime may go without a `js`, `js_reset`, `end_task` or `profiles_list` live check before it is stopped (the next `js` or `js_reset` launches a fresh one, its REPL state gone; see Process footprint); `0` keeps it for the connection's life; maximum `2147483647` (about 24.8 days) |
 | `CUA_SHIM_SANDBOX` | `scoped` | the sandbox either host applies to its JavaScript children (cua's own, below): `scoped` lets them write only the connection's run directory and its session temp (`$TMPDIR`), with no network for cells; `default` denies every write; under both, cells cannot read the secret store, `~/.config/cua` or cua's home. `disabled` turns the sandbox off. Set it in `cua serve`'s environment; no client can change it per call. Also read by `cua profiles list` and `bind` and reported by `cua doctor` |
 

@@ -12,3 +12,8 @@ export class CuaError extends Error {
 }
 
 export const fail = (code, message, options) => { throw new CuaError(code, message, options); };
+
+// What a cua process that failed with `error` says on stderr.
+export const failureText = error => (error instanceof CuaError
+  ? `cua: ${error.message} [${error.code}]\n${error.hint ? `  ${error.hint}\n` : ''}`
+  : `cua: unexpected error: ${error.stack ?? error}\n`);

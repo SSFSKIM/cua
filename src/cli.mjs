@@ -20,8 +20,8 @@ import {buildFailureFix} from './runtime/engine-build-failure.mjs';
 import {loadNodePins, nodeDistName, selectNodePin} from './runtime/managed-node.mjs';
 import {inspectRuntime, summarize} from './runtime/doctor.mjs';
 import {resolveRuntime} from './runtime/manifest.mjs';
-import {CuaError, fail} from './runtime/errors.mjs';
-import {serve as serveMcp} from './mcp/server.mjs';
+import {CuaError, fail, failureText} from './runtime/errors.mjs';
+import {serveStdio} from './mcp/stdio.mjs';
 import {clientSecretKey, devicesEntry, enrollDevice, readDevice, relayEndpoint} from './remote/device.mjs';
 import {addDevice, credentialStored, devicesFile, importDevice, readDevices, removeDevice, suggestedDeviceName} from './remote/devices.mjs';
 import {runAgent} from './remote/agent.mjs';
@@ -296,17 +296,9 @@ async function runtime(args, {home = defaultHome(), host} = {}) {
   else print(`active release is now ${result.release}`);
 }
 
-// stdout carries only the MCP stream from here on; every diagnostic goes to stderr. A client that ends without closing
-// in order (killed, its pipes closed) takes stderr with it, and a diagnostic written during the teardown that follows
-// must not crash the server before it has removed what it owns, so stderr write errors are dropped. Once the server has
-// closed and cleaned up, nothing may keep the process alive: an unreferenced timer exits if anything still does.
-async function serve(args) {
+function serve(args) {
   const {values} = parse(args, {http: {type: 'string'}}, 0);
-  if (values.http !== undefined) return agentRun({http: values.http, relay: false});
-  process.stderr.on('error', () => {});
-  const code = await serveMcp({home: defaultHome()});
-  setTimeout(() => process.exit(code), 1000).unref();
-  return code;
+  return values.http === undefined ? serveStdio() : agentRun({http: values.http, relay: false});
 }
 
 // Remote control (src/remote). enroll mints the device record and shows the client credential this once; nothing
@@ -1016,10 +1008,8 @@ export async function main(argv, deps) {
     }
     if (error instanceof CuaError) {
       if (json) print({ok: false, error: {code: error.code, message: error.message, ...(error.hint ? {hint: error.hint} : {})}});
-      process.stderr.write(`cua: ${error.message} [${error.code}]\n${error.hint ? `  ${error.hint}\n` : ''}`);
-      return 1;
     }
-    process.stderr.write(`cua: unexpected error: ${error.stack ?? error}\n`);
+    process.stderr.write(failureText(error));
     return 1;
   }
 }

@@ -235,6 +235,8 @@ export function lazyRuntime({start, records, stopped = () => {}, diagnostics = (
     admit(fn) { admit = fn; },
     // True while a runtime is up and answering: what `stop` would end.
     get running() { return state === 'running'; },
+    // True while there is no runtime and none on its way.
+    get idle() { return state === 'idle'; },
     // Terminates the running runtime and returns to the state before a launch. Resolves its teardown, or null when no
     // runtime was running.
     stop(options) {

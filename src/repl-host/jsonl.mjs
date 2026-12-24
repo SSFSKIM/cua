@@ -36,6 +36,8 @@ export function lines(input) {
     }
     rest += text.slice(start);
   };
+  // True while the start of a line has been read and its end has not.
+  Object.defineProperty(reader, 'partial', {get: () => rest !== ''});
   const onError = error => reader.emit('error', error);
   // At the end the reader lets go of the input, as readline's close did: a later stream error (a teardown's) is the
   // stream's own handler's, never thrown from a closed reader with no listener.
